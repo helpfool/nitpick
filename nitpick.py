@@ -24,9 +24,29 @@ PORT = 8787
 BUNDLE = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
 HERE = (os.path.dirname(os.path.abspath(sys.executable)) if getattr(sys, "frozen", False)
         else os.path.dirname(os.path.abspath(__file__)))
-SETTINGS = os.path.join(HERE, "settings.json")
 IS_MAC = platform.system() == "Darwin"
 IS_WIN = platform.system() == "Windows"
+
+
+def _data_dir():
+    r"""Everything we write lives in the per-user app data folder, never beside
+    the exe. Windows: %LOCALAPPDATA%\Nitpick."""
+    if IS_WIN:
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local")
+    elif IS_MAC:
+        base = os.path.expanduser("~/Library/Application Support")
+    else:
+        base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    d = os.path.join(base, "Nitpick")
+    try:
+        os.makedirs(d, exist_ok=True)
+        return d
+    except OSError:
+        return HERE            # nowhere to write: better beside the exe than nowhere
+
+
+DATA = _data_dir()
+SETTINGS = os.path.join(DATA, "settings.json")
 
 DEFAULT_TARGETS = [
     {"name": "Gateway",     "host": "192.168.0.1",          "group": "LOCAL",    "highMs": 50,  "probe": "icmp", "port": 0},
@@ -40,14 +60,42 @@ DEFAULT_TARGETS = [
 ]
 
 NOFLASH = 0x08000000 if IS_WIN else 0     # CREATE_NO_WINDOW: no console flash on Windows
-LOG = os.path.join(HERE, "nitpick-errors.log")
+LOG = os.path.join(DATA, "nitpick-errors.log")
 WINDOWLESS = sys.stdout is None or sys.stderr is None   # started by pythonw.exe
 CHILDREN = set()                          # processes we started, stopped on the way out
 BROWSER = [None]                          # the app window, so we can close it first
 
 
+def _tidy_exe_folder():
+    """Older builds wrote beside the exe. Carry the settings over, then clear
+    every trace, so the folder the user sees holds only the app itself."""
+    if DATA == HERE:
+        return
+    old = os.path.join(HERE, "settings.json")
+    try:
+        if os.path.isfile(old):
+            if not os.path.exists(SETTINGS):
+                shutil.copyfile(old, SETTINGS)
+            os.remove(old)
+    except OSError:
+        pass
+    for junk in ("nitpick-errors.log", "frametimes.csv"):
+        try:
+            os.remove(os.path.join(HERE, junk))
+        except OSError:
+            pass
+    try:
+        shutil.rmtree(os.path.join(HERE, ".window"), ignore_errors=True)
+    except OSError:
+        pass
+
+
+_tidy_exe_folder()
+
+
 def log(msg):
-    """Errors go to nitpick-errors.log, the only place visible with no console."""
+    """Errors go to nitpick-errors.log in the app data folder, the only place
+    visible when there is no console."""
     line = "%s  %s\n" % (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), msg)
     try:
         if os.path.exists(LOG) and os.path.getsize(LOG) > 512 * 1024:
@@ -1327,7 +1375,7 @@ def start_capture(exe_name, replay=""):
         FC.error = ("PresentMon is not in tools/presentmon. Drop PresentMon-<version>-x64.exe in "
                     "there and try again.")
         return False
-    out = os.path.join(HERE, "frametimes.csv")
+    out = os.path.join(DATA, "frametimes.csv")
     try:
         if os.path.exists(out):
             os.remove(out)
@@ -1508,7 +1556,7 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/report.json":
             return self.send(json.dumps(FC.report() or {}))
         if p == "/assets.json":
-            return self.send(json.dumps({"folder": HERE, "files": [], "rivs": [], "hasRive": False}))
+            return self.send(json.dumps({"folder": DATA, "files": [], "rivs": [], "hasRive": False}))
         return self.send("not found", "text/plain", 404)
 
     def do_POST(self):
@@ -1653,7 +1701,7 @@ def open_dashboard(url):
     if not exe:
         webbrowser.open(url)
         return None
-    profile = os.path.join(HERE, ".window")
+    profile = os.path.join(DATA, "window")
     try:
         args = [exe, "--app=" + url, "--user-data-dir=" + profile,
                 "--window-size=1500,940", "--no-first-run", "--no-default-browser-check",
@@ -1769,7 +1817,8 @@ def main():
     threading.excepthook = lambda a: _log_crash(a.exc_type, a.exc_value, a.exc_traceback)
     print("Nitpick")
     print("  platform : %s" % platform.platform())
-    print("  folder   : %s" % HERE)
+    print("  app      : %s" % HERE)
+    print("  settings : %s" % DATA)
     print("  targets  : %d" % len(S.targets))
     if "--replay" in sys.argv:
         i = sys.argv.index("--replay")

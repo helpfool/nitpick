@@ -2,6 +2,13 @@
 
 Thanks for taking a look.
 
+## Read this first
+
+[PERSONA.md](PERSONA.md) describes the one person Nitpick is for: a young player with very
+limited technical knowledge, at their machine for most of the day. Every word on screen has
+to make sense to them without looking anything up, and nothing may interrupt them without
+earning it. When a choice comes down to taste, that file is the tie-break.
+
 ## The one hard rule
 
 **No feature may change a setting on the user's machine.** Nitpick measures and explains.

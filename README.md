@@ -7,6 +7,10 @@ which part is actually broken, and then gives you the steps to fix it yourself.
 
 One file. No installer. No dependencies. Runs on macOS, Windows and Linux.
 
+Everything in Nitpick is written for one person. [PERSONA.md](PERSONA.md) says who they
+are and what that means for anything they can see. Read it before changing wording,
+alerts, colours or behaviour.
+
 ---
 
 ## Why this exists
@@ -71,7 +75,13 @@ opens a window for it before the first line of the file is read.
 
 If Python is missing you get a message telling you to install Python 3 from the
 Microsoft Store. Anything that goes wrong while there is no console is written to
-`nitpick-errors.log` next to the app.
+`nitpick-errors.log`.
+
+Nitpick never writes anything into its own folder. Settings, the error log, frametime
+captures and the app window's profile all live in the per-user application data folder:
+`%LOCALAPPDATA%\Nitpick` on Windows, `~/Library/Application Support/Nitpick` on macOS,
+`~/.local/share/Nitpick` on Linux. A `settings.json` left beside the app by an older
+build is moved there on first run and the old copy is deleted.
 
 If your workplace blocks Windows Script Host, run `pythonw nitpick.py` instead.
 

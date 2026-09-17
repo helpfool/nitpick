@@ -533,7 +533,9 @@ function rFrame(now){
   clearRfx();
   if (rMotion){ rMotionT += dt; rMotion(rMotionT); }
   if (free && !homing){
-    var t = deskPoint(), k = 34, damp = 9.5;
+    /* explaining something: go and stand by it. otherwise: drift after the pointer */
+    var soft = !aimRect;
+    var t = soft ? followPoint() : deskPoint(), k = soft ? 3.4 : 34, damp = soft ? 4.0 : 9.5;
     pos.vx += ((t.x-pos.x)*k - pos.vx*damp)*dt;
     pos.vy += ((t.y-pos.y)*k - pos.vy*damp)*dt;
     pos.x += pos.vx*dt; pos.y += pos.vy*dt;
@@ -576,6 +578,32 @@ function deskPoint(){
   return { x: Math.max(m, Math.min(W - m - sz, c2.x)), y: Math.max(m, Math.min(H - m - sz, c2.y)) };
 }
 
+/* At rest in Ask Nit he does not chase the pointer. He notices it, looks for a
+   beat, then drifts over, and keeps his distance once he is there. */
+var fol = {x:0, y:0, armed:0, set:false};
+var FOL_FAR = 135, FOL_WAIT = 700, FOL_GAP = 78, FOL_CREEP = 0.012;
+function followPoint(){
+  var sz = rSize(), m = 10, W = window.innerWidth, H = window.innerHeight, now = Date.now();
+  if (!fol.set){ fol.x = pos.x; fol.y = pos.y; fol.set = true; }
+  if (mx < 0 || my < 0) return { x: fol.x, y: fol.y };       /* pointer not seen yet */
+  /* below and right of the pointer, flipped when there is no room, never under it */
+  var wx = mx + FOL_GAP - sz/2, wy = my + FOL_GAP - sz/2;
+  if (wx + sz > W - m) wx = mx - FOL_GAP - sz/2;
+  if (wy + sz > H - m) wy = my - FOL_GAP - sz/2;
+  wx = Math.max(m, Math.min(W - sz - m, wx));
+  wy = Math.max(m, Math.min(H - sz - m, wy));
+  if (Math.hypot(wx - fol.x, wy - fol.y) > FOL_FAR){
+    /* the pointer has genuinely gone somewhere: look at it first, then follow */
+    if (!fol.armed) fol.armed = now + FOL_WAIT + Math.random() * 500;
+    else if (now > fol.armed){ fol.x = wx; fol.y = wy; fol.armed = 0; }
+  } else {
+    fol.armed = 0;
+    fol.x += (wx - fol.x) * FOL_CREEP;        /* always drifting, never arriving */
+    fol.y += (wy - fol.y) * FOL_CREEP;
+  }
+  return { x: fol.x, y: fol.y };
+}
+
 /* ---- becoming alive ---- */
 function highlight(el){
   if (hlEl === el) return;
@@ -592,10 +620,10 @@ function setAskNit(on){
   setTimeout(rResize, 320);                 /* after the size transition */
   if (on){
     rAudio(); robotRelease(); rbox.style.transition = "";
-    aimRect = null; pos.vx = 0; pos.vy = 0;
+    aimRect = null; pos.vx = 0; pos.vy = 0; fol.set = false; fol.armed = 0;
     rPlaySound("wake"); robot("surprised", false);
     setTimeout(function(){
-      say("Right. I'm up.", "Point at anything on this screen and I will explain it. Anything at all. Borders. Gaps. I have no standards. Click me again when you want me back in the corner.", "happy");
+      say("Right. I'm up.", "Point at anything and I will explain it.", "Anything at all. Borders. Gaps. I have no standards. Click me again when you want me back in the corner.", "happy");
       spokeFor = "hello";
     }, 420);
   } else {
@@ -652,38 +680,48 @@ function placeBubble(){
     bubEl.style.setProperty("--ty", Math.max(14, Math.min(h - 26, ry - best.top - 6)) + "px");
   bubEl.style.left = best.left + "px"; bubEl.style.top = best.top + "px";
 }
-function say(roast, text, mood){
+function say(roast, lead, text, mood){
   talking = true;
-  mood = vMoodFor(text, mood);
+  var full = (lead || "") + (text || "");
+  mood = vMoodFor(full, mood);
   var voiced = vOn(), v = vVoice(mood);
-  var plan = voiced ? voicePlan(text, v) : null;
+  var plan = voiced ? voicePlan(full, v) : null;
   vNow = v;
   robotTalk(mood);
   if (!voiced) rPlaySound("talking");        /* his voice replaces the chime */
   if (typeTimer) clearTimeout(typeTimer);
-  bubEl.innerHTML = '<span class="roast"></span><span class="body"></span><span class="caret"></span>';
-  bubEl.querySelector(".roast").textContent = roast;
+  bubEl.innerHTML = '<span class="roast"></span><span class="lead"></span><span class="body"></span><span class="caret"></span>';
+  bubEl.querySelector(".roast").textContent = roast || "";
   bubWant = true; bubBy = Date.now() + 900;
   if (!free || !aimRect) bubEl.classList.add("on");
-  var body = bubEl.querySelector(".body"), i = 0, jump = voiced ? 1 : 2;
+  var leadEl = bubEl.querySelector(".lead"), body = bubEl.querySelector(".body");
+  var car = bubEl.querySelector(".caret");
+  var L = (lead || "").length, i = 0, jump = voiced ? 1 : 2;
   var step = function(){
     i += jump;
-    body.textContent = text.slice(0, i);
+    /* the lead fills first, then the detail under it - one continuous type */
+    if (i <= L){ leadEl.textContent = lead.slice(0, i); leadEl.appendChild(car); }
+    else {
+      leadEl.textContent = lead || "";
+      body.textContent = text.slice(0, i - L);
+      body.appendChild(car);
+    }
     if (plan) vSpeak(plan[i - 1]);
     placeBubble();
-    if (i >= text.length){
+    if (i >= full.length){
       typeTimer = null;
-      var car = bubEl.querySelector(".caret"); if (car) car.style.display = "none";
+      car.style.display = "none";
       talking = false; rMotion = null;
       robot(mood === "talking" ? (repeatMode ? "skeptical" : "smug") : mood, false);
       return;
     }
-    var ch = text.charAt(i-1), wait = voiced ? v.rate : 17;
-    if (ch === "." || ch === "!" || ch === "?") wait = 260;
+    var ch = full.charAt(i-1), wait = voiced ? v.rate : 17;
+    if (i === L && L) wait = 300;                                  /* a beat after the lead */
+    else if (ch === "." || ch === "!" || ch === "?") wait = 260;
     else if (ch === ",") wait = 130;
     else if (voiced){
-      if (i > text.length - 3) wait *= v.tail;                       /* easing off at the end */
-      else if (v.hesitate && i % v.hesitate === 0) wait *= 1.8;      /* he is thinking */
+      if (i > full.length - 3) wait *= v.tail;                     /* easing off at the end */
+      else if (v.hesitate && i % v.hesitate === 0) wait *= 1.8;    /* he is thinking */
     }
     typeTimer = setTimeout(step, wait);
   };
@@ -700,37 +738,37 @@ function hush(){
   if (free) robot("idle", false);
 }
 var WORDBOOK = [
-  [/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/, "That is an IPv4 address: four numbers, each 0 to 255, that identify one machine on the internet. Like a postal address, except the post office is made of light."],
-  [/^AVG$/i, "Average. Add every ping up, divide by how many there were. Comforting, and slightly a lie, because it hides the bad moments."],
-  [/^MIN$/i, "The fastest reply this target has ever given you. Its personal best. It will not repeat it."],
-  [/^MAX$/i, "The single worst reply recorded. One awful moment, remembered forever. Relatable."],
-  [/^P95$/i, "95 out of every 100 pings were faster than this. The other 5 are the ones that got you killed."],
-  [/^P99$/i, "99 out of 100 pings were faster than this. This is the number that ruins boss fights."],
-  [/^JITTER$/i, "How much the ping jumps around between one second and the next. Steady 200ms beats a ping bouncing between 50 and 200. Games hate surprises."],
-  [/^LOSS/i, "Packet loss: the share of tests that got no answer at all. Not slow. Just gone. Above about 2% you will feel it."],
-  [/^SPIKES/i, "How many times in the last 10 minutes the ping suddenly more than doubled. This is the number that matches what you actually feel."],
-  [/^TIMEOUTS?$/i, "How many times a test got no reply within 0.9 seconds and we gave up waiting."],
-  [/^PING$/i, "Tested with ICMP ping: send a tiny packet, time how long the echo takes. The oldest trick on the internet, still the best one."],
-  [/^TCP/i, "Tested by opening a real TCP connection to a port and timing the handshake. Slower than ping, but it proves the actual door opens, not just that someone is home."],
-  [/^ONLINE$/i, "Answering normally, at a speed that is normal for this particular target. Nothing to see here. Move along."],
-  [/^HIGH$/i, "Answering, but slower than the threshold you set for it. Not broken. Just sluggish."],
-  [/^UNSTABLE$/i, "It is answering, but losing 5% or more of tests in the last minute. This is the worst kind: it looks fine and plays terribly."],
-  [/^TIMEOUT$/i, "This exact test got no reply. One miss. Could be nothing. Could be the start of something."],
-  [/^DOWN$/i, "Three tests in a row with no reply. It is not being shy any more, it is gone."],
-  [/^LOCAL$/i, "Group LOCAL: things inside your own home. If these break, no ISP on earth is to blame."],
-  [/^INTERNET$/i, "Group INTERNET: famous, extremely well-connected addresses out in the world, used as landmarks to prove the internet itself works."],
-  [/^STEAM$/i, "Group STEAM: Valve's servers. If these fail while the landmarks are fine, the problem is specifically between you and Steam."],
-  [/^DOMESTIC$/i, "Group DOMESTIC: a server close to you. The tell-tale for problems further down the line."],
-  [/^ROUTE$/i, "Group ROUTE: a second path to somewhere distant, kept purely so you have something to compare against."],
-  [/^DNS$/i, "DNS turns names like steampowered.com into IP addresses. When DNS lies to you, everything else works perfectly and nothing loads."],
-  [/^runtime$/i, "How long the engine has been running without a break. Longer means the averages mean more."],
-  [/^samples$/i, "How many rounds of tests have been done. One per second, roughly. Yes, that many."],
-  [/^updated$/i, "The last time this page got fresh numbers. If it stops moving, the engine died and I will be very smug about it."],
-  [/^link$/i, "What your PC is physically connected with. Wi-Fi or a cable, and how fast the link negotiated."],
-  [/^steady$/i, "This reading is close to its own average. Boring. Boring is the goal."],
-  [/above avg/i, "This reading is more than 25% above this target's average. Mildly suspicious."],
-  [/below avg/i, "This reading is faster than usual. Enjoy it. It will not last."],
-  [/^ms$/i, "Milliseconds. One thousandth of a second. Human reaction time is about 250 of these, so yes, 300ms ping is genuinely slower than you."]
+  [/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/, "That is an IP address.", "Four numbers that point at exactly one machine on the internet. Like a postal address, except the post office is made of light."],
+  [/^AVG$/i, "Average.", "Every ping added up and divided by how many there were. Comforting, and slightly a lie, because it hides the bad moments."],
+  [/^MIN$/i, "Its personal best.", "The fastest reply this one has ever given you. It will not repeat it."],
+  [/^MAX$/i, "Its worst ever moment.", "The slowest reply on record. One awful second, remembered forever. Relatable."],
+  [/^P95$/i, "95 out of 100 were faster than this.", "The other 5 are the ones that got you killed."],
+  [/^P99$/i, "99 out of 100 were faster than this.", "This is the number that ruins boss fights."],
+  [/^JITTER$/i, "How much your ping jumps about.", "A steady 200 beats a ping bouncing between 50 and 200. Games hate surprises far more than they hate slow."],
+  [/^LOSS/i, "Tests that got no answer at all.", "Not slow. Just gone, as if you never asked. Above about 2% you will feel it in game."],
+  [/^SPIKES/i, "Sudden jumps, in the last 10 minutes.", "Every time the ping more than doubled out of nowhere. This is the number that matches what you actually feel."],
+  [/^TIMEOUTS?$/i, "Tests that ran out of patience.", "We asked, waited nearly a second, got nothing, and gave up."],
+  [/^PING$/i, "The plain ping test.", "Send a tiny message, time how long the echo takes to come back. The oldest trick on the internet, still the best one."],
+  [/^TCP/i, "A real connection, not just a ping.", "Instead of an echo, this opens an actual connection and times it. Slower to do, but it proves the door really opens rather than that someone is home."],
+  [/^ONLINE$/i, "Answering normally.", "Replying at a speed that is normal for this particular one. Nothing to see here."],
+  [/^HIGH$/i, "Answering, but slowly.", "Still replying, just slower than the limit you set for it. Not broken. Sluggish."],
+  [/^UNSTABLE$/i, "Answering, and losing tests.", "Replying, but one test in twenty is vanishing. The worst kind: it looks fine and plays terribly."],
+  [/^TIMEOUT$/i, "This one test got no reply.", "A single miss. Could be nothing. Could be the start of something."],
+  [/^DOWN$/i, "Three misses in a row. It is gone.", "It is not being shy any more. Something between you and it has stopped working."],
+  [/^LOCAL$/i, "Things inside your own home.", "If these break, no internet company on earth is to blame. It is your router, your cable or your Wi-Fi."],
+  [/^INTERNET$/i, "Landmarks out on the internet.", "Famous, extremely well connected addresses, used as proof that the internet itself is working."],
+  [/^STEAM$/i, "Valve's own servers.", "If these fail while the landmarks are fine, the problem is specifically between you and Steam."],
+  [/^DOMESTIC$/i, "A server close to you.", "The tell-tale for trouble on the long path out rather than at home."],
+  [/^ROUTE$/i, "A second way to somewhere distant.", "Kept purely so there is something to compare the first one against."],
+  [/^DNS$/i, "The internet's address book.", "It turns names like steampowered.com into numbers your PC can actually reach. When it lies to you, everything else works perfectly and nothing loads."],
+  [/^runtime$/i, "How long this has been running.", "Longer is better. The averages only start meaning something after a while."],
+  [/^samples$/i, "How many rounds of tests have run.", "Roughly one a second, since you started. Yes, that many."],
+  [/^updated$/i, "When these numbers last moved.", "If it stops climbing, the engine died and I will be very smug about it."],
+  [/^link$/i, "How your PC is connected.", "Wi-Fi or a cable, and how fast the connection settled on. Wi-Fi is the single most common cause of random lag."],
+  [/^steady$/i, "Close to its own normal.", "Boring. Boring is the entire goal here."],
+  [/above avg/i, "Slower than its own normal.", "More than a quarter above what this one usually does. Mildly suspicious."],
+  [/below avg/i, "Faster than its own normal.", "Enjoy it. It will not last."],
+  [/^ms$/i, "Milliseconds.", "One thousandth of a second. You react in about 250 of them, so yes, a 300 ping is genuinely slower than you are."]
 ];
 var JUNK = [
   "That is a border. It separates things. That is the entire job.",
@@ -764,37 +802,38 @@ function wordAtPoint(x, y){
 function nitExplain(el, x, y){
   if (!el) return null;
   var tipEl = el.closest ? el.closest("[data-tip]") : null;
-  if (tipEl) return { key: tipEl, text: tipEl.dataset.tip, el: tipEl };
+  if (tipEl) return { key: tipEl, lead: tipEl.dataset.lead || "", text: tipEl.dataset.tip, el: tipEl };
 
   /* the exact word under the cursor - hover any number, label or address */
   var w = wordAtPoint(x, y);
   if (w){
     for (var i = 0; i < WORDBOOK.length; i++){
-      if (WORDBOOK[i][0].test(w)) return { key: "w:" + w.toLowerCase(), text: WORDBOOK[i][1], el: el };
+      if (WORDBOOK[i][0].test(w)) return { key: "w:" + w.toLowerCase(), lead: WORDBOOK[i][1], text: WORDBOOK[i][2], el: el };
     }
-    if (/^\d+ms$/i.test(w)) return { key: "w:ms", el: el, text: "Milliseconds - one thousandth of a second. Under 60 is excellent, 60 to 150 is fine, past 250 you start losing fights you should have won." };
-    if (/^\d+(\.\d+)?%$/.test(w)) return { key: "w:pct", el: el, text: "A percentage of tests that failed or a share of something. With packet loss, anything above about 2% is the difference between playing and suffering." };
-    if (/^\d{2}:\d{2}:\d{2}$/.test(w)) return { key: "w:clock", el: el, text: "A timestamp, in your own local time. Useful for matching a lag moment to the second it happened." };
-    if (/steampowered|steamcommunity|steamstatic/i.test(w)) return { key: "w:steamhost", el: el, text: "A Steam hostname. A name, not an address - DNS has to turn it into numbers before your PC can reach it." };
+    if (/^\d+ms$/i.test(w)) return { key: "w:ms", el: el, lead: "Milliseconds.", text: "One thousandth of a second. Under 60 is excellent, 60 to 150 is fine, past 250 you start losing fights you should have won." };
+    if (/^\d+(\.\d+)?%$/.test(w)) return { key: "w:pct", el: el, lead: "A percentage.", text: "Usually the share of tests that failed. With lost tests, anything above about 2% is the difference between playing and suffering." };
+    if (/^\d{2}:\d{2}:\d{2}$/.test(w)) return { key: "w:clock", el: el, lead: "A time, on your own clock.", text: "Useful for matching a lag moment to the exact second it happened." };
+    if (/steampowered|steamcommunity|steamstatic/i.test(w)) return { key: "w:steamhost", el: el, lead: "A Steam address.", text: "A name rather than numbers, so your PC has to look it up before it can reach anything." };
   }
 
   /* nearest meaningful container */
   var node = el, depth = 0;
   while (node && node.classList && depth < 5){
     var cl = node.classList;
-    if (cl.contains("strip") || cl.contains("spark")) return { key: "c:spark", el: node, text: "Each bar is one second of ping. Newest on the right, oldest on the left. Tall means slow, red means the packet never came back at all. A heartbeat monitor for your connection." };
-    if (cl.contains("fill") || cl.contains("track")) return { key: "c:track", el: node, text: "How close the current ping is to the point where this target counts as slow. A full bar means it is at its limit." };
-    if (cl.contains("badge")) return { key: "c:badge", el: node, text: "The current verdict for this one box. Blue is fine, amber is slow or unstable, red means it stopped answering." };
-    if (cl.contains("now")) return { key: "c:now", el: node, text: "The most recent ping, updated every single second. The big number is the one you feel in game." };
-    if (cl.contains("stats")) return { key: "c:stats", el: node, text: "The statistics row. Averages, percentiles, jitter and loss for this one address since the engine started." };
-    if (cl.contains("evts")) return { key: "c:evts", el: node, text: "Everything that changed state, newest at the top. Click any line and I will tell you what it means." };
-    if (cl.contains("card")) return { key: "c:card", el: node, text: "One box, one address, tested once a second forever. That is genuinely the entire idea behind this app." };
-    if (cl.contains("panel")) return { key: "c:panel", el: node, text: "A panel. It holds things. Occasionally the things are useful." };
-    if (cl.contains("rail")) return { key: "c:rail", el: node, text: "The sidebar. It opens when you get close and closes when you leave. Click the top button if you want it to stay." };
+    if (cl.contains("strip") || cl.contains("spark")) return { key: "c:spark", el: node, lead: "One bar for every second.", text: "Newest on the right, oldest on the left. Tall means slow, red means nothing came back at all. A heartbeat monitor for your connection." };
+    if (cl.contains("fill") || cl.contains("track")) return { key: "c:track", el: node, lead: "How close this is to counting as slow.", text: "A full bar means it has reached the limit you set for it." };
+    if (cl.contains("badge")) return { key: "c:badge", el: node, lead: "The verdict for this one box.", text: "Blue is fine, amber is slow or unsteady, red means it stopped answering." };
+    if (cl.contains("now")) return { key: "c:now", el: node, lead: "The ping right now.", text: "Updated every single second. This is the number you feel in game." };
+    if (cl.contains("stats")) return { key: "c:stats", el: node, lead: "The numbers for this one box.", text: "Averages, best and worst, how much it jumps, and how much it loses, all since you started." };
+    if (cl.contains("evts")) return { key: "c:evts", el: node, lead: "Everything that changed.", text: "Newest at the top. Click any line and I will tell you what it means." };
+    if (cl.contains("card")) return { key: "c:card", el: node, lead: "One box, one address.", text: "Tested once a second, forever. That is genuinely the whole idea behind this app." };
+    if (cl.contains("panel")) return { key: "c:panel", el: node, lead: "A panel.", text: "It holds things. Occasionally the things are useful." };
+    if (cl.contains("rail")) return { key: "c:rail", el: node, lead: "The sidebar.", text: "It opens when you get close and closes when you leave. Click the top button if you want it to stay open." };
     node = node.parentElement; depth++;
   }
   if (!el.tagName || el.tagName === "BODY" || el.tagName === "HTML") return null;
-  return { key: "junk", el: el, text: JUNK[Math.floor(Math.random() * JUNK.length)] };
+  var j = JUNK[Math.floor(Math.random() * JUNK.length)];
+  return { key: "junk", el: el, lead: j[0], text: j[1] };
 }
 function nitTick(){
   if (!free) return;
@@ -804,7 +843,7 @@ function nitTick(){
   var found = nitExplain(el, mx, my);
   if (!found){
     if (quiet > 9000 && !talking && !bubEl.classList.contains("on")){
-      say("", IDLES[Math.floor(Math.random()*IDLES.length)], "bored"); spokeFor = "idle";
+      say("", "", IDLES[Math.floor(Math.random()*IDLES.length)], "bored"); spokeFor = "idle";
     }
     return;
   }
@@ -819,7 +858,7 @@ function nitTick(){
   thinking = true;
   robot("thinking", false); rPlaySound("thinking");
   if (thinkTimer) clearTimeout(thinkTimer);
-  thinkTimer = setTimeout(function(){ thinking = false; thinkTimer = null; say(roast, found.text); }, 460);
+  thinkTimer = setTimeout(function(){ thinking = false; thinkTimer = null; say(roast, found.lead, found.text); }, 460);
 }
 
 /* ---- wiring ---- */

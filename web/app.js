@@ -26,17 +26,21 @@ var THEMES = [
     fastInk:"#21CABE", midInk:"#3EAEEA", slowInk:"#E9B320", badInk:"#DA6C82",
     btnFill:"#3EAEEA", btnTxt:"#0B0D11",
     shadow:"rgba(0,0,0,.9)", shadowSoft:"rgba(0,0,0,.6)", ovBg:"rgba(0,0,0,.68)",
+    lift:"0 1px 2px rgba(0,0,0,.55), 0 10px 26px -12px rgba(0,0,0,.85)",
+    liftHi:"0 2px 5px rgba(0,0,0,.6), 0 34px 64px -26px rgba(0,0,0,.95)",
     robot:"#14161B", robotEdge:"rgba(255,255,255,.09)", robotEye:"#FFFFFF",
     robotGlowIn:"205,236,255", robotGlowOut:"150,210,255", robotGlow:"1"
   }},
-  {id:"light", name:"Light", note:"Brand colours at full strength", v:{
-    bg:"#EEF1F6", rail:"#E4E9F0", panel:"#FFFFFF", elev:"#FFFFFF", ctl:"#E3E9F1",
+  {id:"light", name:"Light", note:"Soft off-white, easy for long sessions", v:{
+    bg:"#EAEEF4", rail:"#E0E6EE", panel:"#F2F5FA", elev:"#F7F9FC", ctl:"#DEE4EE",
     line:"rgba(16,32,56,.10)", line2:"rgba(16,32,56,.19)",
     txt:"#16202E", mute:"#4C5868", dim:"#768294",
     fast:"#008D84", mid:"#0083C9", slow:"#D69D00", bad:"#DA2449",
     fastInk:"#07625D", midInk:"#0E5D88", slowInk:"#7E5F0C", badInk:"#A42740",
     btnFill:"#0079BA", btnTxt:"#FFFFFF",
     shadow:"rgba(20,35,60,.26)", shadowSoft:"rgba(20,35,60,.14)", ovBg:"rgba(22,32,46,.42)",
+    lift:"0 1px 2px rgba(23,42,77,.055), 0 4px 10px -4px rgba(23,42,77,.075), 0 18px 34px -20px rgba(23,42,77,.20)",
+    liftHi:"0 2px 5px rgba(23,42,77,.08), 0 10px 22px -8px rgba(23,42,77,.13), 0 40px 70px -30px rgba(23,42,77,.30)",
     robot:"#14161B", robotEdge:"rgba(255,255,255,.14)", robotEye:"#FFFFFF",
     robotGlowIn:"205,236,255", robotGlowOut:"150,210,255", robotGlow:"0.6"
   }}
@@ -91,6 +95,14 @@ function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 function api(path, body){ return fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})}).then(function(r){ return r.json(); }); }
 function msTxt(v){ return v == null || v < 0 ? "--" : v + "ms"; }
+/* The once-a-second repaint rewrites card classes. Anything the drag owns has
+   to survive it, or a held card drops back under its neighbours mid-drag. */
+var CARDKEEP = ["grabbed", "dragging", "moving", "fl"];
+function setCardClass(c, base){
+  var keep = "";
+  CARDKEEP.forEach(function(k){ if (c.classList.contains(k)) keep += " " + k; });
+  c.className = base + keep;
+}
 function statusKind(s){ return (s==="DOWN"||s==="TIMEOUT") ? "bad" : (s==="HIGH"||s==="UNSTABLE") ? "warn" : "ok"; }
 /* ink reads as text, fill paints dots, bars, stripes and backgrounds */
 function kindColor(k){ return k==="bad" ? "var(--badInk)" : k==="warn" ? "var(--slowInk)" : "var(--fastInk)"; }
@@ -338,7 +350,7 @@ function render(d){
   d.targets.forEach(function(t){
     var e = els[t.key]; if (!e) return;
     var k = statusKind(t.status), col = kindColor(k);
-    e.card.className = "card s-" + t.status.toLowerCase();
+    setCardClass(e.card, "card s-" + t.status.toLowerCase());
     e.nm.textContent = t.name; e.ip.textContent = t.host; e.grp.textContent = t.group;
     e.nm.dataset.tip = describeTarget(t);
     e.pr.textContent = t.probe === "tcp" ? ("TCP " + t.port) : "PING";
@@ -778,10 +790,72 @@ function robotReact(ev, el){
   /* he looks at whatever it happened to - expression, not an alert */
   if (el && typeof robotGlanceAt === "function") robotGlanceAt(el.getBoundingClientRect());
 }
+/* ---- how many alerts are too many ----
+   A bad line produces an event every second or two. Showing all of them is how
+   a useful app turns into one you close. The rules, in order:
+     1. Down is a state, not news. Once something is known to be down, nothing
+        more is said about it until it comes back - no repeats, no timeouts.
+     2. After anything is said about one target, that target is quiet for 45s.
+        Events arriving inside that window bump a count on the message already
+        on screen instead of stacking a new one.
+     3. Recovery always speaks, and clears both the memory and the quiet spell.
+     4. Three or more different things going down inside 20s is one message
+        about the connection, not one message each.
+   Cards still flash and every line still lands in the event list. Only the
+   alerts are rationed. */
+var DOWNMEM = {}, QUIET = {}, LIVEMSG = {};
+var QUIET_MS = 45000, STORM_WIN = 20000, STORM_N = 3, STORM_HOLD = 90000;
+var stormAt = [], stormUntil = 0, stormN = 0;
+
+function alertGate(who, kind){
+  var now = Date.now();
+  if (kind === "back"){                       /* good news is never rationed */
+    delete DOWNMEM[who]; delete QUIET[who]; delete LIVEMSG[who];
+    return "show";
+  }
+  if (DOWNMEM[who]) return "drop";            /* we already said this one is gone */
+  if (kind === "down"){
+    DOWNMEM[who] = now;
+    stormAt = stormAt.filter(function(t){ return now - t < STORM_WIN; });
+    stormAt.push(now);
+    QUIET[who] = now + QUIET_MS;
+    if (now < stormUntil){ bumpStorm(++stormN); return "drop"; }   /* fold into the one message */
+    if (stormAt.length >= STORM_N){ stormUntil = now + STORM_HOLD; stormN = stormAt.length; return "storm"; }
+    return "show";                            /* going down always speaks once */
+  }
+  if (now < (QUIET[who] || 0)){ bumpMsg(who); return "drop"; }
+  QUIET[who] = now + QUIET_MS;
+  return "show";
+}
+/* more things dropping during a storm just move the number in the one message */
+function bumpStorm(n){
+  var m = LIVEMSG.storm;
+  if (!m || !m.el.parentNode) return;
+  var d = m.el.querySelector("div");
+  if (d && d.firstChild) d.firstChild.nodeValue = n + " connections stopped answering at once";
+  holdMsg(m.el);
+}
+/* a repeat inside the quiet window becomes a count on the message already up */
+function bumpMsg(who){
+  var m = LIVEMSG[who];
+  if (!m || !m.el.parentNode || m.el.classList.contains("outup")){ delete LIVEMSG[who]; return false; }
+  m.n++;
+  var tag = m.el.querySelector(".xn");
+  if (!tag){ tag = document.createElement("em"); tag.className = "xn"; m.el.querySelector("div").appendChild(tag); }
+  tag.textContent = "\u00d7" + m.n;
+  holdMsg(m.el);
+  return true;
+}
+
 function announce(ev, key){
   var e = (key && els[key]) ? els[key] : null;
-  robotReact(ev, e ? e.card : (/dns|steam ip/i.test(ev.m) ? $("panelLeft") : $("panelRight")));
   var kind = eventKind(ev.m);
+  var alerty = (ev.k === "bad" || ev.k === "good");
+  var who = key || (/dns|steam ip/i.test(ev.m) ? "dns" : "app");
+  var gate = alerty ? alertGate(who, kind) : "show";
+  if (gate === "drop") return;
+  /* his face is expression, not an alert, so it happens with alerts switched off */
+  robotReact(ev, e ? e.card : (/dns|steam ip/i.test(ev.m) ? $("panelLeft") : $("panelRight")));
   if (!bell) return;                                   /* the master switch */
   if (kind !== "other" && !alertPrefs[kind]) return;
   var where = "";
@@ -792,10 +866,16 @@ function announce(ev, key){
     where = "see " + cfg[key].name;
   } else if (/dns|steam ip/i.test(ev.m)){ flashEl($("panelLeft"), ev.k); where = "see the DNS panel"; }
   else { flashEl($("panelRight"), ev.k); where = "see live events"; }
-  if (ev.k !== "bad" && ev.k !== "good") return;
+  if (!alerty) return;
   if (alertPrefs.sound) beep(ev.k);
-  notify(ev.m, ev.k, where);
-  try{ if (window.Notification && Notification.permission === "granted") new Notification("Nitpick", {body:ev.m, silent:true}); }catch(e2){}
+  var msg = ev.m;
+  if (gate === "storm"){
+    msg = stormN + " connections stopped answering at once";
+    where = "your internet dropped, not the games";
+    who = "storm";
+  }
+  notify(msg, ev.k, where, who);
+  try{ if (window.Notification && Notification.permission === "granted") new Notification("Nitpick", {body:msg, silent:true}); }catch(e2){}
 }
 
 /* ============ Nit's messages ============
@@ -811,8 +891,8 @@ var MSGICON = {
   sys:  '<svg ' + IC + '><circle cx="12" cy="12" r="2.8"/><path d="M12 3.4v2M12 18.6v2M3.4 12h2M18.6 12h2M6 6l1.4 1.4M16.6 16.6L18 18M18 6l-1.4 1.4M7.4 16.6L6 18"/></svg>'
 };
 var msgQ = [], msgTimer = null;
-function notify(msg, kind, sub){
-  msgQ.push({msg:msg, kind:(MSGICON[kind] ? kind : "info"), sub:sub});
+function notify(msg, kind, sub, group){
+  msgQ.push({msg:msg, kind:(MSGICON[kind] ? kind : "info"), sub:sub, group:group});
   if (msgQ.length > 12) msgQ.splice(0, msgQ.length - 12);
   pumpMsgs();
 }
@@ -837,8 +917,14 @@ function showMsg(o){
   t.innerHTML = '<span class="nmi">' + MSGICON[o.kind] + '</span><div>' + esc(o.msg) +
                 (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</div>';
   box.appendChild(t);
+  if (o.group) LIVEMSG[o.group] = {el:t, n:1};
   if (typeof robotSpeaks === "function") robotSpeaks(o.kind);
-  setTimeout(function(){ retireMsg(t); }, 5200);
+  holdMsg(t);
+}
+/* (re)start a message's time on screen - a bump buys it another 5 seconds */
+function holdMsg(t){
+  if (t._go) clearTimeout(t._go);
+  t._go = setTimeout(function(){ retireMsg(t); }, 5200);
 }
 function retireMsg(t){
   if (!t || t.classList.contains("outup")) return;
@@ -1171,7 +1257,7 @@ function locSuggestions(){
 function paintLocCard(){
   var c = $("loccard"); if (!c) return;
   if (!loc){
-    c.className = "card loccard empty";
+    setCardClass(c, "card loccard empty");
     c.innerHTML = '<div class="locmid"><div class="locicon">' +
       '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">' +
       '<path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></div>' +
@@ -1182,7 +1268,7 @@ function paintLocCard(){
   }
   var sug = locSuggestions(), added = 0;
   sug.forEach(function(s){ if (watching(s.host, s.probe, s.port)) added++; });
-  c.className = "card loccard";
+  setCardClass(c, "card loccard");
   c.innerHTML = '<div class="top"><div class="nm">Local servers</div><div class="badge"><i></i><span>NEARBY</span></div></div>' +
     '<div class="sub"><span class="ip">' + esc(loc.name) + '</span><b class="grp">' + sug.length + ' SUGGESTED</b></div>' +
     '<div class="locrows">' + sug.slice(0, 5).map(function(s){
