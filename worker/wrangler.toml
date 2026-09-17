@@ -1,0 +1,9 @@
+# The name decides the workers.dev URL, so it has to stay "nitpick".
+name = "nitpick"
+main = "src/index.js"
+compatibility_date = "2025-09-15"
+
+# Nitpick.exe is copied in here by the release workflow, not committed.
+[assets]
+directory = "./public"
+binding = "ASSETS"

@@ -1,0 +1,173 @@
+# Nitpick
+
+**Find out what is ruining your game.**
+
+Nitpick watches your connection, your frametimes and your PC, tells you in plain language
+which part is actually broken, and then gives you the steps to fix it yourself.
+
+One file. No installer. No dependencies. Runs on macOS, Windows and Linux.
+
+---
+
+## Why this exists
+
+Search for a tool to fix game lag and you get registry-tweak scripts, "FPS boosters", and
+installers with names like `Setup_v1.0_Crack_Keygen`. They change things silently, they
+can't tell you what was wrong, and you have no idea what they did.
+
+Nitpick takes the opposite position:
+
+- **It measures.** Every number comes from a real test, run on your machine, once a second.
+- **It explains.** Every number on screen can be hovered for a plain-English explanation.
+- **It hands you the fix.** When something is wrong you get numbered steps, and where there
+  is more than one way to fix it, you get all of them.
+
+## What it actually tells you
+
+**Where the fault is.** It watches your router, well-known internet landmarks, Steam's
+servers, and a server close to you — all at once, every second. Comparing them
+is what lets it say "this is your Wi-Fi" instead of "something is wrong".
+
+**What you feel, not what averages hide.** Average ping looks fine while a game stutters.
+Nitpick tracks the 95th and 99th percentiles, jitter, packet loss, and counts spikes —
+the numbers that match what actually kills you in a match.
+
+**Which router is dropping your packets.** Live per-hop monitoring of every router between
+you and a server, with a verdict naming whose fault it is: your house, your ISP, or the
+wider internet.
+
+**Whether your DNS is lying.** It races five DNS resolvers against each other and flags it
+when they disagree.
+
+**Where Steam is routing you.** It pulls Valve's live relay list, pings every location
+worldwide, and ranks them.
+
+**Whether your own PC is the problem.** Checks for the things that cause stutter:
+memory running below its rated speed, stacked game overlays, power plan, shader cache,
+free disk space.
+
+**Bufferbloat.** Fills your connection for 20 seconds and measures what happens to your
+ping, then grades it A+ to F and tells you what to do about it.
+
+## Install
+
+### macOS and Linux
+
+Python 3 is already on your Mac. Put `nitpick.py` in a folder and run:
+
+```bash
+python3 nitpick.py
+```
+
+The dashboard opens in your browser at `http://127.0.0.1:8787/`.
+
+### Windows
+
+Double-click **Start Nitpick.vbs**. Nothing appears on screen except the app window
+itself: Windows runs a `.vbs` under `wscript.exe`, which is a windowed program and never
+gets a console, and the launcher then starts the app with `pythonw.exe`, which has no
+console either. A `.bat` cannot do this - `cmd.exe` is a console program, so Windows
+opens a window for it before the first line of the file is read.
+
+If Python is missing you get a message telling you to install Python 3 from the
+Microsoft Store. Anything that goes wrong while there is no console is written to
+`nitpick-errors.log` next to the app.
+
+If your workplace blocks Windows Script Host, run `pythonw nitpick.py` instead.
+
+Or use the native PowerShell build, which needs nothing installed at all:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File nitpick.ps1
+```
+
+## Frametimes and stutter (Windows)
+
+The network half of the picture is only half. The FRAMETIME tab measures every frame your game
+actually draws:
+
+- A live frametime graph in milliseconds, with the current frame and a rolling window.
+- Average FPS alongside your **1% low** and **0.1% low** — the slowest frames, which are what
+  stutter actually feels like. The average hides them.
+- **GPU Busy against frametime.** How much of each frame the graphics card is really working.
+  If the two nearly match you are GPU bound; if GPU Busy sits well short, the graphics card is
+  waiting on your processor and you are CPU bound.
+- Dropped frames, and a count of stutters — any frame taking more than twice the rolling median.
+- A plain sentence at the end naming the most likely cause: shader compilation, CPU bound, GPU
+  bound, background interference, or memory, chosen from the evidence including the RIG checks.
+
+When the game closes you get a session report that puts the frame findings next to the network
+findings from the same period, and says which of the two was actually at fault.
+
+This needs Windows, because the frame events come from Windows event tracing. On macOS and Linux
+the tab explains that and everything else keeps working.
+
+### Administrator rights
+
+Windows will not hand frame events to a normal program, so the capture needs administrator rights.
+Nitpick never elevates itself quietly: before the first capture it shows you the exact command it
+is about to run and why, and Windows' own prompt is what actually grants it. Say no and nothing
+happens.
+
+## Adding what you want to watch
+
+Press **Add target** and you get three ways in:
+
+- **Search** a built-in catalogue of games, game platforms, voice chat, DNS resolvers and
+  streaming ingests.
+- **Paste an address** — any IP or hostname, with your own threshold and probe type.
+- **Browse** the catalogue by category.
+
+Every address in the catalogue was checked before it went in, and each entry points at a
+host the thing's own client actually talks to. Where something really does run a separate
+machine per region — Valve's relay network, Twitch's ingest sites, Battle.net — you get the
+regions as separate options rather than one address pretending to be all of them.
+
+Your router, your ISP's first hop and your own DNS resolver are found automatically and
+appear under **My network**.
+
+## Local servers
+
+One card on the board is an invitation rather than a measurement. Click it and Nitpick asks
+whether it may use your location — only then, never at startup. Refuse and it offers a
+region list instead, and does not ask again. Once it knows roughly where you are it
+suggests the closest relays, ingests and the fastest resolver it has actually measured, and
+each one is a single click to add.
+
+## Starting from nothing
+
+Nitpick ships with eight targets so the dashboard is useful the second it opens. They are
+not sacred: remove any of them, or clear the whole board from **Settings → The board** and
+build your own from the catalogue.
+
+## Ask Nit
+
+Nit is a small robot in the bottom-left corner. He watches your cursor. Click him and he
+comes off the wall and follows you around, explaining anything you point at — every number,
+every label, every status word. He is sarcastic about it. You can turn him off.
+
+## Privacy
+
+Everything runs on your own machine. The dashboard is served to `127.0.0.1` and is not
+reachable from anywhere else. Nothing is uploaded, there is no telemetry, and there is no
+account. The only outbound connections are the ones you can see on screen: pinging the
+targets you chose, asking Valve for its public relay list, and checking whether Steam's
+own services respond.
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+There are rules about what a contribution may and may not do. They are in CONTRIBUTING.md.
+
+## Credits
+
+Frametime measurement uses [Intel PresentMon](https://github.com/GameTechDev/PresentMon), an open
+source frame capture tool from Intel, bundled in `tools/presentmon` under the MIT licence. Its
+licence is included alongside it in `tools/presentmon/LICENSE.txt`. Nitpick runs it unmodified and
+only reads the CSV it produces.
+
+## License
+
+GPL-3.0. You can use it, change it and sell it. If you distribute a changed version, that
+version has to be open under GPL-3.0 too. See [LICENSE](LICENSE).

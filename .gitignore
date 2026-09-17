@@ -1,0 +1,39 @@
+# the app writes these next to itself at runtime
+settings.json
+sdr-cache.json
+nitpick-errors.log
+assets/
+.window/
+*.csv
+
+# build.py writes this
+dist/
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# macOS
+.DS_Store
+.AppleDouble
+
+# windows
+Thumbs.db
+desktop.ini
+
+# editors
+.vscode/
+.idea/
+*.swp
+
+# PresentMon writes this next to the app
+frametimes.csv
+
+# the release workflow writes these
+out/
+build/
+Nitpick.spec
+version.txt
+worker/public/Nitpick.exe

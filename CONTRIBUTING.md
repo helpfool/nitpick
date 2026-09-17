@@ -1,0 +1,44 @@
+# Contributing
+
+Thanks for taking a look.
+
+## The one hard rule
+
+**No feature may change a setting on the user's machine.** Nitpick measures and explains.
+It does not tweak, optimise, clean, or write to the registry. If a problem needs a change,
+the app tells the user exactly how to make it themselves, with every option laid out.
+
+A pull request that changes a system setting will be declined no matter how good it is.
+
+## Good contributions
+
+- A new read-only check that explains a real cause of lag or stutter
+- Better plain-English wording — the explanations are the product, not a garnish
+- Support for another platform, or a fix for one
+- A bug fix with a clear description of what went wrong
+
+## Before you open a pull request
+
+1. Say what problem it solves. A screenshot helps.
+2. Keep it to one thing. Small pull requests get merged; large ones stall.
+3. Match the surrounding style. No build step, no framework, no dependencies — that is
+   deliberate and it is what keeps the app a single file.
+4. Test it on the platform you changed, and say which one you tested on.
+
+## Writing explanations
+
+Explanations are written for someone who does not know the terms. Some rules:
+
+- Say what it means, not what it is called.
+- No jargon without immediately explaining it.
+- Say why it matters to the person playing the game.
+- Short sentences.
+
+Bad: "P95 latency indicates the 95th percentile RTT distribution."
+Good: "95 out of every 100 pings were faster than this. The other 5 are the ones that got
+you killed."
+
+## Reporting a bug
+
+Include your operating system, what you expected, what happened, and a screenshot if it is
+visual. If the engine printed an error, paste it.

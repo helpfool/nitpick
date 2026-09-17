@@ -1,0 +1,232 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nitpick</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12.16' fill='%23000'/%3E%3Cpath fill='%23fff' d='M13.31 26.05Q19.36 31.29 25.41 26.05Q27.2 26.05 27.2 27.83Q27.2 32.68 27.2 37.54Q27.2 37.95 26.78 37.95Q19.36 37.95 11.94 37.95Q11.52 37.95 11.52 37.54Q11.52 32.68 11.52 27.83Q11.52 26.05 13.31 26.05Z M38.59 26.05Q44.64 31.29 50.69 26.05Q52.48 26.05 52.48 27.83Q52.48 32.68 52.48 37.54Q52.48 37.95 52.06 37.95Q44.64 37.95 37.22 37.95Q36.8 37.95 36.8 37.54Q36.8 32.68 36.8 27.83Q36.8 26.05 38.59 26.05Z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside class="rail" id="rail">
+  <div class="brandmini">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--fastInk)"><path d="M3 17l4-6 4 3 4-8 4 5"/></svg>
+    <span>Nitpick</span>
+    <button class="rchev" id="bPin" title="Keep the sidebar open" aria-label="Keep the sidebar open" data-tip="Pins the sidebar open. Otherwise it stays as a thin strip and slides out when your mouse gets near it."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path id="pinPath" d="M9 6l6 6-6 6"/></svg></button>
+  </div>
+  <hr>
+  <button class="ri" data-a="bloat" data-tip="Floods your connection for 20 seconds and watches your ping while it does. If ping explodes under load, that is bufferbloat, and it is why you lag when someone else streams."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 7 4-14 3 7h4"/></svg><span>Bufferbloat test</span></button>
+  <button class="ri" data-a="mtu" data-tip="Finds the biggest packet that can reach a server without being chopped up. Too small usually means a VPN or PPPoE is in the way."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 16h16M8 4v16"/></svg><span>Path MTU test</span></button>
+  <button class="ri" data-a="heat" data-tip="Every hour of the last day, coloured by how your connection behaved. Great for proving to your ISP that it is always bad at 9pm."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h4v4H4zM10 5h4v4h-4zM16 5h4v4h-4zM4 11h4v4H4zM10 11h4v4h-4zM16 11h4v4h-4z"/></svg><span>24-hour heatmap</span></button>
+  <button class="ri" data-a="conns" data-tip="Shows what Steam and your game are actually connected to right now, and lets you start watching any of those addresses."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V6a3 3 0 0 1 6 0M9 12v6M4 12h16v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/></svg><span>Game connections</span></button>
+  <div class="spacer"></div>
+  <button class="ri" data-a="settings" data-tip="Themes, alerts, what a card does when it dies, and whether the cards are springy."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg><span>Settings</span></button>
+  <button class="ri" data-a="reset" data-tip="Wipes all counters back to zero. Averages, loss percentages and timeout counts restart from this moment."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg><span>Reset statistics</span></button>
+  <button class="ri danger" data-a="quit" data-tip="Stops the background engine completely and closes the dashboard. Nothing keeps running after this."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v8M7 6a8 8 0 1 0 10 0"/></svg><span>Stop engine</span></button>
+</aside>
+
+<div class="app">
+  <header>
+    <div class="brand">Nitpick<em>live</em></div>
+    <div class="pill ok" id="health" data-tip="The overall verdict across every box. ALL CLEAR: everything answering normally. DEGRADED: something is slow or losing packets. OUTAGE: something has failed three checks in a row."><span class="dot"></span><span id="healthTxt">STARTING</span></div>
+    <div class="diag" id="diag" data-tip="Plain-English reading of which part of the chain is at fault, worked out by comparing your router, the wider internet, Steam and the domestic server against each other."><span id="diagTxt">connecting to engine...</span></div>
+    <div class="meta">
+      <div>runtime <b id="runtime">00:00:00</b></div>
+      <div>samples <b id="samples">0</b></div>
+      <div>link <b id="linkTxt">-</b></div>
+      <div>updated <b id="upd">-</b></div>
+    </div>
+    <div class="hacts">
+      <button class="hicon" id="bPause" title="Pause testing" aria-label="Pause testing" data-tip="Freezes everything instantly. Nothing is tested while paused, so gaps in the graphs are just you, not your connection.">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path id="pausePath" d="M9 5v14M15 5v14"/></svg></button>
+      <button class="hicon" id="bArrange" title="Rearrange the cards" aria-label="Rearrange the cards" data-tip="Lets you drag the cards into any order you like. Press it again to save the layout.">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z"/></svg></button>
+      <button class="hicon" id="bAdd" title="Add a target" aria-label="Add a target" data-tip="Adds another address to watch. Any IP or hostname, tested every second like the rest.">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+      <span class="hsep"></span>
+      <button class="hicon" id="bAlerts" title="Alerts" aria-label="Alerts" data-tip="The master switch for alerts. With it off nothing announces itself, though confirmations of things you did yourself still appear.">
+        <svg class="ic-bell" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M11 20h2"/></svg>
+        <svg class="ic-bellx" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M11 20h2M4 3l16 18"/></svg></button>
+      <button class="hicon" id="bTheme" title="Switch theme" aria-label="Switch theme" data-tip="Switches the whole dashboard between the dark and the light colour scheme. Your choice is remembered.">
+        <svg class="ic-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
+        <svg class="ic-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.2A8.4 8.4 0 0 1 9.8 4 8.4 8.4 0 1 0 20 14.2z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="grid" id="cards"><div class="waiting" id="waiting">waiting for the first sample...</div></section>
+
+  <footer class="bottom">
+    <div class="panel" id="panelLeft">
+      <div class="tabs" id="tabs">
+        <button class="on" data-t="dns" data-tip="Watches which IP addresses your DNS hands out for Steam, and races five different DNS servers against each other. If they disagree, one of them is being tampered with or is out of date.">DNS</button>
+        <button data-t="relays" data-tip="Valve routes game traffic through its own relay network. This measures your ping to every Valve relay location worldwide and ranks them, so you can see which route Steam should be picking for you.">STEAM RELAYS</button>
+        <button data-t="steam" data-tip="Asks Steam's own web services for a response and reports what came back: a normal answer, a refusal (403 or a filter page, meaning you are being blocked), or nothing at all (meaning the route is broken).">STEAM ACCESS</button>
+        <button data-t="path" data-tip="Pings every single router between your PC and a chosen address, continuously. The first hop that starts losing packets is where the fault actually lives - your house, your ISP, or further out.">PATH</button>
+        <button data-t="spikes" data-tip="P95 and P99 mean: 95% and 99% of your pings were faster than this. A spike is any reply over twice that target's own average. Averages look fine while spikes are what you actually feel in game.">SPIKES</button>
+        <button data-t="frames" data-tip="Measures every frame your game draws: how long each one took, how much of it the graphics card was busy for, and how many stutters you had. Windows only - it reads Windows' own frame events through Intel PresentMon.">FRAMETIME</button>
+        <button data-t="rig" data-tip="Checks your PC itself for the things that cause stutter: memory running below its rated speed, too many game overlays, power plan, shader cache and free space. Each row tells you what is wrong and exactly how to fix it yourself.">RIG</button>
+        <button data-t="link" data-tip="What your PC is physically connected with: Wi-Fi or cable, link speed, and signal strength. Wi-Fi is the single most common cause of random lag spikes.">LINK</button>
+      </div>
+      <div class="tabbody" id="tabbody"></div>
+    </div>
+    <div class="panel" id="panelRight">
+      <h3 data-tip="Every moment something changed state: a box stopped answering, came back, or your DNS gave a different answer. Click any line to see what it means and jump to the box it came from.">LIVE EVENTS<small id="sessTxt"></small></h3>
+      <ul class="evts" id="events"><li class="empty">Nothing yet.</li></ul>
+    </div>
+  </footer>
+</div>
+
+<div class="nmsgs" id="nmsgs"></div>
+<div class="asknitbar"><i></i>Ask Nit is on<em>point at anything &middot; click Nit to leave</em></div>
+
+<div class="robot" id="robot" title="Ask Nit" role="button" aria-label="Ask Nit" data-tip="Nit. He hands you every message the app has to say. Click him and he will come off the wall and explain whatever you point at.">
+  <canvas id="rcv"></canvas>
+  <div class="hint">Click me</div>
+</div>
+<div class="mbub" id="mbub"></div>
+
+
+<div class="ov" id="ovDetail"><div class="mo">
+  <h2><span id="dTitle">-</span><span class="badge" id="dBadge"></span><button class="x" id="dClose">&times;</button></h2>
+  <div class="sub"><span id="dHost"></span><b id="dGroup"></b></div>
+  <div class="note" id="dWhat" style="margin:0 0 12px;font-size:12.5px"></div>
+  <div class="row">
+    <div class="seg"><button class="on" data-mins="10">10 min</button><button data-mins="30">30 min</button><button data-mins="60">1 hour</button></div>
+    <button class="tb" id="dPath">Watch every hop</button>
+    <button class="tb" id="dTrace">Traceroute</button>
+    <button class="tb" id="dMtu">MTU test</button>
+  </div>
+  <canvas class="chart" id="dChart"></canvas>
+  <div class="bigstats" id="dStats"></div>
+  <pre class="trace" id="dTraceOut" style="display:none"></pre>
+</div></div>
+
+<div class="ov" id="ovEdit"><div class="mo novf" style="width:min(620px,93vw)">
+  <h2><span id="eTitle">Add target</span><button class="x" id="eClose">&times;</button></h2>
+  <div class="form">
+    <label><span class="lb">NAME</span><input id="eName" placeholder="e.g. Steam relay Frankfurt"><span class="help">Whatever you want the card to be called.</span></label>
+    <label data-tip="An IP address like 162.254.195.44, or a hostname like api.steampowered.com. This is what gets tested every second."><span class="lb">ADDRESS</span><input id="eHost" placeholder="e.g. 155.133.226.68"><span class="help">IP address or hostname to watch.</span></label>
+    <label data-tip="Groups decide the plain-English line at the top of the screen. LOCAL = your own router. INTERNET = the wider internet. STEAM = Steam servers and relays. DOMESTIC = a server close to you. ROUTE = an alternative path you want to compare against."><span class="lb">GROUP</span><select id="eGroup"></select><span class="help">Tells the app what it means when this one fails.</span></label>
+    <label data-tip="Above this many milliseconds the card turns amber and says HIGH. Set it near this target's normal ping plus headroom - a nearby router might be 50, a distant Steam server 350."><span class="lb">SLOW ABOVE (ms)</span><input id="eHigh" type="number" min="1" value="300"><span class="help">Ping above this counts as slow for this target.</span></label>
+    <label data-tip="Ping is the normal choice. Some servers ignore pings or de-prioritise them, which looks like fake packet loss. For those, TCP connect opens a real connection to a port and times it, closer to what games and downloads actually do."><span class="lb">HOW TO TEST</span><select id="eProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">Use TCP connect if the host ignores pings.</span></label>
+    <label id="portLabel" data-tip="Only used with TCP connect. 443 is HTTPS and almost always open. 27015 is the Steam game port range."><span class="lb">TCP PORT</span><input id="ePort" type="number" min="1" max="65535" value="443"><span class="help">Only used with TCP connect. 443 is a safe default.</span></label>
+  </div>
+  <div class="actions">
+    <button class="btn primary" id="eSave">Save</button>
+    <button class="btn" id="eCancel">Cancel</button>
+    <button class="btn danger" id="eDelete" style="margin-left:auto;display:none">Remove</button>
+  </div>
+</div></div>
+
+<div class="ov" id="ovAdd"><div class="mo novf" style="width:min(760px,94vw)">
+  <h2>Add target<button class="x" id="aClose">&times;</button></h2>
+  <div class="seg addseg" id="aTabs">
+    <button class="on" data-p="search">Search</button>
+    <button data-p="paste">Paste an address</button>
+    <button data-p="browse">Browse</button>
+  </div>
+
+  <div class="apane on" id="apSearch">
+    <input class="asearch" id="aQ" placeholder="Search games, platforms, DNS, streaming...">
+    <div class="alist" id="aResults"></div>
+  </div>
+
+  <div class="apane" id="apPaste">
+    <div class="form">
+      <label><span class="lb">ADDRESS</span><input id="aHost" placeholder="e.g. 155.133.226.68 or my-server.example.com"><span class="help">Any IP address or hostname. Tested every second like the rest.</span></label>
+      <label><span class="lb">NAME</span><input id="aName" placeholder="Whatever you want to call it"><span class="help">Leave it blank and the address is used.</span></label>
+      <label><span class="lb">GROUP</span><select id="aGroup"></select><span class="help">Tells the app what it means when this one fails.</span></label>
+      <label><span class="lb">SLOW ABOVE (ms)</span><input id="aHigh" type="number" min="1" value="300"><span class="help">Ping above this counts as slow for this target.</span></label>
+      <label><span class="lb">HOW TO TEST</span><select id="aProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">Use TCP connect if the host ignores pings.</span></label>
+      <label id="aPortLabel" class="off"><span class="lb">TCP PORT</span><input id="aPort" type="number" min="1" max="65535" value="443"><span class="help">443 is a safe default.</span></label>
+    </div>
+    <div class="actions"><button class="btn primary" id="aPasteAdd">Add target</button></div>
+  </div>
+
+  <div class="apane" id="apBrowse">
+    <div class="acats" id="aCats"></div>
+    <div class="alist" id="aBrowse"></div>
+  </div>
+</div></div>
+
+<div class="ov" id="ovLoc"><div class="mo" style="width:min(680px,94vw)">
+  <h2><span id="lTitle">Local servers</span><button class="x" id="lClose">&times;</button></h2>
+  <div id="lAsk">
+    <p class="lnote">Nitpick can suggest the game relays and DNS resolvers closest to you. To work out which ones are close, it needs to know roughly where you are.</p>
+    <p class="lnote dim">Your location is used on this machine only, to sort a list. It is never sent anywhere, and Nitpick will not ask again.</p>
+    <div class="actions">
+      <button class="btn primary" id="lAllow">Use my location</button>
+      <button class="btn" id="lManual">Pick a region instead</button>
+    </div>
+  </div>
+  <div id="lPick" style="display:none">
+    <p class="lnote">Choose the region you play in.</p>
+    <div class="lregions" id="lRegions"></div>
+  </div>
+  <div id="lSug" style="display:none">
+    <p class="fnote"><b id="lWhere">-</b><button class="btn tiny" id="lChange">Change region</button></p>
+    <div class="alist" id="lList"></div>
+  </div>
+</div></div>
+
+<div class="ov" id="ovFrames"><div class="mo" style="width:min(640px,94vw)">
+  <h2><span id="fTitle">Before it starts</span><button class="x" id="fClose">&times;</button></h2>
+  <p class="fnote">To measure frames, Nitpick runs one bundled program:</p>
+  <pre class="ftcmd">tools\presentmon\PresentMon.exe
+    --output_file frametimes.csv
+    --process_name &lt;your game&gt;.exe
+    --terminate_on_proc_exit</pre>
+  <p class="fnote">That is <b>Intel PresentMon</b>, an open source tool from Intel. It asks Windows for
+  the frame events your graphics driver already publishes, and writes them to a file next to Nitpick.</p>
+  <p class="fnote"><b>Windows will ask you for administrator rights.</b> Those events come from Windows
+  event tracing, and Windows will not hand them to a normal program. There is no way around it and no
+  lesser permission that works.</p>
+  <p class="fnote dim">It reads. It does not write to your system, change any setting, or touch the game.
+  The prompt you see will be Windows' own - Nitpick will never grant itself rights behind your back. Say
+  no and nothing happens.</p>
+  <div class="actions">
+    <button class="btn primary" id="fGo">I understand, start measuring</button>
+    <button class="btn" id="fNo">Cancel</button>
+    <button class="btn" id="fOk">Close</button>
+  </div>
+</div></div>
+
+<div class="ov" id="ovReport"><div class="mo" style="width:min(720px,94vw)">
+  <h2><span id="rpTitle">Session report</span><button class="x" id="rpClose">&times;</button></h2>
+  <div id="rpBody"></div>
+</div></div>
+
+<div class="ov" id="ovSet"><div class="mo" style="width:min(760px,93vw)">
+  <h2>Settings<button class="x" id="sClose">&times;</button></h2>
+  <div class="sechead" data-tip="Two schemes, both built from the same four brand colours: green is healthy, blue is information, yellow is slow, red is broken. Click either one and the whole dashboard changes instantly.">COLOUR THEME</div>
+  <div class="themes" id="themeList"></div>
+  <div class="sechead" data-tip="How a card should announce that it has failed three checks in a row. Pick whichever reads fastest for you from across the room.">WHEN A BOX GOES DOWN</div>
+  <div class="opts" id="downList"></div>
+  <div class="sechead">NIT</div>
+  <div class="sw2" id="swRobotSound"><div class="tg"></div><div>Nit's sounds<small>Each expression has its own tone. Struck glass, tuned so nothing lands sour.</small></div></div>
+  <div class="sw2" id="swRobotVoice"><div class="tg"></div><div>Nit's voice<small>He blips out every letter as he types it, pitched like speech. Not words - he does not have any. Needs his sounds on.</small></div></div>
+  <div class="sechead" data-tip="The bell in the header is the master switch. With it on, these decide which changes are worth interrupting you for. Confirmations of things you did yourself always appear, whatever is set here.">ALERTS</div>
+  <div class="sw2" id="swBell"><div class="tg"></div><div>All alerts<small>The same switch as the bell in the header. With it off nothing announces itself - though anything you do yourself is still confirmed.</small></div></div>
+  <div class="alertlist" id="alertList"></div>
+  <div class="sechead">MOTION</div>
+  <div class="sw2" id="swMotion"><div class="tg"></div><div>Springy cards<small>Grab any card and pull it - it stretches, then snaps back with a wobble.</small></div></div>
+  <div class="sw2" id="swCompact"><div class="tg"></div><div>Compact cards<small>Hides the statistics row so the ping numbers and graphs get bigger.</small></div></div>
+  <div class="sechead">THE BOARD</div>
+  <div class="clearrow">
+    <div>Start from nothing<small>Removes every target, including the ones Nitpick shipped with. Add whatever suits where you live.</small></div>
+    <button class="btn danger" id="sClear">Clear the board</button>
+  </div>
+</div></div>
+
+<div class="ov" id="ovTool"><div class="mo">
+  <h2><span id="tTitle">-</span><button class="x" id="tClose">&times;</button></h2>
+  <div id="tBody"></div>
+</div></div>
+
+<script src="catalog.js"></script>
+<script src="app.js"></script>
+<script src="robot.js"></script>
+</body>
+</html>

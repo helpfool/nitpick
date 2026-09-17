@@ -1,0 +1,1812 @@
+#!/usr/bin/env python3
+"""
+Nitpick - network and PC diagnostics for gamers.
+
+Runs on macOS, Windows and Linux. One file, no installs, no dependencies
+beyond what Python already ships with.
+
+    python3 nitpick.py
+
+Then open http://127.0.0.1:8787/ (it opens by itself).
+"""
+
+import json, os, platform, random, re, shutil, signal, socket, struct, subprocess
+import sys, threading, time, webbrowser
+from collections import deque
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
+from urllib.request import urlopen, Request
+
+PORT = 8787
+# Packed into an exe, bundled files live in the unpacked archive while anything
+# we write belongs next to the exe. Unpacked, both are the folder we are in.
+BUNDLE = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
+HERE = (os.path.dirname(os.path.abspath(sys.executable)) if getattr(sys, "frozen", False)
+        else os.path.dirname(os.path.abspath(__file__)))
+SETTINGS = os.path.join(HERE, "settings.json")
+IS_MAC = platform.system() == "Darwin"
+IS_WIN = platform.system() == "Windows"
+
+DEFAULT_TARGETS = [
+    {"name": "Gateway",     "host": "192.168.0.1",          "group": "LOCAL",    "highMs": 50,  "probe": "icmp", "port": 0},
+    {"name": "Google DNS",  "host": "8.8.8.8",              "group": "INTERNET", "highMs": 250, "probe": "icmp", "port": 0},
+    {"name": "Cloudflare",  "host": "1.1.1.1",              "group": "INTERNET", "highMs": 250, "probe": "icmp", "port": 0},
+    {"name": "Steam web",   "host": "api.steampowered.com", "group": "INTERNET", "highMs": 400, "probe": "tcp",  "port": 443},
+    {"name": "Steam CM #1", "host": "162.254.195.44",       "group": "STEAM",    "highMs": 400, "probe": "icmp", "port": 0},
+    {"name": "Steam CM #2", "host": "162.254.193.6",        "group": "STEAM",    "highMs": 400, "probe": "icmp", "port": 0},
+    {"name": "Quad9",  "host": "9.9.9.9",       "group": "DOMESTIC", "highMs": 120, "probe": "icmp", "port": 0},
+    {"name": "OpenDNS","host": "208.67.222.222",          "group": "ROUTE",    "highMs": 300, "probe": "icmp", "port": 0},
+]
+
+NOFLASH = 0x08000000 if IS_WIN else 0     # CREATE_NO_WINDOW: no console flash on Windows
+LOG = os.path.join(HERE, "nitpick-errors.log")
+WINDOWLESS = sys.stdout is None or sys.stderr is None   # started by pythonw.exe
+CHILDREN = set()                          # processes we started, stopped on the way out
+BROWSER = [None]                          # the app window, so we can close it first
+
+
+def log(msg):
+    """Errors go to nitpick-errors.log, the only place visible with no console."""
+    line = "%s  %s\n" % (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), msg)
+    try:
+        if os.path.exists(LOG) and os.path.getsize(LOG) > 512 * 1024:
+            os.remove(LOG)
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write(line)
+    except Exception:
+        pass
+    if not WINDOWLESS:
+        try:
+            sys.stderr.write(line)
+        except Exception:
+            pass
+
+
+NEWGROUP = {} if IS_WIN else {"start_new_session": True}
+
+
+def end(pr, wait=4):
+    """Stop a child and everything it started. Chromium alone runs a dozen
+       helper processes; killing only the one we hold leaves the rest behind."""
+    if pr is None:
+        return
+    try:
+        if pr.poll() is not None:
+            return
+    except Exception:
+        return
+    gid = None
+    if not IS_WIN:
+        try:
+            gid = os.getpgid(pr.pid)     # read it before the process is reaped
+        except Exception:
+            gid = None
+    def sweep(hard):
+        try:
+            if IS_WIN:
+                subprocess.run(["taskkill", "/f", "/t", "/pid", str(pr.pid)],
+                               capture_output=True, timeout=wait, creationflags=NOFLASH)
+            elif gid is not None:
+                os.killpg(gid, signal.SIGKILL if hard else signal.SIGTERM)
+            else:
+                pr.kill() if hard else pr.terminate()
+        except Exception:
+            pass
+    sweep(False)
+    try:
+        pr.wait(timeout=wait)
+    except Exception:
+        pass
+    sweep(True)
+
+
+def run(cmd, timeout=8):
+    """Run a command quietly and return its output, or '' if anything goes wrong."""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                              creationflags=NOFLASH).stdout
+    except Exception:
+        return ""
+
+
+# ---------------------------------------------------------------------------
+# probes
+# ---------------------------------------------------------------------------
+PING_RE = re.compile(r"time[=<]\s*([\d.]+)\s*ms", re.I)
+
+def ping_once(host, timeout_ms=900):
+    """One ICMP ping. Returns milliseconds, or -1 for no reply."""
+    if IS_WIN:
+        cmd = ["ping", "-n", "1", "-w", str(timeout_ms), host]
+    elif IS_MAC:
+        cmd = ["ping", "-c", "1", "-W", str(timeout_ms), "-t", "2", host]
+    else:
+        cmd = ["ping", "-c", "1", "-W", str(max(1, timeout_ms // 1000)), host]
+    out = run(cmd, timeout=3)
+    m = PING_RE.search(out)
+    if m:
+        return int(round(float(m.group(1))))
+    return -1
+
+
+def tcp_once(host, port, timeout_ms=900):
+    """Time a real TCP handshake. Closer to what a game actually does."""
+    t0 = time.time()
+    try:
+        s = socket.create_connection((host, int(port)), timeout=timeout_ms / 1000.0)
+        s.close()
+        return int((time.time() - t0) * 1000)
+    except Exception:
+        return -1
+
+
+def probe(t):
+    if t.get("probe") == "tcp":
+        return tcp_once(t["host"], t.get("port") or 443)
+    return ping_once(t["host"])
+
+
+# ---------------------------------------------------------------------------
+# a tiny DNS client, so we can race resolvers against each other
+# ---------------------------------------------------------------------------
+def dns_query(host, server, timeout=2.0):
+    """Ask one specific DNS server for A records. Returns (ms, [ips])."""
+    tid = random.randint(0, 65535)
+    header = struct.pack(">HHHHHH", tid, 0x0100, 1, 0, 0, 0)
+    q = b"".join(bytes([len(p)]) + p.encode() for p in host.split(".")) + b"\x00"
+    packet = header + q + struct.pack(">HH", 1, 1)
+    t0 = time.time()
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(timeout)
+        s.sendto(packet, (server, 53))
+        data, _ = s.recvfrom(2048)
+        s.close()
+    except Exception:
+        return -1, []
+    ms = int((time.time() - t0) * 1000)
+    try:
+        ancount = struct.unpack(">H", data[6:8])[0]
+        i = 12
+        while data[i] != 0:
+            i += data[i] + 1
+        i += 5
+        ips = []
+        for _ in range(ancount):
+            if data[i] & 0xC0 == 0xC0:
+                i += 2
+            else:
+                while data[i] != 0:
+                    i += data[i] + 1
+                i += 1
+            rtype, _, _, rdlen = struct.unpack(">HHIH", data[i:i + 10])
+            i += 10
+            if rtype == 1 and rdlen == 4:
+                ips.append(".".join(str(b) for b in data[i:i + 4]))
+            i += rdlen
+        return ms, ips
+    except Exception:
+        return ms, []
+
+
+RESOLVERS = [
+    ("System",     None),
+    ("Quad9",     "9.9.9.9"),
+    ("OpenDNS",    "208.67.222.222"),
+    ("Google",     "8.8.8.8"),
+    ("Cloudflare", "1.1.1.1"),
+]
+
+
+# ---------------------------------------------------------------------------
+# per-target statistics
+# ---------------------------------------------------------------------------
+class Target:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.samples = deque(maxlen=3600)      # -1 means lost
+        self.history = deque(maxlen=60)
+        self.hourly = {}
+        self.status = "ONLINE"
+        self.now = None
+        self.misses = 0
+        self.timeouts = 0
+        self.down_since = None
+
+    @property
+    def key(self):
+        c = self.cfg
+        return "%s|%s|%s" % (c["host"], c.get("probe", "icmp"), c.get("port", 0))
+
+    def add(self, v):
+        self.samples.append(v)
+        self.history.append(v)
+        hr = datetime.now().hour
+        b = self.hourly.setdefault(hr, {"sum": 0, "n": 0, "lost": 0, "tot": 0})
+        b["tot"] += 1
+        if v < 0:
+            b["lost"] += 1
+        else:
+            b["sum"] += v
+            b["n"] += 1
+        self.now = None if v < 0 else v
+        if v < 0:
+            self.misses += 1
+            self.timeouts += 1
+        else:
+            self.misses = 0
+
+    def stat(self):
+        good = [x for x in self.samples if x >= 0]
+        good_s = sorted(good)
+        n = len(good_s)
+        def pct(p):
+            if not n:
+                return -1
+            return good_s[min(n - 1, int(n * p))]
+        last60 = list(self.samples)[-60:]
+        lost60 = sum(1 for x in last60 if x < 0)
+        lost_all = sum(1 for x in self.samples if x < 0)
+        avg = int(sum(good) / n) if n else 0
+        jit = 0
+        if len(good) > 1:
+            diffs = [abs(good[i] - good[i - 1]) for i in range(1, len(good))]
+            jit = int(sum(diffs) / len(diffs))
+        spikes = 0
+        if avg:
+            last600 = [x for x in list(self.samples)[-600:] if x >= 0]
+            spikes = sum(1 for x in last600 if x > avg * 2)
+        hi = self.cfg.get("highMs", 300)
+        if self.misses >= 3:
+            st = "DOWN"
+        elif self.now is None:
+            st = "TIMEOUT"
+        elif len(last60) >= 10 and (lost60 / max(1, len(last60))) >= 0.05:
+            st = "UNSTABLE"
+        elif self.now > hi:
+            st = "HIGH"
+        else:
+            st = "ONLINE"
+        self.status = st
+        c = self.cfg
+        return {
+            "key": self.key, "name": c["name"], "host": c["host"], "group": c["group"],
+            "highMs": hi, "probe": c.get("probe", "icmp"), "port": c.get("port", 0),
+            "status": st, "now": self.now, "avg": avg,
+            "min": good_s[0] if n else -1, "max": good_s[-1] if n else -1,
+            "p95": pct(0.95), "p99": pct(0.99), "jitter": jit,
+            "loss60": int(round(lost60 * 100 / max(1, len(last60)))),
+            "lossHour": int(round(lost_all * 100 / max(1, len(self.samples)))),
+            "spikes10": spikes, "timeouts": self.timeouts,
+            "history": list(self.history),
+        }
+
+
+# ---------------------------------------------------------------------------
+# shared state
+# ---------------------------------------------------------------------------
+class State:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.targets = []
+        self.sample = 0
+        self.started = time.time()
+        self.paused = False
+        self.events = deque(maxlen=200)
+        self.event_id = 0
+        self.dns = {"host": "cm0.steampowered.com", "current": [], "seen": []}
+        self.dns_race = {"rows": [], "disagree": False}
+        self.relays = {"status": "idle", "scanned": 0, "total": 0, "updated": "", "best": []}
+        self.blocks = {"rows": [], "verdict": ""}
+        self.link = {}
+        self.path = {"host": "", "status": "idle", "hops": []}
+        self.mtu = {"host": "", "status": "idle", "value": 0, "text": ""}
+        self.conns = {"updated": "", "rows": [], "udp": []}
+        self.rig = {"updated": "", "checks": []}
+        self.trace = {}
+        self.cmd = {"path": "", "mtu": "", "conns": 0, "relayscan": 0, "rig": 0}
+        self.netinfo = {"gateway": "", "resolvers": [], "isp": "", "ready": False}
+        self.seen_ips = {}
+        self.load()
+
+    def load(self):
+        cfg = None
+        try:
+            with open(SETTINGS) as f:
+                cfg = json.load(f)
+        except Exception:
+            pass
+        items = (cfg or {}).get("targets") or DEFAULT_TARGETS
+        self.targets = [Target(dict(t)) for t in items]
+
+    def save(self):
+        try:
+            with open(SETTINGS, "w") as f:
+                json.dump({"targets": [t.cfg for t in self.targets]}, f, indent=2)
+        except Exception:
+            pass
+
+    def event(self, msg, kind="info"):
+        self.event_id += 1
+        self.events.appendleft({"id": self.event_id, "t": datetime.now().strftime("%H:%M:%S"),
+                                "m": msg, "k": kind})
+
+
+S = State()
+
+
+# ---------------------------------------------------------------------------
+# the one-second loop
+# ---------------------------------------------------------------------------
+def ping_loop():
+    while True:
+        t0 = time.time()
+        if not S.paused:
+            with S.lock:
+                targets = list(S.targets)
+            results = [None] * len(targets)
+
+            def work(i, t):
+                results[i] = probe(t.cfg)
+
+            threads = [threading.Thread(target=work, args=(i, t), daemon=True)
+                       for i, t in enumerate(targets)]
+            for th in threads:
+                th.start()
+            for th in threads:
+                th.join(timeout=2.0)
+
+            with S.lock:
+                S.sample += 1
+                for i, t in enumerate(targets):
+                    v = results[i] if results[i] is not None else -1
+                    was = t.status
+                    was_misses = t.misses
+                    t.add(v)
+                    t.stat()
+                    if v < 0 and was_misses == 0:
+                        S.event("%s timeout" % t.cfg["name"], "bad")
+                    if t.misses == 3:
+                        S.event("%s is down (3 in a row)" % t.cfg["name"], "bad")
+                        t.down_since = time.time()
+                    if v >= 0 and was in ("DOWN", "TIMEOUT") and was_misses > 0:
+                        S.event("%s recovered after %d timeout(s)" % (t.cfg["name"], was_misses), "good")
+        time.sleep(max(0, 1.0 - (time.time() - t0)))
+
+
+# ---------------------------------------------------------------------------
+# the background worker: everything slow, a little at a time
+# ---------------------------------------------------------------------------
+def steam_probe(name, url):
+    t0 = time.time()
+    try:
+        req = Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        r = urlopen(req, timeout=6)
+        body = r.read(2048).decode("utf-8", "ignore").lower()
+        ms = int((time.time() - t0) * 1000)
+        if "access denied" in body or "blocked" in body or "filter" in body:
+            return {"name": name, "state": "filtered", "code": r.status, "ms": ms}
+        return {"name": name, "state": "ok", "code": r.status, "ms": ms}
+    except Exception as e:
+        ms = int((time.time() - t0) * 1000)
+        code = getattr(e, "code", 0)
+        if code == 403:
+            return {"name": name, "state": "forbidden", "code": 403, "ms": ms}
+        if code:
+            return {"name": name, "state": "error", "code": code, "ms": ms}
+        return {"name": name, "state": "unreachable", "code": 0, "ms": -1}
+
+
+def mac_link():
+    """What are we physically connected with, on a Mac."""
+    info = {"type": "", "name": "", "speed": "", "signal": -1, "band": ""}
+    dev = ""
+    out = run(["route", "-n", "get", "default"], 4)
+    m = re.search(r"interface:\s*(\S+)", out)
+    if m:
+        dev = m.group(1)
+    info["name"] = dev
+    ports = run(["networksetup", "-listallhardwareports"], 5)
+    kind = ""
+    blocks = ports.split("Hardware Port:")
+    for b in blocks:
+        if "Device: " + dev in b:
+            kind = b.strip().splitlines()[0].strip()
+            break
+    info["name"] = kind or dev
+    if "wi-fi" in kind.lower() or "airport" in kind.lower():
+        info["type"] = "Wi-Fi"
+        air = run(["/System/Library/PrivateFrameworks/Apple80211.framework/Versions/Current/Resources/airport", "-I"], 4)
+        r = re.search(r"agrCtlRSSI:\s*(-?\d+)", air)
+        if r:
+            rssi = int(r.group(1))
+            info["signal"] = max(0, min(100, int(2 * (rssi + 100))))
+        ch = re.search(r"channel:\s*(\d+)", air)
+        if ch:
+            info["band"] = "5 GHz" if int(ch.group(1)) > 14 else "2.4 GHz"
+    elif kind:
+        info["type"] = "Cable"
+    if dev:
+        sp = run(["ifconfig", dev], 4)
+        m = re.search(r"media:.*?\((\d+baseT?[^,)]*)", sp)
+        if m:
+            info["speed"] = m.group(1)
+    return info
+
+
+def win_link():
+    info = {"type": "", "name": "", "speed": "", "signal": -1, "band": ""}
+    out = run(["netsh", "wlan", "show", "interfaces"], 5)
+    if "SSID" in out:
+        info["type"] = "Wi-Fi"
+        m = re.search(r"Signal\s*:\s*(\d+)%", out)
+        if m:
+            info["signal"] = int(m.group(1))
+        m = re.search(r"Name\s*:\s*(.+)", out)
+        if m:
+            info["name"] = m.group(1).strip()
+    else:
+        info["type"] = "Cable"
+    return info
+
+
+def linux_link():
+    info = {"type": "Cable", "name": "", "speed": "", "signal": -1, "band": ""}
+    out = run(["ip", "route", "get", "1.1.1.1"], 4)
+    m = re.search(r"dev\s+(\S+)", out)
+    if m:
+        info["name"] = m.group(1)
+        if info["name"].startswith("wl"):
+            info["type"] = "Wi-Fi"
+    return info
+
+
+def rig_checks():
+    """Read-only health checks. Nothing here changes a single setting."""
+    out = []
+    # free space
+    try:
+        root = "C:\\" if IS_WIN else "/"
+        total, used, free = shutil.disk_usage(root)
+        pct = int(free * 100 / total)
+        state = "bad" if pct < 10 else ("warn" if pct < 15 else "ok")
+        out.append({
+            "name": "Free space on " + root, "state": state,
+            "value": "%d GB free, %d percent" % (free // (1024 ** 3), pct),
+            "why": "A nearly full drive slows down writes, and the system uses the drive constantly while a game runs.",
+            "fix": ["1. Delete what you are not using, or move large files to another drive.",
+                    "2. In Steam: Steam - Settings - Storage lists every installed game by size. Your saves stay in the cloud.",
+                    "3. Empty the Trash.",
+                    "",
+                    "Aim to keep at least 15 percent free. SSDs slow down noticeably when they get close to full."]})
+    except Exception:
+        pass
+
+    if IS_MAC:
+        # memory
+        try:
+            sp = run(["system_profiler", "SPMemoryDataType"], 12)
+            speed = re.search(r"Speed:\s*(\d+)\s*MHz", sp)
+            typ = re.search(r"Type:\s*(\S+)", sp)
+            size = run(["sysctl", "-n", "hw.memsize"], 4).strip()
+            gb = int(int(size) / (1024 ** 3)) if size.isdigit() else 0
+            if speed:
+                val = "%s MHz %s, %d GB" % (speed.group(1), typ.group(1) if typ else "", gb)
+            else:
+                val = "%d GB unified memory" % gb
+            out.append({
+                "name": "Memory", "state": "ok", "value": val,
+                "why": "On Apple silicon the memory runs at its designed speed and cannot be misconfigured, so the "
+                       "slow-RAM problem that plagues PC builds does not apply here. Nothing to do.",
+                "fix": []})
+        except Exception:
+            pass
+        # power
+        try:
+            pm = run(["pmset", "-g"], 5)
+            low = "lowpowermode" in pm and re.search(r"lowpowermode\s+1", pm)
+            state = "warn" if low else "ok"
+            out.append({
+                "name": "Power mode", "state": state,
+                "value": "Low Power Mode on" if low else "Normal",
+                "why": "Low Power Mode caps the CPU and GPU to save battery. It is the single easiest cause of stutter to miss.",
+                "fix": ["1. Open System Settings.", "2. Go to Battery.",
+                        "3. Set Low Power Mode to Never, or to Only on Battery.",
+                        "", "Also plug the Mac in. On battery it throttles no matter what the setting says."]})
+        except Exception:
+            pass
+        # overlays
+        try:
+            ps = run(["ps", "-Ao", "comm"], 6)
+            watch = {"Discord": "Discord", "OBS": "OBS", "Steam": "Steam",
+                     "Zoom": "zoom.us", "Dropbox": "Dropbox", "Backblaze": "backblaze"}
+            found = [k for k, v in watch.items() if v.lower() in ps.lower()]
+            state = "warn" if len(found) >= 3 else "ok"
+            out.append({
+                "name": "Background apps", "state": state,
+                "value": ", ".join(found) if found else "none detected",
+                "why": "Overlays and sync clients hook into your games or steal disk and network bandwidth "
+                       "while you play. One is fine. Several together cause frame hitching.",
+                "fix": ["Discord: Settings - Game Overlay - turn the in-game overlay off.",
+                        "Steam: Steam - Settings - In Game - untick the overlay.",
+                        "Dropbox, Backblaze and similar: pause syncing while you play.",
+                        "", "Keep one overlay if you want an FPS counter. Running four at once is the problem."]})
+        except Exception:
+            pass
+        # gpu
+        try:
+            gp = run(["system_profiler", "SPDisplaysDataType"], 12)
+            m = re.search(r"Chipset Model:\s*(.+)", gp)
+            if m:
+                out.append({
+                    "name": "Graphics", "state": "ok", "value": m.group(1).strip(),
+                    "why": "On a Mac the graphics driver ships with the operating system, so there is no separate "
+                           "driver to update or roll back.",
+                    "fix": ["Keep macOS up to date and the graphics stack comes with it.",
+                            "", "After any macOS update, games rebuild their shader caches, so the first "
+                            "20 to 30 minutes in each game will stutter. That is expected."]})
+        except Exception:
+            pass
+    elif IS_WIN:
+        try:
+            out.append({
+                "name": "Memory speed", "state": "ok",
+                "value": "run the Windows build for the full check",
+                "why": "The full memory speed check reads WMI and is only available in the PowerShell build.",
+                "fix": []})
+        except Exception:
+            pass
+    return out
+
+
+def worker():
+    tick = 0
+    while True:
+        tick += 1
+        try:
+            # link, every 20s
+            if tick % 20 == 1:
+                if IS_MAC:
+                    S.link = mac_link()
+                elif IS_WIN:
+                    S.link = win_link()
+                else:
+                    S.link = linux_link()
+
+            # dns, every 5s
+            if tick % 5 == 2:
+                ms, ips = dns_query(S.dns["host"], "8.8.8.8")
+                if ips:
+                    if S.dns["current"] and set(ips) != set(S.dns["current"]):
+                        S.event("DNS answer changed for %s" % S.dns["host"], "info")
+                    S.dns["current"] = ips
+                    for ip in ips:
+                        if ip not in S.seen_ips:
+                            S.seen_ips[ip] = True
+                            if len(S.seen_ips) > 1:
+                                S.event("New Steam IP seen: %s" % ip, "info")
+                    hosts = [t.cfg["host"] for t in S.targets]
+                    S.dns["seen"] = [{"ip": ip, "monitored": ip in hosts} for ip in S.seen_ips]
+                elif S.dns["current"]:
+                    S.event("DNS lookup failed for %s" % S.dns["host"], "bad")
+
+            # resolver race, every 30s
+            if tick % 30 == 5:
+                rows, answers = [], []
+                for name, server in RESOLVERS:
+                    if server is None:
+                        t0 = time.time()
+                        try:
+                            ips = sorted({ai[4][0] for ai in socket.getaddrinfo(S.dns["host"], None, socket.AF_INET)})
+                            ms = int((time.time() - t0) * 1000)
+                        except Exception:
+                            ms, ips = -1, []
+                    else:
+                        ms, ips = dns_query(S.dns["host"], server)
+                    ok = bool(ips)
+                    if ok:
+                        answers.append(frozenset(ips))
+                    rows.append({"name": name, "server": server or "", "ok": ok,
+                                 "ms": ms, "ips": ", ".join(ips) if ips else "-"})
+                S.dns_race = {"rows": rows, "disagree": len(set(answers)) > 1}
+
+            # steam access, every 60s
+            if tick % 60 == 9:
+                rows = [
+                    steam_probe("Steam store", "https://store.steampowered.com/"),
+                    steam_probe("Steam API", "https://api.steampowered.com/ISteamWebAPIUtil/GetServerInfo/v1/"),
+                    steam_probe("Community", "https://steamcommunity.com/"),
+                    steam_probe("Steam CDN", "https://cdn.cloudflare.steamstatic.com/"),
+                ]
+                bad = [r for r in rows if r["state"] != "ok"]
+                if not bad:
+                    verdict = "Every Steam service answered normally."
+                elif all(r["state"] in ("forbidden", "filtered") for r in bad):
+                    verdict = "Steam is reachable but something is refusing the connection - that is a filter, not a fault on your line."
+                else:
+                    verdict = "Some Steam services did not answer at all. That is a routing problem between you and Steam."
+                S.blocks = {"rows": rows, "verdict": verdict}
+
+            # router, resolver and ISP edge, once at startup
+            if tick == 4:
+                scan_netinfo()
+
+            # relays, on demand and once at startup
+            if S.cmd["relayscan"] or tick == 12:
+                S.cmd["relayscan"] = 0
+                scan_relays()
+
+            # rig, on demand and every 5 minutes
+            if S.cmd["rig"] or tick % 300 == 15:
+                S.cmd["rig"] = 0
+                S.rig = {"updated": datetime.now().strftime("%H:%M:%S"), "checks": rig_checks()}
+
+            # connections, on demand
+            if S.cmd["conns"]:
+                S.cmd["conns"] = 0
+                scan_conns()
+
+            # live path, continuously once started
+            if S.cmd["path"] == "stop":
+                S.cmd["path"] = ""
+                S.path = {"host": "", "status": "idle", "hops": []}
+            elif S.cmd["path"]:
+                host = S.cmd["path"]
+                S.cmd["path"] = ""
+                threading.Thread(target=discover_path, args=(host,), daemon=True).start()
+            if S.path.get("status") == "live":
+                ping_hops()
+
+            if S.cmd["mtu"]:
+                host = S.cmd["mtu"]
+                S.cmd["mtu"] = ""
+                threading.Thread(target=find_mtu, args=(host,), daemon=True).start()
+        except Exception:
+            pass
+        time.sleep(1)
+
+
+def scan_relays():
+    S.relays["status"] = "scanning"
+    try:
+        req = Request("https://api.steampowered.com/ISteamApps/GetSDRConfig/v1?appid=730",
+                      headers={"User-Agent": "Mozilla/5.0"})
+        cfg = json.loads(urlopen(req, timeout=12).read().decode())
+        pops = cfg.get("pops", {})
+        items = []
+        for code, p in pops.items():
+            addrs = p.get("relays") or []
+            if addrs:
+                items.append({"code": code, "desc": p.get("desc", code), "ip": addrs[0].get("ipv4", "")})
+        S.relays["total"] = len(items)
+        best = []
+        for i, it in enumerate(items):
+            S.relays["scanned"] = i + 1
+            ms = ping_once(it["ip"], 700)
+            best.append({"code": it["code"], "desc": it["desc"], "ip": it["ip"], "ms": ms})
+        best = [b for b in best if b["ms"] >= 0] + [b for b in best if b["ms"] < 0]
+        best.sort(key=lambda b: b["ms"] if b["ms"] >= 0 else 99999)
+        S.relays = {"status": "done", "scanned": len(items), "total": len(items),
+                    "updated": datetime.now().strftime("%H:%M:%S"), "best": best[:12]}
+    except Exception:
+        S.relays = {"status": "done", "scanned": 0, "total": 0,
+                    "updated": datetime.now().strftime("%H:%M:%S"), "best": []}
+
+
+def scan_conns():
+    rows, udp = [], []
+    try:
+        if IS_WIN:
+            out = run(["netstat", "-ano"], 10)
+            for line in out.splitlines():
+                p = line.split()
+                if len(p) >= 5 and p[0] == "TCP" and ":" in p[2]:
+                    ip, _, port = p[2].rpartition(":")
+                    if not ip.startswith(("127.", "0.0", "[")):
+                        rows.append({"proc": "pid " + p[4], "ip": ip, "port": int(port or 0)})
+        else:
+            out = run(["lsof", "-i", "-n", "-P"], 12)
+            for line in out.splitlines():
+                low = line.lower()
+                if not any(k in low for k in ("steam", "game", "vermintide", "unity", "unreal")):
+                    continue
+                m = re.search(r"(\S+)\s+\d+.*?(TCP|UDP)\s+\S*?->?([\d.]+):(\d+)", line)
+                if m and m.group(2) == "TCP":
+                    rows.append({"proc": m.group(1), "ip": m.group(3), "port": int(m.group(4))})
+                elif "UDP" in line:
+                    u = re.search(r":(\d+)", line)
+                    if u:
+                        udp.append(u.group(1))
+    except Exception:
+        pass
+    seen, uniq = set(), []
+    for r in rows:
+        k = (r["ip"], r["port"])
+        if k not in seen:
+            seen.add(k)
+            uniq.append(r)
+    S.conns = {"updated": datetime.now().strftime("%H:%M:%S"), "rows": uniq[:25],
+               "udp": sorted(set(udp))[:14]}
+
+
+def default_gateway():
+    """The router this machine sends traffic through."""
+    try:
+        if IS_WIN:
+            out = run(["route", "print", "-4", "0.0.0.0"], timeout=6)
+            m = re.findall(r"0\.0\.0\.0\s+0\.0\.0\.0\s+(\d+\.\d+\.\d+\.\d+)", out)
+            return m[0] if m else ""
+        if IS_MAC:
+            m = re.search(r"gateway:\s*(\d+\.\d+\.\d+\.\d+)", run(["route", "-n", "get", "default"], timeout=6))
+            return m.group(1) if m else ""
+        if os.path.exists("/proc/net/route"):          # no external command needed
+            with open("/proc/net/route") as f:
+                for line in f.readlines()[1:]:
+                    c = line.split()
+                    if len(c) > 2 and c[1] == "00000000":
+                        g = int(c[2], 16)
+                        return "%d.%d.%d.%d" % (g & 255, (g >> 8) & 255, (g >> 16) & 255, (g >> 24) & 255)
+        out = run(["ip", "route", "show", "default"], timeout=6)
+        m = re.search(r"default via (\d+\.\d+\.\d+\.\d+)", out)
+        if m:
+            return m.group(1)
+        m = re.search(r"^0\.0\.0\.0\s+(\d+\.\d+\.\d+\.\d+)", run(["route", "-n"], timeout=6), re.M)
+        return m.group(1) if m else ""
+    except Exception:
+        return ""
+
+
+def system_resolvers():
+    """The DNS servers this machine was handed, most likely by the router."""
+    found = []
+    try:
+        if IS_WIN:
+            out = run(["nslookup", "127.0.0.1"], timeout=6)
+            found = re.findall(r"Address:\s*(\d+\.\d+\.\d+\.\d+)", out)
+        else:
+            if os.path.exists("/etc/resolv.conf"):
+                with open("/etc/resolv.conf") as f:
+                    found = re.findall(r"^nameserver\s+(\d+\.\d+\.\d+\.\d+)", f.read(), re.M)
+            if IS_MAC and not found:
+                found = re.findall(r"nameserver\[\d+\] : (\d+\.\d+\.\d+\.\d+)",
+                                   run(["scutil", "--dns"], timeout=6))
+    except Exception:
+        pass
+    out = []
+    for ip in found:
+        if ip not in out and not ip.startswith("127."):
+            out.append(ip)
+    return out[:3]
+
+
+def is_private(ip):
+    try:
+        a, b = int(ip.split(".")[0]), int(ip.split(".")[1])
+    except Exception:
+        return True
+    return (a == 10 or a == 127 or (a == 172 and 16 <= b <= 31) or (a == 192 and b == 168)
+            or (a == 169 and b == 254) or (a == 100 and 64 <= b <= 127))
+
+
+def isp_gateway():
+    """First hop outside the house - the ISP's own edge."""
+    try:
+        cmd = ["tracert", "-d", "-h", "6", "-w", "900", "1.1.1.1"] if IS_WIN else \
+              ["traceroute", "-n", "-m", "6", "-w", "1", "1.1.1.1"]
+        for line in run(cmd, timeout=40).splitlines():
+            for ip in re.findall(r"(\d+\.\d+\.\d+\.\d+)", line):
+                if not is_private(ip) and ip != "1.1.1.1":
+                    return ip
+    except Exception:
+        pass
+    return ""
+
+
+def scan_netinfo():
+    S.netinfo = {"gateway": default_gateway(), "resolvers": system_resolvers(),
+                 "isp": isp_gateway(), "ready": True}
+
+
+def discover_path(host):
+    S.path = {"host": host, "status": "discovering", "hops": []}
+    hops = []
+    try:
+        cmd = ["tracert", "-d", "-h", "20", "-w", "800", host] if IS_WIN else \
+              ["traceroute", "-n", "-m", "20", "-w", "1", host]
+        out = run(cmd, timeout=70)
+        for line in out.splitlines():
+            m = re.match(r"\s*(\d+)\s+(.*)", line)
+            if not m:
+                continue
+            ttl = int(m.group(1))
+            ip = re.search(r"(\d+\.\d+\.\d+\.\d+)", m.group(2))
+            hops.append({"ttl": ttl, "ip": ip.group(1) if ip else "*",
+                         "last": -1, "avg": 0, "loss": 0, "sent": 0, "recv": 0, "hist": []})
+            S.path["hops"] = hops
+    except Exception:
+        pass
+    S.path = {"host": host, "status": "live", "hops": hops}
+
+
+def ping_hops():
+    hops = S.path.get("hops") or []
+    for h in hops:
+        if h["ip"] == "*":
+            continue
+        ms = ping_once(h["ip"], 700)
+        h["sent"] += 1
+        h["last"] = ms
+        if ms >= 0:
+            h["recv"] += 1
+            got = [x for x in h["hist"] if x >= 0] + [ms]
+            h["avg"] = int(sum(got) / len(got))
+        h["loss"] = int(round((h["sent"] - h["recv"]) * 100 / max(1, h["sent"])))
+        h["hist"] = (h["hist"] + [ms])[-40:]
+
+
+def find_mtu(host):
+    S.mtu = {"host": host, "status": "testing", "value": 0, "text": ""}
+    lo, hi, best = 1200, 1500, 0
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        if IS_WIN:
+            cmd = ["ping", "-n", "1", "-f", "-l", str(mid), "-w", "1200", host]
+        elif IS_MAC:
+            cmd = ["ping", "-c", "1", "-D", "-s", str(mid), "-W", "1200", host]
+        else:
+            cmd = ["ping", "-c", "1", "-M", "do", "-s", str(mid), "-W", "2", host]
+        out = run(cmd, timeout=6).lower()
+        ok = ("time=" in out) and ("too long" not in out) and ("fragment" not in out)
+        if ok:
+            best = mid
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    total = best + 28 if best else 0
+    if total >= 1500:
+        text = "Full size packets get through. Nothing is shrinking your traffic."
+    elif total > 0:
+        text = ("The biggest packet that reaches this host is %d bytes, below the normal 1500. "
+                "That usually means a VPN or a PPPoE connection in the path. It costs a little "
+                "speed and can break some game traffic." % total)
+    else:
+        text = "Could not measure. The host may be ignoring the oversized pings used for this test."
+    S.mtu = {"host": host, "status": "done", "value": total, "text": text}
+
+
+def diagnose():
+    by_group = {}
+    for t in S.targets:
+        by_group.setdefault(t.cfg["group"], []).append(t.status)
+    def bad(g):
+        v = by_group.get(g, [])
+        return bool(v) and all(s in ("DOWN", "TIMEOUT") for s in v)
+    def shaky(g):
+        return any(s in ("UNSTABLE", "HIGH") for s in by_group.get(g, []))
+    if bad("LOCAL"):
+        return {"text": "Your own router is not answering. The problem is inside your house.", "level": "bad"}
+    if bad("INTERNET") and bad("STEAM"):
+        return {"text": "Nothing outside your house is reachable. The line itself is down.", "level": "bad"}
+    if bad("STEAM") and not bad("INTERNET"):
+        return {"text": "The internet is fine but Steam is unreachable - the fault is between you and Steam.", "level": "bad"}
+    if bad("INTERNET") and not bad("DOMESTIC"):
+        return {"text": "Servers near you answer but distant ones do not. That is the long path out.", "level": "bad"}
+    if shaky("INTERNET") or shaky("STEAM"):
+        return {"text": "Internet is unstable - packet loss or high latency on the way out.", "level": "warn"}
+    return {"text": "Everything is answering normally.", "level": "ok"}
+
+
+def payload():
+    with S.lock:
+        targets = [t.stat() for t in S.targets]
+    statuses = [t["status"] for t in targets]
+    if any(s == "DOWN" for s in statuses):
+        health = "OUTAGE"
+    elif any(s in ("UNSTABLE", "HIGH", "TIMEOUT") for s in statuses):
+        health = "DEGRADED"
+    else:
+        health = "ALL CLEAR"
+    up = int(time.time() - S.started)
+    return {
+        "sample": S.sample,
+        "runtime": "%02d:%02d:%02d" % (up // 3600, (up % 3600) // 60, up % 60),
+        "paused": S.paused,
+        "health": health,
+        "diag": diagnose(),
+        "targets": targets,
+        "events": list(S.events),
+        "link": S.link,
+        "dns": S.dns,
+        "dnsRace": S.dns_race,
+        "relays": S.relays,
+        "blocks": S.blocks,
+        "path": S.path,
+        "conns": S.conns,
+        "rig": S.rig,
+        "netinfo": S.netinfo,
+        "frames": FC.payload(),
+        "session": {"game": FC.game, "active": FC.state == "live"},
+    }
+
+
+# ---------------------------------------------------------------------------
+# frametime - Windows only, via Intel PresentMon
+#
+# PresentMon writes one CSV row per presented frame. Columns and their meaning
+# come from its own documentation:
+# https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md
+# We use the default metric set, which is the richest - passing --v1_metrics or
+# --v2_metrics would drop most of what we need.
+# ---------------------------------------------------------------------------
+
+PM_DIR = os.path.join(BUNDLE, "tools", "presentmon")
+REPLAY = ""                          # --replay <csv>: analyse a recorded capture
+FRAME_WINDOW = 1800                 # frames kept for the rolling statistics
+GRAPH_POINTS = 240                  # frames drawn on the live graph
+
+# Games we look for, by executable name. Matching is case-insensitive.
+GAME_EXES = {
+    "cs2.exe": "Counter-Strike 2", "dota2.exe": "Dota 2",
+    "tslgame.exe": "PUBG", "rustclient.exe": "Rust",
+    "r5apex.exe": "Apex Legends", "marvel-win64-shipping.exe": "Marvel Rivals",
+    "deadbydaylight-win64-shipping.exe": "Dead by Daylight",
+    "arcraiders.exe": "ARC Raiders", "fortniteclient-win64-shipping.exe": "Fortnite",
+    "valorant-win64-shipping.exe": "Valorant", "league of legends.exe": "League of Legends",
+    "javaw.exe": "Minecraft", "robloxplayerbeta.exe": "Roblox",
+    "cod.exe": "Call of Duty", "modernwarfare.exe": "Call of Duty",
+    "gta5.exe": "GTA V", "gta5_enhanced.exe": "GTA V", "fivem.exe": "FiveM",
+    "cyberpunk2077.exe": "Cyberpunk 2077", "eldenring.exe": "Elden Ring",
+    "helldivers2.exe": "Helldivers 2", "overwatch.exe": "Overwatch 2",
+    "destiny2.exe": "Destiny 2", "starfield.exe": "Starfield",
+    "baldursgate3.exe": "Baldur's Gate 3", "hogwartslegacy.exe": "Hogwarts Legacy",
+    "rocketleague.exe": "Rocket League", "warframe.x64.exe": "Warframe",
+}
+
+
+def pm_exe():
+    """The bundled PresentMon, or '' if it is not there."""
+    if not IS_WIN:
+        return ""
+    for name in sorted(os.listdir(PM_DIR) if os.path.isdir(PM_DIR) else []):
+        if name.lower().startswith("presentmon") and name.lower().endswith(".exe"):
+            return os.path.join(PM_DIR, name)
+    return ""
+
+
+def is_admin():
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+def running_games():
+    """Every known game executable currently running."""
+    if not IS_WIN:
+        return []
+    out = run(["tasklist", "/fo", "csv", "/nh"], timeout=10)
+    found = []
+    for line in out.splitlines():
+        m = re.match(r'"([^"]+)","(\d+)"', line.strip())
+        if not m:
+            continue
+        exe, pid = m.group(1), int(m.group(2))
+        nice = GAME_EXES.get(exe.lower())
+        if nice:
+            found.append({"exe": exe, "pid": pid, "name": nice})
+    return found
+
+
+def pct(values, p):
+    """The p-th percentile of an already-sorted list."""
+    if not values:
+        return 0.0
+    i = min(len(values) - 1, max(0, int(round(p / 100.0 * (len(values) - 1)))))
+    return values[i]
+
+
+class FrameCapture:
+    """Reads PresentMon's CSV as it is written and keeps rolling statistics."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.state = "idle"          # idle | consent | starting | live | stopped | error
+        self.game = ""
+        self.exe = ""
+        self.started = 0.0
+        self.ended = 0.0
+        self.error = ""
+        self.csv = ""
+        self.proc = None
+        self.elevated = False
+        self.cols = {}
+        self.frames = deque(maxlen=FRAME_WINDOW)   # (cpuStart, frametime, gpuBusy, cpuBusy)
+        self.all_ft = []             # every frametime this session - the lows need all of them
+        self.last_start = 0.0
+        self._med = 0.0              # median is refreshed periodically, not per frame
+        self._med_at = 0
+        self._sorted = []            # cached sort of all_ft, for the lows
+        self._sorted_at = -1
+        self.total = 0
+        self.dropped = 0
+        self.stutters = 0
+        self.stutter_times = []
+        self.net_before = None
+
+    # -- parsing ----------------------------------------------------------
+    def header(self, line):
+        self.cols = {name.strip(): i for i, name in enumerate(line.split(","))}
+
+    def row(self, line):
+        c = self.cols
+        if not c:
+            return
+        p = line.rstrip("\n").split(",")
+        need = ("MsBetweenPresents", "CPUStartTime")
+        if any(k not in c or c[k] >= len(p) for k in need):
+            return
+        try:
+            ft = float(p[c["MsBetweenPresents"]])
+            start = float(p[c["CPUStartTime"]])
+        except ValueError:
+            return
+        if ft <= 0:
+            return
+
+        def num(key):
+            i = c.get(key, -1)
+            if i < 0 or i >= len(p):
+                return -1.0
+            try:
+                return float(p[i])
+            except ValueError:
+                return -1.0
+
+        gpu = num("MsGPUBusy")
+        cpu = num("MsCPUBusy")
+        if not self.game:
+            i = c.get("Application", -1)
+            if 0 <= i < len(p) and p[i]:
+                self.exe = p[i]
+                self.game = GAME_EXES.get(p[i].lower(), p[i])
+
+        i = c.get("DisplayedTime", -1)
+        if 0 <= i < len(p) and p[i].strip().upper() == "NA":
+            self.dropped += 1
+
+        # a stutter is any frame taking more than twice the rolling median
+        med = self.median()
+        if med > 0 and ft > med * 2:
+            self.stutters += 1
+            self.stutter_times.append(start)
+
+        self.frames.append((start, ft, gpu, cpu))
+        self.all_ft.append(ft)
+        self.last_start = start
+        self.total += 1
+
+    def median(self):
+        """Refreshed every 60 frames - sorting the window per frame is not free."""
+        if len(self.frames) < 30:
+            return 0.0
+        if self.total - self._med_at >= 60 or not self._med:
+            vals = sorted(f[1] for f in self.frames)
+            self._med = vals[len(vals) // 2]
+            self._med_at = self.total
+        return self._med
+
+    # -- statistics -------------------------------------------------------
+    def stats(self):
+        fr = list(self.frames)
+        if not fr:
+            return None
+        fts = sorted(f[1] for f in fr)
+        mean = sum(fts) / len(fts)
+        gpus = [f[2] for f in fr if f[2] >= 0]
+        cpus = [f[3] for f in fr if f[3] >= 0]
+        gpu_mean = sum(gpus) / len(gpus) if gpus else -1.0
+        cpu_mean = sum(cpus) / len(cpus) if cpus else -1.0
+        # lows are the slow frames of the whole session, not just the last few seconds
+        if self._sorted_at != self.total:
+            self._sorted = sorted(self.all_ft)
+            self._sorted_at = self.total
+        allft = self._sorted
+        p99, p999 = pct(allft, 99), pct(allft, 99.9)
+        graph = [round(f[1], 2) for f in fr[-GRAPH_POINTS:]]
+        return {
+            "fps": round(1000.0 / mean, 1) if mean else 0,
+            "low1": round(1000.0 / p99, 1) if p99 else 0,
+            "low01": round(1000.0 / p999, 1) if p999 else 0,
+            "ft": round(fr[-1][1], 2),
+            "ftAvg": round(mean, 2),
+            "ftMedian": round(self.median(), 2),
+            "gpuBusy": round(gpu_mean, 2) if gpu_mean >= 0 else -1,
+            "cpuBusy": round(cpu_mean, 2) if cpu_mean >= 0 else -1,
+            "graph": graph,
+            "window": len(fr),
+        }
+
+    def bound(self, st):
+        """How much of each frame the GPU is actually busy for."""
+        if not st or st["gpuBusy"] < 0 or st["ftAvg"] <= 0:
+            return "", 0.0
+        share = st["gpuBusy"] / st["ftAvg"]
+        if share >= 0.85:
+            return "gpu", share
+        if share <= 0.65:
+            return "cpu", share
+        return "mixed", share
+
+    def payload(self):
+        st = self.stats()
+        kind, share = self.bound(st)
+        dur = self.last_start or ((self.ended or time.time()) - self.started if self.started else 0)
+        return {
+            "supported": IS_WIN or bool(REPLAY),
+            "why": "" if (IS_WIN or REPLAY) else
+                   "Frametimes come from Windows event tracing, which only Windows has. "
+                   "macOS and Linux have no equivalent an app can read.",
+            "state": self.state,
+            "hasTool": bool(pm_exe()) or bool(REPLAY) or not IS_WIN,
+            "admin": is_admin() if IS_WIN else False,
+            "game": self.game,
+            "exe": self.exe,
+            "seconds": int(dur),
+            "total": self.total,
+            "dropped": self.dropped,
+            "stutters": self.stutters,
+            "error": self.error,
+            "stats": st,
+            "bound": kind,
+            "gpuShare": round(share * 100) if share else 0,
+            "verdict": self.verdict(st, kind, share),
+            "games": running_games() if (IS_WIN and self.state == "idle") else [],
+            "replay": bool(REPLAY),
+        }
+
+    # -- the plain sentence at the end ------------------------------------
+    def verdict(self, st, kind, share):
+        if not st or self.total < 200:
+            return {"text": "", "cause": ""}
+        rig = {c["name"]: c for c in (S.rig.get("checks") or [])}
+
+        def flagged(name):
+            c = rig.get(name)
+            return c and c.get("state") in ("warn", "bad")
+
+        span = self.last_start
+        early = len([t for t in self.stutter_times if t < 180])
+        late = self.stutters - early
+        # only a session that ran well past the first three minutes can show clustering
+        early_rate = early / 180.0 if span >= 180 else 0.0
+        late_rate = late / (span - 180.0) if span > 240 else -1.0
+        rate = self.stutters / max(1.0, self.total / 1000.0)
+
+        if flagged("Memory") or flagged("Memory speed"):
+            c = rig.get("Memory speed") or rig.get("Memory")
+            return {"cause": "memory", "text":
+                    "Your memory is the most likely cause. The RIG tab already flags it: %s. "
+                    "Memory below its rated speed starves the CPU, and that shows up as exactly "
+                    "this kind of uneven frame pacing." % c.get("value", "see the RIG tab")}
+
+        if self.stutters >= 8 and late_rate >= 0 and early_rate > max(0.05, late_rate * 4):
+            return {"cause": "shader", "text":
+                    "This looks like shader compilation. %d of your %d stutters happened in the "
+                    "first three minutes and it settled after that. Games build a shader cache the "
+                    "first time you play a level; play on and it should stop. If it comes back after "
+                    "every driver update, that is normal - the cache is thrown away each time."
+                    % (early, self.stutters)}
+
+        if rate >= 3 and (flagged("Background apps") or flagged("Graphics")):
+            c = rig.get("Background apps")
+            return {"cause": "background", "text":
+                    "Something else on your PC is getting in the way. You are stuttering %.0f times "
+                    "every thousand frames, and the RIG tab flags %s. Overlays hook into the game "
+                    "every single frame, which is why they show up here."
+                    % (rate, (c or {}).get("value", "background apps"))}
+
+        if kind == "cpu":
+            return {"cause": "cpu", "text":
+                    "You are CPU bound. Your GPU is only busy for %.1fms of each %.1fms frame - %d "
+                    "percent of it - so it is waiting on the processor. A lower resolution will not "
+                    "help. Lower the settings that cost CPU: crowd density, draw distance, shadows "
+                    "and physics." % (st["gpuBusy"], st["ftAvg"], round(share * 100))}
+
+        if kind == "gpu":
+            return {"cause": "gpu", "text":
+                    "You are GPU bound. Your GPU is busy for %.1fms of each %.1fms frame - %d percent "
+                    "of it - so the graphics card is the limit. That is the healthy way to be limited. "
+                    "To gain frames, drop resolution or the settings that cost GPU: textures, ray "
+                    "tracing, anti-aliasing." % (st["gpuBusy"], st["ftAvg"], round(share * 100))}
+
+        return {"cause": "ok", "text":
+                "Nothing stands out. Frame pacing is even, the GPU and CPU are sharing the work, and "
+                "%d stutters across %d frames is normal." % (self.stutters, self.total)}
+
+    # -- session report ---------------------------------------------------
+    def report(self):
+        st = self.stats()
+        if not st:
+            return None
+        kind, share = self.bound(st)
+        net = self.net_summary()
+        v = self.verdict(st, kind, share)
+        bad_net = net["worst"] and (net["worstLoss"] >= 2 or net["spikes"] >= 5)
+        bad_frames = v["cause"] in ("shader", "background", "memory") or st["low1"] < st["fps"] * 0.5
+        if bad_net and bad_frames:
+            blame = ("Both halves were bad. %s And your connection was not healthy either: %s. "
+                     "Fix the PC side first - it is the one you can see." % (v["text"], net["text"]))
+        elif bad_net:
+            blame = ("Your PC was fine. Your connection was not: %s. What you felt was the network, "
+                     "not your frames." % net["text"])
+        elif bad_frames:
+            blame = ("Your connection held up: %s. The problem was on this PC. %s" % (net["text"], v["text"]))
+        else:
+            blame = ("Both halves held up. %s Connection: %s." % (v["text"], net["text"]))
+        return {
+            "game": self.game, "seconds": int(self.last_start or 0),
+            "frames": self.total, "dropped": self.dropped, "stutters": self.stutters,
+            "stats": st, "bound": kind, "gpuShare": round(share * 100) if share else 0,
+            "net": net, "verdict": v, "blame": blame,
+        }
+
+    def net_summary(self):
+        """What the network did while the game was running."""
+        worst, worst_loss, spikes = "", 0, 0
+        with S.lock:
+            for t in S.targets:
+                s = t.stat()
+                loss = s.get("loss60", 0) or 0
+                spikes += s.get("spikes10", 0) or 0
+                if loss > worst_loss:
+                    worst, worst_loss = s["name"], loss
+        if worst_loss >= 2:
+            text = "%s was losing %d percent of its packets" % (worst, worst_loss)
+        elif spikes >= 5:
+            text = "%d ping spikes across your targets" % spikes
+        else:
+            text = "no packet loss and no unusual spikes"
+        return {"worst": worst, "worstLoss": worst_loss, "spikes": spikes, "text": text}
+
+
+FC = FrameCapture()
+
+
+def frame_reader(path, proc):
+    """Tail PresentMon's CSV while it is being written."""
+    waited = 0.0
+    while not os.path.exists(path) and waited < 12:
+        time.sleep(0.25)
+        waited += 0.25
+    if not os.path.exists(path):
+        FC.state = "error"
+        FC.error = ("PresentMon started but never wrote anything. That almost always means it was "
+                    "not given administrator rights.")
+        return
+    FC.state = "live"
+    first = True
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        idle = 0.0
+        while FC.state == "live":
+            line = f.readline()
+            if not line:
+                if proc is not None and proc.poll() is not None:
+                    idle += 0.3
+                    if idle > 1.5:
+                        break
+                time.sleep(0.12)
+                continue
+            idle = 0.0
+            if first:
+                FC.header(line)
+                first = False
+            else:
+                FC.row(line)
+    if FC.state == "live":
+        FC.state = "stopped"
+        FC.ended = time.time()
+
+
+def start_capture(exe_name, replay=""):
+    """Launch PresentMon, or replay a capture we already have."""
+    FC.reset()
+    FC.started = time.time()
+    FC.state = "starting"
+    replay = replay or REPLAY
+    if replay:
+        FC.state = "live"
+        threading.Thread(target=replay_capture, args=(replay,), daemon=True).start()
+        return True
+    tool = pm_exe()
+    if not tool:
+        FC.state = "error"
+        FC.error = ("PresentMon is not in tools/presentmon. Drop PresentMon-<version>-x64.exe in "
+                    "there and try again.")
+        return False
+    out = os.path.join(HERE, "frametimes.csv")
+    try:
+        if os.path.exists(out):
+            os.remove(out)
+    except OSError:
+        pass
+    FC.csv = out
+    args = [tool, "--output_file", out, "--no_console_stats", "--stop_existing_session",
+            "--session_name", "Nitpick", "--terminate_on_proc_exit"]
+    if exe_name:
+        args += ["--process_name", exe_name]
+    try:
+        proc = None
+        if is_admin():
+            proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                    creationflags=NOFLASH, **NEWGROUP)
+            FC.proc = proc
+            CHILDREN.add(proc)
+        else:
+            # Hands the request to Windows. The user sees the real UAC prompt and
+            # answers it themselves - we never elevate behind their back.
+            import ctypes
+            params = " ".join('"%s"' % a for a in args[1:])
+            rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", tool, params, None, 0)
+            if rc <= 32:
+                FC.state = "error"
+                FC.error = ("Windows did not grant administrator rights, so nothing was started. "
+                            "Nothing has changed on your machine.")
+                return False
+            FC.elevated = True
+    except Exception as e:
+        FC.state = "error"
+        FC.error = "Could not start PresentMon: %s" % e
+        log("start_capture: %s" % e)
+        return False
+    threading.Thread(target=frame_reader, args=(out, proc), daemon=True).start()
+    return True
+
+
+REPLAY_SPEED = 8.0                   # a recording is analysed faster than it was played
+
+
+def replay_capture(path):
+    """Feed a recorded PresentMon CSV through the live parser, fast-forwarded."""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            FC.header(f.readline())
+            clock = time.time()
+            for line in f:
+                if FC.state != "live":
+                    return
+                FC.row(line)
+                if FC.frames and FC.total % 120 == 0:
+                    ahead = FC.frames[-1][0] / REPLAY_SPEED - (time.time() - clock)
+                    if ahead > 0:
+                        time.sleep(min(0.4, ahead))
+    except Exception as e:
+        FC.state = "error"
+        FC.error = str(e)
+        return
+    FC.state = "stopped"
+    FC.ended = time.time()
+
+
+def stop_capture():
+    if FC.proc is not None:
+        end(FC.proc)
+        CHILDREN.discard(FC.proc)
+        FC.proc = None
+    elif FC.elevated:
+        # No handle on an elevated child, so Windows has to end it for us.
+        exe = os.path.basename(pm_exe())
+        if exe:
+            run(["taskkill", "/f", "/im", exe], timeout=5)
+    FC.elevated = False
+    if FC.state == "live":
+        FC.state = "stopped"
+        FC.ended = time.time()
+
+
+def shutdown(code=0):
+    """The one way out. Closes the window we opened, stops every child process
+       we started, then leaves - nothing on screen, nothing in Task Manager."""
+    end(BROWSER[0], wait=3)              # the window goes first, so it looks instant
+    try:
+        stop_capture()
+    except Exception:
+        pass
+    for pr in list(CHILDREN):
+        end(pr, wait=2)
+    os._exit(code)
+
+
+# ---------------------------------------------------------------------------
+# http
+# ---------------------------------------------------------------------------
+# --- static files (build.py swaps this region for the embedded UI) ---
+WEB = os.path.join(BUNDLE, "web")
+
+STATIC = {
+    "/":            ("index.html", "text/html; charset=utf-8"),
+    "/index.html":  ("index.html", "text/html; charset=utf-8"),
+    "/style.css":   ("style.css",  "text/css; charset=utf-8"),
+    "/app.js":      ("app.js",     "application/javascript; charset=utf-8"),
+    "/robot.js":    ("robot.js",   "application/javascript; charset=utf-8"),
+    "/catalog.js":  ("catalog.js", "application/javascript; charset=utf-8"),
+}
+
+
+def read_web(name):
+    """Read off disk on every request, so editing a file and refreshing is enough."""
+    with open(os.path.join(WEB, name), "rb") as f:
+        return f.read()
+# --- end static files ---
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def send(self, body, ctype="application/json; charset=utf-8", code=200):
+        data = body.encode("utf-8") if isinstance(body, str) else body
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            self.wfile.write(data)
+        except Exception:
+            pass
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        LIFE.touch((q.get("id") or [""])[0])
+        p = u.path
+        # --- serve static (build.py swaps this region for the embedded UI) ---
+        if p in STATIC:
+            name, ctype = STATIC[p]
+            try:
+                return self.send(read_web(name), ctype)
+            except OSError:
+                return self.send("missing web/%s" % name, "text/plain", 404)
+        # --- end serve static ---
+        if p == "/data.json":
+            return self.send(json.dumps(payload()))
+        if p == "/history.json":
+            key = (q.get("key") or [""])[0]
+            mins = int((q.get("mins") or ["10"])[0])
+            with S.lock:
+                for t in S.targets:
+                    if t.key == key:
+                        return self.send(json.dumps({"values": list(t.samples)[-mins * 60:]}))
+            return self.send(json.dumps({"values": []}))
+        if p == "/heatmap.json":
+            rows = []
+            with S.lock:
+                for t in S.targets:
+                    hours = []
+                    for h in range(24):
+                        b = t.hourly.get(h)
+                        if b and b["tot"]:
+                            hours.append({"n": b["tot"], "avg": int(b["sum"] / max(1, b["n"])),
+                                          "loss": int(round(b["lost"] * 100 / b["tot"]))})
+                        else:
+                            hours.append({"n": 0, "avg": 0, "loss": 0})
+                    rows.append({"name": t.cfg["name"], "high": t.cfg.get("highMs", 300), "hours": hours})
+            return self.send(json.dumps({"rows": rows}))
+        if p == "/path.json":
+            return self.send(json.dumps(S.path))
+        if p == "/mtu.json":
+            return self.send(json.dumps(S.mtu))
+        if p == "/trace.json":
+            host = (q.get("host") or [""])[0]
+            return self.send(json.dumps(S.trace.get(host, {"text": "", "running": False})))
+        if p == "/report.json":
+            return self.send(json.dumps(FC.report() or {}))
+        if p == "/assets.json":
+            return self.send(json.dumps({"folder": HERE, "files": [], "rivs": [], "hasRive": False}))
+        return self.send("not found", "text/plain", 404)
+
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            body = json.loads(self.rfile.read(n).decode() or "{}")
+        except Exception:
+            body = {}
+        p = urlparse(self.path).path
+        if p == "/bye":
+            if LIFE.bye(body.get("id", "")) and AUTOQUIT:
+                threading.Thread(target=bye_later, daemon=True).start()
+            return self.send('{"ok":true}')
+        if p == "/away":
+            LIFE.away(body.get("id", ""), body.get("hidden"))
+            return self.send('{"ok":true}')
+        LIFE.touch(body.get("id", ""))
+        if p == "/targets":
+            items = body.get("targets") or []
+            with S.lock:
+                old = {t.key: t for t in S.targets}
+                fresh = []
+                for cfg in items:
+                    t = Target(dict(cfg))
+                    if t.key in old:
+                        prev = old[t.key]
+                        t.samples, t.history, t.hourly = prev.samples, prev.history, prev.hourly
+                        t.timeouts, t.misses = prev.timeouts, prev.misses
+                    fresh.append(t)
+                S.targets = fresh
+                S.save()
+            S.event("Now monitoring %d targets" % len(items), "info")
+            return self.send('{"ok":true}')
+        if p == "/control":
+            a = body.get("action")
+            if a == "pause":
+                S.paused = True
+                S.event("Monitoring paused", "info")
+            elif a == "resume":
+                S.paused = False
+                S.event("Monitoring resumed", "info")
+            elif a == "reset":
+                with S.lock:
+                    for t in S.targets:
+                        t.samples.clear(); t.history.clear(); t.hourly.clear()
+                        t.timeouts = 0; t.misses = 0
+                    S.sample = 0
+                    S.started = time.time()
+                S.event("Statistics reset", "info")
+            elif a == "quit":
+                # through shutdown(), so PresentMon and the window go too
+                threading.Thread(target=lambda: (time.sleep(0.4), shutdown()), daemon=True).start()
+            return self.send('{"ok":true}')
+        if p == "/path":
+            S.cmd["path"] = body.get("host", "")
+            return self.send('{"ok":true}')
+        if p == "/mtu":
+            S.cmd["mtu"] = body.get("host", "")
+            return self.send('{"ok":true}')
+        if p == "/conns":
+            S.cmd["conns"] = 1
+            return self.send('{"ok":true}')
+        if p == "/relayscan":
+            S.cmd["relayscan"] = 1
+            return self.send('{"ok":true}')
+        if p == "/frames":
+            a = body.get("action")
+            if a == "start":
+                start_capture(body.get("exe", ""), body.get("replay", ""))
+            elif a == "stop":
+                stop_capture()
+            elif a == "reset":
+                FC.reset()
+            return self.send(json.dumps({"ok": True, "frames": FC.payload()}))
+        if p == "/rig":
+            S.cmd["rig"] = 1
+            return self.send('{"ok":true}')
+        if p == "/trace":
+            host = body.get("host", "")
+            threading.Thread(target=run_trace, args=(host,), daemon=True).start()
+            return self.send('{"ok":true}')
+        return self.send("not found", "text/plain", 404)
+
+
+def run_trace(host):
+    S.trace[host] = {"text": "Starting traceroute to %s ...\n" % host, "running": True}
+    cmd = ["tracert", "-d", "-h", "20", host] if IS_WIN else ["traceroute", "-n", "-m", "20", "-w", "1", host]
+    pr = None
+    try:
+        pr = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                              creationflags=NOFLASH, **NEWGROUP)
+        CHILDREN.add(pr)
+        for line in pr.stdout:
+            S.trace[host]["text"] += line
+        pr.wait()
+    except Exception as e:
+        S.trace[host]["text"] += "\nCould not run traceroute: %s" % e
+        log("traceroute %s: %s" % (host, e))
+    finally:
+        CHILDREN.discard(pr)
+    S.trace[host]["running"] = False
+
+
+# ---------------------------------------------------------------------------
+# opening the dashboard as an app window, not a browser tab
+# ---------------------------------------------------------------------------
+def find_browser():
+    """A Chromium-based browser, which can open a clean window with no tabs or URL bar."""
+    if IS_MAC:
+        cands = [
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+            "/Applications/Vivaldi.app/Contents/MacOS/Vivaldi",
+            "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        ]
+    elif IS_WIN:
+        pf, pf86 = os.environ.get("ProgramFiles", ""), os.environ.get("ProgramFiles(x86)", "")
+        la = os.environ.get("LOCALAPPDATA", "")
+        cands = [
+            os.path.join(pf86, r"Microsoft\Edge\Application\msedge.exe"),
+            os.path.join(pf, r"Microsoft\Edge\Application\msedge.exe"),
+            os.path.join(pf, r"Google\Chrome\Application\chrome.exe"),
+            os.path.join(pf86, r"Google\Chrome\Application\chrome.exe"),
+            os.path.join(la, r"Google\Chrome\Application\chrome.exe"),
+        ]
+    else:
+        cands = []
+        for n in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"):
+            p = shutil.which(n)
+            if p:
+                cands.append(p)
+    for c in cands:
+        if c and os.path.exists(c):
+            return c
+    return None
+
+
+def open_dashboard(url):
+    """Launches the app window and keeps its handle, so closing it is ours to do."""
+    exe = find_browser()
+    if not exe:
+        webbrowser.open(url)
+        return None
+    profile = os.path.join(HERE, ".window")
+    try:
+        args = [exe, "--app=" + url, "--user-data-dir=" + profile,
+                "--window-size=1500,940", "--no-first-run", "--no-default-browser-check",
+                "--disable-features=Translate,MediaRouter"]
+        pr = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              creationflags=NOFLASH, **NEWGROUP)
+        CHILDREN.add(pr)
+        BROWSER[0] = pr
+        return pr
+    except Exception as e:
+        log("could not open the app window: %s" % e)
+        webbrowser.open(url)
+        return None
+
+
+IDLE_QUIT = 120                      # no page has asked for data in this long
+BYE_GRACE = 1.5                      # a reload says goodbye and comes straight back
+AUTOQUIT = True                      # off for --keep-running and --no-browser
+
+
+class Life:
+    """Which pages are watching. The dashboard polls once a second, so its
+       requests are the heartbeat: no heartbeat for long enough and we leave."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.last = 0.0              # any request from any page
+        self.ever = False            # a page has talked to us at least once
+        self.pages = {}              # id -> {"last": t, "hidden": bool}
+
+    def touch(self, pid):
+        with self.lock:
+            self.last = time.time()
+            self.ever = True
+            if pid:
+                pg = self.pages.setdefault(pid, {"hidden": False})
+                pg["last"] = self.last
+
+    def away(self, pid, hidden):
+        """A page went to the background or came back."""
+        with self.lock:
+            pg = self.pages.get(pid)
+            if pg is None:
+                return
+            pg["hidden"] = bool(hidden)
+            pg["last"] = time.time()
+            if not hidden:
+                self.last = pg["last"]
+
+    def bye(self, pid):
+        """True only when the page saying goodbye was the last one here."""
+        with self.lock:
+            if not pid or pid not in self.pages:
+                return False         # never polled us, so not ours to act on
+            del self.pages[pid]
+            return not self.pages
+
+    def alive(self):
+        now = time.time()
+        with self.lock:
+            return any(now - pg.get("last", 0) < 8 for pg in self.pages.values())
+
+    def verdict(self):
+        """(has anyone ever been here, is anyone hidden, seconds since a request)"""
+        with self.lock:
+            hidden = any(pg.get("hidden") for pg in self.pages.values())
+            return self.ever, hidden, time.time() - self.last
+
+
+LIFE = Life()
+
+
+def bye_later():
+    """Wait out a reload before believing the last page has gone."""
+    time.sleep(BYE_GRACE)
+    if LIFE.alive():
+        return
+    print("\nwindow closed - stopping.")
+    shutdown()
+
+
+def watchdog():
+    """Leaves only after a page has arrived and then stopped asking.
+       Parked entirely while a page says it is hidden: browsers throttle
+       background tabs unpredictably and a fixed timeout would kill us
+       while the window is merely minimised."""
+    while True:
+        time.sleep(2)
+        ever, hidden, quiet = LIFE.verdict()
+        if not ever or hidden:
+            continue
+        if quiet > IDLE_QUIT:
+            print("\nno dashboard for %ds - stopping." % IDLE_QUIT)
+            log("no dashboard for %ds - stopping." % IDLE_QUIT)
+            shutdown()
+
+
+class Server(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # The default prints to stderr, which pythonw.exe does not have.
+        e = sys.exc_info()[1]
+        if not isinstance(e, (ConnectionError, TimeoutError)):
+            log("request: %s" % e)
+
+
+def _log_crash(exc_type, exc, tb):
+    import traceback
+    log("".join(traceback.format_exception(exc_type, exc, tb)).rstrip())
+
+
+def main():
+    sys.excepthook = _log_crash
+    threading.excepthook = lambda a: _log_crash(a.exc_type, a.exc_value, a.exc_traceback)
+    print("Nitpick")
+    print("  platform : %s" % platform.platform())
+    print("  folder   : %s" % HERE)
+    print("  targets  : %d" % len(S.targets))
+    if "--replay" in sys.argv:
+        i = sys.argv.index("--replay")
+        if i + 1 < len(sys.argv):
+            global REPLAY
+            REPLAY = sys.argv[i + 1]
+            print("  replay    : %s" % REPLAY)
+    threading.Thread(target=ping_loop, daemon=True).start()
+    threading.Thread(target=worker, daemon=True).start()
+    try:
+        srv = Server(("127.0.0.1", PORT), Handler)
+    except OSError:
+        print("\n  Port %d is already in use - Nitpick may already be running." % PORT)
+        print("  Open http://127.0.0.1:%d/ in your browser." % PORT)
+        log("port %d is already in use - Nitpick may already be running." % PORT)
+        return
+    url = "http://127.0.0.1:%d/" % PORT
+    print("  dashboard: %s" % url)
+    global AUTOQUIT
+    AUTOQUIT = "--no-browser" not in sys.argv and "--keep-running" not in sys.argv
+    if "--no-browser" not in sys.argv:
+        # We do not wait on the browser process. When Chrome is already running
+        # it hands the window to the existing instance and the process we
+        # started exits at once, which used to kill the engine before the page
+        # had even loaded. The page's own heartbeat is what we listen to.
+        threading.Thread(target=lambda: (time.sleep(0.8), open_dashboard(url)), daemon=True).start()
+        if AUTOQUIT:
+            threading.Thread(target=watchdog, daemon=True).start()
+        print("  (close the window to quit, or press Ctrl+C here)\n")
+    else:
+        print("  (press Ctrl+C to stop)\n")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\nstopped.")
+        shutdown()
+
+
+if __name__ == "__main__":
+    main()

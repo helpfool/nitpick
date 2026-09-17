@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""
+Build the standalone single-file version.
+
+    python3 build.py
+
+Inlines web/style.css, web/catalog.js, web/app.js and web/robot.js back into
+web/index.html,
+base64 encodes the result and writes dist/nitpick.py - one file, no web
+folder, behaving exactly like the split version.
+"""
+
+import base64
+import os
+import re
+import sys
+import textwrap
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WEB = os.path.join(HERE, "web")
+DIST = os.path.join(HERE, "dist")
+
+CSS_TAG = '<link rel="stylesheet" href="style.css">\n'
+JS_TAGS = ('<script src="catalog.js"></script>\n<script src="app.js"></script>\n'
+           '<script src="robot.js"></script>\n')
+JS_FILES = ("catalog.js", "app.js", "robot.js")
+
+
+def read(*parts):
+    with open(os.path.join(*parts), encoding="utf-8") as f:
+        return f.read()
+
+
+def bundle():
+    """The four web files as one HTML document."""
+    html = read(WEB, "index.html")
+    for tag in (CSS_TAG, JS_TAGS):
+        if html.count(tag) != 1:
+            sys.exit("build: web/index.html must contain exactly one %r" % tag)
+    html = html.replace(CSS_TAG, "<style>\n" + read(WEB, "style.css") + "</style>\n")
+    # one script tag each, not one big one: concatenating them hoists every
+    # function declaration ahead of the vars in the file before it, which the
+    # split version never does
+    js = "".join("<script>\n" + read(WEB, f) + "</script>\n" for f in JS_FILES)
+    return html.replace(JS_TAGS, js)
+
+
+def swap(src, name, replacement):
+    """Replace a `# --- name ... --- ... # --- end name ---` region in the engine."""
+    pat = re.compile(r"^# --- %s .*?^# --- end %s ---\n" % (name, name), re.S | re.M)
+    if len(pat.findall(src)) != 1:
+        sys.exit("build: could not find the '%s' region in nitpick.py" % name)
+    return pat.sub(lambda m: replacement, src, count=1)
+
+
+def swap_indented(src, name, replacement):
+    """Same, for a region nested inside a method."""
+    pat = re.compile(r"^(\s*)# --- %s .*?^\s*# --- end %s ---\n" % (name, name), re.S | re.M)
+    m = pat.search(src)
+    if not m or len(pat.findall(src)) != 1:
+        sys.exit("build: could not find the '%s' region in nitpick.py" % name)
+    return pat.sub(lambda mm: textwrap.indent(replacement, mm.group(1)), src, count=1)
+
+
+def main():
+    ui = bundle()
+    b64 = base64.b64encode(ui.encode("utf-8")).decode("ascii")
+    chunks = "\n".join('    "%s"' % b64[i:i + 100] for i in range(0, len(b64), 100))
+
+    src = read(HERE, "nitpick.py")
+    src = src.replace("import json, os,", "import base64, json, os,", 1)
+    src = swap(src, "static files",
+               "UI_B64 = (\n%s\n)\n\nUI = base64.b64decode(UI_B64).decode(\"utf-8\")\n" % chunks)
+    src = swap_indented(src, "serve static",
+                        'if p == "/":\n    return self.send(UI, "text/html; charset=utf-8")\n')
+
+    os.makedirs(DIST, exist_ok=True)
+    out = os.path.join(DIST, "nitpick.py")
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write(src)
+    os.chmod(out, 0o755)
+
+    print("wrote %s  (%d bytes, UI %d bytes)" % (out, len(src.encode()), len(ui.encode())))
+
+
+if __name__ == "__main__":
+    main()

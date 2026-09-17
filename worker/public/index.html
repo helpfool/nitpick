@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Nitpick</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12.16' fill='%23000'/%3E%3Cpath fill='%23fff' d='M13.31 26.05Q19.36 31.29 25.41 26.05Q27.2 26.05 27.2 27.83Q27.2 32.68 27.2 37.54Q27.2 37.95 26.78 37.95Q19.36 37.95 11.94 37.95Q11.52 37.95 11.52 37.54Q11.52 32.68 11.52 27.83Q11.52 26.05 13.31 26.05Z M38.59 26.05Q44.64 31.29 50.69 26.05Q52.48 26.05 52.48 27.83Q52.48 32.68 52.48 37.54Q52.48 37.95 52.06 37.95Q44.64 37.95 37.22 37.95Q36.8 37.95 36.8 37.54Q36.8 32.68 36.8 27.83Q36.8 26.05 38.59 26.05Z'/%3E%3C/svg%3E">
+<style>
+/* The app's own dark theme: same tokens, same brand colours, same corners. */
+:root{
+  --bg:#0B0D11; --panel:#14181F; --line2:rgba(150,178,212,.19);
+  --txt:#E4E9F1; --mute:#A5B0C0; --dim:#6B7686;
+  --fast:#21CABE; --mid:#3EAEEA; --btnFill:#3EAEEA; --btnTxt:#0B0D11;
+  --shadow:rgba(0,0,0,.9);
+  --rk:1;          /* radius multiplier: 1 for circular corners, more for squircles */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--txt);
+  font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Inter",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;display:flex;align-items:center;justify-content:center;padding:24px}
+.card{width:min(420px,100%);background:var(--panel);border:1px solid var(--line2);
+  border-radius:calc(16px * var(--rk));padding:34px 32px 30px;text-align:center;
+  box-shadow:0 34px 90px -26px var(--shadow)}
+.mark{display:flex;justify-content:center;margin-bottom:18px;color:var(--fast)}
+h1{font-size:30px;font-weight:800;letter-spacing:-.7px}
+.ver{margin-top:9px;color:var(--mute);font-size:13px;font-weight:600}
+.ver b{color:var(--txt);font-weight:700;margin-left:6px;font-variant-numeric:tabular-nums}
+.dl{display:inline-flex;align-items:center;justify-content:center;gap:10px;margin-top:24px;width:100%;
+  padding:14px 20px;border-radius:calc(12px * var(--rk));background:var(--btnFill);color:var(--btnTxt);
+  font-size:15px;font-weight:800;text-decoration:none;transition:filter .15s,transform .15s}
+.dl:hover{filter:brightness(1.08)} .dl:active{transform:translateY(1px)}
+.note{margin-top:16px;color:var(--dim);font-size:12px;font-weight:600;line-height:1.6}
+@supports (corner-shape: squircle){
+  :root{ --rk:1.6 }
+  .card,.dl{ corner-shape:squircle }
+}
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="mark">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l4-6 4 3 4-8 4 5"/></svg>
+    </div>
+    <h1>Nitpick</h1>
+    <p class="ver">Latest version<b>__VERSION__</b></p>
+    <a class="dl" href="/download">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v12M6.8 10.8L12 16l5.2-5.2M4.5 20h15"/></svg>
+      Download for Windows
+    </a>
+    <p class="note">Nothing to install. Run it and the dashboard opens.</p>
+  </main>
+</body>
+</html>
