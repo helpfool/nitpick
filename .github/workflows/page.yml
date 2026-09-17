@@ -1,0 +1,51 @@
+name: Page
+
+# The download page ships on its own, on a cheap Linux runner, whenever the
+# page or the rig changes. The executable is only ever built by release.yml.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - "web/nit-core.js"
+      - "VERSION"
+      - ".github/workflows/page.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nitpick-deploy          # shared with release.yml: the two never overlap
+  cancel-in-progress: false
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build worker/public
+        run: python3 worker/build.py
+
+      # A deploy replaces the whole asset list, so the executable has to come
+      # along or it would disappear from the site. Wrangler sees it is
+      # unchanged and does not re-upload it.
+      - name: Carry the current Nitpick.exe across
+        env:
+          SITE: https://nitpick.helpfool.workers.dev
+        run: |
+          if curl -fsSL --retry 3 --retry-delay 2 -o worker/public/Nitpick.exe "$SITE/Nitpick.exe"; then
+            echo "kept Nitpick.exe, $(stat -c%s worker/public/Nitpick.exe) bytes"
+          else
+            rm -f worker/public/Nitpick.exe
+            echo "::warning::no Nitpick.exe published yet - deploying the page without it"
+          fi
+
+      - name: Deploy the page
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          command: deploy

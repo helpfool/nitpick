@@ -21,9 +21,8 @@ WEB = os.path.join(HERE, "web")
 DIST = os.path.join(HERE, "dist")
 
 CSS_TAG = '<link rel="stylesheet" href="style.css">\n'
-JS_TAGS = ('<script src="catalog.js"></script>\n<script src="app.js"></script>\n'
-           '<script src="robot.js"></script>\n')
-JS_FILES = ("catalog.js", "app.js", "robot.js")
+JS_FILES = ("catalog.js", "app.js", "nit-core.js", "robot.js")
+JS_TAGS = "".join('<script src="%s"></script>\n' % f for f in JS_FILES)
 
 
 def read(*parts):
@@ -32,7 +31,7 @@ def read(*parts):
 
 
 def bundle():
-    """The four web files as one HTML document."""
+    """Every web file as one HTML document."""
     html = read(WEB, "index.html")
     for tag in (CSS_TAG, JS_TAGS):
         if html.count(tag) != 1:

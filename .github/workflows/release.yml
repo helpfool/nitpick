@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release
+  group: nitpick-deploy          # shared with page.yml: the two never overlap
   cancel-in-progress: false
 
 jobs:
@@ -31,13 +31,20 @@ jobs:
       - name: Install PyInstaller
         run: pip install "pyinstaller==6.*"
 
-      - name: Work out the version
+      # VERSION is the single source of truth. The tag only starts the build,
+      # and has to agree with it, or the page would advertise the wrong number.
+      - name: Version, from the VERSION file
         id: v
         shell: bash
         run: |
+          num=$(tr -d '[:space:]' < VERSION)
           tag="${{ github.event.inputs.version || github.ref_name }}"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "num=${tag#v}" >> "$GITHUB_OUTPUT"
+          if [ "${tag#v}" != "$num" ]; then
+            echo "::error::tag $tag does not match VERSION ($num). Edit VERSION, or tag v$num."
+            exit 1
+          fi
+          echo "num=$num" >> "$GITHUB_OUTPUT"
+          echo "tag=v$num" >> "$GITHUB_OUTPUT"
 
       - name: Version resource
         run: python packaging/version_info.py "${{ steps.v.outputs.num }}" version.txt
@@ -64,7 +71,7 @@ jobs:
             try { Invoke-WebRequest "http://127.0.0.1:8787/" -UseBasicParsing -TimeoutSec 3 | Out-Null; $ok = $true; break } catch {}
           }
           if (-not $ok) { throw "the packed app never started" }
-          foreach ($f in "style.css", "app.js", "robot.js", "catalog.js") {
+          foreach ($f in "style.css", "app.js", "robot.js", "nit-core.js", "catalog.js") {
             $r = Invoke-WebRequest "http://127.0.0.1:8787/$f" -UseBasicParsing -TimeoutSec 5
             if ($r.StatusCode -ne 200) { throw "bundled web/$f not found at runtime" }
             Write-Host "web/$f served, $($r.RawContentLength) bytes"
@@ -79,8 +86,8 @@ jobs:
       - name: Stage the site
         shell: bash
         run: |
+          python worker/build.py
           cp out/Nitpick.exe worker/public/Nitpick.exe
-          sed -i "s/__VERSION__/${{ steps.v.outputs.tag }}/g" worker/public/index.html
 
       - name: Check it fits Cloudflare's per-asset limit
         shell: bash

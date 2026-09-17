@@ -37,3 +37,6 @@ build/
 Nitpick.spec
 version.txt
 worker/public/Nitpick.exe
+
+worker/public/nit-core.js
+worker/public/version.js

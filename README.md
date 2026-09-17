@@ -164,6 +164,27 @@ account. The only outbound connections are the ones you can see on screen: pingi
 targets you chose, asking Valve for its public relay list, and checking whether Steam's
 own services respond.
 
+## Releasing
+
+`VERSION` is the single source of truth for the version number. Two workflows read it.
+
+**The app** is built by `.github/workflows/release.yml`, only when a version tag is pushed.
+Windows runners cost double, so this never runs on an ordinary push. The tag has to match
+`VERSION` or the build stops, so the download page can never advertise a number that was
+never built.
+
+    # edit VERSION to 1.0.1 first, then
+    git tag v1.0.1 && git push origin v1.0.1
+
+**The download page** is built by `.github/workflows/page.yml`, which runs on any push to
+main that touches `worker/`, `web/nit-core.js` or `VERSION`. It runs on Linux, builds no
+executable, and fetches the currently published `Nitpick.exe` so a page deploy leaves the
+download exactly where it was.
+
+`python3 worker/build.py` assembles `worker/public` for both: it copies Nit's rig in from
+`web/nit-core.js` so the page and the dashboard cannot drift apart, and writes the version
+out as a file the page reads. Neither output is committed.
+
 ## Contributing
 
 Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
