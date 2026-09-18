@@ -1,0 +1,101 @@
+/* Colour tokens, two layers.
+   1. System: Radix Slate/Jade/Amber/Red, by scale and step.
+   2. Product: every token name already used in app.js, style.css and
+      worker/public/index.html, resolved to a system step.
+   Not imported anywhere yet. No shadow tokens live here. */
+
+/* ============ 1. system ============ */
+
+/* dark */
+:root{
+  --slate-1:#111113;  --slate-2:#18191b;  --slate-3:#212225;
+  --slate-4:#272a2d;  --slate-5:#2e3135;  --slate-6:#363a3f;
+  --slate-7:#43484e;  --slate-8:#5a6169;  --slate-9:#696e77;
+  --slate-10:#777b84; --slate-11:#b0b4ba; --slate-12:#edeef0;
+
+  --jade-9:#29a383;  --jade-11:#1fd8a4;
+  --amber-9:#ffc53d; --amber-11:#ffca16;
+  --red-9:#e5484d;   --red-11:#ff9592;
+}
+
+/* light */
+:root[data-theme="light"]{
+  --slate-1:#fcfcfd;  --slate-2:#f9f9fb;  --slate-3:#f0f0f3;
+  --slate-4:#e8e8ec;  --slate-5:#e0e1e6;  --slate-6:#d9d9e0;
+  --slate-7:#cdced6;  --slate-8:#b9bbc6;  --slate-9:#8b8d98;
+  --slate-10:#80838d; --slate-11:#60646c; --slate-12:#1c2024;
+
+  --jade-9:#29a383;  --jade-11:#208368;
+  --amber-9:#ffc53d; --amber-11:#ab6400;
+  --red-9:#e5484d;   --red-11:#ce2c31;
+}
+
+/* ============ 2. product ============ */
+
+:root{
+  /* surfaces, low to high */
+  --bg:var(--slate-1);
+  --rail:var(--slate-2);
+  --panel:var(--slate-3);
+  --elev:var(--slate-4);
+  --ctl:var(--slate-5);
+
+  /* hairlines */
+  --line:var(--slate-6);
+  --line2:var(--slate-7);
+
+  /* text */
+  --txt:var(--slate-12);
+  --mute:var(--slate-11);
+  --dim:var(--slate-9);
+  --fg:var(--slate-12);
+  --fg-dim:var(--slate-11);
+  --fg-faint:var(--slate-9);
+
+  /* status: 9 fills, 11 reads as text */
+  --fast:var(--jade-9);    --fastInk:var(--jade-11);
+  --slow:var(--amber-9);   --slowInk:var(--amber-11);
+  --bad:var(--red-9);      --badInk:var(--red-11);
+  --ok:var(--jade-11);
+  --warn:var(--amber-11);
+  --green:var(--jade-9);
+
+  /* no blue scale in the system, so the middle tier is neutral */
+  --mid:var(--slate-9);    --midInk:var(--slate-11);
+  --info:var(--mid);       --infoInk:var(--midInk);
+
+  /* derived, never authored */
+  --hot:color-mix(in srgb,var(--slow) 55%,var(--bad));
+  --hotInk:color-mix(in srgb,var(--slowInk) 55%,var(--badInk));
+
+  /* primary action; jade is barred from buttons and brand chrome */
+  --btnFill:var(--slate-12);
+  --btnTxt:var(--slate-1);
+  --new:var(--slate-12);
+  --blue:var(--slate-12);
+
+  /* scrim */
+  --ovBg:color-mix(in srgb,var(--slate-1) 68%,transparent);
+
+  /* robot: a dark object in both themes */
+  --robot:var(--slate-1);
+  --robotEdge:color-mix(in srgb,var(--slate-12) 9%,transparent);
+  --robotEye:var(--slate-12);
+  --eye:var(--slate-12);
+}
+
+/* light inverts the surface ladder, the scrim and anything painted on the robot */
+:root[data-theme="light"]{
+  --bg:var(--slate-5);
+  --rail:var(--slate-4);
+  --panel:var(--slate-3);
+  --elev:var(--slate-2);
+  --ctl:var(--slate-1);
+
+  --ovBg:color-mix(in srgb,var(--slate-12) 45%,transparent);
+
+  --robot:var(--slate-12);
+  --robotEdge:color-mix(in srgb,var(--slate-1) 14%,transparent);
+  --robotEye:var(--slate-1);
+  --eye:var(--slate-1);
+}
