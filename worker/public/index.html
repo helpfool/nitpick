@@ -71,49 +71,43 @@ a,button{cursor:none}
   display:flex;gap:clamp(12px,1.6vw,20px);flex-wrap:wrap;justify-content:center;
   font-family:var(--mono);font-size:clamp(9px,1.3vh,11px);letter-spacing:.09em;color:var(--fg-faint);
 }
-.version{color:var(--fg-dim)}
+.version{color:inherit}
 
 /* ---- download ---- */
 .ctaWrap{position:relative;display:inline-flex;will-change:transform}
 .cta{
   position:relative;border:0;color:var(--fg);
   background:rgba(255,255,255,.07);
-  border-radius:100px;padding:clamp(18px,2.7vh,26px) clamp(44px,5.4vw,72px);
-  font-family:var(--mono);font-size:clamp(12px,1.75vh,15px);letter-spacing:.24em;text-transform:uppercase;
+  display:flex;align-items:baseline;justify-content:center;
+  border-radius:clamp(22px,3.1vh,30px);
+  padding:clamp(20px,3vh,29px) clamp(46px,5.6vw,74px);
+  background:#f6f7f9;color:#14161a;
+  font-family:var(--sans);font-weight:600;
+  font-size:clamp(17px,2.4vh,23px);letter-spacing:-.01em;
   overflow:hidden;will-change:transform;
   -webkit-font-smoothing:antialiased;
   transform:translate3d(0,0,0);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10), 0 18px 50px -24px rgba(0,0,0,.9);
+  box-shadow:0 2px 0 rgba(255,255,255,.55) inset, 0 20px 46px -22px rgba(0,0,0,.85);
   transition:transform .55s var(--ease),background .55s var(--ease),box-shadow .55s var(--ease);
 }
 .ctaWrap.hot .cta{
   transform:translate3d(0,-3px,0);
-  background:rgba(255,255,255,.11);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.22), 0 26px 60px -28px rgba(0,0,0,.95);
+  background:#ffffff;
+  box-shadow:0 2px 0 rgba(255,255,255,.7) inset, 0 30px 60px -24px rgba(0,0,0,.95);
 }
-/* a slow sheen crossing the face, nothing drawn outside it */
-.cta::after{
-  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
-  background:linear-gradient(105deg,transparent 34%,rgba(255,255,255,.16) 50%,transparent 66%);
-  transform:translateX(-62%);opacity:0;
-  transition:transform 1.05s var(--ease),opacity .5s var(--ease);
-}
-.ctaWrap.hot .cta::after{transform:translateX(62%);opacity:1}
 .cta:focus-visible{outline:2px solid var(--blue);outline-offset:6px}
-.cta .label{display:block;position:relative;z-index:2}
+.cta .label{position:relative;z-index:2;white-space:nowrap}
 .cta .size{
-  display:block;position:relative;z-index:2;overflow:hidden;
-  font-size:.74em;letter-spacing:.18em;color:var(--fg-dim);
-  height:0;opacity:0;transform:translateY(-5px);
-  transition:height .55s var(--ease),opacity .55s var(--ease),
-             transform .55s var(--ease),margin-top .55s var(--ease);
+  position:relative;z-index:2;overflow:hidden;white-space:nowrap;
+  font-size:.66em;font-weight:500;letter-spacing:0;color:#6e7076;
+  max-width:0;opacity:0;margin-left:0;
+  transition:max-width .55s var(--ease),opacity .5s var(--ease),margin-left .55s var(--ease);
 }
-.ctaWrap.hot .cta .size{height:1.35em;margin-top:.35em;opacity:1;transform:none}
+.ctaWrap.hot .cta .size{max-width:9em;opacity:1;margin-left:.62em}
 .cta .fill{
-  position:absolute;inset:0;background:var(--fg);
+  position:absolute;inset:0;background:rgba(0,0,0,.11);
   transform:scaleX(0);transform-origin:left;z-index:1;
 }
-.cta.filling .label,.cta.filling .size{mix-blend-mode:difference}
 
 /* ---- cursor ---- */
 #cursor{
@@ -265,7 +259,13 @@ const letters = PRODUCT.name.split("").map(ch=>{
   titleEl.appendChild(s);
   return { node:s, sx:spring(0), sy:spring(0), sc:spring(1), scr:0 };
 });
-$("desc").textContent     = PRODUCT.description;
+(function(){
+  const d = $("desc"), parts = PRODUCT.description.split(/(?<=\.)\s+/);
+  parts.forEach((line, i)=>{
+    if (i) d.appendChild(document.createElement("br"));
+    d.appendChild(document.createTextNode(line));
+  });
+})();
 $("ver").textContent      = "v" + PRODUCT.version;
 $("platform").textContent = PRODUCT.platform;
 $("size").textContent     = PRODUCT.fileSize;
@@ -471,15 +471,14 @@ function updateMagnet(dt){
   const pull = clamp(1 - dist/FIELD, 0, 1), s = pull*pull;
 
   mx.target = dx * s * 0.42;
-  my.target = dy * s * 0.42;
+  // it may drift, but never far enough to touch the line underneath
+  const room = Math.max(0, $("foot").getBoundingClientRect().top - 14 - r.bottom);
+  my.target = clamp(dy * s * 0.42, -260, room);
   const press = 1 - squash*0.055;                 // click only, never hover
   squash *= 0.90;
 
   ctaWrap.style.transform =
     `translate3d(${mx.step(dt,170,15).toFixed(2)}px,${my.step(dt,170,15).toFixed(2)}px,0) scale(${press.toFixed(4)})`;
-  cta.style.background = `rgba(255,255,255,${(0.07 + s*0.045).toFixed(3)})`;
-  cta.style.boxShadow  =
-    `inset 0 0 0 1px rgba(255,255,255,${(0.10 + s*0.22).toFixed(3)}), 0 18px 50px -24px rgba(0,0,0,.9)`;
   return s;
 }
 
@@ -549,7 +548,7 @@ addEventListener("wheel", e=>{
   e.preventDefault();
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
   const d = clamp(e.deltaY * unit, -220, 220);
-  if (d) W.pt = clamp(W.pt + d/900, 0, 1);
+  if (d) W.pt = clamp(W.pt + d/8000, 0, 1);
 }, {passive:false});
 addEventListener("touchmove", e=>e.preventDefault(), {passive:false});
 
@@ -676,7 +675,7 @@ const mono = (px,w) => (w||400) + " " + px.toFixed(1) + "px ui-monospace,SFMono-
 const sans = (px,w) => (w||400) + " " + px.toFixed(1) + "px -apple-system,BlinkMacSystemFont,Inter,Helvetica,Arial,sans-serif";
 
 /* camera, in the same units as the volume */
-const FOCAL = 1100, RUN = 10330;
+const FOCAL = 1100, RUN = 16000;
 let camZ = 0, Fx = 0, Fy = 0;              // where the camera is aimed, on screen
 
 /* ---------------- the code rain ----------------
@@ -767,15 +766,20 @@ function stepRain(dt){
 }
 
 /* ======================================================================
-   THE CORRIDOR
-   The camera travels down an invisible corridor. The readings are glass
-   plates mounted flat on its left and right walls, so the space is implied
-   by how they sit rather than by anything drawn.
+   THE CARDS
+   Three of them, floating in the space at a slight angle, roughly facing the
+   camera. Frosted glass, lit from the front, with the rain behind showing
+   only faintly through. Nothing of them exists until the eye is behind us.
    ====================================================================== */
-const PW = 880, PH = 520;                    // plate texture
-const WALL = 660, PLW = 620, PLH = 380;      // wall distance, plate size in the world
-const GRN = "0,255,102", GRN_SOFT = "120,255,170";
-let ux = null;                               // the buffer a plate is drawing into
+const PW = 900, PH = 560;                    // card texture
+const PLW = 780, PLH = PLW*PH/PW;            // card size in the world
+const VIEW = 820;                            // how close a card comes when pointed at
+const UI = '-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Inter,Arial,sans-serif';
+const ui = (px,w) => (w||400) + " " + px.toFixed(1) + "px " + UI;
+const AP = { ink:"#1d1d1f", ink2:"#6e6e73", ink3:"#a1a1a6",
+             blue:"#007AFF", green:"#34C759", orange:"#FF9500", red:"#FF3B30", teal:"#5AC8FA" };
+const HUE = [AP.green, AP.orange, AP.red, AP.ink3];
+let ux = null;                               // the buffer a card is drawing into
 function sp(v){ ux.letterSpacing = v; }
 
 /* a squircle, drawn by hand so the corners are the same everywhere */
@@ -790,208 +794,219 @@ function squircle(c, x, y, w, h, r){
   c.closePath();
 }
 
-/* ---- the pieces a plate is built from ---- */
-function spark(x, y, w, h, hist, now, phase){
+/* ---- the pieces a card is built from ---- */
+function chart(x, y, w, h, hist, col, now){
   const c = ux;
-  squircle(c, x, y, w, h, h*0.14);
-  c.save(); c.clip();                        // the sweep can never show a rectangle
-  c.fillStyle = "rgba(0,255,102,.045)"; c.fillRect(x, y, w, h);
+  squircle(c, x, y, w, h, 18);
+  c.save(); c.clip();
+  c.fillStyle = "rgba(0,0,0,.028)"; c.fillRect(x, y, w, h);
   if (hist.length >= 2){
     let lo = Infinity, hi = -Infinity;
     for (const v of hist){ if (v < lo) lo = v; if (v > hi) hi = v; }
-    const pad = Math.max((hi-lo)*0.28, hi*0.06 + 0.001);
+    const pad = Math.max((hi-lo)*0.3, hi*0.06 + 0.001);
     lo -= pad; hi += pad;
-    const n = hist.length, sx = w/(n-1), k = h/Math.max(hi-lo, 0.001);
-    const px = i => x + i*sx, py = i => y + h - (hist[i]-lo)*k;
+    const n = hist.length, sx = w/(n-1), k = (h-22)/Math.max(hi-lo, 0.001);
+    const px = i => x + i*sx, py = i => y + h - 11 - (hist[i]-lo)*k;
 
     c.beginPath(); c.moveTo(px(0), py(0));
     for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
     c.lineTo(x+w, y+h); c.lineTo(x, y+h); c.closePath();
-    const g0 = c.createLinearGradient(0, y, 0, y+h);
-    g0.addColorStop(0, rgba(GRN, .22)); g0.addColorStop(1, rgba(GRN, 0));
-    c.fillStyle = g0; c.fill();
+    const g = c.createLinearGradient(0, y, 0, y+h);
+    g.addColorStop(0, col + "2e"); g.addColorStop(1, col + "00");
+    c.fillStyle = g; c.fill();
 
     c.beginPath(); c.moveTo(px(0), py(0));
     for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
-    c.strokeStyle = rgba(GRN_SOFT, .9); c.lineWidth = 2.4;
-    c.lineJoin = "round"; c.stroke();
+    c.strokeStyle = col; c.lineWidth = 3; c.lineJoin = "round"; c.lineCap = "round"; c.stroke();
 
-    const t = ((now/1000/3.6 + phase) % 1), gx = x + t*w, gw = w*0.18;
-    const g = c.createLinearGradient(gx - gw, 0, gx + gw*0.35, 0);
-    g.addColorStop(0, rgba(GRN, 0)); g.addColorStop(0.74, rgba(GRN, .13)); g.addColorStop(1, rgba(GRN, 0));
-    c.fillStyle = g; c.fillRect(gx - gw, y, gw*1.35, h);
-
-    c.fillStyle = rgba(GRN_SOFT, 0.6 + 0.4*Math.sin(now/280 + phase*6));
-    c.beginPath(); c.arc(px(n-1), py(n-1), 4.5, 0, TAU); c.fill();
+    const hx = px(n-1), hy = py(n-1);
+    c.fillStyle = col + "33";
+    c.beginPath(); c.arc(hx, hy, 11 + 2*Math.sin(now/420), 0, TAU); c.fill();
+    c.fillStyle = "#ffffff"; c.beginPath(); c.arc(hx, hy, 6.5, 0, TAU); c.fill();
+    c.fillStyle = col; c.beginPath(); c.arc(hx, hy, 4.5, 0, TAU); c.fill();
   }
   c.restore();
-  squircle(c, x, y, w, h, h*0.14);
-  c.strokeStyle = rgba(GRN, .18); c.lineWidth = 1; c.stroke();
 }
 
-function arcMeter(cx, cy, r, pct, label, val, now, phase){
+function bar(x, y, w, label, val, pct, col){
   const c = ux;
-  const a0 = Math.PI*0.75, sweep = Math.PI*1.5;
-  c.lineCap = "round";
-  c.strokeStyle = rgba(GRN, .14); c.lineWidth = r*0.17;
-  c.beginPath(); c.arc(cx, cy, r, a0, a0 + sweep); c.stroke();
-  const p = clamp(pct/100, 0, 1);
-  c.strokeStyle = rgba(GRN_SOFT, .88); c.lineWidth = r*0.17;
-  c.beginPath(); c.arc(cx, cy, r, a0, a0 + sweep*p); c.stroke();
-  const t = a0 + sweep*p;
-  c.fillStyle = rgba(GRN_SOFT, 0.5 + 0.5*Math.sin(now/340 + phase*5));
-  c.beginPath(); c.arc(cx + Math.cos(t)*r, cy + Math.sin(t)*r, r*0.11, 0, TAU); c.fill();
-  c.textAlign = "center"; sp("0px");
-  c.font = mono(r*0.62, 500); c.fillStyle = "rgba(236,255,242,.97)";
-  c.fillText(val, cx, cy + r*0.2);
-  sp("0.2em"); c.font = mono(r*0.23); c.fillStyle = rgba(GRN, .52);
-  c.fillText(label, cx, cy + r*0.72); sp("0px");
+  c.textAlign = "left"; sp("0px");
+  c.font = ui(19, 500); c.fillStyle = AP.ink2;
+  c.fillText(label, x, y);
+  c.textAlign = "right"; c.font = ui(24, 600); c.fillStyle = AP.ink;
+  c.fillText(val, x + w, y);
+  const by = y + 14, bh = 10;
+  c.fillStyle = "rgba(0,0,0,.085)";
+  squircle(c, x, by, w, bh, bh/2); c.fill();
+  const fw = Math.max(bh, w*clamp(pct/100, 0, 1));
+  c.fillStyle = col;
+  squircle(c, x, by, fw, bh, bh/2); c.fill();
 }
 
-function dots(list, x, y, w, now, seed){
+function stats(list, x, y, w){
   const c = ux, n = list.length, slot = w/n;
   for (let i=0;i<n;i++){
-    const it = list[i], dx = x + slot*i;
-    const pulse = 0.4 + 0.5*(0.5 + 0.5*Math.sin(now/(560 + i*150) + seed + i));
-    c.fillStyle = it.g === 3 ? rgba(GRN, .25) : it.g ? "rgba(240,190,110," + pulse + ")" : rgba(GRN_SOFT, pulse);
-    c.beginPath(); c.arc(dx + 7, y - 7, 6, 0, TAU); c.fill();
-    c.textAlign = "left"; sp("0.16em");
-    c.font = mono(15); c.fillStyle = rgba(GRN, .5);
-    c.fillText(it.k, dx + 22, y - 2);
-    sp("0px"); c.font = mono(30, 500); c.fillStyle = "rgba(236,255,242,.97)";
-    c.fillText(it.v, dx, y + 38);
+    const it = list[i], sx = x + slot*i;
+    c.textAlign = "left"; sp("0.06em");
+    c.font = ui(15, 500); c.fillStyle = AP.ink3;
+    c.fillText(it.k, sx, y);
+    sp("0px"); c.font = ui(29, 600);
+    c.fillStyle = it.g === undefined ? AP.ink : HUE[it.g];
+    c.fillText(it.v, sx, y + 36);
   }
 }
 
-/* ---- the plate itself: a frame of light, and nothing solid behind it ---- */
-function plate(title, value, note, sample){
+/* ---- the card surface: frosted, light, and quiet ---- */
+function card(title, value, note, sample){
   const c = ux;
   c.clearRect(0, 0, PW, PH);
-  const pad = 14, r = 54;
-  squircle(c, pad, pad, PW - pad*2, PH - pad*2, r);
-  const g = c.createLinearGradient(0, pad, 0, PH - pad);
-  g.addColorStop(0, "rgba(6,26,14,.40)");
-  g.addColorStop(0.55, "rgba(3,14,8,.30)");
-  g.addColorStop(1, "rgba(6,26,14,.42)");
+  const r = 46;
+  squircle(c, 0, 0, PW, PH, r);
+  const g = c.createLinearGradient(0, 0, 0, PH);
+  g.addColorStop(0, "rgba(250,250,252,.955)");
+  g.addColorStop(1, "rgba(232,233,238,.93)");
   c.fillStyle = g; c.fill();
-  c.strokeStyle = rgba(GRN, .5); c.lineWidth = 2; c.stroke();
-  c.strokeStyle = rgba(GRN_SOFT, .14); c.lineWidth = 8; c.stroke();
+  squircle(c, 1, 1, PW-2, PH-2, r-1);
+  c.strokeStyle = "rgba(255,255,255,.75)"; c.lineWidth = 2; c.stroke();
+  squircle(c, 0.5, 0.5, PW-1, PH-1, r);
+  c.strokeStyle = "rgba(0,0,0,.07)"; c.lineWidth = 1; c.stroke();
 
   c.textBaseline = "alphabetic"; c.textAlign = "left";
-  sp("0.3em"); c.font = mono(16); c.fillStyle = rgba(GRN, .62);
-  c.fillText(title.toUpperCase(), 58, 86);
+  sp("0.14em"); c.font = ui(16, 600); c.fillStyle = AP.ink3;
+  c.fillText(title.toUpperCase(), 52, 74);
   if (sample){
-    c.textAlign = "right"; c.fillStyle = rgba(GRN, .4);
-    c.fillText("SAMPLE", PW - 58, 86); c.textAlign = "left";
+    c.textAlign = "right"; c.fillText("SAMPLE DATA", PW - 52, 74); c.textAlign = "left";
   }
-  sp("0px");
-  c.font = sans(92, 300); c.fillStyle = "rgba(240,255,245,.99)";
-  c.fillText(value, 58, 196);
-  c.font = sans(19, 400); c.fillStyle = rgba(GRN, .5);
-  c.fillText(note, 58, 232);
+  sp("-0.02em"); c.font = ui(96, 600); c.fillStyle = AP.ink;
+  c.fillText(value, 52, 186);
+  sp("0px"); c.font = ui(20, 400); c.fillStyle = AP.ink2;
+  c.fillText(note, 52, 222);
 }
 
-const PLATES = [
-  { z:3400, side:-1, draw(P, now){
-      ux = P.ctx;
-      plate("Ping", D.ping == null ? "—" : Math.round(D.ping) + " ms",
-        "Round trip to this server, timed live", false);
-      spark(58, 268, PW - 116, 186, D.pingH, now, 0);
-    } },
-  { z:4450, side:1, draw(P, now){
-      ux = P.ctx;
-      plate("Frame rate", Math.round(D.fps) + " fps",
-        "Frames this page is drawing on your machine", false);
-      spark(58, 268, PW - 116, 186, D.fpsH, now, 0.47);
-    } },
-  { z:5500, side:-1, draw(P, now){
+const CARDS = [
+  { z:10520, x:-150, y:-34, yaw:0.30, draw(P, now){
       ux = P.ctx;
       const nl = netLine(), st = steady();
-      plate("Connection", nl[0], "What your browser reports about the link", false);
-      dots([
-        { k:"SERVER", v:D.answering ? "Answering" : D.rtts.length ? "No answer" : "…", g:D.answering ? 0 : D.rtts.length ? 2 : 3 },
+      card("Connection", D.ping == null ? "—" : Math.round(D.ping) + " ms",
+        "Round trip to this server, measured live", false);
+      chart(52, 250, PW - 104, 150, D.pingH, AP.blue, now);
+      stats([
+        { k:"WOBBLE", v:D.rtts.length < 3 ? "—" : D.wobble.toFixed(1) + " ms", g:D.rtts.length < 3 ? 3 : band(D.wobble, 8, 22) },
         { k:"STEADINESS", v:st[0], g:st[1] },
-        { k:"WOBBLE", v:D.rtts.length < 3 ? "—" : D.wobble.toFixed(1) + " ms", g:D.rtts.length < 3 ? 3 : band(D.wobble, 8, 22) }
-      ], 58, 330, PW - 116, now, 0);
+        { k:"SERVER", v:D.answering ? "Answering" : D.rtts.length ? "No answer" : "…", g:D.answering ? 0 : D.rtts.length ? 2 : 3 },
+        { k:"LINK", v:nl[0], g:nl[1] }
+      ], 52, 452, PW - 104);
+      ux.strokeStyle = "rgba(0,0,0,.09)"; ux.lineWidth = 1;
+      ux.beginPath(); ux.moveTo(52, 500); ux.lineTo(PW - 52, 500); ux.stroke();
+      ux.textAlign = "left"; sp("0.12em"); ux.font = ui(13, 600); ux.fillStyle = AP.ink3;
+      ux.fillText("SAMPLE DATA", 52, 534); sp("0px");
+      ux.font = ui(17, 500); ux.fillStyle = AP.ink2;
+      ux.fillText("Lost data " + D.loss.toFixed(1) + " %     Route hops " + Math.round(D.hops), 190, 534);
     } },
-  { z:6550, side:1, draw(P, now){
+  { z:12000, x:170, y:30, yaw:-0.28, draw(P, now){
       ux = P.ctx;
-      plate("This machine", CORES ? CORES + " cores" : "—",
-        "What the browser will admit about your hardware", false);
-      dots([
-        { k:"MEMORY", v:GIB ? GIB + " GB" : "—", g:GIB ? 0 : 3 },
+      card("This machine", Math.round(D.fps) + " fps",
+        "Frames this page is drawing on your machine", false);
+      chart(52, 250, PW - 104, 150, D.fpsH, AP.green, now);
+      stats([
         { k:"FRAME TIME", v:(1000/Math.max(D.fps,1)).toFixed(1) + " ms", g:D.fps >= 55 ? 0 : 1 },
-        { k:"ROUND TRIPS", v:String(D.rtts.length), g:D.rtts.length ? 0 : 3 }
-      ], 58, 330, PW - 116, now, 2);
+        { k:"PROCESSOR", v:CORES ? CORES + " cores" : "—", g:CORES ? 0 : 3 },
+        { k:"MEMORY", v:GIB ? GIB + " GB" : "—", g:GIB ? 0 : 3 }
+      ], 52, 452, PW - 104);
+      ux.strokeStyle = "rgba(0,0,0,.09)"; ux.lineWidth = 1;
+      ux.beginPath(); ux.moveTo(52, 500); ux.lineTo(PW - 52, 500); ux.stroke();
+      ux.textAlign = "left"; sp("0.12em"); ux.font = ui(13, 600); ux.fillStyle = AP.ink3;
+      ux.fillText("SAMPLE DATA", 52, 534); sp("0px");
+      ux.font = ui(17, 500); ux.fillStyle = AP.ink2;
+      ux.fillText("Drivers " + (D.drv < 0.5 ? "up to date" : "worth a check"), 190, 534);
     } },
-  { z:7600, side:-1, draw(P, now){
+  { z:13480, x:-130, y:-18, yaw:0.26, draw(P, now){
       ux = P.ctx;
-      plate("Load", Math.round(D.cpuL) + " %", "No browser can measure this. It is a demonstration.", true);
-      arcMeter(PW*0.28, 358, 74, D.gpuL, "GRAPHICS", Math.round(D.gpuL) + "%", now, 0.2);
-      arcMeter(PW*0.52, 358, 74, D.memP, "MEMORY", Math.round(D.memP) + "%", now, 0.6);
-      arcMeter(PW*0.76, 358, 74, D.bgL, "BACKGROUND", Math.round(D.bgL) + "%", now, 1.0);
-    } },
-  { z:8650, side:1, draw(P, now){
-      ux = P.ctx;
-      plate("Checks", Math.round(D.hops) + " hops", "No browser can measure these. They are a demonstration.", true);
-      dots([
-        { k:"LOST DATA", v:D.loss.toFixed(1) + " %", g:band(D.loss, 0.5, 2) },
-        { k:"DRIVERS", v:D.drv < 0.5 ? "Up to date" : "Check", g:D.drv < 0.5 ? 0 : 1 },
-        { k:"ROUTE", v:D.hops > 16 ? "Long" : "Direct", g:D.hops > 16 ? 1 : 0 }
-      ], 58, 330, PW - 116, now, 1);
+      card("Load", Math.round(D.cpuL) + " %",
+        "No browser can measure these. They are a demonstration.", true);
+      const rows = [
+        ["Processor", D.cpuL, band(D.cpuL, 70, 88)],
+        ["Graphics", D.gpuL, band(D.gpuL, 80, 92)],
+        ["Memory pressure", D.memP, band(D.memP, 72, 89)],
+        ["Background", D.bgL, band(D.bgL, 45, 70)]
+      ];
+      rows.forEach((r, k)=> bar(52, 282 + k*68, PW - 104, r[0], Math.round(r[1]) + " %", r[1], HUE[r[2]]));
     } }
 ];
-for (const p of PLATES){
+for (const p of CARDS){
   const cv = document.createElement("canvas");
   cv.width = PW; cv.height = PH;
   p.buf = { cv, ctx:cv.getContext("2d"), next:0 };
   p.hv = 0; p.quad = null;
 }
 
-/* where a plate's corner sits in the world, blended from wall to facing */
-function plateXZ(p, u, hv){
-  const half = PLW/2;
-  const zw = p.side < 0 ? p.z - half + u*PLW : p.z + half - u*PLW;
-  const xw = p.side*WALL;
-  const zf = p.z;
-  const xf = p.side*WALL*0.30 + (u - 0.5)*PLW*0.92;
-  return [lerp(xw, xf, hv), lerp(zw, zf, hv)];
+/* the frosted backdrop: what is behind the card, blurred by being resampled */
+const gcv = document.createElement("canvas"), gctx2 = gcv.getContext("2d");
+gcv.width = 180; gcv.height = 120;
+
+/* where a card's edge sits, blended from its angle in space to facing you */
+function cardPt(p, u, hv, out){
+  const push = clamp((900 - (p.z - camZ))/760, 0, 1);       // it sweeps aside as you pass
+  const cz = lerp(p.z, camZ + VIEW, hv);
+  const cx = lerp(p.x*(1 + push*2.6), 0, hv);
+  const yaw = p.yaw*(1 - hv);
+  out[0] = cx + (u - 0.5)*PLW*Math.cos(yaw);
+  out[1] = cz + (u - 0.5)*PLW*Math.sin(yaw);
+  return out;
 }
 
-function drawPlate(c, p, now, gate){
-  const hv = p.hv;
-  const dmid = p.z - camZ;
-  const N = clamp(Math.round(FOCAL/Math.max(dmid,1)*PLW/16), 16, 72);
-  const top = -PLH/2, h = PLH;
-  const lit = 0.8 + 0.3*hv;
-  const pts = [];
-  for (let j=0;j<=N;j++){
-    const [xw, zw] = plateXZ(p, j/N, hv);
-    const d = zw - camZ;
-    if (d < 260) return;                     // it is beside or behind the camera
+const tmpPt = [0,0];
+function drawCard(c, p, now){
+  const hv = p.hv, dmid = lerp(p.z - camZ, VIEW, hv);
+  if (dmid < 180) return;
+  const N = clamp(Math.round(FOCAL/dmid*PLW/18), 10, 54);
+  const top = -PLH/2 + p.y, pts = [];
+  for (let jj=0; jj<=N; jj++){
+    cardPt(p, jj/N, hv, tmpPt);
+    const d = tmpPt[1] - camZ;
+    if (d < 200) return;
     const m = FOCAL/d;
-    pts.push({ x:Fx + xw*m, yt:Fy + top*m, yb:Fy + (top + h)*m, m, d });
+    pts.push({ x:Fx + tmpPt[0]*m, yt:Fy + top*m, yb:Fy + (top + PLH)*m });
   }
-  const dc = pts[(N/2)|0].d;
-  const a = clamp((11000 - dc)/3600, 0, 1) * clamp((dc - 260)/340, 0, 1) * gate;
+  const aDist = clamp((3000 - (p.z - camZ))/1400, 0, 1) * clamp((p.z - camZ - 260)/300, 0, 1);
+  const a = lerp(aDist, 1, hv);
   if (a <= 0.012) return;
-  if (now > p.buf.next && a > 0.05){ p.buf.next = now + 100; p.draw(p.buf, now); }
-  const soft = clamp((dc - 1100)/3400, 0, 0.85);
+  if (now > p.buf.next){ p.buf.next = now + 100; p.draw(p.buf, now); }
 
+  const x0 = pts[0].x, x1 = pts[N].x;
+  const q = [x0, pts[0].yt, x1, pts[N].yt, x1, pts[N].yb, x0, pts[0].yb];
+  p.quad = q;
+
+  // frost: resample what is behind the card, then lay the glass over it
+  const bx = Math.min(x0, x1), bw = Math.abs(x1 - x0);
+  const by = Math.min(pts[0].yt, pts[N].yt), bh = Math.max(pts[0].yb, pts[N].yb) - by;
   c.globalCompositeOperation = "source-over";
-  c.globalAlpha = a*lit*(1 - soft*0.5);
-  for (let j=0;j<N;j++){
-    const A = pts[j], B = pts[j+1];
-    const x0 = Math.min(A.x, B.x), x1 = Math.max(A.x, B.x);
-    if (x1 < -80 || x0 > innerWidth + 80) continue;
+  if (bw > 8 && bh > 8 && bx < innerWidth && bx + bw > 0){
+    c.save();
+    c.beginPath();
+    c.moveTo(q[0], q[1]); c.lineTo(q[2], q[3]); c.lineTo(q[4], q[5]); c.lineTo(q[6], q[7]);
+    c.closePath(); c.clip();
+    gctx2.clearRect(0, 0, gcv.width, gcv.height);
+    gctx2.drawImage(fxc, Math.max(0,bx)*gdpr, Math.max(0,by)*gdpr,
+                    Math.max(1,bw)*gdpr, Math.max(1,bh)*gdpr, 0, 0, gcv.width, gcv.height);
+    c.globalAlpha = a;
+    c.drawImage(gcv, Math.max(0,bx), Math.max(0,by), Math.max(1,bw), Math.max(1,bh));
+    if (hv > 0.01){ c.globalAlpha = hv; c.fillStyle = "#f2f3f6"; c.fill(); }
+    c.restore();
+  }
+
+  c.globalAlpha = a;
+  for (let jj=0; jj<N; jj++){
+    const A = pts[jj], B = pts[jj+1];
+    const sx = Math.round(A.x), ex = Math.round(B.x), wdt = ex - sx;
+    if (wdt < 1 || ex < -80 || sx > innerWidth + 80) continue;
     const y = (A.yt + B.yt)/2, hh = ((A.yb - A.yt) + (B.yb - B.yt))/2;
-    c.drawImage(p.buf.cv, (j/N)*PW, 0, PW/N, PH, x0, y, (x1 - x0) + 1.2, hh);
+    c.drawImage(p.buf.cv, (jj/N)*PW, 0, PW/N, PH, sx, y, wdt, hh);
   }
   c.globalAlpha = 1;
-  p.quad = [pts[0].x, pts[0].yt, pts[N].x, pts[N].yt, pts[N].x, pts[N].yb, pts[0].x, pts[0].yb];
 }
 
-/* ---- pointer over a plate, and click to travel to it ---- */
+/* ---- pointer over a card, and click to travel to it ---- */
 function inQuad(q, px, py){
   let sign = 0;
   for (let i=0;i<4;i++){
@@ -1003,14 +1018,14 @@ function inQuad(q, px, py){
   }
   return true;
 }
-let hotPlate = null;
-function pickPlate(){
-  hotPlate = null;
-  if (FX.zoom < 0.05) return;
-  for (const p of PLATES) if (p.quad && inQuad(p.quad, P.tx, P.ty)){ hotPlate = p; break; }
+let hotCard = null;
+function pickCard(){
+  hotCard = null;
+  if (FX.zoom < 0.43) return;
+  for (const p of CARDS) if (p.quad && inQuad(p.quad, P.tx, P.ty)){ hotCard = p; break; }
 }
 addEventListener("pointerdown", ()=>{
-  if (hotPlate) W.pt = clamp((hotPlate.z - 980)/RUN, 0, 1);   // fly to it, same easing
+  if (hotCard) W.pt = clamp((hotCard.z - VIEW)/RUN, 0, 1);   // fly to it, same easing
 });
 
 /* ---------------- drawing the volume ---------------- */
@@ -1027,21 +1042,21 @@ function billboardCol(c, strip, x, y, w, h, alpha, soft){
   }
 }
 
-function drawVolume(c, now, gate, calm){
-  pickPlate();
+function drawVolume(c, now, gate, calm, inside){
+  pickCard();
   let near = 0;
   const ps = [];
-  for (const p of PLATES){
-    p.hv += ((p === hotPlate ? 1 : 0) - p.hv) * Math.min(1, DT*4.2);
-    const d = p.z - camZ;
+  for (const p of CARDS){
+    p.hv += ((p === hotCard ? 1 : 0) - p.hv) * Math.min(1, DT*4.4);
+    const d = lerp(p.z - camZ, VIEW, p.hv);
     p.quad = null;
-    if (d > 260 && d < 12000){
+    if (inside && d > 200 && d < 4200){
       ps.push({ p, d });
-      near = Math.max(near, clamp((2600 - d)/2000, 0, 1));
+      near = Math.max(near, clamp((2900 - d)/2100, 0, 1));
     }
   }
   ps.sort((a,b)=> b.d - a.d);
-  gate *= 1 - 0.42*near - 0.55*calm;          // the rain eases off around a reading, and at the end
+  gate *= 1 - 0.78*near - 0.55*calm;          // the rain stands back around a reading, and at the end
   let pi = 0;
 
   const order = [];
@@ -1056,21 +1071,24 @@ function drawVolume(c, now, gate, calm){
   }
   order.sort((a,b)=> b.d - a.d);
 
+  let front = 1;
   c.globalCompositeOperation = "lighter";
   for (const col of order){
     while (pi < ps.length && ps[pi].d > col.d){
-      drawPlate(c, ps[pi++].p, now, 1);
+      const it = ps[pi++];
+      drawCard(c, it.p, now);
+      front = Math.min(front, 1 - 0.72*clamp((2900 - it.d)/2100, 0, 1)*Math.max(it.p.hv, 0.55));
       c.globalCompositeOperation = "lighter";
     }
     const m = FOCAL/col.d;
     const w = CELL_W*(SW/CELL_A)*m, h = STRIP_H*m;
     const x = Fx + col.x*m - w/2, y = Fy + col.y*m;
     if (x > innerWidth + w || x < -w*2 || y > innerHeight || y < -h) continue;
-    const a = clamp(1.35 - col.d/2400, 0.3, 1) * gate;
+    const a = clamp(1.35 - col.d/2400, 0.3, 1) * gate * front;
     const soft = clamp((col.d - 540)/1700, 0, 0.86);
     billboardCol(c, col.strip, x, y, w, h, a, soft);
   }
-  while (pi < ps.length) drawPlate(c, ps[pi++].p, now, 1);
+  while (pi < ps.length) drawCard(c, ps[pi++].p, now);
   c.globalCompositeOperation = "source-over";
   c.globalAlpha = 1;
 }
@@ -1080,12 +1098,12 @@ function drawVolume(c, now, gate, calm){
 let endLines = null, endKey = "";
 function drawEnd(c, now, k){
   if (k <= 0.004) return;
-  const w = Math.min(innerWidth*0.78, 1080);
-  const size = clamp(innerWidth*0.034, 22, 50);
+  const w = Math.min(innerWidth*0.74, 1020);
+  const size = clamp(innerWidth*0.032, 22, 46);
   const line = verdict(), key = line + "|" + (w|0) + "|" + (size|0);
   if (key !== endKey){
     endKey = key;
-    c.font = sans(size, 300);
+    c.font = ui(size, 300);
     const words = line.split(" "); endLines = []; let cur = "";
     for (const q of words){
       const t = cur ? cur + " " + q : q;
@@ -1094,30 +1112,25 @@ function drawEnd(c, now, k){
     if (cur) endLines.push(cur);
   }
   const cx = innerWidth/2, cy = innerHeight/2;
-  const rise = (1 - k)*26;
+  const top = cy - (endLines.length - 1)*size*0.74 + (1 - k)*30;
   c.globalCompositeOperation = "source-over";
-
-  const g = c.createRadialGradient(cx, cy, 0, cx, cy, Math.max(innerWidth, innerHeight)*0.62);
-  g.addColorStop(0, "rgba(2,9,5," + (0.90*k).toFixed(3) + ")");
-  g.addColorStop(0.55, "rgba(2,7,4," + (0.72*k).toFixed(3) + ")");
-  g.addColorStop(1, "rgba(2,6,4,0)");
-  c.fillStyle = g; c.fillRect(0, 0, innerWidth, innerHeight);
-
-  const top = cy - (endLines.length - 1)*size*0.72 + rise;
-  c.textAlign = "center"; c.textBaseline = "alphabetic";
   c.globalAlpha = k;
-  sp2(c, "0.42em"); c.font = mono(clamp(innerWidth*0.0092, 10, 15));
-  c.fillStyle = rgba(GRN, .62);
-  c.fillText("NIT'S VERDICT", cx, top - size*2.35);
-  sp2(c, "0px");
+  c.textAlign = "center"; c.textBaseline = "alphabetic";
 
-  c.strokeStyle = rgba(GRN, .22); c.lineWidth = 1;
+  const cap = clamp(innerWidth*0.0155, 15, 24);
+  sp2(c, "0.5em"); c.font = ui(cap, 600);
+  c.fillStyle = "rgba(130,255,178,.88)";
+  c.fillText("NIT'S VERDICT", cx + cap*0.25, top - size*3.25);
+  sp2(c, "-0.015em");
+
+  c.strokeStyle = "rgba(130,255,178,.28)"; c.lineWidth = 1;
   c.beginPath();
-  c.moveTo(cx - size*1.6, top - size*1.75); c.lineTo(cx + size*1.6, top - size*1.75);
+  c.moveTo(cx - cap*2.4, top - size*2.3); c.lineTo(cx + cap*2.4, top - size*2.3);
   c.stroke();
 
-  c.font = sans(size, 300); c.fillStyle = "rgba(240,255,246,.985)";
-  endLines.forEach((ln, i)=> c.fillText(ln, cx, top + i*size*1.45));
+  c.font = ui(size, 300); c.fillStyle = "rgba(246,255,250,.99)";
+  endLines.forEach((ln, i)=> c.fillText(ln, cx, top + i*size*1.42));
+  sp2(c, "0px");
   c.globalAlpha = 1;
 }
 function sp2(c, v){ c.letterSpacing = v; }
@@ -1131,7 +1144,9 @@ function paintFx(dt, now, t, box, tiltDeg){
   // clear only what was drawn, and what is about to be
   const grow = t > 0.004 ? null : box;
   if (lastBox) c.clearRect(lastBox[0], lastBox[1], lastBox[2], lastBox[3]);
-  const nb = grow ? [box.left-24, box.top-24, box.width+48, box.height+48]
+  // the gaze carries the shape outside the plane's box, so clear wider than it
+  const pad = box.width*0.16 + 48;
+  const nb = grow ? [box.left-pad, box.top-pad, box.width+pad*2, box.height+pad*2]
                   : [0, 0, innerWidth, innerHeight];
   if (!lastBox || !grow) c.clearRect(nb[0], nb[1], nb[2], nb[3]);
   lastBox = nb;
@@ -1169,11 +1184,11 @@ function paintFx(dt, now, t, box, tiltDeg){
     if (awake){
       c.clip(EYES.both);
       c.setTransform(gdpr, 0, 0, gdpr, 0, 0);
-      drawVolume(c, now, dark, 0);
+      drawVolume(c, now, dark, 0, false);
     }
     c.restore();
   } else if (awake){
-    drawVolume(c, now, 1, calm);
+    drawVolume(c, now, 1, calm, true);
     drawEnd(c, now, calm);
   }
 }
