@@ -92,14 +92,12 @@ a,button{cursor:none}
   -webkit-font-smoothing:antialiased;
   transition:transform .55s var(--ease);
 }
-/* The surface is a drawn shape, not a cut one: a clip has a hard binary edge
-   that stair-steps the moment the button is tilted off the pixel grid, a fill
-   is antialiased and re-rasterised like the eyes and the text. */
-.cta .skin{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none}
-.cta .face{fill:#f6f7f9;transition:fill .55s var(--ease)}
-.ctaWrap.hot .cta .face{fill:#ffffff}
-.cta .hl stop:first-child{stop-opacity:.55;transition:stop-opacity .55s var(--ease)}
-.ctaWrap.hot .cta .hl stop:first-child{stop-opacity:.7}
+/* The surface is drawn on #btnfx in screen space, at the size and angle it is
+   actually seen. Anything inside the 3D world is rasterised flat and then
+   rotated by the GPU, which is what put stairs on the long edges. */
+#btnfx{position:fixed;top:0;left:0;z-index:1;pointer-events:none;width:100%;height:100%}
+.cta .ref{position:absolute;width:0;height:0;background:#f6f7f9;transition:background .55s var(--ease)}
+.ctaWrap.hot .cta .ref{background:#ffffff}
 .ctaWrap.hot .cta{transform:translate3d(0,-3px,0)}
 /* an outline would be cut off the button, so the focus ring sits on the wrap */
 .ctaWrap:has(.cta:focus-visible){outline:2px solid var(--blue);outline-offset:8px;border-radius:18px}
@@ -111,10 +109,7 @@ a,button{cursor:none}
   transition:max-width .55s var(--ease),opacity .5s var(--ease),margin-left .55s var(--ease);
 }
 .ctaWrap.hot .cta .size{max-width:9em;opacity:1;margin-left:.62em}
-.cta .fill{
-  fill:rgba(0,0,0,.11);
-  transform:scaleX(0);transform-box:fill-box;transform-origin:0 50%;
-}
+
 
 /* ---- cursor ---- */
 #cursor{
@@ -167,6 +162,7 @@ a,button{cursor:none}
 <body>
 
 <canvas id="grid" aria-hidden="true"></canvas>
+<canvas id="btnfx" aria-hidden="true"></canvas>
 
 <div class="scene">
   <div class="world" id="world">
@@ -194,18 +190,7 @@ a,button{cursor:none}
     <div class="plane" data-z="190" data-fx="cta">
       <span class="ctaWrap" id="ctaWrap">
         <button class="cta" id="cta" type="button">
-          <svg class="skin" aria-hidden="true">
-            <defs>
-              <linearGradient class="hl" id="ctaHl" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#fff" />
-                <stop offset=".022" stop-color="#fff" stop-opacity="0" />
-              </linearGradient>
-              <mask id="ctaMask"><path class="maskp" fill="#fff" /></mask>
-            </defs>
-            <path class="face" />
-            <rect class="fill" width="100%" height="100%" mask="url(#ctaMask)" />
-            <path class="hlp" fill="url(#ctaHl)" />
-          </svg>
+          <i class="ref" aria-hidden="true"></i>
           <span class="label" id="ctaLabel"></span>
           <span class="size" id="ctaSize"></span>
         </button>
@@ -832,8 +817,17 @@ function drawGrid(){
 /* ---------------- download button ----------------
    It follows the pointer, but its shape no longer changes on hover: hovering
    eases a glow ring in, lifts it a little, and Nit glances over at it. */
-const cta = $("cta"), ctaWrap = $("ctaWrap"), ctaLabel = $("ctaLabel"), fill = cta.querySelector(".fill");
-const ctaShape = [...cta.querySelectorAll(".face,.maskp,.hlp")];
+const cta = $("cta"), ctaWrap = $("ctaWrap"), ctaLabel = $("ctaLabel");
+const ctaRef = cta.querySelector(".ref");
+let ctaFill = 0;                                   // how far the download has got
+/* four zero-size probes at the corners: whatever the 3D world does to the
+   button, their projected positions say exactly where it landed */
+const ctaProbe = [[0,0],[1,0],[1,1],[0,1]].map(([u,v])=>{
+  const n = document.createElement("i");
+  n.style.cssText = "position:absolute;width:0;height:0;pointer-events:none;left:" +
+                    (u*100) + "%;top:" + (v*100) + "%";
+  cta.appendChild(n); return n;
+});
 const FIELD = 265;
 const mx = spring(0), my = spring(0);
 let squash = 0, ctaHot = false;
@@ -847,6 +841,75 @@ cta.addEventListener("pointerenter", ()=>setHot(true));
 cta.addEventListener("pointerleave", ()=>setHot(false));
 cta.addEventListener("focus", e=>{ if (cta.matches(":focus-visible")) ctaWrap.classList.add("hot"); });
 cta.addEventListener("blur",  ()=>{ if (!ctaHot) ctaWrap.classList.remove("hot"); });
+
+/* the unit square onto the button's projected quad, perspective and all */
+function homog(P){
+  const [x0,y0] = P[0], [x1,y1] = P[1], [x2,y2] = P[2], [x3,y3] = P[3];
+  const sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+  let g = 0, h = 0;
+  if (sx || sy){
+    const dx1 = x1-x2, dx2 = x3-x2, dy1 = y1-y2, dy2 = y3-y2;
+    const den = dx1*dy2 - dx2*dy1;
+    if (Math.abs(den) > 1e-9){ g = (sx*dy2 - dx2*sy)/den; h = (dx1*sy - sx*dy1)/den; }
+  }
+  return { a:x1-x0 + g*x1, b:x3-x0 + h*x3, c:x0,
+           d:y1-y0 + g*y1, e:y3-y0 + h*y3, f:y0, g, h };
+}
+const hmap = (H, u, v)=>{ const w = H.g*u + H.h*v + 1;
+  return [(H.a*u + H.b*v + H.c)/w, (H.d*u + H.e*v + H.f)/w]; };
+function hquad(H, u0, v0, u1, v1){
+  const p = new Path2D();
+  const c = [[u0,v0],[u1,v0],[u1,v1],[u0,v1]].map(([u,v])=>hmap(H,u,v));
+  p.moveTo(c[0][0], c[0][1]);
+  for (let i=1;i<4;i++) p.lineTo(c[i][0], c[i][1]);
+  p.closePath(); return p;
+}
+
+/* the rig's squircle, sampled in the button's own pixels */
+const CPT = { p:[], moveTo(x,y){ this.p.push(x,y); }, lineTo(x,y){ this.p.push(x,y); } };
+function ctaOutline(w, h){
+  const r = Math.min(h*0.46, w*0.28);
+  CPT.p = [];
+  CPT.moveTo(r, 0);
+  CPT.lineTo(w-r, 0);  seCorner(CPT, [w-r,0], [w,0], [w,r]);
+  CPT.lineTo(w, h-r);  seCorner(CPT, [w,h-r], [w,h], [w-r,h]);
+  CPT.lineTo(r, h);    seCorner(CPT, [r,h], [0,h], [0,h-r]);
+  CPT.lineTo(0, r);    seCorner(CPT, [0,r], [0,0], [r,0]);
+  return CPT.p;
+}
+
+/* Drawn fresh every frame, in screen space, at the size and angle the button
+   is actually seen at — the same standard as the eyes. */
+const btnc = $("btnfx"), btx = btnc.getContext("2d");
+function drawCtaSurface(){
+  btx.setTransform(gdpr, 0, 0, gdpr, 0, 0);
+  btx.clearRect(0, 0, innerWidth, innerHeight);
+  const a = FX.planeFade.cta;
+  if (a < 0.012 || ctaW < 2 || ctaH < 2) return;
+
+  const P = ctaProbe.map(n=>{ const b = n.getBoundingClientRect(); return [b.left, b.top]; });
+  const H = homog(P);
+  const pts = ctaOutline(ctaW, ctaH), flat = [];
+  for (let i=0;i<pts.length;i+=2){
+    const q = hmap(H, pts[i]/ctaW, pts[i+1]/ctaH);
+    flat.push(q[0], q[1]);
+  }
+  const face = new Path2D();
+  loopInto(face, flat, 1, 0, 0);
+
+  btx.globalAlpha = a;
+  btx.fillStyle = getComputedStyle(ctaRef).backgroundColor;   // CSS keeps the timing
+  btx.fill(face);
+  btx.save(); btx.clip(face);
+  btx.fillStyle = "rgba(255,255,255,.55)";                    // the inner top light
+  btx.fill(hquad(H, 0, 0, 1, 1.4/ctaH));
+  if (ctaFill > 0.001){
+    btx.fillStyle = "rgba(0,0,0,.11)";
+    btx.fill(hquad(H, 0, 0, ctaFill, 1));
+  }
+  btx.restore();
+  btx.globalAlpha = 1;
+}
 
 /* The button's outline, from the rig's own superellipse. The rig samples the
    corner as points; we join those samples with real cubics instead of straight
@@ -890,13 +953,7 @@ let ctaW = 0, ctaH = 0;
 function updateMagnet(dt){
   const r = cta.getBoundingClientRect();
   const ow = cta.offsetWidth, oh = cta.offsetHeight;
-  if (ow !== ctaW || oh !== ctaH){     // the size slides in on hover, so redraw
-    ctaW = ow; ctaH = oh;
-    if (ow > 0 && oh > 0){
-      const d = ctaSquircle(ow, oh);
-      for (const n of ctaShape) n.setAttribute("d", d);
-    }
-  }
+  ctaW = ow; ctaH = oh;                // the surface follows whatever size it is
   const dx = P.x - (r.left + r.width/2), dy = P.y - (r.top + r.height/2);
   const dist = Math.hypot(dx,dy);
   const pull = clamp(1 - dist/FIELD, 0, 1), s = pull*pull;
@@ -960,7 +1017,7 @@ cta.addEventListener("click", ()=>{
   (function step(){
     const p = clamp((performance.now()-started)/1800, 0, 1);
     const e = easeInOut(p);
-    fill.style.transform = `scaleX(${e})`;
+    ctaFill = e;
     ctaLabel.textContent = `${Math.round(e*100)}%`;
     if (p<1) requestAnimationFrame(step);
     else {
@@ -970,7 +1027,7 @@ cta.addEventListener("click", ()=>{
       showToast(`Nitpick ${PRODUCT.version} — Nit takes it from here.`);
       setTimeout(()=>{
         downloadFocus = null;
-        fill.style.transform = "scaleX(0)";
+        ctaFill = 0;
         cta.classList.remove("filling");
         ctaLabel.textContent = PRODUCT.cta;
         busy = false;
@@ -1904,6 +1961,7 @@ let fit = 1;
 function measure(){
   sizeGrid();
   fxc.width = innerWidth*gdpr; fxc.height = innerHeight*gdpr;
+  btnc.width = innerWidth*gdpr; btnc.height = innerHeight*gdpr;
   lastBox = null;
   buildCols();
   layoutCards();
@@ -1978,6 +2036,8 @@ function frame(now){
     pl.style.opacity = op.toFixed(3);
     pl.style.pointerEvents = op < 0.06 ? "none" : "";
   });
+
+  drawCtaSurface();                       // after the planes, so the quad is current
 
   // the eye shape is rebuilt every frame and drawn crisp at whatever size it is
   const eb = drawEyes(dt, s, downloadFocus || (ctaHot ? ctaCentre() : null));
