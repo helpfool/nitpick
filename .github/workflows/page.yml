@@ -25,9 +25,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build worker/public
-        run: python3 worker/build.py
-
       # A deploy replaces the whole asset list, so the executable has to come
       # along or it would disappear from the site. Wrangler sees it is
       # unchanged and does not re-upload it.
@@ -41,6 +38,9 @@ jobs:
             rm -f worker/public/Nitpick.exe
             echo "::warning::no Nitpick.exe published yet - deploying the page without it"
           fi
+
+      - name: Build worker/public
+        run: python3 worker/build.py
 
       - name: Deploy the page
         uses: cloudflare/wrangler-action@v3

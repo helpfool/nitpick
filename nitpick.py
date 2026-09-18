@@ -1473,6 +1473,7 @@ def shutdown(code=0):
 # ---------------------------------------------------------------------------
 # --- static files (build.py swaps this region for the embedded UI) ---
 WEB = os.path.join(BUNDLE, "web")
+ASSETS = os.path.join(BUNDLE, "assets")     # the logo, shared with the download page
 
 STATIC = {
     "/":            ("index.html", "text/html; charset=utf-8"),
@@ -1482,12 +1483,15 @@ STATIC = {
     "/robot.js":    ("robot.js",   "application/javascript; charset=utf-8"),
     "/nit-core.js": ("nit-core.js","application/javascript; charset=utf-8"),
     "/catalog.js":  ("catalog.js", "application/javascript; charset=utf-8"),
+    "/logo.svg":    ("logo.svg",   "image/svg+xml"),
+    "/icon.svg":    ("icon.svg",   "image/svg+xml"),
 }
 
 
 def read_web(name):
     """Read off disk on every request, so editing a file and refreshing is enough."""
-    with open(os.path.join(WEB, name), "rb") as f:
+    folder = ASSETS if name.endswith(".svg") else WEB
+    with open(os.path.join(folder, name), "rb") as f:
         return f.read()
 # --- end static files ---
 

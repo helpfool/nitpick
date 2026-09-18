@@ -54,7 +54,9 @@ jobs:
         run: |
           pyinstaller --onefile --noconsole --name Nitpick \
             --version-file version.txt \
+            --icon assets/nitpick.ico \
             --add-data "web;web" \
+            --add-data "assets;assets" \
             --add-data "tools/presentmon;tools/presentmon" \
             --distpath out --workpath build \
             --clean --noconfirm nitpick.py
@@ -71,10 +73,10 @@ jobs:
             try { Invoke-WebRequest "http://127.0.0.1:8787/" -UseBasicParsing -TimeoutSec 3 | Out-Null; $ok = $true; break } catch {}
           }
           if (-not $ok) { throw "the packed app never started" }
-          foreach ($f in "style.css", "app.js", "robot.js", "nit-core.js", "catalog.js") {
+          foreach ($f in "style.css", "app.js", "robot.js", "nit-core.js", "catalog.js", "logo.svg", "icon.svg") {
             $r = Invoke-WebRequest "http://127.0.0.1:8787/$f" -UseBasicParsing -TimeoutSec 5
-            if ($r.StatusCode -ne 200) { throw "bundled web/$f not found at runtime" }
-            Write-Host "web/$f served, $($r.RawContentLength) bytes"
+            if ($r.StatusCode -ne 200) { throw "bundled $f not found at runtime" }
+            Write-Host "$f served, $($r.RawContentLength) bytes"
           }
           $d = Invoke-WebRequest "http://127.0.0.1:8787/data.json" -UseBasicParsing -TimeoutSec 5 | ConvertFrom-Json
           if (-not $d.frames.hasTool) { throw "bundled PresentMon not found at runtime" }
@@ -86,8 +88,8 @@ jobs:
       - name: Stage the site
         shell: bash
         run: |
-          python worker/build.py
           cp out/Nitpick.exe worker/public/Nitpick.exe
+          python worker/build.py
 
       - name: Check it fits Cloudflare's per-asset limit
         shell: bash

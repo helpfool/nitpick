@@ -21,6 +21,7 @@
   --info:var(--mid); --infoInk:var(--midInk);
   --railw:54px; --railOpen:212px;
   --rsize:48px; --rfree:84px; --rpad:64px;
+  --logo:url("logo.svg");
   --rk:1;          /* radius multiplier: 1 for circular corners, more for squircles */   /* rpad: canvas overhang, so the glow never meets an edge */
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -48,6 +49,11 @@ svg{display:block;flex:none}
 .rail .ri.danger:hover{color:var(--badInk)}
 .rail hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
 .rail .spacer{flex:1}
+/* the mark: one file, masked so it takes the ink of wherever it sits */
+.logo{display:inline-block;flex:none;width:22px;height:11.6px;background:currentColor;
+  -webkit-mask:var(--logo) no-repeat center/contain;mask:var(--logo) no-repeat center/contain}
+.rail .brandmini .logo{color:var(--fastInk)}
+.brand .logo{width:26px;height:13.7px;margin-right:9px;vertical-align:-1px;color:var(--fastInk)}
 .rail .brandmini{display:flex;align-items:center;gap:11px;padding:4px 5px 10px 9px;color:var(--txt);font-weight:800;font-size:13px;white-space:nowrap}
 .rail .brandmini span{opacity:0;transition:opacity .16s}
 .rail:hover .brandmini span,body.pinned .brandmini span{opacity:1}

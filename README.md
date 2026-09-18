@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon.svg" alt="Nitpick" width="96"></p>
+
 # Nitpick
 
 **Find out what is ruining your game.**
@@ -163,6 +165,23 @@ reachable from anywhere else. Nothing is uploaded, there is no telemetry, and th
 account. The only outbound connections are the ones you can see on screen: pinging the
 targets you chose, asking Valve for its public relay list, and checking whether Steam's
 own services respond.
+
+## The logo
+
+Nit's angry eyes. It is drawn by the same rig that animates him in the app, so
+the mark on the download page, the mark in the sidebar, the favicons and the
+Windows executable icon are all one shape and cannot drift.
+
+`assets/logo.svg` is the mark, in `currentColor`, for anywhere it sits in the
+interface. `assets/icon.svg` is the same eyes white on near-black, squared up,
+used for favicons. `assets/nitpick.ico` is that icon at seven sizes, stamped
+into the executable by the release build.
+
+    node packaging/make_logo.mjs     # redraws both SVGs from web/nit-core.js
+    node packaging/make_icon.mjs     # redraws the .ico from assets/icon.svg
+
+Nothing else in the project defines the shape. Change the pose in
+`packaging/make_logo.mjs`, run both, and every mark follows.
 
 ## Releasing
 

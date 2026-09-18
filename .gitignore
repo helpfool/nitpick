@@ -1,8 +1,7 @@
-# the app writes these next to itself at runtime
+# older builds wrote these next to themselves; the app uses app data now
 settings.json
 sdr-cache.json
 nitpick-errors.log
-assets/
 .window/
 *.csv
 
@@ -40,3 +39,5 @@ worker/public/Nitpick.exe
 
 worker/public/nit-core.js
 worker/public/version.js
+worker/public/logo.svg
+worker/public/icon.svg

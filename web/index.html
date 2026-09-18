@@ -5,13 +5,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nitpick</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12.16' fill='%23000'/%3E%3Cpath fill='%23fff' d='M13.31 26.05Q19.36 31.29 25.41 26.05Q27.2 26.05 27.2 27.83Q27.2 32.68 27.2 37.54Q27.2 37.95 26.78 37.95Q19.36 37.95 11.94 37.95Q11.52 37.95 11.52 37.54Q11.52 32.68 11.52 27.83Q11.52 26.05 13.31 26.05Z M38.59 26.05Q44.64 31.29 50.69 26.05Q52.48 26.05 52.48 27.83Q52.48 32.68 52.48 37.54Q52.48 37.95 52.06 37.95Q44.64 37.95 37.22 37.95Q36.8 37.95 36.8 37.54Q36.8 32.68 36.8 27.83Q36.8 26.05 38.59 26.05Z'/%3E%3C/svg%3E">
+<link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <aside class="rail" id="rail">
   <div class="brandmini">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--fastInk)"><path d="M3 17l4-6 4 3 4-8 4 5"/></svg>
+    <i class="logo" aria-hidden="true"></i>
     <span>Nitpick</span>
     <button class="rchev" id="bPin" title="Keep the sidebar open" aria-label="Keep the sidebar open" data-lead="Keeps the sidebar open." data-tip="Pins the sidebar open. Otherwise it stays as a thin strip and slides out when your mouse gets near it."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path id="pinPath" d="M9 6l6 6-6 6"/></svg></button>
   </div>
@@ -28,7 +28,7 @@
 
 <div class="app">
   <header>
-    <div class="brand">Nitpick<em>live</em></div>
+    <div class="brand"><i class="logo" aria-hidden="true"></i>Nitpick<em>live</em></div>
     <div class="pill ok" id="health" data-lead="The one-word verdict for everything." data-tip="The overall verdict across every box. ALL CLEAR: everything answering normally. DEGRADED: something is slow or losing packets. OUTAGE: something has failed three checks in a row."><span class="dot"></span><span id="healthTxt">STARTING</span></div>
     <div class="diag" id="diag" data-lead="Which part of the chain is at fault." data-tip="Plain-English reading of which part of the chain is at fault, worked out by comparing your router, the wider internet, Steam and the domestic server against each other."><span id="diagTxt">connecting to engine...</span></div>
     <div class="meta">

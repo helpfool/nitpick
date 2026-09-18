@@ -4,10 +4,9 @@ Build the standalone single-file version.
 
     python3 build.py
 
-Inlines web/style.css, web/catalog.js, web/app.js and web/robot.js back into
-web/index.html,
-base64 encodes the result and writes dist/nitpick.py - one file, no web
-folder, behaving exactly like the split version.
+Inlines the stylesheet, every script and the shared logo back into
+web/index.html, base64 encodes the result and writes dist/nitpick.py - one
+file, no web folder, behaving exactly like the split version.
 """
 
 import base64
@@ -15,6 +14,7 @@ import os
 import re
 import sys
 import textwrap
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, "web")
@@ -30,13 +30,21 @@ def read(*parts):
         return f.read()
 
 
+def data_uri(name):
+    """The shared logo, inline, since the single file serves nothing else."""
+    svg = read(HERE, "assets", name)
+    return "data:image/svg+xml," + urllib.parse.quote(svg, safe="")
+
+
 def bundle():
     """Every web file as one HTML document."""
     html = read(WEB, "index.html")
     for tag in (CSS_TAG, JS_TAGS):
         if html.count(tag) != 1:
             sys.exit("build: web/index.html must contain exactly one %r" % tag)
-    html = html.replace(CSS_TAG, "<style>\n" + read(WEB, "style.css") + "</style>\n")
+    css = read(WEB, "style.css").replace('url("logo.svg")', 'url("%s")' % data_uri("logo.svg"))
+    html = html.replace(CSS_TAG, "<style>\n" + css + "</style>\n")
+    html = html.replace('href="icon.svg"', 'href="%s"' % data_uri("icon.svg"))
     # one script tag each, not one big one: concatenating them hoists every
     # function declaration ahead of the vars in the file before it, which the
     # split version never does

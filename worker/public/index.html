@@ -1,119 +1,589 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex">
-<meta name="description" content="Nitpick. Find out what is ruining your game.">
-<title>Nitpick</title>
-<script src="version.js"></script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12.16' fill='%23000'/%3E%3Cpath fill='%23fff' d='M13.31 26.05Q19.36 31.29 25.41 26.05Q27.2 26.05 27.2 27.83Q27.2 32.68 27.2 37.54Q27.2 37.95 26.78 37.95Q19.36 37.95 11.94 37.95Q11.52 37.95 11.52 37.54Q11.52 32.68 11.52 27.83Q11.52 26.05 13.31 26.05Z M38.59 26.05Q44.64 31.29 50.69 26.05Q52.48 26.05 52.48 27.83Q52.48 32.68 52.48 37.54Q52.48 37.95 52.06 37.95Q44.64 37.95 37.22 37.95Q36.8 37.95 36.8 37.54Q36.8 32.68 36.8 27.83Q36.8 26.05 38.59 26.05Z'/%3E%3C/svg%3E">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nitpick — Download</title>
+<meta name="description" content="Something is ruining your game. Nit finds out what." />
+<link rel="icon" href="icon.svg" />
 <style>
-/* The app's own tokens. The rig reads the --robot ones straight off :root. */
 :root{
-  --bg:#0B0D11; --panel:#14181F; --txt:#E4E9F1; --mute:#A5B0C0; --dim:#6B7686;
-  --fast:#21CABE; --mid:#3EAEEA; --btnFill:#3EAEEA; --btnTxt:#0B0D11;
-  --shadow:rgba(0,0,0,.9);
-  --robot:#14161B; --robotEdge:rgba(255,255,255,.09); --robotEye:#FFFFFF;
-  --robotGlowIn:205,236,255; --robotGlowOut:150,210,255; --robotGlow:1;
-  --rk:1;      /* radius multiplier: 1 for round corners, more for squircles */
-  --e:0;       /* the room's energy, 0 calm to 1 agitated, written every frame */
+  --bg:#05060a;
+  --fg:#f4f6f9;
+  --fg-dim:#8e96a3;
+  --fg-faint:#545c68;
+  --line:rgba(255,255,255,.09);
+  --blue:#0083C9;
+  --green:#008D84;
+  --eye:#ffffff;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden}
-body{background:var(--bg);color:var(--txt);
-  font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif;
-  -webkit-font-smoothing:antialiased;overscroll-behavior:none;
-  position:fixed;inset:0;touch-action:manipulation}
-
-/* one screen, no scroll, ever */
-.stage{position:fixed;inset:0;display:grid;grid-template-rows:1fr auto;
-  place-items:center;padding:max(18px,env(safe-area-inset-top)) 18px max(22px,env(safe-area-inset-bottom))}
-
-/* the energy wash: a fixed gradient whose opacity is the only thing that moves,
-   so the page can get tense without ever repainting */
-.heat{position:fixed;inset:0;pointer-events:none;opacity:calc(var(--e) * .85);
-  background:
-    radial-gradient(70% 55% at 50% 44%, rgba(62,174,234,.13), transparent 70%),
-    radial-gradient(90% 70% at 50% 50%, rgba(33,202,190,.07), transparent 75%)}
-
-.name{position:fixed;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;
-  font-size:clamp(70px,21vw,340px);font-weight:900;letter-spacing:-.045em;line-height:.9;
-  color:var(--txt);opacity:calc(.055 + var(--e) * .075);user-select:none;pointer-events:none;
-  white-space:nowrap}
-#face{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
-
-.bottom{grid-row:2;display:flex;flex-direction:column;align-items:center;gap:13px;
-  position:relative;z-index:3}
-.ver{color:var(--mute);font-size:12.5px;font-weight:600;letter-spacing:.2px}
-.ver b{color:var(--txt);font-weight:700;margin-left:7px;font-variant-numeric:tabular-nums}
-.dl{display:inline-flex;align-items:center;justify-content:center;gap:10px;
-  padding:15px 30px;border-radius:calc(13px * var(--rk));background:var(--btnFill);color:var(--btnTxt);
-  font-size:15.5px;font-weight:800;text-decoration:none;letter-spacing:-.1px;
-  box-shadow:0 10px 30px -12px rgba(62,174,234,calc(.35 + var(--e) * .45));
-  transition:transform .32s cubic-bezier(.2,.9,.25,1),box-shadow .32s,filter .32s}
-.dl:hover{filter:brightness(1.07);transform:translateY(-2px)}
-.dl:active{transform:translateY(0)}
-.dl:focus-visible{outline:2px solid var(--fast);outline-offset:4px}
-.note{color:var(--dim);font-size:11.5px;font-weight:600}
-
-/* his caption, only ever used by the two things worth finding */
-.cap{position:fixed;left:50%;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 138px);
-  transform:translate(-50%,10px);max-width:min(560px,86vw);text-align:center;
-  color:var(--mute);font-size:14px;font-weight:650;line-height:1.5;
-  opacity:0;pointer-events:none;z-index:4;
-  transition:opacity .5s ease,transform .6s cubic-bezier(.16,1.1,.3,1)}
-.cap.on{opacity:1;transform:translate(-50%,0)}
-
-/* nothing arrives on screen, everything eases in */
-#face{opacity:0;transition:opacity 1s ease}
-.name{opacity:0;transition:opacity 1.3s ease .15s,color 1.4s ease}
-.bottom{opacity:0;transform:translateY(14px);
-  transition:opacity .85s ease .3s,transform 1s cubic-bezier(.16,1.1,.3,1) .3s}
-body.in #face{opacity:1}
-body.in .name{opacity:calc(.055 + var(--e) * .075)}
-body.in .bottom{opacity:1;transform:none}
-
-/* the reward for knowing the code. one slow sweep, never a flash */
-body{transition:background-color 1.6s ease}
-body.party{--btnFill:#9A7BF0;background-color:#0C0A14}
-body.in.party .name{opacity:calc(.10 + var(--e) * .10);color:#C9B8FF}
-
-@supports (corner-shape: squircle){
-  :root{ --rk:1.6 }
-  .dl{ corner-shape:squircle }
+html,body{height:100%}
+body{
+  background:var(--bg);color:var(--fg);font-family:var(--sans);
+  overflow:hidden;-webkit-font-smoothing:antialiased;cursor:none;
 }
-@media (prefers-reduced-motion: reduce){
-  .dl{transition:none}
+body.native-cursor,body.native-cursor *{cursor:auto}
+body.native-cursor button{cursor:pointer}
+a,button{cursor:none}
+
+#grid{position:fixed;inset:0;z-index:0;width:100%;height:100%}
+
+.scene{
+  position:fixed;inset:0;z-index:2;perspective:1200px;
+  display:flex;align-items:center;justify-content:center;
 }
-@media (max-width:560px){
-  .name{font-size:clamp(54px,21vw,140px)}
-  .cap{bottom:calc(max(22px,env(safe-area-inset-bottom)) + 130px);font-size:13px}
+.world{
+  position:relative;transform-style:preserve-3d;
+  width:min(660px,88vw);
+  display:flex;flex-direction:column;align-items:center;
+  gap:30px;will-change:transform;
+}
+.plane{transform-style:preserve-3d;will-change:transform;display:flex;justify-content:center}
+
+/* ---- Nit's eyes ---- */
+.eyes{width:100%;max-width:400px;margin-bottom:6px}
+.eyes svg{width:100%;height:auto;display:block;overflow:visible}
+.eyes path{fill:var(--eye)}
+
+/* ---- type ---- */
+.status{
+  display:inline-flex;align-items:center;gap:9px;
+  font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--fg-dim);
+}
+.status .dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green)}
+.title{
+  display:flex;font-size:clamp(62px,15vw,176px);line-height:.88;font-weight:650;
+  letter-spacing:-.035em;white-space:nowrap;
+}
+.title span{display:inline-block;will-change:transform;transform-origin:50% 60%}
+.desc{max-width:36ch;text-align:center;font-size:15.5px;line-height:1.6;color:var(--fg-dim)}
+.meta{
+  display:flex;gap:20px;flex-wrap:wrap;justify-content:center;
+  font-family:var(--mono);font-size:11px;letter-spacing:.09em;color:var(--fg-faint);
+}
+.version{color:var(--fg-dim)}
+
+/* ---- magnetic download ---- */
+.cta{
+  position:relative;border:0;color:var(--fg);
+  background:rgba(255,255,255,.07);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10), 0 18px 50px -24px rgba(0,0,0,.9);
+  border-radius:100px;padding:18px 46px;
+  font-family:var(--mono);font-size:12px;letter-spacing:.22em;text-transform:uppercase;
+  overflow:hidden;transform:translateZ(0);will-change:transform;
+  -webkit-font-smoothing:antialiased;
+}
+.cta:focus-visible{outline:2px solid var(--blue);outline-offset:5px}
+.cta .label{display:block;position:relative;z-index:2}
+.cta .fill{
+  position:absolute;inset:0;background:var(--fg);
+  transform:scaleX(0);transform-origin:left;z-index:1;
+}
+.cta.filling .label{mix-blend-mode:difference}
+
+/* ---- cursor ---- */
+#cursor{
+  position:fixed;top:0;left:0;z-index:50;pointer-events:none;
+  width:26px;height:26px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.5);background:transparent;
+  transform:translate(-50%,-50%);will-change:transform;
+  transition:width .28s cubic-bezier(.2,.8,.2,1),height .28s cubic-bezier(.2,.8,.2,1),
+             background .28s,border-color .28s,opacity .2s;
+}
+#cursor.small{width:9px;height:9px;background:#fff;border-color:transparent}
+#cursor.big{width:58px;height:58px;background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.35)}
+#cursor.gone{opacity:0}
+
+.toast{
+  position:fixed;left:50%;bottom:52px;transform:translate(-50%,14px);z-index:40;
+  font-family:var(--mono);font-size:11px;letter-spacing:.09em;color:var(--fg);
+  background:rgba(18,20,25,.88);border:1px solid var(--line);border-radius:100px;
+  padding:12px 24px;opacity:0;transition:opacity .5s,transform .5s;backdrop-filter:blur(10px);
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+.foot{
+  position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:5;
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--fg-faint);pointer-events:none;
+}
+
+@media (prefers-reduced-motion: reduce){ #cursor{display:none} body{cursor:auto} }
+@media (hover: none){
+  #cursor{display:none} body{cursor:auto}
+  .world{gap:24px}
 }
 </style>
 </head>
 <body>
-  <div class="heat"></div>
-  <div class="name" aria-hidden="true">Nitpick</div>
-  <canvas id="face" aria-hidden="true"></canvas>
 
-  <main class="stage">
-    <div></div>
-    <div class="bottom">
-      <p class="ver">Latest version<b id="ver">&mdash;</b></p>
-      <script>document.getElementById("ver").textContent =
-        (typeof NIT_VERSION === "string" && NIT_VERSION) ? "v" + NIT_VERSION : "\u2014";</script>
-      <a class="dl" id="dl" href="/download">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12M6.8 10.8L12 16l5.2-5.2M4.5 20h15"/></svg>
-        Download for Windows
-      </a>
-      <p class="note">Nothing to install. Run it and the dashboard opens.</p>
+<canvas id="grid" aria-hidden="true"></canvas>
+
+<div class="scene">
+  <div class="world" id="world">
+
+    <div class="plane eyes" data-z="130" id="eyesPlane">
+      <svg viewBox="0 0 400 210" role="img" aria-label="Nit, watching">
+        <path id="eyeL" d=""></path>
+        <path id="eyeR" d=""></path>
+      </svg>
     </div>
-  </main>
-  <p class="cap" id="cap" aria-live="polite"></p>
 
+    <div class="plane" data-z="20">
+      <h1 class="title" id="title"></h1>
+    </div>
+
+    <div class="plane" data-z="60">
+      <p class="desc" id="desc"></p>
+    </div>
+
+    <div class="plane" data-z="90">
+      <div class="meta">
+        <span class="version" id="ver"></span>
+        <span id="platform"></span>
+        <span id="size"></span>
+      </div>
+    </div>
+
+    <div class="plane" data-z="190">
+      <button class="cta" id="cta" type="button">
+        <span class="fill"></span><span class="label" id="ctaLabel"></span>
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<div id="cursor" aria-hidden="true"></div>
+<div class="foot" id="foot"></div>
+
+<script src="version.js"></script>
 <script src="nit-core.js"></script>
-<script src="page.js"></script>
+<script>
+/* ======================================================================
+   NITPICK — download page
+   No dependencies. Opens offline by double-clicking.
+   Everything you might want to change lives in PRODUCT below.
+   ====================================================================== */
+
+const PRODUCT = {
+  name:        "NITPICK",
+  description: "Something is ruining your game. Nit finds out what.",
+  version:     (typeof NIT_VERSION === "string" && NIT_VERSION) || "0.0.0",
+  platform:    "Windows 11 · 64-bit",
+  fileSize:    (typeof NIT_SIZE === "string" && NIT_SIZE) || "\u2014",
+  cta:         "Download",
+  file:        "Nitpick.exe",
+  // the worker serves the built executable here, with the right headers
+  url:         "/download",
+  footer:      "Free · Open source · GPL-3.0"
+};
+
+/* ---------------- setup ---------------- */
+const mq = q => (typeof matchMedia === "function" ? matchMedia(q) : {matches:false});
+const REDUCED = mq("(prefers-reduced-motion: reduce)").matches;
+const TOUCH   = mq("(hover: none)").matches;
+
+const $ = id => document.getElementById(id);
+const lerp  = (a,b,t) => a + (b-a)*t;
+const clamp = (v,a,b) => Math.min(b, Math.max(a,v));
+
+function spring(v){
+  return { v, target:v, vel:0,
+    step(dt, stiff=140, damp=16){
+      this.vel += (this.target - this.v)*stiff*dt;
+      this.vel *= Math.exp(-damp*dt);
+      this.v += this.vel*dt;
+      return this.v;
+    }};
+}
+
+/* pointer state */
+const P = { x:innerWidth/2, y:innerHeight/2, tx:innerWidth/2, ty:innerHeight/2,
+            vx:0, vy:0, speed:0, down:false, lastMove:performance.now(), idle:0 };
+addEventListener("pointermove", e=>{
+  P.vx = e.clientX - P.tx; P.vy = e.clientY - P.ty;
+  P.tx = e.clientX; P.ty = e.clientY;
+  P.speed = Math.min(Math.hypot(P.vx,P.vy)/28, 1);
+  P.lastMove = performance.now();
+}, {passive:true});
+addEventListener("pointerdown", ()=>{ P.down = true;  });
+addEventListener("pointerup",   ()=>{ P.down = false; });
+
+/* ---------------- content ---------------- */
+const titleEl = $("title");
+const letters = PRODUCT.name.split("").map(ch=>{
+  const s = document.createElement("span");
+  s.textContent = ch; s.dataset.real = ch;
+  titleEl.appendChild(s);
+  return { node:s, sx:spring(0), sy:spring(0), sc:spring(1), scr:0 };
+});
+$("desc").textContent     = PRODUCT.description;
+$("ver").textContent      = "v" + PRODUCT.version;
+$("platform").textContent = PRODUCT.platform;
+$("size").textContent     = PRODUCT.fileSize;
+$("ctaLabel").textContent = PRODUCT.cta;
+$("foot").textContent     = PRODUCT.footer;
+
+/* ---------------- glyph scramble ---------------- */
+const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&$*+=/";
+function scrambleText(node, final, dur=650){
+  if (REDUCED){ node.textContent = final; return; }
+  const start = performance.now(), chars = final.split("");
+  (function f(now){
+    const p = clamp((now-start)/dur,0,1);
+    node.textContent = chars.map((c,i)=>{
+      if (c === " " || c === ".") return c;
+      return p > (i/chars.length)*0.6 + 0.35 ? c : GLYPHS[(Math.random()*GLYPHS.length)|0];
+    }).join("");
+    if (p<1) requestAnimationFrame(f); else node.textContent = final;
+  })(performance.now());
+}
+$("ver").addEventListener("pointerenter", ()=>scrambleText($("ver"), "v"+PRODUCT.version, 520));
+
+/* the product name scrambles under the pointer, letter by letter */
+let titleHot = 0;
+titleEl.addEventListener("pointerenter", ()=>{ titleHot = 1; letters.forEach(l=>l.scr = 1); });
+titleEl.addEventListener("pointerleave", ()=>{ titleHot = 0; });
+
+/* ---------------- Nit's eyes ---------------- */
+const EYE = { w:150, h:186, r:48, gap:76 };
+const eyeL = $("eyeL"), eyeR = $("eyeR");
+
+/* The shape is drawn by the shared rig in nit-core.js, so the page, the app and
+   the logo can never drift apart. o is the rig's own deformation: r0..r3 corner
+   radii clockwise from top-left, c0y/c1y corner offsets, bT/bB edge bow. */
+function eyePath(x, y, w, h, o){
+  const e = reye();
+  for (const k in o) e[k] = o[k];
+  return rEyeSvg(e, w, h, x + w/2, y + h/2);
+}
+
+const eye = {
+  lookX: spring(0), lookY: spring(0),
+  press: spring(0.10), open: spring(1), tilt: spring(0),
+  scowl: spring(1),                      // 1 = fully angry
+  blink: 0, nextBlink: performance.now() + 2500 + Math.random()*3000,
+  // he does not stare. a slow wander runs underneath, and takes over when you stop moving.
+  wx: 0, wy: 0, wtx: 0, wty: 0, nextWander: 0
+};
+
+function drawEyes(dt, ctaPull, focusPoint){
+  const box = $("eyesPlane").getBoundingClientRect();
+  const cx = box.left + box.width/2, cy = box.top + box.height/2;
+
+  // where Nit is looking: the pointer, unless something else has his attention
+  const tx = focusPoint ? focusPoint.x : P.x;
+  const ty = focusPoint ? focusPoint.y : P.y;
+  const dx = clamp((tx-cx)/ (innerWidth/2), -1, 1);
+  const dy = clamp((ty-cy)/ (innerHeight/2), -1, 1);
+
+  // a slow wander underneath everything, so he is never perfectly still
+  const now2 = performance.now();
+  if (now2 > eye.nextWander){
+    eye.wtx = (Math.random()-0.5)*0.55;
+    eye.wty = (Math.random()-0.5)*0.35;
+    eye.nextWander = now2 + 1400 + Math.random()*2600;
+  }
+  eye.wx += (eye.wtx - eye.wx) * Math.min(1, dt*1.1);
+  eye.wy += (eye.wty - eye.wy) * Math.min(1, dt*1.1);
+  // the longer you sit still, the more he looks around on his own instead of at you
+  const drift = clamp((P.idle - 1.6) / 3.2, 0, 1);
+
+  eye.lookX.target = (dx*(1-drift) + eye.wx*drift) * 62;
+  eye.lookY.target = (dy*(1-drift) + eye.wy*drift) * 34;
+  eye.tilt.target  = dx * 3.4;
+
+  // he is angry to begin with, and narrows further at the download button
+  eye.press.target = 0.10 + ctaPull*0.42;
+  eye.scowl.target = 1 - P.speed*0.30 - ctaPull*0.15;
+  eye.open.target  = 0.92 + P.speed*0.14 - ctaPull*0.05;
+
+  eye.lookX.step(dt, 80, 13); eye.lookY.step(dt, 80, 13);
+  eye.press.step(dt, 110, 15); eye.open.step(dt, 130, 16); eye.tilt.step(dt, 90, 14);
+  eye.scowl.step(dt, 90, 14);
+
+  // blinking
+  const now = performance.now();
+  if (!REDUCED && now > eye.nextBlink){
+    eye.blink = 1;
+    eye.nextBlink = now + 2600 + Math.random()*4200;
+  }
+  eye.blink = Math.max(0, eye.blink - dt*7.5);
+  const lid = Math.sin(clamp(eye.blink,0,1) * Math.PI);   // 0 → 1 → 0
+
+  const h  = EYE.h * eye.open.v * (1 - lid*0.9);
+  const r  = Math.min(EYE.r, h/2.4);
+  const y  = 105 - h/2;                                    // stay vertically centred
+  const lx = 200 - EYE.gap/2 - EYE.w;
+  const rx = 200 + EYE.gap/2;
+
+  // the near eye tracks a touch further — reads as depth
+  const ox = eye.lookX.v * 0.42, oy = eye.lookY.v * 0.40;
+  const sc = clamp(eye.scowl.v, 0, 1.2);
+  const rr = r / (Math.min(EYE.w, h)/2);            // radii as a fraction, like the rig
+  // angry: the inner top corner drops and sharpens, the outer stays soft.
+  // written for the left eye, mirrored for the right.
+  const L = { r0: rr*0.56, r1: rr*0.04, r2: rr*0.52, r3: rr*0.52,
+              c1y: sc*0.36, c0y: 0, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
+  const R = { r0: rr*0.04, r1: rr*0.56, r2: rr*0.52, r3: rr*0.52,
+              c0y: sc*0.36, c1y: 0, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
+  eyeL.setAttribute("d", eyePath(lx + ox*(1 + (dx<0?0.35:0)), y + oy, EYE.w, h, L));
+  eyeR.setAttribute("d", eyePath(rx + ox*(1 + (dx>0?0.35:0)), y + oy, EYE.w, h, R));
+  MOUTH.open = eye.open.v; MOUTH.press = eye.press.v; MOUTH.pull = ctaPull;
+
+  $("eyesPlane").style.setProperty("--tilt", eye.tilt.v.toFixed(2)+"deg");
+  return { lookX: eye.lookX.v, lookY: eye.lookY.v };
+}
+
+/* ---------------- the button is his mouth ----------------
+   He has no mouth, so the download button is it. It sits on the same springs the
+   eyes do: it narrows when he narrows, opens when he opens, and when the pointer
+   is on it he is speaking to you, so it moves while he talks. */
+const MOUTH = { open:1, press:0, pull:0, talk:0, nextTalk:0 };
+const ctaEl = $("cta");
+function drawMouth(dt){
+  const now = performance.now();
+  // while the pointer is on the button he is talking, in short bursts
+  if (MOUTH.pull > 0.55){
+    if (now > MOUTH.nextTalk){ MOUTH.talk = 1; MOUTH.nextTalk = now + 90 + Math.random()*120; }
+  } else MOUTH.nextTalk = 0;
+  MOUTH.talk = Math.max(0, MOUTH.talk - dt*6.5);
+
+  // the mouth mirrors the eyes: squint closes it, wide eyes open it
+  const squash = 1 - MOUTH.press*0.34 + (MOUTH.open-1)*0.55 + MOUTH.talk*0.30;
+  const widen  = 1 + MOUTH.pull*0.06 - MOUTH.talk*0.04;
+  ctaEl.style.setProperty("--mouthY", clamp(squash, 0.62, 1.34).toFixed(3));
+  ctaEl.style.setProperty("--mouthX", widen.toFixed(3));
+}
+
+/* ---------------- background coordinate field ---------------- */
+const grid = $("grid"), gctx = grid.getContext("2d");
+let gdpr = 1, click = 0;
+function sizeGrid(){
+  gdpr = Math.min(devicePixelRatio||1, 2);
+  grid.width = innerWidth*gdpr; grid.height = innerHeight*gdpr;
+}
+sizeGrid(); addEventListener("resize", sizeGrid);
+addEventListener("pointerdown", ()=>{ click = 1; });
+$("eyesPlane").addEventListener("pointerdown", ()=>{ eye.blink = 1; });
+
+function drawGrid(){
+  gctx.setTransform(gdpr,0,0,gdpr,0,0);
+  gctx.clearRect(0,0,innerWidth,innerHeight);
+  const step = 74, w = innerWidth, h = innerHeight;
+  const push = 46 + click*70;
+  gctx.lineWidth = 1;
+
+  for (let gx = step/2; gx < w; gx += step){
+    gctx.beginPath();
+    for (let gy = 0; gy <= h; gy += 12){
+      const dx = gx-P.x, dy = gy-P.y, d = Math.hypot(dx,dy);
+      const bend = Math.exp(-d/210)*push;
+      const px = gx + (dx/(d+1))*bend;
+      gy === 0 ? gctx.moveTo(px,gy) : gctx.lineTo(px,gy);
+    }
+    const near = Math.exp(-Math.abs(gx-P.x)/300);
+    gctx.strokeStyle = `rgba(150,180,220,${0.02 + near*0.055})`;
+    gctx.stroke();
+  }
+  for (let gy = step/2; gy < h; gy += step){
+    gctx.beginPath();
+    for (let gx = 0; gx <= w; gx += 12){
+      const dx = gx-P.x, dy = gy-P.y, d = Math.hypot(dx,dy);
+      const bend = Math.exp(-d/210)*push;
+      const py = gy + (dy/(d+1))*bend;
+      gx === 0 ? gctx.moveTo(gx,py) : gctx.lineTo(gx,py);
+    }
+    const near = Math.exp(-Math.abs(gy-P.y)/300);
+    gctx.strokeStyle = `rgba(150,180,220,${0.02 + near*0.055})`;
+    gctx.stroke();
+  }
+  click *= 0.92;
+}
+
+/* ---------------- magnetic download button ---------------- */
+const cta = $("cta"), ctaLabel = $("ctaLabel"), fill = cta.querySelector(".fill");
+const FIELD = 265;
+const mx = spring(0), my = spring(0), mw = spring(1), mh = spring(1);
+let squash = 0;
+cta.addEventListener("pointerdown", ()=>{ squash = 1; });
+
+function updateMagnet(dt){
+  const r = cta.getBoundingClientRect();
+  const dx = P.x - (r.left + r.width/2), dy = P.y - (r.top + r.height/2);
+  const dist = Math.hypot(dx,dy);
+  const pull = clamp(1 - dist/FIELD, 0, 1), s = pull*pull;
+
+  mx.target = dx * s * 0.42;
+  my.target = dy * s * 0.42;
+  const stretch = s * 0.15;
+  mw.target = 1 + stretch - squash*0.10;
+  mh.target = 1 - stretch*0.5 - squash*0.16;
+  squash *= 0.90;
+
+  const my_ = parseFloat(getComputedStyle(cta).getPropertyValue("--mouthY")) || 1;
+  const mx_ = parseFloat(getComputedStyle(cta).getPropertyValue("--mouthX")) || 1;
+  cta.style.transform =
+    `translate3d(${mx.step(dt,170,15)}px,${my.step(dt,170,15)}px,0) scale(${(mw.step(dt,220,17)*mx_).toFixed(4)},${(mh.step(dt,220,17)*my_).toFixed(4)})`;
+  cta.style.background = `rgba(255,255,255,${(0.07 + s*0.05).toFixed(3)})`;
+  cta.style.boxShadow  =
+    `inset 0 0 0 1px rgba(255,255,255,${(0.10 + s*0.34).toFixed(3)}), `+
+    `0 18px 50px -24px rgba(0,0,0,.9), 0 0 ${(58*s).toFixed(0)}px rgba(0,131,201,${(0.34*s).toFixed(3)})`;
+  return s;
+}
+
+/* ---------------- download ---------------- */
+let busy = false, downloadFocus = null;
+
+function saveFile(){
+  if (PRODUCT.url){
+    const a = document.createElement("a");
+    a.href = PRODUCT.url; a.download = PRODUCT.file; a.rel = "noopener";
+    document.body.appendChild(a); a.click(); a.remove();
+    return;
+  }
+  const text = `Nitpick ${PRODUCT.version}\n${PRODUCT.platform}\n\nPlaceholder. Set PRODUCT.url to the real installer.\n`;
+  const url = URL.createObjectURL(new Blob([text], {type:"text/plain"}));
+  const a = document.createElement("a");
+  a.href = url; a.download = `Nitpick-${PRODUCT.version}-win64.txt`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 5000);
+}
+
+function showToast(msg){
+  const t = document.createElement("div");
+  t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t);
+  requestAnimationFrame(()=>t.classList.add("on"));
+  setTimeout(()=>{ t.classList.remove("on"); setTimeout(()=>t.remove(), 700); }, 4500);
+}
+
+cta.addEventListener("click", ()=>{
+  if (busy) return; busy = true;
+  squash = 1;
+  const r = cta.getBoundingClientRect();
+  downloadFocus = { x:r.left + r.width/2, y:r.top + r.height/2 };   // Nit watches the button
+  cta.classList.add("filling");
+  const started = performance.now();
+  (function step(){
+    const p = clamp((performance.now()-started)/1800, 0, 1);
+    const e = p<0.5 ? 2*p*p : 1-Math.pow(-2*p+2,2)/2;
+    fill.style.transform = `scaleX(${e})`;
+    ctaLabel.textContent = `${Math.round(e*100)}%`;
+    if (p<1) requestAnimationFrame(step);
+    else {
+      saveFile();
+      ctaLabel.textContent = "Saved";
+      eye.blink = 1;
+      showToast(`Nitpick ${PRODUCT.version} — Nit takes it from here.`);
+      setTimeout(()=>{
+        downloadFocus = null;
+        fill.style.transform = "scaleX(0)";
+        cta.classList.remove("filling");
+        ctaLabel.textContent = PRODUCT.cta;
+        busy = false;
+      }, 2800);
+    }
+  })();
+});
+
+/* ---------------- main loop ---------------- */
+const world = $("world");
+const planes = [...document.querySelectorAll(".plane")];
+const rotX = spring(0), rotY = spring(0), depth = spring(0);
+let t0 = performance.now();
+
+function frame(now){
+  const dt = Math.min((now-t0)/1000, 0.05); t0 = now;
+  P.x = lerp(P.x, P.tx, Math.min(1, dt*14));
+  P.y = lerp(P.y, P.ty, Math.min(1, dt*14));
+  P.speed *= 0.92;
+  P.idle = (now - P.lastMove)/1000;
+
+  const nx = (P.x/innerWidth)*2 - 1, ny = (P.y/innerHeight)*2 - 1;
+  const s = updateMagnet(dt);
+
+  /* spatial camera */
+  rotY.target = REDUCED ? 0 : nx * 8.5;
+  rotX.target = REDUCED ? 0 : -ny * 6.5;
+  depth.target = s * 0.55;
+  rotY.step(dt,70,13); rotX.step(dt,70,13); depth.step(dt,90,14);
+  world.style.transform = `rotateX(${rotX.v}deg) rotateY(${rotY.v}deg) translateZ(${depth.v*70}px)`;
+
+  planes.forEach(pl=>{
+    const z = Number(pl.dataset.z);
+    const isCTA = z > 180;
+    const tilt = pl.style.getPropertyValue("--tilt") || "0deg";
+    pl.style.transform = `translateZ(${z + (isCTA ? depth.v*90 : -depth.v*60)}px) rotateZ(${pl.classList.contains("eyes") ? tilt : "0deg"})`;
+    if (!isCTA && !pl.classList.contains("eyes")) pl.style.opacity = String(1 - depth.v*0.75);
+  });
+
+  /* eyes, then the mouth they drive */
+  drawEyes(dt, s, downloadFocus);
+  drawMouth(dt);
+
+  /* title letters: nudged by the pointer, scrambled while it is over them */
+  letters.forEach(l=>{
+    const b = l.node.getBoundingClientRect();
+    const dx = P.x - (b.left+b.width/2), dy = P.y - (b.top+b.height/2);
+    const d = Math.hypot(dx,dy), f = clamp(1 - d/230, 0, 1), ff = f*f;
+    l.sx.target = -dx*ff*0.22;
+    l.sy.target = -dy*ff*0.22 + s*14;
+    l.sc.target = 1 + ff*0.16 - s*0.06;
+    l.node.style.transform =
+      `translate3d(${l.sx.step(dt,120,13)}px,${l.sy.step(dt,120,13)}px,0) scale(${l.sc.step(dt,150,14)})`;
+
+    if (!REDUCED && titleHot && f > 0.18){
+      if (Math.random() < 0.34) l.node.textContent = GLYPHS[(Math.random()*GLYPHS.length)|0];
+      else l.node.textContent = l.node.dataset.real;
+    } else if (l.node.textContent !== l.node.dataset.real){
+      l.node.textContent = l.node.dataset.real;
+    }
+  });
+
+  $("desc").style.opacity = String(1 - s*0.55);
+  document.querySelector(".meta").style.opacity = String(1 - s*0.45);
+
+  if (!REDUCED) drawGrid();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------------- cursor ---------------- */
+const cur = $("cursor");
+if (TOUCH || REDUCED){
+  document.body.classList.add("native-cursor");
+  cur.style.display = "none";
+} else {
+  let cx = P.x, cy = P.y, ct = performance.now();
+  (function loop(now){
+    const dt = Math.min((now-ct)/1000, 0.05); ct = now;
+    cx = lerp(cx, P.tx, Math.min(1, dt*30));
+    cy = lerp(cy, P.ty, Math.min(1, dt*30));
+    cur.style.transform = `translate(${cx}px,${cy}px) translate(-50%,-50%) scale(${P.down ? 0.78 : 1})`;
+    requestAnimationFrame(loop);
+  })(performance.now());
+
+  addEventListener("pointerover", e=>{
+    const t = e.target;
+    if (t.closest("#cta")) cur.className = "big";
+    else if (t.closest(".title, .version, a")) cur.className = "small";
+    else cur.className = "";
+  });
+  // the cursor disappears into the button when it is close enough to merge
+  setInterval(()=>{
+    const r = cta.getBoundingClientRect();
+    const d = Math.hypot(P.x-(r.left+r.width/2), P.y-(r.top+r.height/2));
+    cur.classList.toggle("gone", d < r.width*0.42);
+  }, 60);
+}
+
+/* keyboard users get a real focus ring and a real button */
+cta.addEventListener("keydown", e=>{ if (e.key === "Enter" || e.key === " ") squash = 1; });
+</script>
 </body>
 </html>

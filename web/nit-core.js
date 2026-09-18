@@ -106,6 +106,20 @@ function rEyePath(c,e,w,h){
   }
   c.closePath();
 }
+/* The same path as SVG. Hosts that draw with markup rather than a canvas get
+   identical geometry, so the mark cannot drift. */
+function rEyeSvg(e, w, h, ox, oy){
+  var d = [], n = function(v){ return Math.round(v * 100) / 100; };
+  rEyePath({
+    beginPath: function(){ d.length = 0; },
+    moveTo: function(x, y){ d.push("M" + n(x + ox) + " " + n(y + oy)); },
+    lineTo: function(x, y){ d.push("L" + n(x + ox) + " " + n(y + oy)); },
+    quadraticCurveTo: function(a, b, x, y){
+      d.push("Q" + n(a + ox) + " " + n(b + oy) + " " + n(x + ox) + " " + n(y + oy)); },
+    closePath: function(){ d.push("Z"); }
+  }, e, w, h);
+  return d.join("");
+}
 function rDrawEye(rctx, e, cx, cy, bw, bh, o){
   var w=bw*e.w*o.w, h=bh*e.h*o.h, glow=e.glow*o.glow;
   if (w<0.4 || h<0.4) return;
