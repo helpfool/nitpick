@@ -223,9 +223,18 @@ the same way `data-theme` selects the theme; with no attribute the token
 resolves to Figtree. Adding an eighth face is a change to this file and to
 `tokens.css`, and to nothing else.
 
-All seven are self-hosted in `web/fonts/` as `woff2`, subset to latin and
-latin-ext, with the weight axis instanced to 400–700. Nothing requests an
-external server at runtime.
+All seven are self-hosted in `web/fonts/` as `woff2`, one variable file per
+face, subset to latin and latin-ext, with the weight axis instanced to 400–700.
+Nothing requests an external server at runtime.
+
+**Saira Condensed is Saira with its width axis pinned to 75**, not the separate
+Google Fonts family of that name. Google ships Saira Condensed only as static
+instances, which would have cost four files and 88.6 KB for one alternate.
+Saira's variable file carries a `wdth` axis, so pinning it gives the same
+design at the same width in a single 40.5 KB file — and, unlike the static
+family, it inherits Saira's tabular figures. The two are metrically the same
+face: identical x-height, and a rendered measure within 0.3%. Only Saira's
+`OFL.txt` ships, because only Saira is distributed.
 
 One exception, and only one: raw console output reproduced verbatim — the
 traceroute pane — keeps the platform monospace stack, because it is a
@@ -253,11 +262,11 @@ scale never changes:
 | --- | --- | --- | --- |
 | Figtree | `1` | `0em` | the reference |
 | Comfortaa | `0.914` | `-0.005em` | tallest x-height of the seven, and slightly wide |
-| Saira Condensed | `0.980` | `0.010em` | 23% narrower than Figtree; opened a little for legibility, not widened to match |
+| Saira Condensed | `0.980` | `0.010em` | 21.5% narrower than Figtree; opened a little for legibility, not widened to match |
 | Literata | `0.986` | `0em` | the closest match to Figtree of the six |
 | Orbitron | `0.862` | `-0.020em` | very large x-height and a wide geometric fit |
 | Exo 2 | `1.027` | `-0.008em` | the only face with a smaller x-height than Figtree |
-| Saira | `0.980` | `-0.007em` | same x-height as its condensed sibling, normal width |
+| Saira | `0.980` | `-0.007em` | the same face at `wdth` 100 |
 
 Saira Condensed is deliberately left narrow. Forcing it to Figtree's measure
 would need about `+0.11em`, which would destroy the reason to pick it.
@@ -275,7 +284,7 @@ number: live readings, timers and elapsed times, percentages, byte counts,
 frame times, latencies, and any column of figures in a table. Numbers inside
 running prose do not need it.
 
-**Only four of the seven can actually honour it.** The other three carry no
+**Only five of the seven can actually honour it.** The other two carry no
 `tnum` feature, so the request is silently ignored and their digits keep
 jittering:
 
@@ -285,14 +294,16 @@ jittering:
 | Literata | yes | yes |
 | Exo 2 | yes | yes |
 | Saira | yes | yes |
+| Saira Condensed | yes | yes |
 | Comfortaa | **no** | **no** |
-| Saira Condensed | **no** | **no** |
 | Orbitron | **no** | **no** |
 
-Comfortaa, Saira Condensed and Orbitron **cannot hold digit widths steady.**
-Choosing one of them is choosing a dashboard whose numbers shift as they
-update. That is a real cost of the preference, and the font picker should say
-so rather than hide it.
+Saira Condensed holds them because it is built from Saira, which has the
+feature. The static Google Fonts family of that name does not, and did not.
+
+Comfortaa and Orbitron **cannot hold digit widths steady.** Choosing either is
+choosing a dashboard whose numbers shift as they update. That is a real cost of
+the preference, and the font picker should say so rather than hide it.
 
 ### Type scale
 
@@ -524,15 +535,19 @@ permits bundling, subsetting and instancing, which is what the build does, on
 two conditions this product has to keep meeting.
 
 - **The licence files ship with the build.** `web/fonts/` carries one
-  `OFL-<family>.txt` per family, and they go into the packaged executable
-  alongside the `woff2` files. Dropping them to save space is not an option.
+  `OFL-<family>.txt` per source family — six, not seven, because Saira
+  Condensed is built from Saira and Saira's licence covers it. They go into the
+  packaged executable alongside the `woff2` files. Dropping them to save space
+  is not an option.
 - **A font credits list is required**, naming each family and its authors,
   in two places: the About screen in the app, and the repository. Neither
   exists yet.
 
 Subsetting and instancing do not change the licence or require renaming — the
 Reserved Font Name clause is only engaged if a modified font is distributed
-under the original name, and these keep their names unchanged.
+under the original name, and these keep their names unchanged. Pinning Saira's
+width axis is instancing, not a new font, so it carries Saira's licence and
+Saira's credit.
 
 ---
 
@@ -569,7 +584,7 @@ system. Nothing here has been changed — this is the migration list.
 
 ### Fonts
 
-Done. `web/tokens.css:1-48` carries the seven faces, self-hosted from
+Done. `web/tokens.css:1-42` carries the seven faces, self-hosted from
 `web/fonts/`, and the `--font` / `--fontSize` / `--fontTrack` tokens with a
 block per face keyed off `data-font`. `web/style.css:11` sets
 `font-family:var(--font)` and `letter-spacing:var(--fontTrack)` on `body`, and
@@ -633,7 +648,8 @@ weight, line height or tracking.
 
 The OFL requires a font credits list naming each family and its authors, in
 the About screen and in the repository. Neither exists. `web/fonts/` carries
-the seven `OFL-*.txt` files the list has to draw from.
+the six `OFL-*.txt` files the list has to draw from. Saira is credited once,
+for both the normal and the condensed face.
 
 ### Colour
 
@@ -737,7 +753,7 @@ Easing curves in use, none of which is the system curve:
 
 This system uses none. Currently:
 
-- `--lift` and `--liftHi` (`web/tokens.css:171-186`, in the block marked
+- `--lift` and `--liftHi` (`web/tokens.css:165-180`, in the block marked
   legacy) are two- and three-layer drop shadows, applied to cards, panels and
   overlays.
 - Around 20 further `box-shadow` declarations in `web/style.css`, including
