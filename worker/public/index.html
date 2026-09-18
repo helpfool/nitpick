@@ -6,24 +6,16 @@
 <title>Nitpick — Download</title>
 <meta name="description" content="Something is ruining your game. Nit finds out what." />
 <link rel="icon" href="icon.svg" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap" />
+<link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="tokens.css" />
 <style>
 :root{
-  --bg:#05060a;
-  --fg:#f4f6f9;
-  --fg-dim:#8e96a3;
-  --fg-faint:#545c68;
-  --line:rgba(255,255,255,.09);
-  --blue:#0083C9;
-  --green:#008D84;
-  --eye:#ffffff;
-  --ok:#35C9AE;
-  --warn:#E9B765;
-  --bad:#F08A80;
-  --brand:"Instrument Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
-  --ease:cubic-bezier(.2,.8,.2,1);
+  /* DESIGN.md ladders. tokens.css carries type and colour; these are the
+     shape and motion values it does not hold yet. */
+  --r-sm:6px; --r-md:10px; --r-lg:16px; --r-pill:999px;
+  --ease:cubic-bezier(0.2, 0, 0, 1);
+  --dur-state:120ms;
+  --dur-move:240ms;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 /* nothing on this page is text you select, and nothing takes a caret */
@@ -31,104 +23,107 @@
   -webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;
   caret-color:transparent;-webkit-touch-callout:none;
 }
-::selection{background:transparent;color:inherit}
-::-moz-selection{background:transparent;color:inherit}
+::selection{background:var(--slate-5);color:var(--txt)}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{
-  background:var(--bg);color:var(--fg);font-family:var(--brand);
+  background:var(--bg);color:var(--txt);
+  font-family:var(--font);            /* the token, never a family name */
   -webkit-font-smoothing:antialiased;cursor:none;touch-action:none;
 }
 body.native-cursor,body.native-cursor *{cursor:auto}
 body.native-cursor button{cursor:pointer}
 a,button{cursor:none}
 
+/* ---- the type scale, by role ---- */
+.t-wordmark{font-size:clamp(40px,13.4vw,150px);font-weight:600;line-height:.88;letter-spacing:-.03em}
+.t-verdict{font-size:24px;font-weight:600;line-height:1.25}
+.t-body{font-size:15px;font-weight:400;line-height:1.55}
+.t-body2{font-size:13px;font-weight:400;line-height:1.5}
+.t-button{font-size:15px;font-weight:600;line-height:1}
+.t-inline{font-size:13px;font-weight:400;line-height:1.4;font-variant-numeric:tabular-nums}
+.t-label{font-size:11px;font-weight:500;line-height:1.2;letter-spacing:.09em;text-transform:uppercase}
+.t-micro{font-size:10px;font-weight:600;line-height:1.2;letter-spacing:.16em;text-transform:uppercase}
+
 #grid{position:fixed;inset:0;z-index:0;width:100%;height:100%}
 
 .scene{
   position:fixed;inset:0;z-index:2;perspective:1200px;overflow:hidden;
   display:flex;align-items:center;justify-content:center;
-  padding:18px 12px clamp(96px,13vh,144px);   /* clears the fixed footer line */
+  padding:16px 16px 64px;                 /* clears the fixed footer line */
 }
 .world{
   position:relative;transform-style:preserve-3d;
   width:min(820px,90vw);
   display:flex;flex-direction:column;align-items:center;
-  gap:clamp(8px,2vh,24px);will-change:transform;
+  gap:24px;will-change:transform;
 }
 .plane{transform-style:preserve-3d;will-change:transform;display:flex;justify-content:center}
-.plane[data-fx="cta"]{position:relative;top:-22px}
+.plane[data-fx="cta"]{position:relative;top:-24px}
 
 /* ---- Nit's eyes ---- */
-.eyes{width:100%;max-width:min(800px,84vh);margin-bottom:clamp(2px,.9vh,10px)}
+.eyes{width:100%;max-width:min(800px,84vh);margin-bottom:8px}
 .eyes svg{width:100%;height:auto;display:block;overflow:visible}
 .eyes path{fill:var(--eye)}
 
 /* ---- type ---- */
-.title{
-  position:relative;
-  display:flex;font-size:clamp(40px,min(13.4vw,15vh),150px);line-height:.88;font-weight:650;
-  letter-spacing:-.035em;white-space:nowrap;
-}
+.title{position:relative;display:flex;white-space:nowrap}
 .title span{position:relative;display:inline-block;will-change:transform;transform-origin:50% 50%}
 /* a letter that has given way leaves its outline behind, drawn on #ghost */
 .title span.gone{color:transparent}
 #ghost{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
-.desc{max-width:36ch;text-align:center;font-size:clamp(12px,1.75vh,15.5px);line-height:1.55;color:var(--fg-dim)}
-.meta{
-  display:flex;gap:clamp(12px,1.6vw,20px);flex-wrap:wrap;justify-content:center;
-  font-family:var(--brand);font-size:clamp(9px,1.3vh,11px);letter-spacing:.09em;color:var(--fg-faint);
-}
+.desc{max-width:36ch;text-align:center;color:var(--mute)}
+.meta{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;color:var(--mute)}
 .version{color:inherit}
 
 /* ---- download ---- */
-.ctaWrap{position:relative;display:inline-flex}
+.ctaWrap{position:relative;display:inline-flex;border-radius:var(--r-md)}
 .cta{
   position:relative;border:0;
   display:flex;align-items:baseline;justify-content:center;
-  padding:clamp(13px,2.0vh,19px) clamp(30px,3.8vw,50px);
-  background:transparent;color:#14161a;
-  font-family:var(--brand);font-weight:600;
-  font-size:clamp(14px,1.85vh,18px);letter-spacing:-.01em;
-  -webkit-font-smoothing:antialiased;
-  transition:transform .55s var(--ease);
+  padding:16px 32px;
+  background:transparent;color:var(--btnTxt);
+  transition:transform var(--dur-state) var(--ease);
 }
 /* The surface is drawn on #btnfx in screen space, at the size and angle it is
    actually seen. Anything inside the 3D world is rasterised flat and then
    rotated by the GPU, which is what put stairs on the long edges. */
 #btnfx{position:fixed;top:0;left:0;z-index:1;pointer-events:none;width:100%;height:100%}
-.cta .ref{position:absolute;width:0;height:0;background:#f6f7f9;transition:background .55s var(--ease)}
-.ctaWrap.hot .cta .ref{background:#ffffff}
-.ctaWrap.hot .cta{transform:translate3d(0,-3px,0)}
+.cta .ref{position:absolute;width:0;height:0;background:var(--btnFill);
+  transition:background var(--dur-state) var(--ease)}
+.ctaWrap.hot .cta .ref{background:var(--slate-12)}
+.ctaWrap.hot .cta{transform:translate3d(0,-4px,0)}
 /* an outline would be cut off the button, so the focus ring sits on the wrap */
-.ctaWrap:has(.cta:focus-visible){outline:2px solid var(--blue);outline-offset:8px;border-radius:18px}
+.ctaWrap:has(.cta:focus-visible){outline:2px solid var(--txt);outline-offset:2px}
 .cta .label{position:relative;z-index:2;white-space:nowrap}
 .cta .size{
   position:relative;z-index:2;overflow:hidden;white-space:nowrap;
-  font-size:.66em;font-weight:500;letter-spacing:0;color:#6e7076;
+  color:var(--slate-9);
   max-width:0;opacity:0;margin-left:0;
-  transition:max-width .55s var(--ease),opacity .5s var(--ease),margin-left .55s var(--ease);
+  transition:max-width var(--dur-move) var(--ease),opacity var(--dur-move) var(--ease),
+             margin-left var(--dur-move) var(--ease);
 }
-.ctaWrap.hot .cta .size{max-width:9em;opacity:1;margin-left:.62em}
-
+.ctaWrap.hot .cta .size{max-width:9em;opacity:1;margin-left:8px}
 
 /* ---- cursor ---- */
 #cursor{
   position:fixed;top:0;left:0;z-index:50;pointer-events:none;
-  width:26px;height:26px;border-radius:50%;
-  border:1px solid rgba(255,255,255,.5);background:transparent;
+  width:24px;height:24px;border-radius:50%;
+  border:1px solid var(--slate-8);background:transparent;
   transform:translate(-50%,-50%);will-change:transform;
-  transition:width .28s var(--ease),height .28s var(--ease),
-             background .28s,border-color .28s,opacity .2s;
+  transition:width var(--dur-state) var(--ease),height var(--dur-state) var(--ease),
+             background var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease),
+             opacity var(--dur-state) var(--ease);
 }
-#cursor.small{width:9px;height:9px;background:#fff;border-color:transparent}
-#cursor.big{width:58px;height:58px;background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.35)}
+#cursor.small{width:8px;height:8px;background:var(--txt);border-color:transparent}
+#cursor.big{width:48px;height:48px;background:var(--slate-3);border-color:var(--slate-7)}
 #cursor.gone{opacity:0}
 
 .toast{
-  position:fixed;left:50%;bottom:52px;transform:translate(-50%,14px);z-index:40;
-  font-family:var(--brand);font-size:11px;letter-spacing:.09em;color:var(--fg);
-  background:rgba(18,20,25,.88);border:1px solid var(--line);border-radius:100px;
-  padding:12px 24px;opacity:0;transition:opacity .5s,transform .5s;backdrop-filter:blur(10px);
+  position:fixed;left:50%;bottom:48px;transform:translate(-50%,16px);z-index:40;
+  color:var(--txt);background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--r-pill);
+  padding:16px 24px;opacity:0;
+  transition:opacity var(--dur-move) var(--ease),transform var(--dur-move) var(--ease);
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
@@ -136,15 +131,14 @@ a,button{cursor:none}
 #fallen{position:fixed;inset:0;z-index:5;pointer-events:none;will-change:transform}
 #fallen span{
   position:absolute;left:0;top:0;display:block;
-  font-size:inherit;font-weight:650;letter-spacing:-.035em;line-height:.88;
-  color:var(--fg);visibility:hidden;will-change:transform;
+  font-size:inherit;font-weight:600;letter-spacing:-.03em;line-height:.88;
+  color:var(--txt);visibility:hidden;will-change:transform;
   -webkit-font-smoothing:antialiased;
 }
 
 .foot{
-  position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:5;
-  font-family:var(--brand);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;
-  color:var(--fg-faint);pointer-events:none;
+  position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:5;
+  color:var(--mute);pointer-events:none;
 }
 
 /* ---- the journey into Nit's eye ---- */
@@ -153,7 +147,10 @@ a,button{cursor:none}
   width:100%;height:100%;
 }
 
-@media (prefers-reduced-motion: reduce){ #cursor{display:none} body{cursor:auto} }
+@media (prefers-reduced-motion: reduce){
+  #cursor{display:none} body{cursor:auto}
+  *{--dur-state:0ms;--dur-move:0ms}
+}
 @media (hover: none){
   #cursor{display:none} body{cursor:auto}
 }
@@ -172,15 +169,15 @@ a,button{cursor:none}
     </div>
 
     <div class="plane" data-z="20" data-fx="title">
-      <h1 class="title" id="title"><canvas id="ghost" aria-hidden="true"></canvas></h1>
+      <h1 class="title t-wordmark" id="title"><canvas id="ghost" aria-hidden="true"></canvas></h1>
     </div>
 
     <div class="plane" data-z="60" data-fx="desc">
-      <p class="desc" id="desc"></p>
+      <p class="desc t-body" id="desc"></p>
     </div>
 
     <div class="plane" data-z="90" data-fx="meta">
-      <div class="meta">
+      <div class="meta t-body2">
         <span class="version" id="ver"></span>
         <span id="platform"></span>
         <span id="size"></span>
@@ -191,8 +188,8 @@ a,button{cursor:none}
       <span class="ctaWrap" id="ctaWrap">
         <button class="cta" id="cta" type="button">
           <i class="ref" aria-hidden="true"></i>
-          <span class="label" id="ctaLabel"></span>
-          <span class="size" id="ctaSize"></span>
+          <span class="label t-button" id="ctaLabel"></span>
+          <span class="size t-inline" id="ctaSize"></span>
         </button>
       </span>
     </div>
@@ -203,8 +200,8 @@ a,button{cursor:none}
 <canvas id="fx" aria-hidden="true"></canvas>
 
 <div id="cursor" aria-hidden="true"></div>
-<div class="foot" id="foot"></div>
-<div id="fallen" aria-hidden="true"></div>
+<div class="foot t-micro" id="foot"></div>
+<div id="fallen" class="t-wordmark" aria-hidden="true"></div>
 
 <script src="version.js"></script>
 <script src="nit-core.js"></script>
@@ -234,6 +231,25 @@ const REDUCED = mq("(prefers-reduced-motion: reduce)").matches;
 const TOUCH   = mq("(hover: none)").matches;
 
 const $ = id => document.getElementById(id);
+
+/* Every canvas colour comes from tokens.css, resolved once. mix() derives the
+   translucent ones so no value is written here. */
+const T = (()=>{
+  const rs = getComputedStyle(document.documentElement);
+  const probe = document.createElement("span");
+  probe.style.cssText = "position:absolute;visibility:hidden";
+  document.body.appendChild(probe);
+  const raw = n => rs.getPropertyValue(n).trim();
+  const solve = v => { probe.style.color = ""; probe.style.color = v;
+                       return getComputedStyle(probe).color; };
+  const o = {};
+  for (const n of ["slate-1","slate-2","slate-3","slate-5","slate-6","slate-7",
+                   "slate-8","slate-9","slate-11","slate-12",
+                   "jade-9","jade-11","amber-9","amber-11","red-9","red-11"])
+    o[n.replace("-","")] = solve(raw("--" + n));
+  o.mix = (c, pct) => solve("color-mix(in srgb," + c + " " + pct + "%,transparent)");
+  return o;
+})();
 const lerp  = (a,b,t) => a + (b-a)*t;
 const clamp = (v,a,b) => Math.min(b, Math.max(a,v));
 const easeInOut = p => p<0.5 ? 2*p*p : 1-Math.pow(-2*p+2,2)/2;
@@ -409,7 +425,7 @@ function glyphPath(ch, fs, bw, bh, fam, wt){
   mx2.clearRect(0, 0, w, h);
   mx2.font = wt + " " + (fs*SS) + "px " + fam;
   mx2.textAlign = "left"; mx2.textBaseline = "alphabetic";
-  mx2.fillStyle = "#fff";
+  mx2.fillStyle = T.slate12;                   // a mask: only its alpha is read
   const m = mx2.measureText(ch);
   const base = (bh*SS - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent))/2
              + m.fontBoundingBoxAscent;
@@ -447,7 +463,7 @@ function drawGhosts(){
     gx.save();
     gx.translate(sl.ox, sl.oy);
     gx.globalAlpha = sl.a*0.42;
-    gx.strokeStyle = "#ffffff";
+    gx.strokeStyle = T.slate12;
     gx.stroke(sl.path);
     gx.restore();
   }
@@ -651,6 +667,12 @@ const FX = { planeFade:{}, zoom:0, rotDamp:1 };
 const FXKEYS = ["eyes","title","desc","meta","cta"];
 for (const k of FXKEYS) FX.planeFade[k] = 1;
 
+/* the eye goes from lit, to dark as the camera closes, to red at full temper */
+const rgbOf = c => c.match(/[\d.]+/g).map(Number);
+const EYE_LIT = rgbOf(T.slate12), EYE_DARK = rgbOf(T.slate1), EYE_RAGE = rgbOf(T.red9);
+const mixRGB = (a, b, t) => [lerp(a[0],b[0],t), lerp(a[1],b[1],t), lerp(a[2],b[2],t)];
+const rgbStr = a => "rgb(" + (a[0]|0) + "," + (a[1]|0) + "," + (a[2]|0) + ")";
+
 /* ---------------- Nit's eyes ---------------- */
 const EYE = { w:150, h:186, r:48, gap:76 };
 const EYES = { L:null, R:null, both:null };     // this frame's shapes, in viewBox units
@@ -796,7 +818,7 @@ function drawGrid(){
       gy === 0 ? gctx.moveTo(px,gy) : gctx.lineTo(px,gy);
     }
     const near = Math.exp(-Math.abs(gx-P.x)/300);
-    gctx.strokeStyle = `rgba(150,180,220,${0.02 + near*0.055})`;
+    gctx.strokeStyle = T.mix(T.slate12, 2 + near*5.5);
     gctx.stroke();
   }
   for (let gy = step/2; gy < h; gy += step){
@@ -808,7 +830,7 @@ function drawGrid(){
       gx === 0 ? gctx.moveTo(gx,py) : gctx.lineTo(gx,py);
     }
     const near = Math.exp(-Math.abs(gy-P.y)/300);
-    gctx.strokeStyle = `rgba(150,180,220,${0.02 + near*0.055})`;
+    gctx.strokeStyle = T.mix(T.slate12, 2 + near*5.5);
     gctx.stroke();
   }
   click *= 0.92;
@@ -901,10 +923,10 @@ function drawCtaSurface(){
   btx.fillStyle = getComputedStyle(ctaRef).backgroundColor;   // CSS keeps the timing
   btx.fill(face);
   btx.save(); btx.clip(face);
-  btx.fillStyle = "rgba(255,255,255,.55)";                    // the inner top light
+  btx.fillStyle = T.mix(T.slate12, 55);                       // the inner top light
   btx.fill(hquad(H, 0, 0, 1, 1.4/ctaH));
   if (ctaFill > 0.001){
-    btx.fillStyle = "rgba(0,0,0,.11)";
+    btx.fillStyle = T.mix(T.slate1, 32);
     btx.fill(hquad(H, 0, 0, ctaFill, 1));
   }
   btx.restore();
@@ -1001,7 +1023,7 @@ function saveFile(){
 
 function showToast(msg){
   const t = document.createElement("div");
-  t.className = "toast"; t.textContent = msg;
+  t.className = "toast t-label"; t.textContent = msg;
   document.body.appendChild(t);
   requestAnimationFrame(()=>t.classList.add("on"));
   setTimeout(()=>{ t.classList.remove("on"); setTimeout(()=>t.remove(), 700); }, 4500);
@@ -1167,9 +1189,9 @@ function stepDiag(dt, now, live){
    ====================================================================== */
 const fxc = $("fx"), fx = fxc.getContext("2d");
 const TAU = Math.PI*2;
-const TONE = ["53,201,174", "233,183,101", "240,138,128", "84,92,104"];
-const FG = "244,246,249", FAINT = "84,92,104";
-const rgba = (c,a) => "rgba(" + c + "," + a + ")";
+const TONE = [T.jade11, T.amber11, T.red11, T.slate11];
+const FG = T.slate12, FAINT = T.slate11;
+const rgba = (c,a) => T.mix(c, a*100);
 
 /* camera, in the same units as the volume */
 const FOCAL = 1100, RUN = 7900, T_EYE = 0.22, T_READ = 0.46;
@@ -1178,6 +1200,9 @@ let camZ = 0, Fx = 0, Fy = 0;              // where the camera is aimed, on scre
 /* ---------------- the code rain ----------------
    Every column is one slice of a shared sheet, so a column costs one draw.
    A blurred copy of the sheet is made each frame; distance cross-fades to it. */
+/* The code rain is a decorative homage, like RAINFONT below: DESIGN.md exempts
+   the face but does not rule on the colour. Named here, in one place. */
+const RAIN = { head:T.mix(T.jade11, 96), trail:T.jade11, tail:T.jade9 };
 const RAINSET = "ﾊﾐﾋｰｳｼﾅﾓﾆｻﾜﾂｵﾘｱﾎﾃﾏｹﾒｴｶｷﾑﾕﾗｾﾈｽﾀﾇﾍ0123456789:.=*+-<>¦｜╌";
 const RAINFONT = '"MS Gothic","Hiragino Kaku Gothic ProN","Noto Sans JP",ui-monospace,monospace';
 const STRIPS = 48, ROWS = 20, CELL_A = 34, GUT = 12, SW = CELL_A + GUT;
@@ -1220,13 +1245,13 @@ function placeCol(c){
 
 function clearCell(c, i, row){
   c.globalCompositeOperation = "destination-out";
-  c.fillStyle = "#000"; c.fillRect(i*SW, row*CELL_A, SW, CELL_A);
+  c.fillStyle = T.slate1; c.fillRect(i*SW, row*CELL_A, SW, CELL_A);
   c.globalCompositeOperation = "source-over";
 }
 function stepRain(dt){
   const c = actx;
   c.globalCompositeOperation = "destination-out";
-  c.fillStyle = "rgba(0,0,0," + (1 - Math.exp(-2.35*dt)).toFixed(4) + ")";
+  c.fillStyle = T.mix(T.slate1, (1 - Math.exp(-2.35*dt))*100);
   c.fillRect(0, 0, AW, AH);
   c.globalCompositeOperation = "source-over";
   c.font = (CELL_A*0.94).toFixed(0) + "px " + RAINFONT;
@@ -1238,12 +1263,12 @@ function stepRain(dt){
       s.t = 0;
       // the glyph that was the head hands its brightness back to the green
       clearCell(c, i, s.row);
-      c.fillStyle = "rgba(60,255,110,.95)";
+      c.fillStyle = RAIN.trail;
       c.fillText(s.last, x, s.row*CELL_A);
       s.row = (s.row + 1) % ROWS;
       s.last = RAINSET[(Math.random()*RAINSET.length)|0];
       clearCell(c, i, s.row);
-      c.fillStyle = "rgba(222,255,229,.99)";
+      c.fillStyle = RAIN.head;
       c.fillText(s.last, x, s.row*CELL_A);
     }
     // a glyph somewhere down the tail changes where it stands
@@ -1251,7 +1276,7 @@ function stepRain(dt){
       const back = 2 + ((Math.random()*9)|0);
       const r = (s.row - back + ROWS) % ROWS;
       clearCell(c, i, r);
-      c.fillStyle = "rgba(0,255,70," + Math.exp(-back*0.16).toFixed(3) + ")";
+      c.fillStyle = T.mix(RAIN.tail, Math.exp(-back*0.16)*100);
       c.fillText(RAINSET[(Math.random()*RAINSET.length)|0], x, r*CELL_A);
     }
   }
@@ -1274,13 +1299,14 @@ const VIEW = 820;                            // where a click travels to
 const HOVZ = 0.92;                           // hover comes only a little closer
 let hoverAmt = 0;                            // how much any panel is hovered
 const CARD_R = 46;                           // corner radius, in design units
-const UI = '"Instrument Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif';
+const UI = getComputedStyle(document.documentElement).getPropertyValue("--font").trim();
 const uiF = (px,w) => (w||400) + " " + px.toFixed(1) + "px " + UI;
 /* Apple's dark-background system colours, on charcoal */
-const AP = { ink:"#f4f5f7", ink2:"#9a9da5", ink3:"#71747c",
-             blue:"#0A84FF", green:"#30D158", orange:"#FF9F0A", red:"#FF453A", gray:"#8E8E93" };
-const HUE = [AP.green, AP.orange, AP.red, AP.gray];
-const RULE = "rgba(255,255,255,.085)";
+/* Slate for chrome and data, the status scales only for status. */
+const AP = { ink:T.slate12, ink2:T.slate11, ink3:T.slate11, line:T.slate12 };
+const HUE = [T.jade11, T.amber11, T.red11, T.slate11];     // text: step 11
+const FILL = [T.jade9, T.amber9, T.red9, T.slate9];        // fills: step 9
+const RULE = T.mix(T.slate12, 9);
 let ux = null, cardHV = 0;                   // the buffer a card is drawing into
 function sp(v){ ux.letterSpacing = v; }
 
@@ -1384,8 +1410,8 @@ function chart(x, y, w, h, hist, col, now){
   const c = ux;
   squircle(c, x, y, w, h, 16);
   c.save(); c.clip();
-  c.fillStyle = "rgba(255,255,255,.03)"; c.fillRect(x, y, w, h);
-  c.strokeStyle = "rgba(255,255,255,.05)"; c.lineWidth = 1;
+  c.fillStyle = T.mix(T.slate12, 3); c.fillRect(x, y, w, h);
+  c.strokeStyle = T.mix(T.slate12, 5); c.lineWidth = 1;
   c.beginPath(); c.moveTo(x, y + h/2); c.lineTo(x + w, y + h/2); c.stroke();
   if (hist.length >= 2){
     let lo = Infinity, hi = -Infinity;
@@ -1399,7 +1425,7 @@ function chart(x, y, w, h, hist, col, now){
     for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
     c.lineTo(x+w, y+h); c.lineTo(x, y+h); c.closePath();
     const g = c.createLinearGradient(0, y, 0, y+h);
-    g.addColorStop(0, col + "33"); g.addColorStop(1, col + "00");
+    g.addColorStop(0, T.mix(col, 20)); g.addColorStop(1, T.mix(col, 0));
     c.fillStyle = g; c.fill();
 
     c.beginPath(); c.moveTo(px(0), py(0));
@@ -1407,7 +1433,7 @@ function chart(x, y, w, h, hist, col, now){
     c.strokeStyle = col; c.lineWidth = 4; c.lineJoin = "round"; c.lineCap = "round"; c.stroke();
 
     const hx = px(n-1), hy = py(n-1);
-    c.fillStyle = col + "2e";
+    c.fillStyle = T.mix(col, 18);
     c.beginPath(); c.arc(hx, hy, 12 + 1.5*Math.sin(now/560), 0, TAU); c.fill();
     c.fillStyle = col; c.beginPath(); c.arc(hx, hy, 6, 0, TAU); c.fill();
   }
@@ -1422,7 +1448,7 @@ function bar(x, y, w, label, val, pct, col){
   fitNum(val, 40, 500, w*0.36, 30); c.fillStyle = AP.ink;
   numText(ux, val, x + w, y, true);
   const by = y + 16, bh = 12;
-  c.fillStyle = "rgba(255,255,255,.09)";
+  c.fillStyle = T.mix(T.slate12, 9);
   squircle(c, x, by, w, bh, bh/2); c.fill();
   const fw = Math.max(bh, w*clamp(pct/100, 0, 1));
   c.fillStyle = col;
@@ -1449,15 +1475,15 @@ function card(title, value, unit, note, tag, tagCol){
   const solid = cardHV;                       // pointing at it settles the glass
   squircle(c, 0, 0, PW, PH, CARD_R);
   const g = c.createLinearGradient(0, 0, 0, PH);
-  g.addColorStop(0, "rgba(32,34,39," + lerp(0.875, 0.985, solid).toFixed(3) + ")");
-  g.addColorStop(1, "rgba(19,20,24," + lerp(0.915, 0.992, solid).toFixed(3) + ")");
+  g.addColorStop(0, T.mix(T.slate3, lerp(87.5, 98.5, solid)));
+  g.addColorStop(1, T.mix(T.slate2, lerp(91.5, 99.2, solid)));
   c.fillStyle = g; c.fill();
   c.save(); c.clip();
-  c.strokeStyle = "rgba(255,255,255,.13)"; c.lineWidth = 2;
+  c.strokeStyle = T.mix(T.slate12, 13); c.lineWidth = 2;
   c.beginPath(); c.moveTo(CARD_R*0.7, 1); c.lineTo(PW - CARD_R*0.7, 1); c.stroke();
   c.restore();
   squircle(c, 0.75, 0.75, PW-1.5, PH-1.5, CARD_R);
-  c.strokeStyle = "rgba(255,255,255,.10)"; c.lineWidth = 1.5; c.stroke();
+  c.strokeStyle = T.mix(T.slate12, 10); c.lineWidth = 1.5; c.stroke();
 
   c.textBaseline = "alphabetic"; c.textAlign = "left";
   sp(TRK_LAB); c.font = uiF(28, 600); c.fillStyle = AP.ink3;
@@ -1485,11 +1511,11 @@ const CARDS = [
   { y:-20, sy:-0.3, draw(P, now){
       ux = P.ctx;
       const nl = netLine(), st = steady();
-      const ans = D.answering ? ["ANSWERING", AP.green]
-                : D.rtts.length ? ["NO ANSWER", AP.red] : ["WAITING", AP.ink3];
+      const ans = D.answering ? ["ANSWERING", T.jade11]
+                : D.rtts.length ? ["NO ANSWER", T.red11] : ["WAITING", AP.ink3];
       card("Connection", D.ping == null ? "—" : String(Math.round(D.ping)), "ms",
         "Round trip to this server, measured live", ans[0], ans[1]);
-      chart(M, 296, CW, 136, D.pingH, AP.blue, now);
+      chart(M, 296, CW, 136, D.pingH, AP.line, now);
       rule(456);
       stats([
         { k:"WOBBLE", v:D.rtts.length < 3 ? "—" : D.wobble.toFixed(1) + " ms", g:D.rtts.length < 3 ? 3 : band(D.wobble, 8, 22) },
@@ -1502,7 +1528,7 @@ const CARDS = [
       ux = P.ctx;
       card("This machine", String(Math.round(D.fps)), "fps",
         "Frames this page is drawing on your machine", "", null);
-      chart(M, 296, CW, 136, D.fpsH, AP.green, now);
+      chart(M, 296, CW, 136, D.fpsH, AP.line, now);
       rule(456);
       stats([
         { k:"FRAME TIME", v:(1000/Math.max(D.fps,1)).toFixed(1) + " ms", g:D.fps >= 55 ? 0 : 1 },
@@ -1516,7 +1542,7 @@ const CARDS = [
         "Processor load. None of it is measured.", "SAMPLE DATA", AP.ink3);
       [["Graphics", D.gpuL, band(D.gpuL, 80, 92)],
        ["Memory pressure", D.memP, band(D.memP, 72, 89)]]
-        .forEach((r, k)=> bar(M, 304 + k*88, CW, r[0], Math.round(r[1]) + " %", r[1], HUE[r[2]]));
+        .forEach((r, k)=> bar(M, 304 + k*88, CW, r[0], Math.round(r[1]) + " %", r[1], FILL[r[2]]));
       rule(456);
       stats([
         { k:"BACKGROUND", v:Math.round(D.bgL) + " %", g:band(D.bgL, 45, 70) },
@@ -1751,8 +1777,8 @@ function drawVolume(c, now, gate, calm, inside){
    the rain: its green, its glow, its spacing. The numbers are badged so the
    figure you care about is the easiest thing to find. */
 const ELH = 1.3;                                  // line height of the sentence
-const RAIN_G = "60,255,110";                      // the rain's own green
-const NUM_INK = "#8dffc2", NUM_BG = "rgba(48,209,88,.13)", NUM_LN = "rgba(60,255,110,.30)";
+/* the heading and the badges are chrome, so Slate 11 and 12 */
+const NUM_INK = T.slate12, NUM_BG = T.mix(T.slate12, 8), NUM_LN = T.mix(T.slate12, 18);
 
 /* a line is plain runs with the numbers picked out of it */
 const runsOf = line => line.split(/(\d+(?:\.\d+)?)/).filter(t=>t !== "")
@@ -1853,29 +1879,27 @@ function drawEnd(c, now, k){
   c.globalAlpha = k*kL;
   c.textAlign = "center";
   sp2(c, "0.62em"); c.font = uiF(cap, 600);
-  c.shadowColor = "rgba(" + RAIN_G + ",.5)"; c.shadowBlur = cap*1.2;
-  c.fillStyle = "rgba(" + RAIN_G + ",.86)";
+  c.fillStyle = T.slate11;
   c.fillText("NIT'S VERDICT", cx + cap*0.31, yLab + (1 - kL)*10);
-  c.shadowBlur = 0;
 
   const half = cap*2.4*kR;
   if (half > 0.5){
     c.globalAlpha = k*kR*0.8;
-    c.strokeStyle = "rgba(" + RAIN_G + ",.34)"; c.lineWidth = 1;
+    c.strokeStyle = T.mix(T.slate12, 22); c.lineWidth = 1;
     c.beginPath(); c.moveTo(cx - half, yRule); c.lineTo(cx + half, yRule); c.stroke();
   }
 
   sp2(c, "0.004em"); c.font = uiF(size, 400);
   const rise = (1 - kS)*26;
   for (let i=0;i<n;i++)
-    drawRuns(c, endRuns[i], cx, yFirst + i*size*ELH + rise, size, k*kS*0.92, "rgba(236,239,244,.98)");
+    drawRuns(c, endRuns[i], cx, yFirst + i*size*ELH + rise, size, k*kS*0.92, T.slate12);
 
   if (PV.runs && PV.a > 0.004){                  // the one before, quietly below
     sp2(c, "0.004em"); c.font = uiF(psz, 400);
     const py = yFirst + (n-1)*size*ELH + size*1.05 + psz;
     const a = k*kS*PV.a*0.34;
     for (let i=0;i<PV.runs.length;i++)
-      drawRuns(c, PV.runs[i], cx, py + i*psz*ELH, psz, a, "rgba(236,239,244,.98)");
+      drawRuns(c, PV.runs[i], cx, py + i*psz*ELH, psz, a, T.slate12);
   }
 
   sp2(c, "0px");
@@ -1910,7 +1934,7 @@ function paintFx(dt, now, t, box, tiltDeg){
   const m = through ? 60 : Math.min(1/(1 - t/T_EYE), 60);
 
   if (dark > 0.001){
-    c.fillStyle = "rgba(4,6,10," + (dark*0.99).toFixed(3) + ")";
+    c.fillStyle = T.mix(T.slate1, dark*99);
     c.fillRect(0, 0, innerWidth, innerHeight);
   }
 
@@ -1925,10 +1949,7 @@ function paintFx(dt, now, t, box, tiltDeg){
     c.translate(-313, -105);
     c.translate(200, 105); c.rotate(tiltDeg*Math.PI/180); c.translate(-200, -105);
     const red = clamp((RAGE.v - 0.52)/0.34, 0, 1);
-    const v = lerp(lerp(255, 4, dark), 255, red);
-    const g2 = lerp(lerp(255, 6, dark), 38, red);
-    const b2 = lerp(lerp(255, 10, dark), 32, red);
-    c.fillStyle = "rgb(" + (v|0) + "," + (g2|0) + "," + (b2|0) + ")";
+    c.fillStyle = rgbStr(mixRGB(mixRGB(EYE_LIT, EYE_DARK, dark), EYE_RAGE, red));
     c.fill(EYES.both);
     if (awake){
       c.clip(EYES.both);

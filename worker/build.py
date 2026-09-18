@@ -21,7 +21,12 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUBLIC = os.path.join(ROOT, "worker", "public")
-COPY = [("web", "nit-core.js"), ("assets", "logo.svg"), ("assets", "icon.svg")]
+COPY = [("web", "nit-core.js"), ("assets", "logo.svg"), ("assets", "icon.svg"),
+        ("web", "tokens.css"), ("web/fonts", "figtree.woff2"),
+        ("web/fonts", "OFL-figtree.txt")]
+# tokens.css keeps its own fonts/ next to it, and the page never offers the
+# alternate faces, so only the official one is carried across.
+SUBDIR = {"figtree.woff2": "fonts", "OFL-figtree.txt": "fonts"}
 
 
 def human(n):
@@ -74,7 +79,13 @@ def main():
         sys.exit("VERSION is empty")
 
     for folder, name in COPY:
-        shutil.copyfile(os.path.join(ROOT, folder, name), os.path.join(PUBLIC, name))
+        src = os.path.join(ROOT, *folder.split("/"), name)
+        if not os.path.isfile(src):          # not landed on this branch yet
+            print("skip %s (missing)" % name)
+            continue
+        dst = os.path.join(PUBLIC, SUBDIR.get(name, ""), name)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(src, dst)
 
     exe = os.path.join(PUBLIC, "Nitpick.exe")
     have = os.path.isfile(exe)
