@@ -8,7 +8,7 @@
 <link rel="icon" href="icon.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap" />
 <style>
 :root{
   --bg:#05060a;
@@ -22,8 +22,6 @@
   --ok:#35C9AE;
   --warn:#E9B765;
   --bad:#F08A80;
-  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;
   --brand:"Instrument Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);
 }
@@ -37,7 +35,7 @@
 ::-moz-selection{background:transparent;color:inherit}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{
-  background:var(--bg);color:var(--fg);font-family:var(--sans);
+  background:var(--bg);color:var(--fg);font-family:var(--brand);
   -webkit-font-smoothing:antialiased;cursor:none;touch-action:none;
 }
 body.native-cursor,body.native-cursor *{cursor:auto}
@@ -76,7 +74,7 @@ a,button{cursor:none}
 .desc{max-width:36ch;text-align:center;font-size:clamp(12px,1.75vh,15.5px);line-height:1.55;color:var(--fg-dim)}
 .meta{
   display:flex;gap:clamp(12px,1.6vw,20px);flex-wrap:wrap;justify-content:center;
-  font-family:var(--mono);font-size:clamp(9px,1.3vh,11px);letter-spacing:.09em;color:var(--fg-faint);
+  font-family:var(--brand);font-size:clamp(9px,1.3vh,11px);letter-spacing:.09em;color:var(--fg-faint);
 }
 .version{color:inherit}
 
@@ -131,7 +129,7 @@ a,button{cursor:none}
 
 .toast{
   position:fixed;left:50%;bottom:52px;transform:translate(-50%,14px);z-index:40;
-  font-family:var(--mono);font-size:11px;letter-spacing:.09em;color:var(--fg);
+  font-family:var(--brand);font-size:11px;letter-spacing:.09em;color:var(--fg);
   background:rgba(18,20,25,.88);border:1px solid var(--line);border-radius:100px;
   padding:12px 24px;opacity:0;transition:opacity .5s,transform .5s;backdrop-filter:blur(10px);
 }
@@ -148,7 +146,7 @@ a,button{cursor:none}
 
 .foot{
   position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:5;
-  font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;
+  font-family:var(--brand);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;
   color:var(--fg-faint);pointer-events:none;
 }
 
@@ -899,8 +897,6 @@ const TAU = Math.PI*2;
 const TONE = ["53,201,174", "233,183,101", "240,138,128", "84,92,104"];
 const FG = "244,246,249", FAINT = "84,92,104";
 const rgba = (c,a) => "rgba(" + c + "," + a + ")";
-const mono = (px,w) => (w||400) + " " + px.toFixed(1) + "px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
-const sans = (px,w) => (w||400) + " " + px.toFixed(1) + "px -apple-system,BlinkMacSystemFont,Inter,Helvetica,Arial,sans-serif";
 
 /* camera, in the same units as the volume */
 const FOCAL = 1100, RUN = 7900, T_EYE = 0.22, T_READ = 0.46;
@@ -1434,7 +1430,7 @@ function drawEnd(c, now, k){
 
   c.globalCompositeOperation = "source-over";
   c.textAlign = "center"; c.textBaseline = "alphabetic";
-  sp2(c, "-0.02em"); c.font = uiF(size, 300);
+  sp2(c, "0.004em"); c.font = uiF(size, 400);
   if (key !== endKey){ endKey = key; endLines = wrapEven(c, line, maxW); }
 
   // label, rule and sentence settle in turn, each eased, none of them snapping
@@ -1463,8 +1459,8 @@ function drawEnd(c, now, k){
   }
 
   c.globalAlpha = k*kS;
-  sp2(c, "-0.02em"); c.font = uiF(size, 300);
-  c.fillStyle = "rgba(247,248,250,.98)";
+  sp2(c, "0.004em"); c.font = uiF(size, 400);
+  c.fillStyle = "rgba(236,239,244,.90)";
   const rise = (1 - kS)*26;
   for (let i=0;i<n;i++) c.fillText(endLines[i], cx, yFirst + i*size*ELH + rise);
 
