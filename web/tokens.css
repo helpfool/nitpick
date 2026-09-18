@@ -81,9 +81,8 @@
   --mid:var(--amber-9);    --midInk:var(--amber-11);
   --info:var(--mid);       --infoInk:var(--midInk);
 
-  /* derived, never authored */
-  --hot:color-mix(in srgb,var(--slow) 55%,var(--bad));
-  --hotInk:color-mix(in srgb,var(--slowInk) 55%,var(--badInk));
+  /* hot is the bad tier, not a tier of its own */
+  --hot:var(--red-9);      --hotInk:var(--red-11);
 
   /* primary action; jade is barred from buttons and brand chrome */
   --btnFill:var(--slate-12);
