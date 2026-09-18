@@ -17,33 +17,10 @@
 })();
 
 /* ============ themes ============ */
-var THEMES = [
-  {id:"dark", name:"Dark", note:"Near-black, faintly cold", v:{
-    bg:"#0B0D11", rail:"#0E1117", panel:"#14181F", elev:"#1B2029", ctl:"#232936",
-    line:"rgba(150,178,212,.10)", line2:"rgba(150,178,212,.19)",
-    txt:"#E4E9F1", mute:"#A5B0C0", dim:"#6B7686",
-    fast:"#21CABE", mid:"#3EAEEA", slow:"#E9B320", bad:"#DA6C82",
-    fastInk:"#21CABE", midInk:"#3EAEEA", slowInk:"#E9B320", badInk:"#DA6C82",
-    btnFill:"#3EAEEA", btnTxt:"#0B0D11", new:"#9A7BF0",
-    shadow:"rgba(0,0,0,.9)", shadowSoft:"rgba(0,0,0,.6)", ovBg:"rgba(0,0,0,.68)",
-    lift:"0 1px 2px rgba(0,0,0,.55), 0 10px 26px -12px rgba(0,0,0,.85)",
-    liftHi:"0 2px 5px rgba(0,0,0,.6), 0 34px 64px -26px rgba(0,0,0,.95)",
-    robot:"#14161B", robotEdge:"rgba(255,255,255,.09)", robotEye:"#FFFFFF",
-    robotGlowIn:"205,236,255", robotGlowOut:"150,210,255", robotGlow:"1"
-  }},
-  {id:"light", name:"Light", note:"Soft off-white, easy for long sessions", v:{
-    bg:"#EAEEF4", rail:"#E0E6EE", panel:"#F2F5FA", elev:"#F7F9FC", ctl:"#DEE4EE",
-    line:"rgba(16,32,56,.10)", line2:"rgba(16,32,56,.19)",
-    txt:"#16202E", mute:"#4C5868", dim:"#768294",
-    fast:"#008D84", mid:"#0083C9", slow:"#D69D00", bad:"#DA2449",
-    fastInk:"#07625D", midInk:"#0E5D88", slowInk:"#7E5F0C", badInk:"#A42740",
-    btnFill:"#0079BA", btnTxt:"#FFFFFF", new:"#6B46C1",
-    shadow:"rgba(20,35,60,.26)", shadowSoft:"rgba(20,35,60,.14)", ovBg:"rgba(22,32,46,.42)",
-    lift:"0 1px 2px rgba(23,42,77,.055), 0 4px 10px -4px rgba(23,42,77,.075), 0 18px 34px -20px rgba(23,42,77,.20)",
-    liftHi:"0 2px 5px rgba(23,42,77,.08), 0 10px 22px -8px rgba(23,42,77,.13), 0 40px 70px -30px rgba(23,42,77,.30)",
-    robot:"#14161B", robotEdge:"rgba(255,255,255,.14)", robotEye:"#FFFFFF",
-    robotGlowIn:"205,236,255", robotGlowOut:"150,210,255", robotGlow:"0.6"
-  }}
+/* Names only. Every token value lives in web/tokens.css. */
+var THEMELIST = [
+  {id:"dark", name:"Dark", note:"Near-black, faintly cold"},
+  {id:"light", name:"Light", note:"Soft off-white, easy for long sessions"}
 ];
 
 /* Per-type alerts, all under the master switch in the header. Single timeouts
@@ -129,19 +106,16 @@ function skTable(rows, cols){
   return h;
 }
 function setTheme(id){
-  var t = null; THEMES.forEach(function(x){ if (x.id === id) t = x; });
-  if (!t) t = THEMES[0];
-  themeId = t.id; localStorage.setItem("nit.theme", t.id);
-  var r = document.documentElement.style;
-  Object.keys(t.v).forEach(function(k){ r.setProperty("--" + k, t.v[k]); });
-  document.documentElement.dataset.theme = t.id;
+  themeId = (id === "light") ? "light" : "dark";
+  localStorage.setItem("nit.theme", themeId);
+  document.documentElement.dataset.theme = themeId;
   var sw = $("bTheme");
   if (sw){
-    var to = t.id === "dark" ? "light" : "dark";
+    var to = themeId === "dark" ? "light" : "dark";
     sw.title = "Switch to the " + to + " theme";
     sw.setAttribute("aria-label", sw.title);
   }
-  document.querySelectorAll(".theme").forEach(function(b){ b.className = "theme" + (b.dataset.id === t.id ? " on" : ""); });
+  document.querySelectorAll(".theme").forEach(function(b){ b.className = "theme" + (b.dataset.id === themeId ? " on" : ""); });
   if (typeof rTheme === "function") rTheme();
   Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
 }
@@ -1951,29 +1925,27 @@ function doQuit(){
 }
 
 /* ============ settings ============ */
-/* A small copy of the real dashboard, painted in the theme it is offering:
-   background, a card with its status stripe, a big number, a line of text,
-   a status pill and a strip of bars. Literal values, straight from THEMES. */
+/* A small copy of the real dashboard. It carries its own data-theme, so
+   tokens.css paints it in the theme it is offering. */
 function themePreview(t){
-  var v = t.v, hot = "color-mix(in srgb," + v.slow + " 55%," + v.bad + ")";
   var heights = [34,52,41,66,48,38,74,44,96,58,45,62,39,50], bars = "";
-  heights.forEach(function(h, i){
-    var c = h > 90 ? v.bad : h > 70 ? hot : h > 60 ? v.slow : h > 45 ? v.mid : v.fast;
-    bars += '<i style="height:' + h + '%;background:' + c + '"></i>';
+  heights.forEach(function(h){
+    var c = h > 90 ? "--bad" : h > 70 ? "--hot" : h > 60 ? "--slow" : h > 45 ? "--mid" : "--fast";
+    bars += '<i style="height:' + h + '%;background:var(' + c + ')"></i>';
   });
-  return '<div class="tprev" style="background:' + v.bg + '">' +
-    '<div class="tpcard" style="background:' + v.panel + ';border-color:' + v.line2 + '">' +
-      '<div class="tprow"><div class="tpstripe" style="background:' + v.fast + '"></div>' +
-        '<div class="tptxt" style="color:' + v.txt + ';font-size:9.5px;font-weight:800">Steam CM #1</div>' +
-        '<div class="tppill" style="color:' + v.fastInk + ';background:color-mix(in srgb,' + v.fast + ' 16%,transparent)">ONLINE</div></div>' +
-      '<div class="tpnum" style="color:' + v.txt + '">24<em style="color:' + v.dim + '">ms</em></div>' +
-      '<div class="tptxt" style="color:' + v.mute + '">steady &middot; no loss in the last hour</div>' +
+  return '<div class="tprev" data-theme="' + t.id + '" style="background:var(--bg)">' +
+    '<div class="tpcard" style="background:var(--panel);border-color:var(--line2)">' +
+      '<div class="tprow"><div class="tpstripe" style="background:var(--fast)"></div>' +
+        '<div class="tptxt" style="color:var(--txt);font-size:9.5px;font-weight:800">Steam CM #1</div>' +
+        '<div class="tppill" style="color:var(--fastInk);background:color-mix(in srgb,var(--fast) 16%,transparent)">ONLINE</div></div>' +
+      '<div class="tpnum" style="color:var(--txt)">24<em style="color:var(--dim)">ms</em></div>' +
+      '<div class="tptxt" style="color:var(--mute)">steady &middot; no loss in the last hour</div>' +
       '<div class="tpbars">' + bars + '</div>' +
     '</div></div>';
 }
 function buildSettings(){
   var tl = $("themeList"); tl.innerHTML = "";
-  THEMES.forEach(function(t){
+  THEMELIST.forEach(function(t){
     var b = document.createElement("button");
     b.className = "theme" + (t.id === themeId ? " on" : ""); b.dataset.id = t.id;
     b.innerHTML = themePreview(t) +

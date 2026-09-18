@@ -614,10 +614,11 @@ Specific rule violations:
 - **A fifth and sixth hue exist.** `--mid` blue `#3EAEEA` is used as an
   informational status alongside the three status scales, and `--new` purple
   `#9A7BF0` marks new items. Neither has a home in this system.
-- **Derived colours.** `--hot` and `--hotInk` are produced with `color-mix()`
-  between Amber and Red (`web/style.css:18`); a large number of status
-  backgrounds are `color-mix(in srgb, <status> 14–18%, transparent)`. Under
-  this system those are step 3 of the relevant scale.
+- **Derived colours.** `--hot` and `--hotInk` were produced with `color-mix()`
+  between Amber and Red, which is a fourth ramp tier in all but name. Under
+  this system they are the bad tier: `--hot` is Red 9 and `--hotInk` is Red 11.
+  The status *backgrounds* built with `color-mix(in srgb, <status> 14–18%,
+  transparent)` are a separate case: those are step 3 of the relevant scale.
 - **The blue/green pair on the download page** (`#0083C9`, `#008D84`,
   `:19`–`:20`) is brand chrome in a status hue.
 
