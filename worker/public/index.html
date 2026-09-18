@@ -6,6 +6,9 @@
 <title>Nitpick — Download</title>
 <meta name="description" content="Something is ruining your game. Nit finds out what." />
 <link rel="icon" href="icon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" />
 <style>
 :root{
   --bg:#05060a;
@@ -771,48 +774,62 @@ function stepRain(dt){
    camera. Frosted glass, lit from the front, with the rain behind showing
    only faintly through. Nothing of them exists until the eye is behind us.
    ====================================================================== */
-const PW = 900, PH = 560;                    // card texture
+const PW = 900, PH = 560;                    // the card's own design space
 const PLW = 780, PLH = PLW*PH/PW;            // card size in the world
 const VIEW = 820;                            // how close a card comes when pointed at
-const UI = '-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Inter,Arial,sans-serif';
-const ui = (px,w) => (w||400) + " " + px.toFixed(1) + "px " + UI;
-const AP = { ink:"#1d1d1f", ink2:"#6e6e73", ink3:"#a1a1a6",
-             blue:"#007AFF", green:"#34C759", orange:"#FF9500", red:"#FF3B30", teal:"#5AC8FA" };
-const HUE = [AP.green, AP.orange, AP.red, AP.ink3];
-let ux = null;                               // the buffer a card is drawing into
+const CARD_R = 46;                           // corner radius, in design units
+const UI = '"Instrument Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif';
+const uiF = (px,w) => (w||400) + " " + px.toFixed(1) + "px " + UI;
+const SYS = '-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Inter,Arial,sans-serif';
+const ui = (px,w) => (w||400) + " " + px.toFixed(1) + "px " + SYS;   // verdict screen only
+/* Apple's dark-background system colours, on charcoal */
+const AP = { ink:"#f4f5f7", ink2:"#9a9da5", ink3:"#71747c",
+             blue:"#0A84FF", green:"#30D158", orange:"#FF9F0A", red:"#FF453A", gray:"#8E8E93" };
+const HUE = [AP.green, AP.orange, AP.red, AP.gray];
+const RULE = "rgba(255,255,255,.085)";
+let ux = null, cardHV = 0;                   // the buffer a card is drawing into
 function sp(v){ ux.letterSpacing = v; }
 
-/* a squircle, drawn by hand so the corners are the same everywhere */
+/* A true squircle: the rig's own superellipse corner, so the page and Nit
+   are cut from the same shape. */
 function squircle(c, x, y, w, h, r){
-  const k = r*0.42;
+  r = Math.min(r, w/2, h/2);
   c.beginPath();
   c.moveTo(x + r, y);
-  c.lineTo(x + w - r, y);      c.bezierCurveTo(x + w - k, y, x + w, y + k, x + w, y + r);
-  c.lineTo(x + w, y + h - r);  c.bezierCurveTo(x + w, y + h - k, x + w - k, y + h, x + w - r, y + h);
-  c.lineTo(x + r, y + h);      c.bezierCurveTo(x + k, y + h, x, y + h - k, x, y + h - r);
-  c.lineTo(x, y + r);          c.bezierCurveTo(x, y + k, x + k, y, x + r, y);
+  c.lineTo(x + w - r, y);      seCorner(c, [x+w-r, y], [x+w, y], [x+w, y+r]);
+  c.lineTo(x + w, y + h - r);  seCorner(c, [x+w, y+h-r], [x+w, y+h], [x+w-r, y+h]);
+  c.lineTo(x + r, y + h);      seCorner(c, [x+r, y+h], [x, y+h], [x, y+h-r]);
+  c.lineTo(x, y + r);          seCorner(c, [x, y+r], [x, y], [x+r, y]);
   c.closePath();
+}
+/* how far the squircle's edge sits in from the top, at a given x */
+function cornerInset(x){
+  let t = 0;
+  if (x < CARD_R) t = (CARD_R - x)/CARD_R;
+  else if (x > PW - CARD_R) t = (x - (PW - CARD_R))/CARD_R;
+  else return 0;
+  return CARD_R*(1 - Math.pow(Math.max(0, 1 - Math.pow(t, SEN)), 1/SEN));
 }
 
 /* ---- the pieces a card is built from ---- */
 function chart(x, y, w, h, hist, col, now){
   const c = ux;
-  squircle(c, x, y, w, h, 18);
+  squircle(c, x, y, w, h, 20);
   c.save(); c.clip();
-  c.fillStyle = "rgba(0,0,0,.028)"; c.fillRect(x, y, w, h);
+  c.fillStyle = "rgba(255,255,255,.035)"; c.fillRect(x, y, w, h);
   if (hist.length >= 2){
     let lo = Infinity, hi = -Infinity;
     for (const v of hist){ if (v < lo) lo = v; if (v > hi) hi = v; }
     const pad = Math.max((hi-lo)*0.3, hi*0.06 + 0.001);
     lo -= pad; hi += pad;
-    const n = hist.length, sx = w/(n-1), k = (h-22)/Math.max(hi-lo, 0.001);
-    const px = i => x + i*sx, py = i => y + h - 11 - (hist[i]-lo)*k;
+    const n = hist.length, sx = w/(n-1), k = (h-24)/Math.max(hi-lo, 0.001);
+    const px = i => x + i*sx, py = i => y + h - 12 - (hist[i]-lo)*k;
 
     c.beginPath(); c.moveTo(px(0), py(0));
     for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
     c.lineTo(x+w, y+h); c.lineTo(x, y+h); c.closePath();
     const g = c.createLinearGradient(0, y, 0, y+h);
-    g.addColorStop(0, col + "2e"); g.addColorStop(1, col + "00");
+    g.addColorStop(0, col + "3d"); g.addColorStop(1, col + "00");
     c.fillStyle = g; c.fill();
 
     c.beginPath(); c.moveTo(px(0), py(0));
@@ -820,10 +837,9 @@ function chart(x, y, w, h, hist, col, now){
     c.strokeStyle = col; c.lineWidth = 3; c.lineJoin = "round"; c.lineCap = "round"; c.stroke();
 
     const hx = px(n-1), hy = py(n-1);
-    c.fillStyle = col + "33";
+    c.fillStyle = col + "3a";
     c.beginPath(); c.arc(hx, hy, 11 + 2*Math.sin(now/420), 0, TAU); c.fill();
-    c.fillStyle = "#ffffff"; c.beginPath(); c.arc(hx, hy, 6.5, 0, TAU); c.fill();
-    c.fillStyle = col; c.beginPath(); c.arc(hx, hy, 4.5, 0, TAU); c.fill();
+    c.fillStyle = col; c.beginPath(); c.arc(hx, hy, 5.5, 0, TAU); c.fill();
   }
   c.restore();
 }
@@ -831,12 +847,12 @@ function chart(x, y, w, h, hist, col, now){
 function bar(x, y, w, label, val, pct, col){
   const c = ux;
   c.textAlign = "left"; sp("0px");
-  c.font = ui(19, 500); c.fillStyle = AP.ink2;
+  c.font = uiF(19, 500); c.fillStyle = AP.ink2;
   c.fillText(label, x, y);
-  c.textAlign = "right"; c.font = ui(24, 600); c.fillStyle = AP.ink;
+  c.textAlign = "right"; c.font = uiF(24, 600); c.fillStyle = AP.ink;
   c.fillText(val, x + w, y);
-  const by = y + 14, bh = 10;
-  c.fillStyle = "rgba(0,0,0,.085)";
+  const by = y + 15, bh = 9;
+  c.fillStyle = "rgba(255,255,255,.10)";
   squircle(c, x, by, w, bh, bh/2); c.fill();
   const fw = Math.max(bh, w*clamp(pct/100, 0, 1));
   c.fillStyle = col;
@@ -847,40 +863,42 @@ function stats(list, x, y, w){
   const c = ux, n = list.length, slot = w/n;
   for (let i=0;i<n;i++){
     const it = list[i], sx = x + slot*i;
-    c.textAlign = "left"; sp("0.06em");
-    c.font = ui(15, 500); c.fillStyle = AP.ink3;
+    c.textAlign = "left"; sp("0.08em");
+    c.font = uiF(15, 500); c.fillStyle = AP.ink3;
     c.fillText(it.k, sx, y);
-    sp("0px"); c.font = ui(29, 600);
+    sp("0px"); c.font = uiF(29, 600);
     c.fillStyle = it.g === undefined ? AP.ink : HUE[it.g];
     c.fillText(it.v, sx, y + 36);
   }
 }
 
-/* ---- the card surface: frosted, light, and quiet ---- */
+/* ---- the card surface: charcoal frosted glass, quiet and restrained ---- */
 function card(title, value, note, sample){
   const c = ux;
   c.clearRect(0, 0, PW, PH);
-  const r = 46;
-  squircle(c, 0, 0, PW, PH, r);
+  const solid = cardHV;                       // pointing at it settles the glass
+  squircle(c, 0, 0, PW, PH, CARD_R);
   const g = c.createLinearGradient(0, 0, 0, PH);
-  g.addColorStop(0, "rgba(250,250,252,.955)");
-  g.addColorStop(1, "rgba(232,233,238,.93)");
+  g.addColorStop(0, "rgba(32,34,39," + lerp(0.875, 0.985, solid).toFixed(3) + ")");
+  g.addColorStop(1, "rgba(19,20,24," + lerp(0.915, 0.992, solid).toFixed(3) + ")");
   c.fillStyle = g; c.fill();
-  squircle(c, 1, 1, PW-2, PH-2, r-1);
-  c.strokeStyle = "rgba(255,255,255,.75)"; c.lineWidth = 2; c.stroke();
-  squircle(c, 0.5, 0.5, PW-1, PH-1, r);
-  c.strokeStyle = "rgba(0,0,0,.07)"; c.lineWidth = 1; c.stroke();
+  c.save(); c.clip();
+  c.strokeStyle = "rgba(255,255,255,.13)"; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(CARD_R*0.7, 1); c.lineTo(PW - CARD_R*0.7, 1); c.stroke();
+  c.restore();
+  squircle(c, 0.75, 0.75, PW-1.5, PH-1.5, CARD_R);
+  c.strokeStyle = "rgba(255,255,255,.10)"; c.lineWidth = 1.5; c.stroke();
 
   c.textBaseline = "alphabetic"; c.textAlign = "left";
-  sp("0.14em"); c.font = ui(16, 600); c.fillStyle = AP.ink3;
+  sp("0.16em"); c.font = uiF(16, 600); c.fillStyle = AP.ink3;
   c.fillText(title.toUpperCase(), 52, 74);
   if (sample){
     c.textAlign = "right"; c.fillText("SAMPLE DATA", PW - 52, 74); c.textAlign = "left";
   }
-  sp("-0.02em"); c.font = ui(96, 600); c.fillStyle = AP.ink;
-  c.fillText(value, 52, 186);
-  sp("0px"); c.font = ui(20, 400); c.fillStyle = AP.ink2;
-  c.fillText(note, 52, 222);
+  sp("-0.025em"); c.font = uiF(96, 600); c.fillStyle = AP.ink;
+  c.fillText(value, 52, 188);
+  sp("0px"); c.font = uiF(20, 400); c.fillStyle = AP.ink2;
+  c.fillText(note, 52, 224);
 }
 
 const CARDS = [
@@ -896,11 +914,11 @@ const CARDS = [
         { k:"SERVER", v:D.answering ? "Answering" : D.rtts.length ? "No answer" : "…", g:D.answering ? 0 : D.rtts.length ? 2 : 3 },
         { k:"LINK", v:nl[0], g:nl[1] }
       ], 52, 452, PW - 104);
-      ux.strokeStyle = "rgba(0,0,0,.09)"; ux.lineWidth = 1;
+      ux.strokeStyle = RULE; ux.lineWidth = 1.5;
       ux.beginPath(); ux.moveTo(52, 500); ux.lineTo(PW - 52, 500); ux.stroke();
-      ux.textAlign = "left"; sp("0.12em"); ux.font = ui(13, 600); ux.fillStyle = AP.ink3;
+      ux.textAlign = "left"; sp("0.12em"); ux.font = uiF(13, 600); ux.fillStyle = AP.ink3;
       ux.fillText("SAMPLE DATA", 52, 534); sp("0px");
-      ux.font = ui(17, 500); ux.fillStyle = AP.ink2;
+      ux.font = uiF(17, 500); ux.fillStyle = AP.ink2;
       ux.fillText("Lost data " + D.loss.toFixed(1) + " %     Route hops " + Math.round(D.hops), 190, 534);
     } },
   { y:14, sy:-1.0, draw(P, now){
@@ -913,11 +931,11 @@ const CARDS = [
         { k:"PROCESSOR", v:CORES ? CORES + " cores" : "—", g:CORES ? 0 : 3 },
         { k:"MEMORY", v:GIB ? GIB + " GB" : "—", g:GIB ? 0 : 3 }
       ], 52, 452, PW - 104);
-      ux.strokeStyle = "rgba(0,0,0,.09)"; ux.lineWidth = 1;
+      ux.strokeStyle = RULE; ux.lineWidth = 1.5;
       ux.beginPath(); ux.moveTo(52, 500); ux.lineTo(PW - 52, 500); ux.stroke();
-      ux.textAlign = "left"; sp("0.12em"); ux.font = ui(13, 600); ux.fillStyle = AP.ink3;
+      ux.textAlign = "left"; sp("0.12em"); ux.font = uiF(13, 600); ux.fillStyle = AP.ink3;
       ux.fillText("SAMPLE DATA", 52, 534); sp("0px");
-      ux.font = ui(17, 500); ux.fillStyle = AP.ink2;
+      ux.font = uiF(17, 500); ux.fillStyle = AP.ink2;
       ux.fillText("Drivers " + (D.drv < 0.5 ? "up to date" : "worth a check"), 190, 534);
     } },
   { y:-12, sy:-0.3, draw(P, now){
@@ -936,9 +954,24 @@ const CARDS = [
 for (const p of CARDS){
   const cv = document.createElement("canvas");
   cv.width = PW; cv.height = PH;
-  p.buf = { cv, ctx:cv.getContext("2d"), next:0 };
+  p.buf = { cv, ctx:cv.getContext("2d"), next:0, w:0, hv:0 };
   p.hv = 0; p.quad = null; p.vis = 0; p.x = 0; p.z = 0; p.yaw = 0;
 }
+/* Redraw the card at the size it actually covers on screen, at the display's
+   density, so it is never a small picture stretched large. Stepped, so a slow
+   approach does not reallocate every frame. */
+function fitBuf(p, sw){
+  const want = clamp(Math.round(sw*gdpr/128)*128, 512, PW*2);
+  if (p.buf.w === want) return;
+  p.buf.w = want;
+  p.buf.cv.width = want;
+  p.buf.cv.height = Math.round(want*PH/PW);
+  const k = want/PW;
+  p.buf.ctx.setTransform(k, 0, 0, k, 0, 0);   // keep the 900x560 design space
+  p.buf.next = 0;
+}
+if (document.fonts && document.fonts.ready)
+  document.fonts.ready.then(()=>{ for (const p of CARDS) p.buf.next = 0; });
 /* all three the same distance out, in one row across the view, the outer two
    turned a little toward the middle */
 function layoutCards(){
@@ -967,6 +1000,31 @@ function cardPt(p, u, hv, out){
 }
 
 const cardAlpha = d => clamp((3400 - d)/900, 0, 1) * clamp((d - 260)/300, 0, 1);
+
+/* where to sample the outline: dense through the corners, sparse between */
+const OUTL = (()=>{ const a = [], r = CARD_R/PW;
+  for (let i=0;i<=16;i++) a.push(r*i/16);
+  a.push(0.5);
+  for (let i=0;i<=16;i++) a.push(1 - r + r*i/16);
+  return a; })();
+const oPt = [0,0];
+/* the card's real silhouette in screen space, corners and all */
+function outline(p, hv, top){
+  const k = PLH/PH, pth = new Path2D(), tp = [], bt = [];
+  for (const u of OUTL){
+    cardPt(p, u, hv, oPt);
+    const d = oPt[1] - camZ;
+    if (d < 200) return null;
+    const m = FOCAL/d, ins = cornerInset(u*PW)*k, x = Fx + oPt[0]*m;
+    tp.push(x, Fy + (top + ins)*m);
+    bt.push(x, Fy + (top + PLH - ins)*m);
+  }
+  pth.moveTo(tp[0], tp[1]);
+  for (let i=2;i<tp.length;i+=2) pth.lineTo(tp[i], tp[i+1]);
+  for (let i=bt.length-2;i>=0;i-=2) pth.lineTo(bt[i], bt[i+1]);
+  pth.closePath();
+  return pth;
+}
 const tmpPt = [0,0];
 function drawCard(c, p, now){
   const hv = p.hv, dmid = lerp(p.z - camZ, VIEW, hv);
@@ -986,27 +1044,29 @@ function drawCard(c, p, now){
   p.vis = aDist;
   const a = lerp(aDist, 1, hv);
   if (a <= 0.012) return;
-  if (now > p.buf.next){ p.buf.next = now + 100; p.draw(p.buf, now); }
 
   const x0 = pts[0].x, x1 = pts[N].x;
+  fitBuf(p, Math.abs(x1 - x0));
+  if (now > p.buf.next || Math.abs(hv - p.buf.hv) > 0.03){
+    p.buf.next = now + 100; p.buf.hv = cardHV = hv; p.draw(p.buf, now);
+  }
+
   const q = [x0, pts[0].yt, x1, pts[N].yt, x1, pts[N].yb, x0, pts[0].yb];
   p.quad = q;
+  const shape = outline(p, hv, top);
 
   // frost: resample what is behind the card, then lay the glass over it
   const bx = Math.min(x0, x1), bw = Math.abs(x1 - x0);
   const by = Math.min(pts[0].yt, pts[N].yt), bh = Math.max(pts[0].yb, pts[N].yb) - by;
   c.globalCompositeOperation = "source-over";
-  if (bw > 8 && bh > 8 && bx < innerWidth && bx + bw > 0){
+  if (shape && bw > 8 && bh > 8 && bx < innerWidth && bx + bw > 0){
     c.save();
-    c.beginPath();
-    c.moveTo(q[0], q[1]); c.lineTo(q[2], q[3]); c.lineTo(q[4], q[5]); c.lineTo(q[6], q[7]);
-    c.closePath(); c.clip();
+    c.clip(shape);                       // the squircle itself, at any distance
     gctx2.clearRect(0, 0, gcv.width, gcv.height);
     gctx2.drawImage(fxc, Math.max(0,bx)*gdpr, Math.max(0,by)*gdpr,
                     Math.max(1,bw)*gdpr, Math.max(1,bh)*gdpr, 0, 0, gcv.width, gcv.height);
-    c.globalAlpha = a;
+    c.globalAlpha = a*0.55;              // faint, so the card never washes out
     c.drawImage(gcv, Math.max(0,bx), Math.max(0,by), Math.max(1,bw), Math.max(1,bh));
-    if (hv > 0.01){ c.globalAlpha = hv; c.fillStyle = "#f2f3f6"; c.fill(); }
     c.restore();
   }
 
@@ -1016,7 +1076,8 @@ function drawCard(c, p, now){
     const sx = Math.round(A.x), ex = Math.round(B.x), wdt = ex - sx;
     if (wdt < 1 || ex < -80 || sx > innerWidth + 80) continue;
     const y = (A.yt + B.yt)/2, hh = ((A.yb - A.yt) + (B.yb - B.yt))/2;
-    c.drawImage(p.buf.cv, (jj/N)*PW, 0, PW/N, PH, sx, y, wdt, hh);
+    const BW = p.buf.cv.width, BH = p.buf.cv.height;
+    c.drawImage(p.buf.cv, (jj/N)*BW, 0, BW/N, BH, sx, y, wdt, hh);
   }
   c.globalAlpha = 1;
 }
