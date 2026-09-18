@@ -1,30 +1,24 @@
 /* ===========================================================================
    NIT ON THE DASHBOARD
-   The rig is in nit-core.js. This is where he lives: the bottom-left corner,
-   following you with his eyes. He delivers every message the app has to say.
-   Click him and he comes off the wall, travels to whatever you point at and
-   explains it. Click him again and he goes home.
+   The rig is in nit-core.js, the words are in nit-say.js. This is where he
+   lives. He is always here and always listening: right click anything in the
+   product and he explains it. He also says everything the app has to say -
+   there is no other kind of message in Nitpick.
+   He has a parking space in the bottom-left. Click him to let him out, drag
+   him back in to park him. Where you left him is remembered.
    =========================================================================== */
-var rcv, rctx, rbox, bubEl, RDPR = Math.min(2.5, window.devicePixelRatio || 1);
+var rcv, rctx, rbox, bubEl, homeEl, RDPR = Math.min(2.5, window.devicePixelRatio || 1);
 var free = false, hot = false, mx = -400, my = -400, lastMoveAt = 0;
-var homing = false, hlEl = null, glanceUntil = 0, glance = null;
+var homing = false, glanceUntil = 0, glance = null;
 var bubWant = false, bubBy = 0;
 var pos = { x:0, y:0, vx:0, vy:0 };
 
 
-/* A look toward something that just happened. Eyes only: he stays home. */
+/* A look toward something that just happened. Eyes only: he stays put. */
 function robotGlanceAt(rect){
   if (!rect || !rect.width) return;
   glance = { x: rect.left + rect.width/2, y: rect.top + rect.height/2 };
   glanceUntil = Date.now() + 1900;
-}
-/* A message has just gone up beside him, so he looks at what he handed over. */
-function robotSpeaks(kind){
-  if (!rbox || free) return;
-  var box = document.getElementById("nmsgs");
-  if (box) robotGlanceAt(box.getBoundingClientRect());
-  robot(kind === "bad" ? "alert" : kind === "warn" ? "skeptical"
-      : kind === "good" ? "happy" : kind === "sys" ? "scanning" : "talking", false);
 }
 
 function rIdleStep(dt){
@@ -56,7 +50,7 @@ function rIdleStep(dt){
 }
 
 /* the frame */
-var rLast = performance.now();
+var rLast = performance.now(), spotAt = 0;
 var rW = 0, rH = 0;
 var RPAD = 40;
 function rResize(){
@@ -95,27 +89,40 @@ function rFrame(now){
   rIdleStep(dt); rstep(dt);
   clearRfx();
   if (rMotion){ rMotionT += dt; rMotion(rMotionT); }
-  if (free && !homing){
+  if (drag && drag.moved){
+    rPlace(drag.px, drag.py);
+  } else if (free && !homing){
     /* explaining something: go and stand by it. otherwise: drift after the pointer */
     var soft = !aimRect;
     var t = soft ? followPoint() : deskPoint(), k = soft ? 3.4 : 34, damp = soft ? 4.0 : 9.5;
     pos.vx += ((t.x-pos.x)*k - pos.vx*damp)*dt;
     pos.vy += ((t.y-pos.y)*k - pos.vy*damp)*dt;
     pos.x += pos.vx*dt; pos.y += pos.vy*dt;
-    var sz = rSize();
-    var bx = Math.max(4, Math.min(window.innerWidth-sz-4, pos.x));
-    var by = Math.max(4, Math.min(window.innerHeight-sz-4, pos.y));
-    rbox.style.transform = "translate3d("+bx.toFixed(1)+"px,"+by.toFixed(1)+"px,0)";
+    rPlace(pos.x, pos.y);
   }
   rDraw();
+  if (free && now - spotAt > 2500){ spotAt = now; saveSpot(); }   /* where he ended up */
   if (bubWant && !bubEl.classList.contains("on")){
-    var d = deskPoint();
-    if (Date.now() > bubBy || Math.hypot(pos.x - d.x, pos.y - d.y) < 50) showBubble();
+    var d = anchorRect();
+    if (Date.now() > bubBy || Math.hypot(pos.x - d.left, pos.y - d.top) < 50) showBubble();
   }
+}
+function rPlace(x, y){
+  var sz = rSize();
+  var bx = Math.max(4, Math.min(window.innerWidth-sz-4, x));
+  var by = Math.max(4, Math.min(window.innerHeight-sz-4, y));
+  pos.x = bx; pos.y = by;
+  rbox.style.transform = "translate3d("+bx.toFixed(1)+"px,"+by.toFixed(1)+"px,0)";
 }
 function rSize(){ return rbox.offsetWidth || 48; }
 /* far enough off both edges that his glow fades out rather than being cut */
-function homePoint(){ return { x:18, y:window.innerHeight - rSize() - 18 }; }
+function homePoint(){ return { x:18, y:window.innerHeight - HOMESZ - 18 }; }
+var HOMESZ = 48;
+function placeHome(){
+  HOMESZ = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--rsize")) || 48;
+  var h = homePoint();
+  homeEl.style.transform = "translate3d("+h.x+"px,"+h.y+"px,0)";
+}
 function dockRobot(){
   rbox.style.transition = "transform .42s cubic-bezier(.16,1.1,.3,1)";
   var h = homePoint();
@@ -140,7 +147,7 @@ function deskPoint(){
   return { x: Math.max(m, Math.min(W - m - sz, c2.x)), y: Math.max(m, Math.min(H - m - sz, c2.y)) };
 }
 
-/* At rest in Ask Nit he does not chase the pointer. He notices it, looks for a
+/* Off the wall he does not chase the pointer. He notices it, looks for a
    beat, then drifts over, and keeps his distance once he is there. */
 var fol = {x:0, y:0, armed:0, set:false};
 var FOL_FAR = 135, FOL_WAIT = 700, FOL_GAP = 78, FOL_CREEP = 0.012;
@@ -166,42 +173,46 @@ function followPoint(){
   return { x: fol.x, y: fol.y };
 }
 
-/* ---- becoming alive ---- */
-function highlight(el){
-  if (hlEl === el) return;
-  if (hlEl) hlEl.removeAttribute("data-nit");
-  hlEl = (el && el.setAttribute && el.tagName !== "BODY" && el.tagName !== "HTML") ? el : null;
-  if (hlEl) hlEl.setAttribute("data-nit", "1");
+/* ---- parked, or out ---- */
+function saveSpot(){
+  try { localStorage.setItem("nit.spot", Math.round(pos.x) + "," + Math.round(pos.y)); } catch(e){}
 }
-function setAskNit(on){
-  free = on;
-  localStorage.setItem("nit.asknit", on ? "1" : "0");
-  rbox.classList.toggle("free", on);
-  document.body.classList.toggle("asknit", on);
-  homing = false;
+function loadSpot(){
+  var v = (localStorage.getItem("nit.spot") || "").split(",");
+  if (v.length !== 2) return null;
+  var x = +v[0], y = +v[1];
+  if (isNaN(x) || isNaN(y)) return null;
+  return { x:Math.max(4, Math.min(window.innerWidth - 80, x)),
+           y:Math.max(4, Math.min(window.innerHeight - 80, y)) };
+}
+function setDock(on, quiet){
+  free = !on;
+  localStorage.setItem("nit.dock", on ? "1" : "0");
+  rbox.classList.toggle("free", free);
+  document.body.classList.toggle("nitout", free);
   setTimeout(rResize, 320);                 /* after the size transition */
   if (on){
-    rAudio(); robotRelease(); rbox.style.transition = "";
-    aimRect = null; pos.vx = 0; pos.vy = 0; fol.set = false; fol.armed = 0;
-    rPlaySound("wake"); robot("surprised", false);
-    setTimeout(function(){
-      say("Right. I'm up.", "Point at anything and I will explain it.", "Anything at all. Borders. Gaps. I have no standards. Click me again when you want me back in the corner.", "happy");
-      spokeFor = "hello";
-    }, 420);
-  } else {
-    /* everything clears, then he walks home rather than jumping */
-    hush(); robotRelease(); highlight(null); aimRect = null;
-    rPlaySound("sleepnow");
-    homing = true;
+    aimRect = null; homing = true;
     dockRobot(); robot("idle", false);
+    if (!quiet) rPlaySound("sleepnow");
     setTimeout(function(){ homing = false; }, 480);
+  } else {
+    robotRelease(); rbox.style.transition = "";
+    aimRect = null; pos.vx = 0; pos.vy = 0;
+    fol.x = pos.x; fol.y = pos.y; fol.set = true; fol.armed = 0;
+    if (!quiet){ rAudio(); rPlaySound("wake"); robot("surprised", false); }
   }
+}
+/* the dashed square, and whether he was dropped near enough to land in it */
+function homeHit(){
+  var h = homePoint(), sz = rSize();
+  var cx = pos.x + sz/2, cy = pos.y + sz/2;
+  return cx > h.x - 46 && cx < h.x + HOMESZ + 46 && cy > h.y - 46 && cy < h.y + HOMESZ + 46;
 }
 
 /* ---- what he says ---- */
-var OPENERS = ["Oh, that one.","Right, you clicked that.","Bold choice.","Ah yes. That.","Sure, I'll explain.","Buckle up.","Fine. Listen.","You point, I talk. Deal.","Classic.","Of course you'd hover that.","Riveting.","Here we go."];
+var OPENERS = ["Oh, that one.","Right, you clicked that.","Bold choice.","Ah yes. That.","Sure, I'll explain.","Buckle up.","Fine. Listen.","You point, I talk. Deal.","Classic.","Of course you'd pick that.","Riveting.","Here we go."];
 var REPEATS = ["Again? Alright.","Second time. Taking notes?","We have been here before.","You really like this one.","Deja vu for both of us.","Still fuzzy on this, huh."];
-var IDLES = ["Point at something. I don't do small talk.","I could be doing literally nothing else. Oh wait.","Hover a thing. Any thing.","I'm not judging. I am, a bit.","Still here. Still small.","This is my whole job, by the way."];
 var spokeFor = null, typeTimer = null, talking = false, thinking = false, thinkTimer = null;
 var seenCount = {}, aimRect = null, repeatMode = false;
 
@@ -211,9 +222,6 @@ function boxOverlap(a, b, pad){
   var h = Math.min(a.bottom, b.bottom + pad) - Math.max(a.top, b.top - pad);
   return (w > 0 && h > 0) ? w * h : 0;
 }
-/* Four sides of Nit, scored on how much they cover the thing he is talking
-   about, how much they cover him, and how far they had to be shoved on
-   screen. The tail then goes on whichever edge of the bubble faces him. */
 /* Measured once, before a word of it is on screen, and never again. */
 var bubLock = null, blipTimers = [], asking = null;
 
@@ -235,15 +243,16 @@ function measureBubble(){
   return bubLock;
 }
 
+/* Anchored to where he settles, not where he happens to be this frame. He may
+   still be flying, and the bubble is pinned once and left. */
+function anchorRect(){
+  var p = (free && aimRect) ? deskPoint() : (free ? {x:pos.x, y:pos.y} : homePoint());
+  var sz = rSize();
+  return { left:p.x, top:p.y, right:p.x + sz, bottom:p.y + sz, width:sz, height:sz };
+}
 /* Four sides of Nit, scored on how much they cover the thing he is talking
    about, how much they cover him, and how far they had to be shoved on
    screen. Runs once per utterance: the bubble does not move while it is read. */
-/* Anchored to where he settles, not where he happens to be this frame. He may
-   still be flying to his corner, and the bubble is pinned once and left. */
-function anchorRect(){
-  var p = free ? deskPoint() : homePoint(), sz = rSize();
-  return { left:p.x, top:p.y, right:p.x + sz, bottom:p.y + sz, width:sz, height:sz };
-}
 function placeBubble(){
   if (!bubLock) return;
   var r = anchorRect();
@@ -316,15 +325,103 @@ function wordWait(str, v, voiced){
   return Math.max(voiced ? 95 : 80, t);
 }
 
+function esc2(s){
+  return String(s).replace(/[&<>"]/g, function(x){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[x]; });
+}
 function askRow(choices){
   return '<div class="asks">' + choices.map(function(c, i){
     return '<button type="button" data-i="' + i + '"' + (c.go ? ' class="go"' : '') + '>' +
-           String(c.label).replace(/[&<>"]/g, function(x){
-             return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[x]; }) + '</button>';
+           esc2(c.label) + '</button>';
   }).join("") + '</div>';
 }
 
-function say(roast, lead, text, mood, choices){
+/* ---- the quoted sample ----
+   A still copy of the exact thing that was right clicked, shown at the top of
+   the bubble. It is a picture of a control, never a control. */
+var QPROPS = ["font","fontFamily","fontSize","fontWeight","fontStyle","letterSpacing","lineHeight",
+  "color","background","backgroundColor","backgroundImage","backgroundClip","webkitTextFillColor",
+  "border","borderRadius","boxShadow","padding","textTransform","textAlign","textDecoration",
+  "display","flexDirection","alignItems","justifyContent","gap","whiteSpace","fontVariantNumeric",
+  "width","height","minWidth","boxSizing","overflow"];
+
+function deadClone(el){
+  var c = el.cloneNode(true);
+  var all = [c].concat(Array.prototype.slice.call(c.querySelectorAll("*")));
+  all.forEach(function(n){
+    n.removeAttribute("id");
+    n.removeAttribute("tabindex");
+    n.removeAttribute("href");
+    Array.prototype.slice.call(n.attributes || []).forEach(function(at){
+      if (/^on/i.test(at.name)) n.removeAttribute(at.name);     /* a picture, not a control */
+    });
+    if ("disabled" in n) n.disabled = true;
+    n.setAttribute("aria-hidden", "true");
+  });
+  /* a cloned canvas is blank: copy the pixels over */
+  var from = el.querySelectorAll ? el.querySelectorAll("canvas") : [];
+  var to = c.querySelectorAll ? c.querySelectorAll("canvas") : [];
+  if (el.tagName === "CANVAS"){ from = [el]; to = [c]; }
+  for (var i = 0; i < to.length && i < from.length; i++){
+    try {
+      to[i].width = from[i].width; to[i].height = from[i].height;
+      to[i].getContext("2d").drawImage(from[i], 0, 0);
+    } catch(e){}
+  }
+  return c;
+}
+/* Rebuild the ancestors as empty shells so contextual CSS still matches, but
+   with no box of their own. A table cell keeps its whole row instead. */
+function shellUp(el, clone){
+  var n = el.parentElement, d = 0, out = clone;
+  while (n && d < 6 && n.tagName !== "BODY"){
+    var s = document.createElement(n.tagName);
+    s.className = n.className || "";
+    s.style.display = /^(TABLE|THEAD|TBODY|TR)$/.test(n.tagName) ? "" : "contents";
+    s.appendChild(out); out = s;
+    if (n.classList && (n.classList.contains("card") || n.classList.contains("mo") ||
+        n.classList.contains("panel") || n.tagName === "TABLE")) break;
+    n = n.parentElement; d++;
+  }
+  return out;
+}
+function quoteOf(el){
+  if (!el || !el.getBoundingClientRect) return null;
+  if (el.closest && (el.closest("#mbub") || el.closest("#robot") || el.closest("#nithome"))) return null;
+  var src = el;
+  if (/^(TD|TH)$/.test(el.tagName) && el.parentElement) src = el.parentElement;   /* a cell alone means nothing */
+  var r = src.getBoundingClientRect();
+  if (r.width < 4 || r.height < 4) return null;
+  var MAXW = 320, MAXH = 170;
+  var k = Math.min(1, MAXW / r.width, MAXH / r.height);
+  var clone = deadClone(src);
+  var cs = getComputedStyle(src);
+  QPROPS.forEach(function(p){ try { clone.style[p] = cs[p]; } catch(e){} });
+  clone.style.position = "static"; clone.style.margin = "0"; clone.style.transform = "none";
+  clone.style.opacity = "1"; clone.style.animation = "none"; clone.style.transition = "none";
+  clone.style.width = r.width + "px"; clone.style.height = r.height + "px";
+  clone.style.maxWidth = "none"; clone.style.maxHeight = "none";
+
+  var box = document.createElement("div"); box.className = "quote";
+  var pane = document.createElement("div"); pane.className = "qpane";
+  pane.style.width = Math.round(r.width * k) + "px";
+  pane.style.height = Math.round(r.height * k) + "px";
+  var inner = document.createElement("div"); inner.className = "qin";
+  inner.style.width = r.width + "px"; inner.style.height = r.height + "px";
+  inner.style.transform = "scale(" + k.toFixed(4) + ")";
+  inner.appendChild(shellUp(src, clone));
+  pane.appendChild(inner);
+  box.appendChild(pane);
+  var cap = document.createElement("span"); cap.className = "qcap";
+  cap.textContent = "you asked about";
+  box.insertBefore(cap, pane);
+  return box;
+}
+
+/* ---- speaking ----
+   extra: { quote: element to copy in, art: a drawing key, sticky: stays up } */
+function say(roast, lead, text, mood, choices, extra){
+  extra = extra || {};
   talking = true;
   stopBlips();
   var full = (lead || "") + (text || "");
@@ -340,9 +437,12 @@ function say(roast, lead, text, mood, choices){
   bubEl.className = "mbub talking" + (choices ? " ask" : "");
   bubEl.innerHTML = '<span class="roast"></span>' +
     (lead ? '<span class="lead"></span>' : "") +
+    (extra.art && ART[extra.art] ? '<div class="artbox">' + ART[extra.art] + '</div>' : "") +
     (text ? '<span class="body"></span>' : "") +
     (choices ? askRow(choices) : "") + '<i class="caret"></i>';
   bubEl.querySelector(".roast").textContent = roast || "";
+  var q = extra.quote ? quoteOf(extra.quote) : null;
+  if (q) bubEl.insertBefore(q, bubEl.firstChild);
 
   var units = [], leadEnd = 0;
   if (lead){ units = fillWords(bubEl.querySelector(".lead"), lead); leadEnd = units.length; }
@@ -366,6 +466,7 @@ function say(roast, lead, text, mood, choices){
       talking = false; rMotion = null;
       robot(mood === "talking" ? (repeatMode ? "skeptical" : "smug") : mood, false);
       if (asking) armAsk();
+      else doneTalking();
       return;
     }
     var wait = wordWait(el.textContent, v, voiced);
@@ -386,6 +487,7 @@ function say(roast, lead, text, mood, choices){
 function nitAsk(question, choices, detail, mood){
   return new Promise(function(resolve){
     if (asking) asking.settle(null, true);
+    stopRetire(); dropSticky(); live = null;
     var a = { choices: choices, resolve: resolve, settled: false, off: null };
     a.settle = function(v, quiet){
       if (a.settled) return;
@@ -394,6 +496,7 @@ function nitAsk(question, choices, detail, mood){
       if (asking === a) asking = null;
       if (!quiet) hush();
       resolve(v);
+      drain();
     };
     asking = a;
     say("", question, detail || "", mood || "talking", choices);
@@ -411,7 +514,8 @@ function armAsk(){
   });
   var go = bubEl.querySelector(".asks button.go") || btns[0];
   if (go) go.focus();
-  var away = function(ev){ if (!bubEl.contains(ev.target)) a.settle(null); };
+  /* a right click is a question for him, not a dismissal */
+  var away = function(ev){ if (ev.button !== 2 && !bubEl.contains(ev.target)) a.settle(null); };
   var key = function(ev){ if (ev.key === "Escape") a.settle(null); };
   setTimeout(function(){                       /* not the click that opened it */
     document.addEventListener("pointerdown", away, true);
@@ -424,7 +528,8 @@ function armAsk(){
 }
 function hush(){
   talking = false; spokeFor = null; thinking = false; bubWant = false; vNow = null;
-  highlight(null); aimRect = null;
+  aimRect = null; live = null;
+  stopRetire(); dropSticky();
   if (typeTimer){ clearTimeout(typeTimer); typeTimer = null; }
   if (thinkTimer){ clearTimeout(thinkTimer); thinkTimer = null; }
   stopBlips();
@@ -434,50 +539,169 @@ function hush(){
   rMotion = null; rBusyUntil = 0;
   if (free) robot("idle", false);
 }
-var WORDBOOK = [
-  [/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/, "That is an IP address.", "Four numbers that point at exactly one machine on the internet. Like a postal address, except the post office is made of light."],
-  [/^AVG$/i, "Average.", "Every ping added up and divided by how many there were. Comforting, and slightly a lie, because it hides the bad moments."],
-  [/^MIN$/i, "Its personal best.", "The fastest reply this one has ever given you. It will not repeat it."],
-  [/^MAX$/i, "Its worst ever moment.", "The slowest reply on record. One awful second, remembered forever. Relatable."],
-  [/^P95$/i, "95 out of 100 were faster than this.", "The other 5 are the ones that got you killed."],
-  [/^P99$/i, "99 out of 100 were faster than this.", "This is the number that ruins boss fights."],
-  [/^JITTER$/i, "How much your ping jumps about.", "A steady 200 beats a ping bouncing between 50 and 200. Games hate surprises far more than they hate slow."],
-  [/^LOSS/i, "Tests that got no answer at all.", "Not slow. Just gone, as if you never asked. Above about 2% you will feel it in game."],
-  [/^SPIKES/i, "Sudden jumps, in the last 10 minutes.", "Every time the ping more than doubled out of nowhere. This is the number that matches what you actually feel."],
-  [/^TIMEOUTS?$/i, "Tests that ran out of patience.", "We asked, waited nearly a second, got nothing, and gave up."],
-  [/^PING$/i, "The plain ping test.", "Send a tiny message, time how long the echo takes to come back. The oldest trick on the internet, still the best one."],
-  [/^TCP/i, "A real connection, not just a ping.", "Instead of an echo, this opens an actual connection and times it. Slower to do, but it proves the door really opens rather than that someone is home."],
-  [/^ONLINE$/i, "Answering normally.", "Replying at a speed that is normal for this particular one. Nothing to see here."],
-  [/^HIGH$/i, "Answering, but slowly.", "Still replying, just slower than the limit you set for it. Not broken. Sluggish."],
-  [/^UNSTABLE$/i, "Answering, and losing tests.", "Replying, but one test in twenty is vanishing. The worst kind: it looks fine and plays terribly."],
-  [/^TIMEOUT$/i, "This one test got no reply.", "A single miss. Could be nothing. Could be the start of something."],
-  [/^DOWN$/i, "Three misses in a row. It is gone.", "It is not being shy any more. Something between you and it has stopped working."],
-  [/^LOCAL$/i, "Things inside your own home.", "If these break, no internet company on earth is to blame. It is your router, your cable or your Wi-Fi."],
-  [/^INTERNET$/i, "Landmarks out on the internet.", "Famous, extremely well connected addresses, used as proof that the internet itself is working."],
-  [/^STEAM$/i, "Valve's own servers.", "If these fail while the landmarks are fine, the problem is specifically between you and Steam."],
-  [/^DOMESTIC$/i, "A server close to you.", "The tell-tale for trouble on the long path out rather than at home."],
-  [/^ROUTE$/i, "A second way to somewhere distant.", "Kept purely so there is something to compare the first one against."],
-  [/^DNS$/i, "The internet's address book.", "It turns names like steampowered.com into numbers your PC can actually reach. When it lies to you, everything else works perfectly and nothing loads."],
-  [/^runtime$/i, "How long this has been running.", "Longer is better. The averages only start meaning something after a while."],
-  [/^samples$/i, "How many rounds of tests have run.", "Roughly one a second, since you started. Yes, that many."],
-  [/^updated$/i, "When these numbers last moved.", "If it stops climbing, the engine died and I will be very smug about it."],
-  [/^link$/i, "How your PC is connected.", "Wi-Fi or a cable, and how fast the connection settled on. Wi-Fi is the single most common cause of random lag."],
-  [/^steady$/i, "Close to its own normal.", "Boring. Boring is the entire goal here."],
-  [/above avg/i, "Slower than its own normal.", "More than a quarter above what this one usually does. Mildly suspicious."],
-  [/below avg/i, "Faster than its own normal.", "Enjoy it. It will not last."],
-  [/^ms$/i, "Milliseconds.", "One thousandth of a second. You react in about 250 of them, so yes, a 300 ping is genuinely slower than you are."]
-];
-var JUNK = [
-  "That is a border. It separates things. That is the entire job.",
-  "You hovered a gap. There is nothing here. I checked.",
-  "This is decorative. It has no feelings and no function.",
-  "Congratulations, you found empty space. It costs nothing and does nothing.",
-  "A line. Purely cosmetic. Do not think about it too hard.",
-  "Nothing here. You are just moving a mouse around now.",
-  "That is background. It is the thing the other things sit on.",
-  "You are hovering pixels that have no opinion whatsoever."
-];
-function wordAtPoint(x, y){
+
+/* ---- everything the app has to say ----
+   One queue, one bubble. There is no toast, no banner and no modal anywhere
+   in Nitpick: if the app wants to tell you something, Nit tells you. */
+var speechQ = [], live = null, retireTimer = null, stickyOff = null;
+var HOLD = { good:5200, info:5600, sys:6400, warn:7000, bad:8000 };
+
+function stopRetire(){ if (retireTimer){ clearTimeout(retireTimer); retireTimer = null; } }
+function dropSticky(){ if (stickyOff){ stickyOff(); stickyOff = null; } }
+
+/* o: {lead, text, kind, group, art, mood} */
+function nitTell(o){
+  if (!bubEl) return;
+  if (o.group && live && live.group === o.group && bubEl.classList.contains("on")){ nitBump(); return; }
+  speechQ.push(o);
+  if (speechQ.length > 6) speechQ.splice(0, speechQ.length - 6);
+  if (canSpeak()) drain();
+}
+function canSpeak(){
+  if (asking || talking || thinking) return false;
+  if (!bubEl.classList.contains("on")) return true;
+  if (live && live.sticky) return false;                 /* he is mid-explanation */
+  return live ? Date.now() - live.at > 1400 : true;      /* let the last one be read */
+}
+function drain(){
+  if (!speechQ.length || !canSpeak()) return;
+  var o = speechQ.shift();
+  live = { group:o.group, n:1, at:Date.now(), kind:o.kind || "info", sticky:!!o.sticky };
+  stopRetire(); dropSticky();
+  robot(o.kind === "bad" ? "alert" : o.kind === "warn" ? "skeptical"
+      : o.kind === "good" ? "happy" : o.kind === "sys" ? "scanning" : "talking", false);
+  say(o.roast || "", o.lead || "", o.text || "", o.mood || moodFor(o.kind), null,
+      {quote:o.quote, art:o.art});
+}
+function moodFor(k){
+  return k === "bad" ? "alert" : k === "warn" ? "skeptical" : k === "good" ? "happy" : "talking";
+}
+/* something said itself again while it is still on screen: a count, not a repeat */
+function nitBump(n){
+  if (!live) return;
+  live.n = n || (live.n + 1);
+  var tag = bubEl.querySelector(".xn");
+  if (!tag){
+    tag = document.createElement("em"); tag.className = "xn";
+    var body = bubEl.querySelector(".body") || bubEl.querySelector(".lead");
+    if (body && body.parentNode) body.parentNode.appendChild(tag);
+  }
+  tag.textContent = "×" + live.n;
+  live.at = Date.now();
+  armRetire();
+}
+/* only if that exact thing is what is on screen right now */
+function nitBumpIf(group){
+  if (!group || !live || live.group !== group || !bubEl.classList.contains("on")) return false;
+  nitBump();
+  return true;
+}
+function doneTalking(){
+  if (!live) return;
+  live.at = Date.now();
+  if (live.sticky) armSticky(); else armRetire();
+}
+function armRetire(){
+  stopRetire();
+  retireTimer = setTimeout(function(){
+    retireTimer = null;
+    if (asking) return;
+    bubEl.classList.remove("on"); bubLock = null; live = null; bubWant = false;
+    rBusyUntil = 0; if (free) robot("idle", false);
+    setTimeout(drain, 260);
+  }, HOLD[(live && live.kind) || "info"] || 5600);
+}
+/* an explanation stays until it is dismissed: click away, or Escape */
+function armSticky(){
+  dropSticky();
+  var away = function(ev){ if (ev.button !== 2 && !bubEl.contains(ev.target)){ hush(); setTimeout(drain, 200); } };
+  var key = function(ev){ if (ev.key === "Escape"){ hush(); setTimeout(drain, 200); } };
+  setTimeout(function(){
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", key, true);
+  }, 0);
+  stickyOff = function(){
+    document.removeEventListener("pointerdown", away, true);
+    document.removeEventListener("keydown", key, true);
+  };
+}
+
+/* ---- right click: what is this? ---- */
+function ownEl(el){
+  return el.closest && (el.closest("#robot") || el.closest("#mbub") || el.closest("#nithome"));
+}
+function ownText(el){
+  for (var n = el.firstChild; n; n = n.nextSibling)
+    if (n.nodeType === 3 && n.data.trim()) return true;
+  return false;
+}
+function unseen(el){
+  var s = getComputedStyle(el);
+  if (s.visibility === "hidden" || s.display === "none") return true;
+  if (parseFloat(s.opacity) < 0.06) return true;
+  var r = el.getBoundingClientRect();
+  return r.width < 2 || r.height < 2;
+}
+/* real things that carry no paint of their own, so the test below would
+   otherwise walk straight past them */
+var KEEP = "#robot,.strip,.spark,.track,.stats,.tabs,.seg,.asks,.evts,.nm,.trend,.readout,.sub,.form,.actions,.row";
+/* a layer with nothing of its own: no ink, no fill, no edge. A wrapper. */
+function blankLayer(el){
+  if (/^(CANVAS|SVG|IMG|INPUT|SELECT|TEXTAREA|BUTTON|A|TD|TH|LI)$/.test(el.tagName)) return false;
+  try { if (el.matches(KEEP)) return false; } catch(e){}
+  if (ownText(el)) return false;
+  var s = getComputedStyle(el);
+  if (s.backgroundImage && s.backgroundImage !== "none") return false;
+  var bg = s.backgroundColor || "";
+  if (bg && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(bg) && !/, *0\)$/.test(bg)) return false;
+  if (s.boxShadow && s.boxShadow !== "none") return false;
+  if ((parseFloat(s.borderTopWidth) || 0) + (parseFloat(s.borderLeftWidth) || 0) +
+      (parseFloat(s.borderRightWidth) || 0) + (parseFloat(s.borderBottomWidth) || 0) > 0) return false;
+  return true;
+}
+var MEANS = '[data-tip]:not([data-tip=""]),button,a,input,select,textarea,th,td,tr,li,canvas,svg,img,label,' +
+  ".card,.badge,.pill,.now,.unit,.trend,.strip,.spark,.stats,.track,.panel,.mo,.rel,.verrow," +
+  ".sw2,.seg,.tabs,.opt,.theme,.note,.fnote,.nm,.ip,.grp,.tag,.sechead,.clearrow,.diag,.meta," +
+  ".ri,.hicon,.brand,.brandmini,.rail,.evts,h1,h2,h3,h4,b,em,small,time,span";
+function meaningful(el){
+  try { return el.matches(MEANS) && !blankLayer(el); } catch(e){ return false; }
+}
+/* The thing the user can actually see under the pointer, not the sheet of
+   glass on top of it and not the wrapper it happens to sit in. */
+function nitTarget(x, y){
+  var stack = [];
+  try { stack = document.elementsFromPoint(x, y) || []; } catch(e){}
+  var solid = null, any = null;
+  for (var i = 0; i < stack.length; i++){
+    var e = stack[i];
+    if (!e.tagName || e.tagName === "HTML" || e.tagName === "BODY") continue;
+    if (ownEl(e) && e.id !== "robot" && e.id !== "nithome") continue;
+    if (unseen(e)) continue;
+    if (!any) any = e;
+    if (blankLayer(e)) continue;               /* transparent layer, spacer, wrapper */
+    solid = e; break;
+  }
+  var el = solid || any;
+  if (!el) return null;
+  var n = el, d = 0;
+  while (n && d < 6 && !meaningful(n)){ n = n.parentElement; d++; }
+  return (n && n.tagName && n.tagName !== "BODY" && n.tagName !== "HTML") ? n : el;
+}
+
+function depthOf(el){ var d = 0; while (el){ d++; el = el.parentElement; } return d; }
+/* the deepest NITMAP selector that contains the pointer wins */
+function mapMatch(el){
+  var best = null;
+  for (var i = 0; i < NITMAP.length; i++){
+    var hit = null;
+    try { hit = el.closest(NITMAP[i][0]); } catch(e){}
+    if (!hit) continue;
+    var d = depthOf(hit);
+    if (!best || d > best.d) best = { d:d, el:hit, row:NITMAP[i] };
+  }
+  return best;
+}
+function wordAtPoint(x, y, owner){
   var r = null;
   try {
     if (document.caretRangeFromPoint) r = document.caretRangeFromPoint(x, y);
@@ -487,6 +711,14 @@ function wordAtPoint(x, y){
     }
   } catch(e){ return null; }
   if (!r || !r.startContainer || r.startContainer.nodeType !== 3) return null;
+  /* a point in open space snaps to the nearest text. Only take the word if
+     the pointer is genuinely on the line it came from. */
+  if (owner && !owner.contains(r.startContainer)) return null;
+  var host = r.startContainer.parentElement;
+  if (host){
+    var hb = host.getBoundingClientRect();
+    if (x < hb.left - 4 || x > hb.right + 4 || y < hb.top - 4 || y > hb.bottom + 4) return null;
+  }
   var t = r.startContainer.data || "", i = r.startOffset;
   if (!t.trim()) return null;
   var ok = /[A-Za-z0-9%.:#\/-]/;
@@ -498,80 +730,77 @@ function wordAtPoint(x, y){
 }
 function nitExplain(el, x, y){
   if (!el) return null;
-  var tipEl = el.closest ? el.closest("[data-tip]") : null;
-  if (tipEl) return { key: tipEl, lead: tipEl.dataset.lead || "", text: tipEl.dataset.tip, el: tipEl };
-
-  /* the exact word under the cursor - hover any number, label or address */
-  var w = wordAtPoint(x, y);
+  var w = wordAtPoint(x, y, el);
   if (w){
-    for (var i = 0; i < WORDBOOK.length; i++){
-      if (WORDBOOK[i][0].test(w)) return { key: "w:" + w.toLowerCase(), lead: WORDBOOK[i][1], text: WORDBOOK[i][2], el: el };
-    }
-    if (/^\d+ms$/i.test(w)) return { key: "w:ms", el: el, lead: "Milliseconds.", text: "One thousandth of a second. Under 60 is excellent, 60 to 150 is fine, past 250 you start losing fights you should have won." };
-    if (/^\d+(\.\d+)?%$/.test(w)) return { key: "w:pct", el: el, lead: "A percentage.", text: "Usually the share of tests that failed. With lost tests, anything above about 2% is the difference between playing and suffering." };
-    if (/^\d{2}:\d{2}:\d{2}$/.test(w)) return { key: "w:clock", el: el, lead: "A time, on your own clock.", text: "Useful for matching a lag moment to the exact second it happened." };
-    if (/steampowered|steamcommunity|steamstatic/i.test(w)) return { key: "w:steamhost", el: el, lead: "A Steam address.", text: "A name rather than numbers, so your PC has to look it up before it can reach anything." };
+    var t = tokenExplain(w, el);                 /* a number or an address beats its box */
+    if (t) return t;
   }
-
-  /* nearest meaningful container */
-  var node = el, depth = 0;
-  while (node && node.classList && depth < 5){
-    var cl = node.classList;
-    if (cl.contains("strip") || cl.contains("spark")) return { key: "c:spark", el: node, lead: "One bar for every second.", text: "Newest on the right, oldest on the left. Tall means slow, red means nothing came back at all. A heartbeat monitor for your connection." };
-    if (cl.contains("fill") || cl.contains("track")) return { key: "c:track", el: node, lead: "How close this is to counting as slow.", text: "A full bar means it has reached the limit you set for it." };
-    if (cl.contains("badge")) return { key: "c:badge", el: node, lead: "The verdict for this one box.", text: "Blue is fine, amber is slow or unsteady, red means it stopped answering." };
-    if (cl.contains("now")) return { key: "c:now", el: node, lead: "The ping right now.", text: "Updated every single second. This is the number you feel in game." };
-    if (cl.contains("stats")) return { key: "c:stats", el: node, lead: "The numbers for this one box.", text: "Averages, best and worst, how much it jumps, and how much it loses, all since you started." };
-    if (cl.contains("evts")) return { key: "c:evts", el: node, lead: "Everything that changed.", text: "Newest at the top. Click any line and I will tell you what it means." };
-    if (cl.contains("card")) return { key: "c:card", el: node, lead: "One box, one address.", text: "Tested once a second, forever. That is genuinely the whole idea behind this app." };
-    if (cl.contains("panel")) return { key: "c:panel", el: node, lead: "A panel.", text: "It holds things. Occasionally the things are useful." };
-    if (cl.contains("rail")) return { key: "c:rail", el: node, lead: "The sidebar.", text: "It opens when you get close and closes when you leave. Click the top button if you want it to stay open." };
-    node = node.parentElement; depth++;
-  }
-  if (!el.tagName || el.tagName === "BODY" || el.tagName === "HTML") return null;
+  var tipEl = null;
+  try { tipEl = el.closest('[data-tip]:not([data-tip=""])'); } catch(e){}
+  var m = mapMatch(el);
+  if (tipEl && (!m || m.el.contains(tipEl)))
+    return { key:tipEl, lead:tipEl.dataset.lead || "", text:tipEl.dataset.tip, el:tipEl, art:tipEl.dataset.art };
+  if (m) return { key:"m:" + m.row[0], lead:m.row[1], text:m.row[2], el:m.el, art:m.row[3] };
+  if (w) for (var i = 0; i < WORDBOOK.length; i++)
+    if (WORDBOOK[i][0].test(w))
+      return { key:"w:" + w.toLowerCase(), lead:WORDBOOK[i][1], text:WORDBOOK[i][2], el:el, art:WORDBOOK[i][3] };
   var j = JUNK[Math.floor(Math.random() * JUNK.length)];
-  return { key: "junk", el: el, lead: j[0], text: j[1] };
+  return { key:"junk", el:el, lead:j[0], text:j[1], mood:"bored" };
 }
-function nitTick(){
-  if (!free || asking) return;
-  var quiet = Date.now() - lastMoveAt;
-  if (quiet < 340) return;
-  var el = document.elementFromPoint(mx, my);
-  var found = nitExplain(el, mx, my);
-  if (!found){
-    if (quiet > 9000 && !talking && !bubEl.classList.contains("on")){
-      say("", "", IDLES[Math.floor(Math.random()*IDLES.length)], "bored"); spokeFor = "idle";
-    }
-    return;
-  }
-  if (found.key === spokeFor) return;
+
+function askAbout(x, y){
+  mx = x; my = y; lastMoveAt = Date.now();
+  if (asking) return;                 /* he asked you something: answer that first */
+  var el = nitTarget(x, y);
+  var found = nitExplain(el, x, y);
+  if (!found) return;
+  stopRetire(); dropSticky(); stopBlips();
+  if (typeTimer){ clearTimeout(typeTimer); typeTimer = null; }
+  if (thinkTimer){ clearTimeout(thinkTimer); thinkTimer = null; }
+  bubEl.classList.remove("on"); bubLock = null;
+
   spokeFor = found.key;
-  var id = found.text.slice(0,24);
-  seenCount[id] = (seenCount[id]||0)+1;
+  var id = String(found.text).slice(0, 24);
+  seenCount[id] = (seenCount[id] || 0) + 1;
   repeatMode = seenCount[id] > 1;
-  var roast = repeatMode ? REPEATS[Math.floor(Math.random()*REPEATS.length)] : OPENERS[Math.floor(Math.random()*OPENERS.length)];
-  aimRect = null; highlight(found.el || null);
-  try { if (hlEl) aimRect = hlEl.getBoundingClientRect(); } catch(e){}
+  var roast = found.key === "junk" ? "" :
+    (repeatMode ? REPEATS[Math.floor(Math.random()*REPEATS.length)]
+                : OPENERS[Math.floor(Math.random()*OPENERS.length)]);
+  aimRect = null;
+  try { if (found.el && found.el.getBoundingClientRect) aimRect = found.el.getBoundingClientRect(); } catch(e){}
+  live = { group:null, n:1, at:Date.now(), kind:"info", sticky:true };
   thinking = true;
   robot("thinking", false); rPlaySound("thinking");
-  if (thinkTimer) clearTimeout(thinkTimer);
-  thinkTimer = setTimeout(function(){ thinking = false; thinkTimer = null; if (!asking) say(roast, found.lead, found.text); }, 460);
+  thinkTimer = setTimeout(function(){
+    thinking = false; thinkTimer = null;
+    if (asking) return;
+    say(roast, found.lead, found.text, found.mood, null, {quote:found.el, art:found.art, sticky:true});
+  }, 380);
 }
 
 /* ---- wiring ---- */
 document.addEventListener("mousemove", function(e){
   mx = e.clientX; my = e.clientY; lastMoveAt = Date.now();
-  if (asking || !free || !spokeFor) return;
-  if (spokeFor === "idle" || spokeFor === "hello"){ hush(); return; }
-  var f = nitExplain(document.elementFromPoint(mx,my), mx, my);
-  if (!f || f.key !== spokeFor) hush();
 });
-setInterval(nitTick, 180);
+document.addEventListener("contextmenu", function(e){
+  e.preventDefault();
+  rAudio();
+  askAbout(e.clientX, e.clientY);
+});
 
+var drag = null;
 function initRobot(){
-  rbox = $("robot"); rcv = $("rcv"); rctx = rcv.getContext("2d"); bubEl = $("mbub");
+  rbox = $("robot"); rcv = $("rcv"); rctx = rcv.getContext("2d");
+  bubEl = $("mbub"); homeEl = $("nithome");
   rTheme();
-  rResize(); dockRobot();
+  placeHome(); rResize(); dockRobot();
+  setDock(localStorage.getItem("nit.dock") !== "0", true);
+  if (free){                                  /* back where he was left */
+    var spot = loadSpot() || { x:pos.x, y:pos.y };
+    pos.x = spot.x; pos.y = spot.y; fol.x = spot.x; fol.y = spot.y; fol.set = true;
+    setTimeout(function(){ rPlace(pos.x, pos.y); }, 60);
+  }
+
   rbox.addEventListener("mouseenter", function(){
     if (free) return;
     hot = true; rbox.classList.add("hot"); robotHold("hover"); rPlaySound("hover");
@@ -579,12 +808,48 @@ function initRobot(){
   rbox.addEventListener("mouseleave", function(){
     hot = false; rbox.classList.remove("hot"); if (!free) robotRelease();
   });
-  rbox.addEventListener("click", function(){ rAudio(); setAskNit(!free); });
-  window.addEventListener("resize", function(){ rResize(); if (!free) dockRobot(); placeBubble(); });
+  /* click releases him, drag moves him, dropping him in the square parks him */
+  rbox.addEventListener("pointerdown", function(e){
+    if (e.button !== 0) return;
+    drag = { sx:e.clientX, sy:e.clientY, ox:pos.x, oy:pos.y, px:pos.x, py:pos.y, moved:false, id:e.pointerId };
+    try { rbox.setPointerCapture(e.pointerId); } catch(err){}
+  });
+  rbox.addEventListener("pointermove", function(e){
+    if (!drag) return;
+    var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (!drag.moved){
+      if (Math.abs(dx) + Math.abs(dy) < 6) return;
+      drag.moved = true; rbox.style.transition = ""; rbox.classList.add("held");
+      homing = false; robotHold("surprised");
+    }
+    drag.px = drag.ox + dx; drag.py = drag.oy + dy;
+    homeEl.classList.toggle("near", homeHit());
+  });
+  rbox.addEventListener("pointerup", function(e){
+    if (!drag) return;
+    var moved = drag.moved;
+    drag = null;
+    rbox.classList.remove("held");
+    homeEl.classList.remove("near");
+    robotRelease();
+    try { rbox.releasePointerCapture(e.pointerId); } catch(err){}
+    if (!moved){ rAudio(); setDock(free); saveSpot(); return; }   /* a click, not a drag */
+    if (homeHit()) setDock(true);
+    else { if (!free) setDock(false); fol.x = pos.x; fol.y = pos.y; fol.set = true; fol.armed = 0; }
+    saveSpot();
+  });
+  rbox.addEventListener("lostpointercapture", function(){
+    if (drag){ drag = null; rbox.classList.remove("held"); homeEl.classList.remove("near"); }
+  });
+
+  window.addEventListener("resize", function(){
+    rResize(); placeHome();
+    if (!free) dockRobot();
+    placeBubble();
+  });
   try { new ResizeObserver(function(){ rResize(); }).observe(rbox); } catch(e){}
   requestAnimationFrame(rFrame);
   setTimeout(function(){ robot("greet"); }, 900);
-  if (localStorage.getItem("nit.asknit") === "1") setTimeout(function(){ setAskNit(true); }, 1600);
 }
 
 

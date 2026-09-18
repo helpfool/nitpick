@@ -32,10 +32,10 @@
     <div class="pill ok" id="health" data-lead="The one-word verdict for everything." data-tip="The overall verdict across every box. ALL CLEAR: everything answering normally. DEGRADED: something is slow or losing packets. OUTAGE: something has failed three checks in a row."><span class="dot"></span><span id="healthTxt">STARTING</span></div>
     <div class="diag" id="diag" data-lead="Which part of the chain is at fault." data-tip="Plain-English reading of which part of the chain is at fault, worked out by comparing your router, the wider internet, Steam and the domestic server against each other."><span id="diagTxt">connecting to engine...</span></div>
     <div class="meta">
-      <div>runtime <b id="runtime">00:00:00</b></div>
-      <div>samples <b id="samples">0</b></div>
-      <div>link <b id="linkTxt">-</b></div>
-      <div>updated <b id="upd">-</b></div>
+      <div data-lead="How long this has been running." data-tip="The averages only start meaning anything after a few minutes. If this stops climbing, the engine died.">runtime <b id="runtime">00:00:00</b></div>
+      <div data-lead="How many rounds of tests have run." data-tip="Roughly one a second since you started. Every number on screen is built out of these.">samples <b id="samples">0</b></div>
+      <div data-lead="How your PC is connected." data-tip="Wi-Fi or a cable. Wi-Fi is the single most common cause of random lag spikes, so this is worth a glance before blaming anything else." data-art="wifi">link <b id="linkTxt">-</b></div>
+      <div data-lead="When the numbers last moved." data-tip="It should change every second. If it freezes, the engine stopped and nothing on screen is current any more.">updated <b id="upd">-</b></div>
     </div>
     <div class="hacts">
       <button class="hicon" id="bPause" title="Pause testing" aria-label="Pause testing" data-lead="Freezes all testing." data-tip="Freezes everything instantly. Nothing is tested while paused, so gaps in the graphs are just you, not your connection.">
@@ -78,12 +78,10 @@
   </footer>
 </div>
 
-<div class="nmsgs" id="nmsgs"></div>
-<div class="asknitbar"><i></i>Ask Nit is on<em>point at anything &middot; click Nit to leave</em></div>
-
-<div class="robot" id="robot" title="Ask Nit" role="button" aria-label="Ask Nit" data-lead="That is me." data-tip="Nit. He hands you every message the app has to say. Click him and he will come off the wall and explain whatever you point at.">
+<div class="nithome" id="nithome" aria-hidden="true"></div>
+<div class="robot" id="robot" title="Nit" role="button" aria-label="Nit" data-lead="That is me." data-tip="Nit. Right click anything in here and I tell you what it is, and everything the app has to say comes out of my mouth. Click me to come off the wall, drag me back into the dashed square to park me.">
   <canvas id="rcv"></canvas>
-  <div class="hint">Click me</div>
+  <div class="hint">Right click anything</div>
 </div>
 <div class="mbub" id="mbub"></div>
 
@@ -106,7 +104,7 @@
 <div class="ov" id="ovEdit"><div class="mo novf" style="width:min(620px,93vw)">
   <h2><span id="eTitle">Add target</span><button class="x" id="eClose">&times;</button></h2>
   <div class="form">
-    <label><span class="lb">NAME</span><input id="eName" placeholder="e.g. Steam relay Frankfurt"><span class="help">Whatever you want the card to be called.</span></label>
+    <label data-lead="What this box is called." data-tip="Purely for you. Call it the name of the game you play on it if that helps you recognise it at a glance."><span class="lb">NAME</span><input id="eName" placeholder="e.g. Steam relay Frankfurt"><span class="help">Whatever you want the card to be called.</span></label>
     <label data-lead="The address this box watches." data-tip="An IP address like 162.254.195.44, or a hostname like api.steampowered.com. This is what gets tested every second."><span class="lb">ADDRESS</span><input id="eHost" placeholder="e.g. 155.133.226.68"><span class="help">IP address or hostname to watch.</span></label>
     <label data-lead="Groups decide the verdict at the top." data-tip="Groups decide the plain-English line at the top of the screen. LOCAL = your own router. INTERNET = the wider internet. STEAM = Steam servers and relays. DOMESTIC = a server close to you. ROUTE = an alternative path you want to compare against."><span class="lb">GROUP</span><select id="eGroup"></select><span class="help">Tells the app what it means when this one fails.</span></label>
     <label data-lead="When this box should turn amber." data-tip="Above this many milliseconds the card turns amber and says HIGH. Set it near this target's normal ping plus headroom - a nearby router might be 50, a distant Steam server 350."><span class="lb">SLOW ABOVE (ms)</span><input id="eHigh" type="number" min="1" value="300"><span class="help">Ping above this counts as slow for this target.</span></label>
@@ -161,7 +159,7 @@
       <button class="btn" id="lManual">Pick a region instead</button>
     </div>
   </div>
-  <div id="lPick" style="display:none">
+  <div id="lPick" style="display:none" data-lead="Pick where you play." data-tip="Nitpick sorts its suggestions by how close they are to you. It never needs to be exact - the right continent is enough.">
     <p class="lnote">Choose the region you play in.</p>
     <div class="lregions" id="lRegions"></div>
   </div>
@@ -174,7 +172,7 @@
 <div class="ov" id="ovFrames"><div class="mo" style="width:min(640px,94vw)">
   <h2><span id="fTitle">Before it starts</span><button class="x" id="fClose">&times;</button></h2>
   <p class="fnote">To measure frames, Nitpick runs one bundled program:</p>
-  <pre class="ftcmd">tools\presentmon\PresentMon.exe
+  <pre class="ftcmd" data-lead="The exact command that gets run." data-tip="Written out in full so you can see there is nothing else in it. Nitpick runs this one program and reads the file it writes.">tools\presentmon\PresentMon.exe
     --output_file frametimes.csv
     --process_name &lt;your game&gt;.exe
     --terminate_on_proc_exit</pre>
@@ -213,16 +211,16 @@
   <div class="themes" id="themeList"></div>
   <div class="sechead" data-lead="How a box announces that it died." data-tip="How a card should announce that it has failed three checks in a row. Pick whichever reads fastest for you from across the room.">WHEN A BOX GOES DOWN</div>
   <div class="opts" id="downList"></div>
-  <div class="sechead">NIT</div>
+  <div class="sechead" data-lead="Me." data-tip="Whether I make noise. Everything else about me stays as it is - I am always here and always listening.">NIT</div>
   <div class="sw2" id="swRobotSound"><div class="tg"></div><div>Nit's sounds<small>Each expression has its own tone. Struck glass, tuned so nothing lands sour.</small></div></div>
   <div class="sw2" id="swRobotVoice"><div class="tg"></div><div>Nit's voice<small>He blips out every letter as he types it, pitched like speech. Not words - he does not have any. Needs his sounds on.</small></div></div>
   <div class="sechead" data-lead="Which changes are worth interrupting you for." data-tip="The bell in the header is the master switch. With it on, these decide which changes are worth interrupting you for. Confirmations of things you did yourself always appear, whatever is set here.">ALERTS</div>
   <div class="sw2" id="swBell"><div class="tg"></div><div>All alerts<small>The same switch as the bell in the header. With it off nothing announces itself - though anything you do yourself is still confirmed.</small></div></div>
   <div class="alertlist" id="alertList"></div>
-  <div class="sechead">MOTION</div>
+  <div class="sechead" data-lead="How much the board moves." data-tip="Twelve hours in front of something is a long time. Turn all of it off if movement at the edge of your eye bothers you while you play.">MOTION</div>
   <div class="sw2" id="swMotion"><div class="tg"></div><div>Springy cards<small>Grab any card and pull it - it stretches, then snaps back with a wobble.</small></div></div>
   <div class="sw2" id="swCompact"><div class="tg"></div><div>Compact cards<small>Hides the statistics row so the ping numbers and graphs get bigger.</small></div></div>
-  <div class="sechead">THE BOARD</div>
+  <div class="sechead" data-lead="The boxes themselves." data-tip="Nitpick ships with a sensible set for most people. If none of them are anywhere near where you play, start from nothing and pick your own.">THE BOARD</div>
   <div class="clearrow">
     <div>Start from nothing<small>Removes every target, including the ones Nitpick shipped with. Add whatever suits where you live.</small></div>
     <button class="btn danger" id="sClear">Clear the board</button>
@@ -236,6 +234,7 @@
 
 <script src="catalog.js"></script>
 <script src="app.js"></script>
+<script src="nit-say.js"></script>
 <script src="nit-core.js"></script>
 <script src="robot.js"></script>
 </body>

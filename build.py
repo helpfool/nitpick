@@ -21,7 +21,7 @@ WEB = os.path.join(HERE, "web")
 DIST = os.path.join(HERE, "dist")
 
 CSS_TAG = '<link rel="stylesheet" href="style.css">\n'
-JS_FILES = ("catalog.js", "app.js", "nit-core.js", "robot.js")
+JS_FILES = ("catalog.js", "app.js", "nit-say.js", "nit-core.js", "robot.js")
 JS_TAGS = "".join('<script src="%s"></script>\n' % f for f in JS_FILES)
 
 

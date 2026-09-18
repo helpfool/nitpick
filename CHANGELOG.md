@@ -7,6 +7,24 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 1.2.0 — Right click anything
+
+- Nit is no longer something you switch on. He is always there and always
+  listening.
+- Right click anything in Nitpick and he tells you what it is. That is now the
+  only way to ask him, and the browser's own menu never appears.
+- He shows you the thing you asked about: a still copy of that exact button,
+  number or box sits at the top of his bubble, with the explanation under it.
+- Where a picture explains faster than a sentence he draws one - a ping scale,
+  the four things a box can say, what packet loss looks like, the route out of
+  your house.
+- His bubble is bigger and lighter to read.
+- Every message in the app now comes from him. There are no more pop-ups in the
+  corner.
+- Anything he suggests comes with buttons in his own bubble.
+- He has a parking space in the bottom-left. Drag him into it and he stays put,
+  click him and he comes out and follows you. Where you left him is remembered.
+
 ## 1.1.0 — Updating from inside the app
 
 - Nitpick now checks for a new version once when it starts, and Nit asks you

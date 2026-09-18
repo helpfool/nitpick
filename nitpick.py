@@ -1920,6 +1920,7 @@ STATIC = {
     "/style.css":   ("style.css",  "text/css; charset=utf-8"),
     "/app.js":      ("app.js",     "application/javascript; charset=utf-8"),
     "/robot.js":    ("robot.js",   "application/javascript; charset=utf-8"),
+    "/nit-say.js":  ("nit-say.js", "application/javascript; charset=utf-8"),
     "/nit-core.js": ("nit-core.js","application/javascript; charset=utf-8"),
     "/catalog.js":  ("catalog.js", "application/javascript; charset=utf-8"),
     "/logo.svg":    ("logo.svg",   "image/svg+xml"),

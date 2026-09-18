@@ -386,7 +386,8 @@ function paintVerRow(u){
 function startDownload(){
   updOffered = true;
   updApi("download");
-  notifyConfirm("Getting version " + (UPD ? UPD.latest : ""), "it downloads in the background");
+  notifyConfirm("Getting version " + (UPD ? UPD.latest : "") + ".",
+                "It downloads in the background. Carry on - nothing restarts until you say so.");
 }
 
 /* Nit is the only thing that brings this up. No toast, no banner, no modal. */
@@ -399,7 +400,8 @@ function offerUpdate(u){
     .then(function(v){
       if (v === "go") startDownload();
       else if (v === "skip") updApi("skip").then(function(){
-        notifyConfirm("Skipped version " + u.latest, "you will hear about the next one");
+        notifyConfirm("Skipped version " + u.latest + ".",
+                      "I will not mention it again. The next one after it, I will.");
       });
       /* dismissed rather than answered: leave it, and ask again next launch */
     });
@@ -468,6 +470,7 @@ function render(d){
     var k = statusKind(t.status), col = kindColor(k);
     setCardClass(e.card, "card s-" + t.status.toLowerCase());
     e.nm.textContent = t.name; e.ip.textContent = t.host; e.grp.textContent = t.group;
+    e.nm.dataset.lead = "What this box is watching.";
     e.nm.dataset.tip = describeTarget(t);
     e.pr.textContent = t.probe === "tcp" ? ("TCP " + t.port) : "PING";
     e.badge.style.color = col; e.badge.style.background = kindBg(k); e.badge.lastChild.textContent = t.status;
@@ -851,7 +854,7 @@ function rescanRelays(btn){ btn.innerHTML = '<div class="spin" style="display:in
 function addRelay(code, ip){
   var list = currentList();
   list.push({name:"Relay " + code, host:ip, group:"STEAM", highMs:250, probe:"icmp", port:0});
-  api("/targets", {targets:list}).then(function(){ notifyConfirm("Now monitoring relay " + code); setTimeout(tick, 1100); });
+  api("/targets", {targets:list}).then(function(){ notifyConfirm("Watching relay " + code + " now.", "It is on the main screen, tested once a second like the rest."); setTimeout(tick, 1100); });
 }
 
 /* ============ events: one at a time, expandable ============ */
@@ -928,14 +931,14 @@ function robotReact(ev, el){
         about the connection, not one message each.
    Cards still flash and every line still lands in the event list. Only the
    alerts are rationed. */
-var DOWNMEM = {}, QUIET = {}, LIVEMSG = {};
+var DOWNMEM = {}, QUIET = {};
 var QUIET_MS = 45000, STORM_WIN = 20000, STORM_N = 3, STORM_HOLD = 90000;
 var stormAt = [], stormUntil = 0, stormN = 0;
 
 function alertGate(who, kind){
   var now = Date.now();
   if (kind === "back"){                       /* good news is never rationed */
-    delete DOWNMEM[who]; delete QUIET[who]; delete LIVEMSG[who];
+    delete DOWNMEM[who]; delete QUIET[who];
     return "show";
   }
   if (DOWNMEM[who]) return "drop";            /* we already said this one is gone */
@@ -952,25 +955,12 @@ function alertGate(who, kind){
   QUIET[who] = now + QUIET_MS;
   return "show";
 }
-/* more things dropping during a storm just move the number in the one message */
-function bumpStorm(n){
-  var m = LIVEMSG.storm;
-  if (!m || !m.el.parentNode) return;
-  var d = m.el.querySelector("div");
-  if (d && d.firstChild) d.firstChild.nodeValue = n + " connections stopped answering at once";
-  holdMsg(m.el);
-}
-/* a repeat inside the quiet window becomes a count on the message already up */
+/* a repeat inside the quiet window becomes a count on what he is already
+   saying, rather than a second thing to read */
 function bumpMsg(who){
-  var m = LIVEMSG[who];
-  if (!m || !m.el.parentNode || m.el.classList.contains("outup")){ delete LIVEMSG[who]; return false; }
-  m.n++;
-  var tag = m.el.querySelector(".xn");
-  if (!tag){ tag = document.createElement("em"); tag.className = "xn"; m.el.querySelector("div").appendChild(tag); }
-  tag.textContent = "\u00d7" + m.n;
-  holdMsg(m.el);
-  return true;
+  return typeof nitBumpIf === "function" ? nitBumpIf(who) : false;
 }
+function bumpStorm(n){ bumpMsg("storm"); }
 
 function announce(ev, key){
   var e = (key && els[key]) ? els[key] : null;
@@ -1004,58 +994,16 @@ function announce(ev, key){
 }
 
 /* ============ Nit's messages ============
-   Everything the app has to say is handed over by the robot: one at a time,
-   from his corner, pointing back at him. Five kinds - success, warning,
-   error, informational and system - each with its own mark and accent. */
-var IC = 'viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"';
-var MSGICON = {
-  good: '<svg ' + IC + '><path d="M4 12.5l5 5L20 6.5"/></svg>',
-  warn: '<svg ' + IC + '><path d="M12 4.5L21 19H3zM12 10v4M12 16.6v.1"/></svg>',
-  bad:  '<svg ' + IC + '><circle cx="12" cy="12" r="8.6"/><path d="M15 9l-6 6M9 9l6 6"/></svg>',
-  info: '<svg ' + IC + '><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.4M12 7.6v.1"/></svg>',
-  sys:  '<svg ' + IC + '><circle cx="12" cy="12" r="2.8"/><path d="M12 3.4v2M12 18.6v2M3.4 12h2M18.6 12h2M6 6l1.4 1.4M16.6 16.6L18 18M18 6l-1.4 1.4M7.4 16.6L6 18"/></svg>'
-};
-var msgQ = [], msgTimer = null;
-function notify(msg, kind, sub, group){
-  msgQ.push({msg:msg, kind:(MSGICON[kind] ? kind : "info"), sub:sub, group:group});
-  if (msgQ.length > 12) msgQ.splice(0, msgQ.length - 12);
-  pumpMsgs();
+   There is no toast, no snackbar and no banner in Nitpick. Anything the app
+   has to say is handed to Nit and he says it, in his own bubble, one at a
+   time. notify() is the only door. */
+function notify(msg, kind, sub, group, art){
+  if (typeof nitTell !== "function") return;
+  nitTell({ lead:msg, text:sub || "", kind:(kind || "info"), group:group, art:art });
 }
 /* Confirmations of things you did yourself. Never an alert, so never gated. */
 function notifyConfirm(msg, sub){ notify(msg, "good", sub); }
-function pumpMsgs(){
-  if (msgTimer) return;
-  var drain = function(){
-    if (!msgQ.length){ clearInterval(msgTimer); msgTimer = null; return; }
-    showMsg(msgQ.shift());
-  };
-  drain();
-  if (msgQ.length) msgTimer = setInterval(drain, 520);
-}
-function showMsg(o){
-  var box = $("nmsgs");
-  /* remove outright, not via retireMsg: that only schedules a removal, so
-     checking children.length again would never fall */
-  while (box.children.length >= 4) box.removeChild(box.firstChild);
-  var t = document.createElement("div");
-  t.className = "nmsg k-" + o.kind;
-  t.innerHTML = '<span class="nmi">' + MSGICON[o.kind] + '</span><div>' + esc(o.msg) +
-                (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</div>';
-  box.appendChild(t);
-  if (o.group) LIVEMSG[o.group] = {el:t, n:1};
-  if (typeof robotSpeaks === "function") robotSpeaks(o.kind);
-  holdMsg(t);
-}
-/* (re)start a message's time on screen - a bump buys it another 5 seconds */
-function holdMsg(t){
-  if (t._go) clearTimeout(t._go);
-  t._go = setTimeout(function(){ retireMsg(t); }, 5200);
-}
-function retireMsg(t){
-  if (!t || t.classList.contains("outup")) return;
-  t.classList.add("outup");
-  setTimeout(function(){ if (t.parentNode) t.parentNode.removeChild(t); }, 360);
-}
+
 function beep(kind){
   if (typeof vDuck === "function") vDuck(600);   /* his voice steps back for an alert */
   try{
@@ -1074,8 +1022,8 @@ function setBell(on){
   iconLabel($("bAlerts"), on ? "Alerts are on" : "Alerts are off");
   $("swBell").className = "sw2" + (on ? " on" : "");
   $("alertList").className = "alertlist" + (on ? "" : " off");
-  if (on){ if (alertPrefs.sound) beep("good"); notifyConfirm("Alerts on", "Nit will speak up when something drops or comes back"); }
-  else notifyConfirm("Alerts off", "Nothing will interrupt you. Anything you do yourself is still confirmed.");
+  if (on){ if (alertPrefs.sound) beep("good"); notifyConfirm("Alerts on.", "I will speak up when something drops or comes back. Nothing else will."); }
+  else notifyConfirm("Alerts off.", "Nothing will interrupt you. Anything you do yourself is still confirmed.");
   if (on){ try{ if (window.Notification && Notification.permission === "default") Notification.requestPermission(); }catch(e){} }
 }
 
@@ -1130,7 +1078,7 @@ function saveOrder(){
   var keys = Array.prototype.map.call($("cards").querySelectorAll(".card"), function(c){ return c.dataset.key; });
   order = keys;
   return api("/targets", {targets: keys.map(function(k){ return cfg[k]; }).filter(Boolean).map(function(t){ return {name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port}; })})
-    .then(function(){ notifyConfirm("Layout saved"); });
+    .then(function(){ notifyConfirm("Layout saved.", "The boxes come back in this order next time."); });
 }
 
 /* ============ edit ============ */
@@ -1159,13 +1107,13 @@ function saveEdit(){
   var list = boardList(), item = {name:name, host:host, group:group, highMs:hi, probe:probe, port:(probe === "tcp" ? port : 0)};
   if (editingKey){ var i = list.findIndex(function(t){ return (t.host + "|" + t.probe + "|" + t.port) === editingKey; }); if (i >= 0) list[i] = item; else list.push(item); }
   else list.push(item);
-  api("/targets", {targets:list}).then(function(){ closeEdit(); notifyConfirm(editingKey ? "Target updated" : "Target added"); setTimeout(tick, 1100); });
+  api("/targets", {targets:list}).then(function(){ closeEdit(); notifyConfirm(editingKey ? "Box updated." : "Box added.", "Testing starts within a second."); setTimeout(tick, 1100); });
 }
 function deleteEdit(){
   if (!editingKey) return;
   var list = boardList().filter(function(t){ return tkey(t.host, t.probe, t.port) !== editingKey; });
   api("/targets", {targets:list}).then(function(){
-    closeEdit(); notifyConfirm("Target removed");
+    closeEdit(); notifyConfirm("Box removed.", "Its history goes with it. Nothing else is touched.");
     if (!list.length){ els = {}; order = []; cfg = {}; built = false; }
     setTimeout(tick, 1100);
   });
@@ -1225,13 +1173,13 @@ function itemWhyNot(item){
 
 function addTarget(name, host, group, highMs, probe, port){
   if (!host) return Promise.resolve(false);
-  if (watching(host, probe, port)){ notify(name + " is already on the board", "info"); return Promise.resolve(false); }
+  if (watching(host, probe, port)){ notify(name + " is already on the board.", "info", "It is one of the boxes on the main screen."); return Promise.resolve(false); }
   var item = {name:name, host:host, group:group, highMs:highMs, probe:probe, port:(probe === "tcp" ? port : 0)};
   var list = boardList();
   list.push(item);
   pendingAdds.push(item);
   return api("/targets", {targets:list}).then(function(){
-    notifyConfirm("Added " + name); setTimeout(tick, 900); return true;
+    notifyConfirm("Added " + name + ".", "It is on the main screen now."); setTimeout(tick, 900); return true;
   });
 }
 function addCatalogItem(item, opt){
@@ -1471,7 +1419,10 @@ function clearAllTargets(){
   pendingAdds = [];
   api("/targets", {targets:[]}).then(function(){
     els = {}; order = []; cfg = {}; built = false;
-    notifyConfirm("Board cleared", "Add whatever suits where you live");
+    nitAsk("Board cleared. Want to put something on it?",
+           [{label:"Show me the list", value:true, go:true}, {label:"Later", value:false}],
+           "There is nothing being watched now. The list knows the addresses for most games and services, so you do not have to.")
+      .then(function(yes){ if (yes) openAdd(); });
     setTimeout(tick, 900);
   });
 }
@@ -1482,7 +1433,10 @@ var framesAsked = false, lastFrameState = "";
 function watchFrameState(f){
   if (!f) return;
   if (lastFrameState === "live" && f.state === "stopped" && f.total > 200){
-    notify((f.game || "That session") + " finished", "info", "Open the FRAMETIME tab for the session report");
+    nitAsk((f.game || "That session") + " finished. Want the report?",
+           [{label:"Show me", value:true, go:true}, {label:"Not now", value:false}],
+           "How many frames it drew, how steady they were, and every stutter, for the whole session.")
+      .then(function(yes){ if (yes) openReport(); });
   }
   lastFrameState = f.state;
 }
@@ -1616,7 +1570,7 @@ function stopFrames(){ api("/frames", {action:"stop"}).then(function(){ setTimeo
 
 function openReport(){
   fetch("/report.json").then(function(r){ return r.json(); }).then(function(rp){
-    if (!rp || !rp.stats){ notify("Nothing captured yet", "info"); return; }
+    if (!rp || !rp.stats){ notify("Nothing captured yet.", "info", "Start a session from the FRAMETIME tab while a game is running, and the report fills itself in."); return; }
     var st = rp.stats;
     $("rpTitle").textContent = rp.game ? rp.game + " - session report" : "Session report";
     $("rpBody").innerHTML =
@@ -1864,7 +1818,7 @@ function renderConns(c){
 function addConn(ip, port){
   var list = currentList();
   list.push({name:ip, host:ip, group:"STEAM", highMs:300, probe:"tcp", port:port});
-  api("/targets", {targets:list}).then(function(){ closeTool(); notifyConfirm("Now watching " + ip, "it is on the main screen"); setTimeout(tick, 1100); });
+  api("/targets", {targets:list}).then(function(){ closeTool(); notifyConfirm("Watching " + ip + " now.", "It is on the main screen, tested once a second alongside everything else."); setTimeout(tick, 1100); });
 }
 function openHeat(){
   var sk = '<div class="heat">';
@@ -1967,7 +1921,7 @@ function askReset(){
       if (!yes) return;
       api("/control", {action:"reset"}).then(function(){
         Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
-        notifyConfirm("Statistics reset"); setTimeout(tick, 1100);
+        notifyConfirm("Every number is back to zero.", "The averages start meaning something again after a minute or two."); setTimeout(tick, 1100);
       });
     });
 }
@@ -2060,13 +2014,14 @@ var wasOffline = false;
 function engineOffline(off){
   if (quitting || off === wasOffline) return;
   wasOffline = off;
-  notify(off ? "The engine stopped answering" : "The engine is back", "sys",
-         off ? "Nothing is being measured until it comes back" : "Measuring again from here");
+  notify(off ? "The engine stopped answering." : "The engine is back.", "sys",
+         off ? "Nothing is being measured until it comes back. Nothing you have set up is lost."
+             : "Measuring again from here. The gap in the graphs is the outage, not your connection.");
 }
 $("bTheme").addEventListener("click", toggleTheme);
 $("bPause").addEventListener("click", clickPause);
 $("bAlerts").addEventListener("click", function(){ setBell(!bell); });
-$("bArrange").addEventListener("click", function(){ arrange = !arrange; applyArrange(); if (!arrange) saveOrder(); else notify("Drag the cards to rearrange them", "info"); });
+$("bArrange").addEventListener("click", function(){ arrange = !arrange; applyArrange(); if (!arrange) saveOrder(); else notify("Drag the cards into the order you want.", "info", "Press the same button again to save it."); });
 $("bAdd").addEventListener("click", openAdd);
 function paintPin(){
   /* the chevron points the way the sidebar will go when you click it */
