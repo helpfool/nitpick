@@ -156,6 +156,25 @@ Step 9 is the one step that is deliberately the same value in both themes —
 `#29a383`, `#ffc53d` and `#e5484d` are Radix's pure hues and are tuned to hold
 their meaning on either background. Everything else moves.
 
+### The ramp has three tiers
+
+**Jade for good, Amber for warn, Red for bad.** There is no fourth tier and no
+blue scale in this product, in either theme. The old middle tier folds into
+warn: `--mid` is Amber 9, `--midInk` is Amber 11, and `--info` / `--infoInk`
+follow them.
+
+### Two text steps
+
+**Only steps 11 and 12 carry text.** Step 11 is low-contrast text, step 12 is
+high-contrast text. Step 9 is a solid fill, not a text colour, so no text token
+resolves to it.
+
+### The logo has its own token
+
+`--logoInk` is Slate 12 in both themes. The logo gets its own name so it can
+never resolve to a status colour, which is what put Jade in the brand chrome in
+the first place.
+
 ### Jade is reserved
 
 **Jade means one thing: all clear.** It is a status colour and only a status

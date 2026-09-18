@@ -13,9 +13,17 @@
   --slate-7:#43484e;  --slate-8:#5a6169;  --slate-9:#696e77;
   --slate-10:#777b84; --slate-11:#b0b4ba; --slate-12:#edeef0;
 
-  --jade-9:#29a383;  --jade-11:#1fd8a4;
-  --amber-9:#ffc53d; --amber-11:#ffca16;
-  --red-9:#e5484d;   --red-11:#ff9592;
+  --jade-1:#0d1512;  --jade-2:#121c18;  --jade-3:#0f2e22;
+  --jade-6:#1b5745;  --jade-9:#29a383;  --jade-11:#1fd8a4;
+  --jade-12:#adf0d4;
+
+  --amber-1:#16120c;  --amber-2:#1d180f;  --amber-3:#302008;
+  --amber-6:#5c3d05;  --amber-9:#ffc53d;  --amber-11:#ffca16;
+  --amber-12:#ffe7b3;
+
+  --red-1:#191111;  --red-2:#201314;  --red-3:#3b1219;
+  --red-6:#72232d;  --red-9:#e5484d;  --red-11:#ff9592;
+  --red-12:#ffd1d9;
 }
 
 /* light */
@@ -25,13 +33,22 @@
   --slate-7:#cdced6;  --slate-8:#b9bbc6;  --slate-9:#8b8d98;
   --slate-10:#80838d; --slate-11:#60646c; --slate-12:#1c2024;
 
-  --jade-9:#29a383;  --jade-11:#208368;
-  --amber-9:#ffc53d; --amber-11:#ab6400;
-  --red-9:#e5484d;   --red-11:#ce2c31;
+  --jade-1:#fbfefd;  --jade-2:#f4fbf7;  --jade-3:#e6f7ed;
+  --jade-6:#acdec8;  --jade-9:#29a383;  --jade-11:#208368;
+  --jade-12:#1d3b31;
+
+  --amber-1:#fefdfb;  --amber-2:#fefbe9;  --amber-3:#fff7c2;
+  --amber-6:#f3d673;  --amber-9:#ffc53d;  --amber-11:#ab6400;
+  --amber-12:#4f3422;
+
+  --red-1:#fffcfc;  --red-2:#fff7f7;  --red-3:#feebec;
+  --red-6:#fdbdbe;  --red-9:#e5484d;  --red-11:#ce2c31;
+  --red-12:#641723;
 }
 
 /* ============ 2. product ============ */
 
+/* Step jobs are identical in both themes; only the scale values flip. */
 :root{
   /* surfaces, low to high */
   --bg:var(--slate-1);
@@ -44,15 +61,15 @@
   --line:var(--slate-6);
   --line2:var(--slate-7);
 
-  /* text */
+  /* text: only 11 and 12 are text steps */
   --txt:var(--slate-12);
   --mute:var(--slate-11);
-  --dim:var(--slate-9);
+  --dim:var(--slate-11);
   --fg:var(--slate-12);
   --fg-dim:var(--slate-11);
-  --fg-faint:var(--slate-9);
+  --fg-faint:var(--slate-11);
 
-  /* status: 9 fills, 11 reads as text */
+  /* status ramp, three tiers: 9 fills, 11 reads as text */
   --fast:var(--jade-9);    --fastInk:var(--jade-11);
   --slow:var(--amber-9);   --slowInk:var(--amber-11);
   --bad:var(--red-9);      --badInk:var(--red-11);
@@ -60,8 +77,8 @@
   --warn:var(--amber-11);
   --green:var(--jade-9);
 
-  /* no blue scale in the system, so the middle tier is neutral */
-  --mid:var(--slate-9);    --midInk:var(--slate-11);
+  /* former middle tier folds into warn; there is no fourth tier */
+  --mid:var(--amber-9);    --midInk:var(--amber-11);
   --info:var(--mid);       --infoInk:var(--midInk);
 
   /* derived, never authored */
@@ -74,6 +91,9 @@
   --new:var(--slate-12);
   --blue:var(--slate-12);
 
+  /* logo has its own token so it never resolves to a status colour */
+  --logoInk:var(--slate-12);
+
   /* scrim */
   --ovBg:color-mix(in srgb,var(--slate-1) 68%,transparent);
 
@@ -84,13 +104,9 @@
   --eye:var(--slate-12);
 }
 
-/* light inverts the surface ladder, the scrim and anything painted on the robot */
+/* light keeps the same step jobs; only the scrim and the robot invert */
 :root[data-theme="light"]{
-  --bg:var(--slate-5);
-  --rail:var(--slate-4);
-  --panel:var(--slate-3);
-  --elev:var(--slate-2);
-  --ctl:var(--slate-1);
+  --logoInk:var(--slate-12);
 
   --ovBg:color-mix(in srgb,var(--slate-12) 45%,transparent);
 
