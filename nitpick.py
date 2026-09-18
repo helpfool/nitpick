@@ -1919,8 +1919,6 @@ STATIC = {
     "/index.html":  ("index.html", "text/html; charset=utf-8"),
     "/tokens.css":  ("tokens.css", "text/css; charset=utf-8"),
     "/style.css":   ("style.css",  "text/css; charset=utf-8"),
-    "/fonts/instrument-sans-latin.woff2":     ("fonts/instrument-sans-latin.woff2",     "font/woff2"),
-    "/fonts/instrument-sans-latin-ext.woff2": ("fonts/instrument-sans-latin-ext.woff2", "font/woff2"),
     "/app.js":      ("app.js",     "application/javascript; charset=utf-8"),
     "/robot.js":    ("robot.js",   "application/javascript; charset=utf-8"),
     "/nit-say.js":  ("nit-say.js", "application/javascript; charset=utf-8"),
@@ -1929,6 +1927,21 @@ STATIC = {
     "/logo.svg":    ("logo.svg",   "image/svg+xml"),
     "/icon.svg":    ("icon.svg",   "image/svg+xml"),
 }
+
+
+FONTS = "/fonts/"          # one prefix, so a new font file needs no code change
+
+
+def font_route(path):
+    """('fonts/<name>.woff2', ctype) for a font request, else None."""
+    if not path.startswith(FONTS):
+        return None
+    name = path[len(FONTS):]
+    if not name or "/" in name or not name.endswith(".woff2"):
+        return None
+    if os.path.basename(name) != name or name.startswith("."):
+        return None
+    return "fonts/" + name, "font/woff2"
 
 
 def read_web(name):
@@ -1963,8 +1976,9 @@ class Handler(BaseHTTPRequestHandler):
         LIFE.touch((q.get("id") or [""])[0])
         p = u.path
         # --- serve static (build.py swaps this region for the embedded UI) ---
-        if p in STATIC:
-            name, ctype = STATIC[p]
+        hit = STATIC.get(p) or font_route(p)
+        if hit:
+            name, ctype = hit
             try:
                 return self.send(read_web(name), ctype)
             except OSError:
