@@ -648,6 +648,7 @@ function stepDiag(dt, now, live){
    chord it sits on, so the composition is round, not a box in the middle.
    ====================================================================== */
 const dcv = $("diag"), dctx = dcv.getContext("2d");
+const rcv = document.createElement("canvas"), ux = rcv.getContext("2d");
 const TAU = Math.PI*2;
 const TONE = ["53,201,174", "233,183,101", "240,138,128", "84,92,104"];
 const FG = "244,246,249", DIM = "142,150,163", FAINT = "84,92,104";
@@ -663,11 +664,32 @@ const MOTES = [];
 for (let i=0;i<14;i++) MOTES.push({ a:Math.random()*TAU, v:0.06 + Math.random()*0.16, rr:0.90 + Math.random()*0.085 });
 
 let lastR = 0, lastCx = 0, lastCy = 0;
-function sp(v){ dctx.letterSpacing = v; }
+function sp(v){ ux.letterSpacing = v; }
 function wipe(cx, cy, r){ const p = r*1.06 + 6; dctx.clearRect(cx-p, cy-p, p*2, p*2); }
 
+/* rain glyphs, and the slow churn that keeps unresolved text from strobing */
+const SUB = "0123456789·%:+-/<>=*#0123456789";
+let churn = 0, churnAt = 0;
+function hash2(a, b){
+  let h = (a*374761393 + b*668265263 + churn*1274126177) | 0;
+  h = ((h ^ (h >> 13)) * 1274126177) | 0;
+  return ((h ^ (h >> 16)) >>> 0) / 4294967296;
+}
+/* a reading on its way in: raw digits that settle into the real characters */
+function resolve(str, p, seed){
+  if (p >= 0.999) return str;
+  let out = "";
+  for (let i=0;i<str.length;i++){
+    const ch = str[i];
+    if (ch === " "){ out += ch; continue; }
+    const t = (i/str.length)*0.28 + hash2(seed, i)*0.72;
+    out += p > t ? ch : SUB[(hash2(seed+97, i)*SUB.length)|0];
+  }
+  return out;
+}
+
 function spark(x, y, w, h, hist, tone, now, phase){
-  const c = dctx;
+  const c = ux;
   if (hist.length < 2){
     c.strokeStyle = rgba(FAINT, .3); c.lineWidth = 1;
     c.beginPath(); c.moveTo(x, y+h); c.lineTo(x+w, y+h); c.stroke();
@@ -700,8 +722,8 @@ function spark(x, y, w, h, hist, tone, now, phase){
   c.beginPath(); c.arc(px(n-1), py(n-1), Math.max(1.5, h*0.075), 0, TAU); c.fill();
 }
 
-function chips(list, cy, hw, sizes, now){
-  const c = dctx, n = list.length, slot = (hw*2)/n*0.98;
+function chips(list, cy, hw, sizes, now, P, PV, seed){
+  const c = ux, n = list.length, slot = (hw*2)/n*0.98;
   for (let i=0;i<n;i++){
     const it = list[i], x = -hw + slot*(i+0.5), tone = TONE[it.g];
     const pulse = 0.35 + 0.45*(0.5 + 0.5*Math.sin(now/(520 + i*130) + i));
@@ -710,16 +732,16 @@ function chips(list, cy, hw, sizes, now){
     c.beginPath(); c.arc(tx - sizes.tiny*0.9, cy - sizes.tiny*0.35, Math.max(1.6, sizes.tiny*0.21), 0, TAU); c.fill();
     c.textAlign = "left"; sp("0.14em");
     c.font = mono(sizes.tiny); c.fillStyle = rgba(FAINT, .95);
-    c.fillText(it.k, tx, cy - sizes.tiny*0.1);
+    c.fillText(resolve(it.k, P, seed + i*2), tx, cy - sizes.tiny*0.1);
     sp("0.03em");
     c.font = mono(sizes.chip, 500); c.fillStyle = rgba(it.g === 3 ? FAINT : FG, .96);
-    c.fillText(it.v, tx, cy + sizes.chip*1.02);
+    c.fillText(resolve(it.v, PV, seed + i*2 + 1), tx, cy + sizes.chip*1.02);
   }
   sp("0px");
 }
 
-function meter(x, y, w, label, val, pct, tone, sizes, now, phase){
-  const c = dctx;
+function meter(x, y, w, label, val, pct, tone, sizes, now, phase, res){
+  const c = ux;
   c.textAlign = "left"; sp("0.14em");
   c.font = mono(sizes.tiny); c.fillStyle = rgba(FAINT, .95);
   c.fillText(label, x, y);
@@ -740,7 +762,7 @@ function meter(x, y, w, label, val, pct, tone, sizes, now, phase){
 }
 
 function wrapRound(text, size, r, top, lineH, maxLines){
-  const c = dctx;
+  const c = ux;
   c.font = sans(size, 400);
   const words = text.split(" "), lines = [];
   let line = "";
@@ -757,29 +779,97 @@ function wrapRound(text, size, r, top, lineH, maxLines){
   return lines;
 }
 
-function drawDiag(now, cx, cy, r, alpha){
-  const c = dctx;
-  c.setTransform(gdpr, 0, 0, gdpr, 0, 0);
-  if (lastR > 0) wipe(lastCx, lastCy, lastR);
-  wipe(cx, cy, r);
-  lastCx = cx; lastCy = cy; lastR = alpha < 0.004 ? 0 : r;
-  if (alpha < 0.004) return;
+/* ======================================================================
+   THE RAIN
+   Several layers of falling figures, each its own buffer so each can be
+   focused separately. Far ones are small, dim, slow and soft; near ones
+   large, bright and quick. They fill the pupil at every depth.
+   ====================================================================== */
+const RAIN = [
+  { rf:0.50, glyph:0.020, iv:0.078, k:1.05, a:0.60, soft:0.17, depth:0.15 },
+  { rf:0.72, glyph:0.030, iv:0.072, k:1.65, a:0.80, soft:0.07, depth:0.50 },
+  { rf:1.00, glyph:0.043, iv:0.058, k:2.45, a:1.00, soft:0.00, depth:1.00 }
+];
+for (const L of RAIN){ L.cv = document.createElement("canvas"); L.cx = L.cv.getContext("2d"); L.cols = []; }
 
+/* Focus is resolution, not a blur filter: a layer is drawn down to a smaller
+   square and stretched back out. The amount slides, so the pull is smooth. */
+const scv = document.createElement("canvas"), sc = scv.getContext("2d");
+function soften(c, src, srcSize, dx, dy, dw, amount, alpha){
+  c.globalAlpha = alpha;
+  if (amount < 0.006){ c.drawImage(src, dx, dy, dw, dw); return; }
+  const q = Math.max(4, Math.round(Math.min(srcSize, dw)*(1 - amount*0.97)));
+  sc.clearRect(0, 0, q, q);
+  sc.drawImage(src, 0, 0, srcSize, srcSize, 0, 0, q, q);
+  c.drawImage(scv, 0, 0, q, q, dx, dy, dw, dw);
+}
+
+let RES = 512;
+function sizePupilFx(){
+  const cap = 0.475 * Math.min(innerWidth, innerHeight);
+  RES = Math.round(clamp(2*cap*Math.min(gdpr, 2), 320, 1200));
+  rcv.width = rcv.height = RES;
+  scv.width = scv.height = RES;
+  for (const L of RAIN){
+    L.res = Math.max(120, Math.round(RES*L.rf));
+    L.cv.width = L.cv.height = L.res;
+    L.fs = Math.max(6, L.glyph*L.res);
+    L.cell = L.fs*1.02;
+    L.cols = [];
+    L.rows = Math.ceil(L.res/L.cell) + 2;
+    const n = Math.max(6, Math.floor(L.res/L.cell));
+    // two drops per column, started anywhere, so the field is never patchy
+    for (let i=0;i<n;i++) for (let d=0; d<2; d++)
+      L.cols.push({ x:(i+0.5)*L.cell, row:((Math.random()*L.rows)|0) - L.rows,
+                    t:Math.random()*0.2, iv:L.iv*(0.7 + Math.random()*0.7) });
+    for (let i=0;i<140;i++) stepRain(L, 1/60);     // already raining when you arrive
+  }
+}
+
+function stepRain(L, dt){
+  const c = L.cx;
+  c.globalCompositeOperation = "destination-out";
+  c.fillStyle = "rgba(0,0,0," + (1 - Math.exp(-L.k*dt)).toFixed(4) + ")";
+  c.fillRect(0, 0, L.res, L.res);
+  c.globalCompositeOperation = "source-over";
+  c.font = L.fs.toFixed(1) + "px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
+  c.textBaseline = "top";
+  for (const col of L.cols){
+    col.t += dt;
+    if (col.t < col.iv) continue;
+    col.t = 0; col.row++;
+    const y = col.row*L.cell;
+    if (y > L.res + L.cell){
+      col.row = -((Math.random()*L.rows)|0);
+      col.iv = L.iv*(0.7 + Math.random()*0.7);
+      continue;
+    }
+    const q = Math.random();
+    c.fillStyle = q < 0.06 ? "rgba(226,246,252,.92)" : q < 0.26 ? "rgba(0,131,201,.60)" : "rgba(53,201,174,.62)";
+    c.fillText(SUB[(Math.random()*SUB.length)|0], col.x, y);
+  }
+}
+
+/* ---------------- the readout, drawn into its own buffer ---------------- */
+function drawReadout(now, rScreen, read){
+  const c = ux, r = RES/2*0.985, k = r/Math.max(rScreen, 1);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, RES, RES);
+  const gate = Math.min(1, rScreen/220);
   const S = {
-    tiny: clamp(r*0.0335, 7.5, 15),
-    chip: clamp(r*0.052,  10,  25),
-    val:  clamp(r*0.105,  14,  52),
-    verd: clamp(r*0.064,  12,   31)
+    tiny: clamp(rScreen*0.0335, 7.5*gate, 15)*k,
+    chip: clamp(rScreen*0.052,  10*gate,  25)*k,
+    val:  clamp(rScreen*0.105,  14*gate,  52)*k,
+    verd: clamp(rScreen*0.064,  12*gate,  31)*k
   };
+  const P = read, PV = clamp((read - 0.18)/0.82, 0, 1);
 
   c.save();
-  c.translate(cx, cy);
-  c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip();
-  c.globalAlpha = alpha;
+  c.translate(RES/2, RES/2);
   c.textBaseline = "alphabetic";
 
   /* ---- the rim, and the traffic going round it ---- */
-  c.strokeStyle = rgba(FAINT, .20); c.lineWidth = 1;
+  c.strokeStyle = rgba(FAINT, .20); c.lineWidth = Math.max(1, r*0.0022);
   c.beginPath(); c.arc(0, 0, r*0.965, 0, TAU); c.stroke();
   const sweep = (now/2700) % TAU;
   c.strokeStyle = rgba(TONE[0], .30); c.lineWidth = Math.max(1.2, r*0.004);
@@ -789,7 +879,6 @@ function drawDiag(now, cx, cy, r, alpha){
     c.fillStyle = rgba(FG, .16);
     c.beginPath(); c.arc(Math.cos(m.a)*r*m.rr, Math.sin(m.a)*r*m.rr, Math.max(1, r*0.004), 0, TAU); c.fill();
   }
-  /* a slow pass down the whole face, so something is always moving */
   const scanY = (((now/7400) % 1) * 2.4 - 1.2) * r;
   const sg = c.createLinearGradient(0, scanY - r*0.16, 0, scanY + r*0.03);
   sg.addColorStop(0, rgba(TONE[0], 0)); sg.addColorStop(1, rgba(TONE[0], .055));
@@ -798,8 +887,8 @@ function drawDiag(now, cx, cy, r, alpha){
   /* ---- header ---- */
   let y = -r*0.845, hw = chord(y, r);
   c.font = mono(S.tiny); sp("0.2em"); c.textAlign = "left";
-  c.fillStyle = rgba(FAINT, .95); c.fillText("NIT IS CHECKING", -hw, y);
-  c.textAlign = "right"; c.fillText("LIVE", hw, y);
+  c.fillStyle = rgba(FAINT, .95); c.fillText(resolve("NIT IS CHECKING", P, 3), -hw, y);
+  c.textAlign = "right"; c.fillText(resolve("LIVE", P, 5), hw, y);
   const lw = c.measureText("LIVE").width;
   sp("0px");
   const lp = 0.4 + 0.6*(0.5 + 0.5*Math.sin(now/620));
@@ -813,23 +902,25 @@ function drawDiag(now, cx, cy, r, alpha){
   [
     { top:-r*0.745, k:"PING", v: D.ping == null ? "—" : Math.round(D.ping) + " ms",
       sub: D.rtts.length < 3 ? "WOBBLE —" : "WOBBLE " + D.wobble.toFixed(1) + " ms",
-      hist:D.pingH, tone:pingTone, ph:0 },
+      hist:D.pingH, tone:pingTone, ph:0, sd:11 },
     { top:-r*0.455, k:"FRAME RATE", v: Math.round(D.fps) + " fps",
       sub: "FRAME TIME " + (1000/Math.max(D.fps,1)).toFixed(1) + " ms",
-      hist:D.fpsH, tone:fpsTone, ph:0.47 }
+      hist:D.fpsH, tone:fpsTone, ph:0.47, sd:23 }
   ].forEach(g=>{
     const w2 = bandW(g.top, g.top + gh, r), tw = w2*0.62;
     c.textAlign = "left"; sp("0.16em");
     c.font = mono(S.tiny); c.fillStyle = rgba(FAINT, .95);
-    c.fillText(g.k, -w2, g.top + S.tiny);
+    c.fillText(resolve(g.k, P, g.sd), -w2, g.top + S.tiny);
     sp("0px");
     c.font = mono(S.val, 500); c.fillStyle = rgba(g.tone, .97);
-    c.fillText(g.v, -w2, g.top + gh*0.80);
+    c.fillText(resolve(g.v, PV, g.sd + 1), -w2, g.top + gh*0.80);
     sp("0.14em");
     c.font = mono(S.tiny); c.fillStyle = rgba(FAINT, .8);
-    c.fillText(g.sub, -w2, g.top + gh);
+    c.fillText(resolve(g.sub, P, g.sd + 2), -w2, g.top + gh);
     sp("0px");
+    c.globalAlpha = PV;
     spark(-w2 + tw, g.top + gh*0.12, w2*2 - tw, gh*0.78, g.hist, g.tone, now, g.ph);
+    c.globalAlpha = 1;
   });
 
   /* ---- what he can really see ---- */
@@ -841,16 +932,16 @@ function drawDiag(now, cx, cy, r, alpha){
     { k:"STEADINESS", v:st[0], g:st[1] },
     { k:"CPU CORES",  v:CORES ? String(CORES) : "—", g:CORES ? 0 : 3 },
     { k:"MEMORY",     v:GIB ? GIB + " GB" : "—",     g:GIB ? 0 : 3 }
-  ], -r*0.115, hw, S, now);
+  ], -r*0.115, hw, S, now, P, PV, 31);
 
   /* ---- and the ones no browser can measure ---- */
   hw = chord(r*0.055, r);
   c.textAlign = "center"; sp("0.22em");
   c.font = mono(S.tiny); c.fillStyle = rgba(FAINT, .9);
-  c.fillText("SAMPLE VALUES", 0, r*0.055);
+  c.fillText(resolve("SAMPLE VALUES", P, 47), 0, r*0.055);
   sp("0px");
   const tw2 = c.measureText("SAMPLE VALUES").width;
-  c.strokeStyle = rgba(FAINT, .22); c.lineWidth = 1;
+  c.strokeStyle = rgba(FAINT, .22); c.lineWidth = Math.max(1, r*0.0022);
   c.beginPath();
   c.moveTo(-hw, r*0.049); c.lineTo(-tw2*0.85, r*0.049);
   c.moveTo(tw2*0.85, r*0.049); c.lineTo(hw, r*0.049);
@@ -865,7 +956,8 @@ function drawDiag(now, cx, cy, r, alpha){
   ].forEach((b, i)=>{
     const col = i % 2, row = (i/2)|0;
     meter(-bw + col*(colW + gap), r*0.155 + row*r*0.138, colW,
-          b.k, Math.round(b.v) + " %", b.v, TONE[b.g], S, now, i*0.31);
+          resolve(b.k, P, 53 + i), resolve(Math.round(b.v) + " %", PV, 61 + i),
+          b.v*PV, TONE[b.g], S, now, i*0.31);
   });
 
   hw = bandW(r*0.395, r*0.51, r);
@@ -873,22 +965,55 @@ function drawDiag(now, cx, cy, r, alpha){
     { k:"ROUTE HOPS", v:String(Math.round(D.hops)), g:D.hops > 16 ? 1 : 0 },
     { k:"LOST DATA",  v:D.loss.toFixed(1) + " %",   g:band(D.loss, 0.5, 2) },
     { k:"DRIVERS",    v:D.drv < 0.5 ? "Up to date" : "Check", g:D.drv < 0.5 ? 0 : 1 }
-  ], r*0.455, hw, S, now);
+  ], r*0.455, hw, S, now, P, PV, 71);
 
-  /* ---- the conclusion ---- */
+  /* ---- the conclusion, the last thing to settle ---- */
   hw = chord(r*0.55, r);
-  c.strokeStyle = rgba(FAINT, .22); c.lineWidth = 1;
+  c.strokeStyle = rgba(FAINT, .22); c.lineWidth = Math.max(1, r*0.0022);
   c.beginPath(); c.moveTo(-hw, r*0.55); c.lineTo(hw, r*0.55); c.stroke();
 
   const line = verdict();
-  const key = line + "|" + Math.round(r);
+  const key = line + "|" + RES;
   if (key !== D.lineKey){
     D.lineKey = key;
     D.lines = wrapRound(line, S.verd, r, r*0.655, S.verd*1.3, 3);
   }
+  const PW = clamp((read - 0.3)/0.7, 0, 1);
   c.textAlign = "center"; c.font = sans(S.verd, 400); c.fillStyle = rgba(FG, .97);
-  D.lines.forEach((ln, i)=> c.fillText(ln, 0, r*0.655 + i*S.verd*1.3));
+  D.lines.forEach((ln, i)=> c.fillText(resolve(ln, PW, 83 + i), 0, r*0.655 + i*S.verd*1.3));
 
+  c.restore();
+}
+
+/* ---------------- one descent: rain, then focus, then the reading ---------------- */
+function paintPupil(dt, now, cx, cy, rPupil, rRead, vis, focus, read, live){
+  const c = dctx;
+  c.setTransform(gdpr, 0, 0, gdpr, 0, 0);
+  if (lastR > 0) wipe(lastCx, lastCy, lastR);
+  wipe(cx, cy, rPupil);
+  lastCx = cx; lastCy = cy; lastR = live ? rPupil : 0;
+  if (!live || rPupil < 3) return;
+  if (now > churnAt){ churnAt = now + 90; churn++; }
+
+  c.save();
+  c.beginPath(); c.arc(cx, cy, rPupil, 0, TAU); c.clip();
+
+  // the rain fills the whole pupil, whatever size it is
+  const blur = 1 - focus;
+  for (const L of RAIN){
+    stepRain(L, dt);
+    const q = rPupil * (1 + FX.zoom*0.22*L.depth);
+    soften(c, L.cv, L.res, cx - q, cy - q, q*2,
+           clamp(L.soft + blur*0.88, 0, 0.965), vis * L.a * (1 - 0.70*read));
+  }
+
+  const ra = vis * (0.14 + 0.86*read);
+  if (ra > 0.015){
+    drawReadout(now, rRead, read);
+    const rr = rRead/0.985;
+    soften(c, rcv, RES, cx - rr, cy - rr, rr*2, clamp((1 - read)*0.90, 0, 0.965), ra);
+  }
+  c.globalAlpha = 1;
   c.restore();
 }
 
@@ -913,14 +1038,20 @@ function fxZoom(dt, now){
       `translate3d(${px}px,${py}px,0) translate(-50%,-50%) scale(${(R/120).toFixed(4)})`;
   }
 
-  // the readout fills the pupil, up to the size it stays comfortable at
+  // one unbroken descent: the pupil fills with rain, the focus pulls in,
+  // and the rain settles into the reading. Nothing switches on anywhere.
   const cap = 0.475 * Math.min(innerWidth, innerHeight);
-  const r = Math.min(R*0.76, cap);
-  const shown = clamp((r/cap - 0.62)/0.3, 0, 1) * vis;
-  dcv.style.opacity = shown.toFixed(3);
+  const rPupil = R*0.76;                   // the dark of the pupil, all of it
+  const rRead = Math.min(rPupil, cap);     // the reading stops at a size that reads
+  const live = vis > 0.006 && document.visibilityState === "visible";
+  const focus = easeInOut(clamp((z - 0.08)/0.70, 0, 1));
+  const read  = easeInOut(clamp((z - 0.30)/0.52, 0, 1));
+
+  dcv.style.opacity = vis.toFixed(3);
   if (z < 0.05) D.fails = 0;               // a closed eye forgets a bad patch
-  stepDiag(dt, now, shown > 0.02);
-  if (!REDUCED && (shown > 0.002 || lastR > 0)) drawDiag(now, PUP.x, PUP.y, r, shown);
+  stepDiag(dt, now, live);
+  if (!REDUCED && (live || lastR > 0))
+    paintPupil(dt, now, PUP.x, PUP.y, rPupil, rRead, vis, focus, read, live);
 }
 
 /* ---------------- fit, so the page never overflows ---------------- */
@@ -929,7 +1060,8 @@ let fit = 1, pupilDX = 0, pupilDY = 0;
 function measure(){
   sizeGrid();
   dcv.width = innerWidth*gdpr; dcv.height = innerHeight*gdpr;
-  lastR = 0;
+  sizePupilFx();
+  lastR = 0; D.lineKey = "";
   const h = world.offsetHeight;
   // the wordmark never wraps, so it can be wider than the column it sits in
   const w = Math.max(world.offsetWidth, $("title").scrollWidth);
