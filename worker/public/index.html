@@ -70,8 +70,9 @@ a,button{cursor:none}
   letter-spacing:-.035em;white-space:nowrap;
 }
 .title span{position:relative;display:inline-block;will-change:transform;transform-origin:50% 50%}
-/* a letter that has given way leaves a faint outline where it belongs */
-.title span.gone{color:transparent;-webkit-text-stroke:1.2px rgba(255,255,255,.18)}
+/* a letter that has given way leaves its outline behind, drawn on #ghost */
+.title span.gone{color:transparent}
+#ghost{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .desc{max-width:36ch;text-align:center;font-size:clamp(12px,1.75vh,15.5px);line-height:1.55;color:var(--fg-dim)}
 .meta{
   display:flex;gap:clamp(12px,1.6vw,20px);flex-wrap:wrap;justify-content:center;
@@ -174,7 +175,7 @@ a,button{cursor:none}
     </div>
 
     <div class="plane" data-z="20" data-fx="title">
-      <h1 class="title" id="title"></h1>
+      <h1 class="title" id="title"><canvas id="ghost" aria-hidden="true"></canvas></h1>
     </div>
 
     <div class="plane" data-z="60" data-fx="desc">
@@ -272,7 +273,7 @@ const letters = PRODUCT.name.split("").map(ch=>{
   const s = document.createElement("span");
   s.textContent = ch; s.dataset.real = ch;
   titleEl.appendChild(s);
-  return { node:s, sx:spring(0), sy:spring(0), sc:spring(1), scr:0 };
+  return { node:s, ch, sx:spring(0), sy:spring(0), sc:spring(1), scr:0 };
 });
 (function(){
   const d = $("desc"), parts = PRODUCT.description.split(/(?<=\.)\s+/);
@@ -300,37 +301,202 @@ titleEl.addEventListener("pointerleave", ()=>{ titleHot = 0; });
    A clone of each letter falls in screen space; the original stays in the
    flow as the ghost, so the layout and the slot never move. */
 const fallen = $("fallen");
-for (const l of letters){
+/* a slot is a position in the word; a letter answers to any free slot of its
+   own character, so the two I's are interchangeable and the word cannot be
+   made unsolvable */
+const SLOTS = letters.map(l=>({ node:l.node, ch:l.ch, by:l, a:0 }));
+for (let i=0;i<letters.length;i++){
+  const l = letters[i];
   const c = document.createElement("span");
-  c.textContent = l.node.dataset.real;
+  c.textContent = l.ch;                        // always the real letter
   fallen.appendChild(c);
-  Object.assign(l, { cl:c, st:"in", fx:0, fy:0, vx:0, vy:0,
-                     rot:0, vrot:0, lift:0, snap:0, gx:0, gy:0, w:1, h:1 });
+  Object.assign(l, { cl:c, st:"in", slot:SLOTS[i], want:null,
+                     fx:0, fy:0, vx:0, vy:0, rot:0, vrot:0,
+                     lift:0, snap:0, gx:0, gy:0, w:1, h:1 });
 }
+const whole = () => !letters.some(l=>l.st !== "in");
+
+/* ---------------- the placeholders ----------------
+   A text stroke rides the glyph contour, folds in on itself at tight joins and
+   cannot be dashed. So the glyph is rendered once, its outline walked into a
+   real path, and that path stroked with round joins, round caps and a dash. */
+const ghost = $("ghost"), gx = ghost.getContext("2d");
+const mcv = document.createElement("canvas");
+const mx2 = mcv.getContext("2d", { willReadFrequently:true });
+const SS = 2, PAD = 14;                        // trace supersample, and slack for the stroke
+
+/* every closed boundary loop of a filled mask, walking the edges between pixels */
+function maskLoops(on, w, h){
+  const out = new Map(), key = (x,y)=> y*(w+1) + x;
+  const add = (ax,ay,bx,by)=>{
+    const k = key(ax,ay), v = out.get(k);
+    if (v) v.push(bx, by); else out.set(k, [bx, by]);
+  };
+  for (let y=0;y<h;y++) for (let x=0;x<w;x++){
+    if (!on(x,y)) continue;
+    if (!on(x,y-1)) add(x,   y,   x+1, y  );
+    if (!on(x+1,y)) add(x+1, y,   x+1, y+1);
+    if (!on(x,y+1)) add(x+1, y+1, x,   y+1);
+    if (!on(x-1,y)) add(x,   y+1, x,   y  );
+  }
+  const res = [];
+  for (const k0 of [...out.keys()]){
+    while (out.get(k0) && out.get(k0).length){
+      const sx = k0 % (w+1), sy = (k0 / (w+1))|0;
+      const pts = [sx, sy];
+      let cx = sx, cy = sy, guard = 0;
+      while (guard++ < 300000){
+        const v = out.get(key(cx, cy));
+        if (!v || !v.length) break;
+        const ny = v.pop(), nx = v.pop();
+        cx = nx; cy = ny;
+        if (cx === sx && cy === sy) break;
+        pts.push(cx, cy);
+      }
+      if (pts.length >= 16) res.push(pts);
+    }
+  }
+  return res;
+}
+
+/* Ramer-Douglas-Peucker, to take the stairs off the traced edge */
+function rdp(p, a, b, tol, keep){
+  const ax = p[a*2], ay = p[a*2+1], bx = p[b*2], by = p[b*2+1];
+  let far = -1, fd = tol;
+  const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+  for (let i=a+1;i<b;i++){
+    const d = Math.abs((p[i*2]-ax)*dy - (p[i*2+1]-ay)*dx)/L;
+    if (d > fd){ fd = d; far = i; }
+  }
+  if (far < 0) return;
+  rdp(p, a, far, tol, keep); keep[far] = 1; rdp(p, far, b, tol, keep);
+}
+function simplify(p, tol){
+  const n = p.length/2, keep = new Uint8Array(n);
+  keep[0] = keep[n-1] = 1;
+  rdp(p, 0, n-1, tol, keep);
+  const o = [];
+  for (let i=0;i<n;i++) if (keep[i]) o.push(p[i*2], p[i*2+1]);
+  return o;
+}
+
+/* corners stay sharp, curves become cubics */
+function loopInto(path, p, k, ox, oy){
+  const n = p.length/2;
+  if (n < 3) return;
+  const X = i => p[((i+n)%n)*2]*k + ox, Y = i => p[((i+n)%n)*2+1]*k + oy;
+  const T = [];
+  for (let i=0;i<n;i++){
+    const px = X(i)-X(i-1), py = Y(i)-Y(i-1), nx = X(i+1)-X(i), ny = Y(i+1)-Y(i);
+    const lp = Math.hypot(px,py) || 1, ln = Math.hypot(nx,ny) || 1;
+    const turn = (px*nx + py*ny)/(lp*ln);
+    if (turn < 0.62) T.push(null);                       // a real corner
+    else { const tx = nx/ln + px/lp, ty = ny/ln + py/lp, L = Math.hypot(tx,ty) || 1;
+           T.push([tx/L, ty/L]); }
+  }
+  path.moveTo(X(0), Y(0));
+  for (let i=0;i<n;i++){
+    const ax = X(i), ay = Y(i), bx = X(i+1), by = Y(i+1);
+    const L = Math.hypot(bx-ax, by-ay)/3;
+    const ta = T[i] || [(bx-ax)/(L*3 || 1), (by-ay)/(L*3 || 1)];
+    const tb = T[(i+1)%n] || [(bx-ax)/(L*3 || 1), (by-ay)/(L*3 || 1)];
+    path.bezierCurveTo(ax + ta[0]*L, ay + ta[1]*L, bx - tb[0]*L, by - tb[1]*L, bx, by);
+  }
+  path.closePath();
+}
+
+/* the glyph's outline, in the span's own coordinates */
+function glyphPath(ch, fs, bw, bh, fam, wt){
+  const w = Math.ceil((bw + PAD*2)*SS), h = Math.ceil((bh + PAD*2)*SS);
+  mcv.width = w; mcv.height = h;
+  mx2.clearRect(0, 0, w, h);
+  mx2.font = wt + " " + (fs*SS) + "px " + fam;
+  mx2.textAlign = "left"; mx2.textBaseline = "alphabetic";
+  mx2.fillStyle = "#fff";
+  const m = mx2.measureText(ch);
+  const base = (bh*SS - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent))/2
+             + m.fontBoundingBoxAscent;
+  mx2.fillText(ch, PAD*SS, PAD*SS + base);
+  const d = mx2.getImageData(0, 0, w, h).data;
+  const on = (x,y)=> (x<0||y<0||x>=w||y>=h) ? 0 : (d[(y*w+x)*4+3] > 128 ? 1 : 0);
+  const path = new Path2D();
+  for (const L of maskLoops(on, w, h)) loopInto(path, simplify(L, SS*1.1), 1/SS, -PAD, -PAD);
+  return path;
+}
+
+let ghostFs = 0;
+function buildGhosts(){
+  const cs = getComputedStyle(titleEl), fs = parseFloat(cs.fontSize);
+  ghostFs = fs;
+  for (const sl of SLOTS){
+    const n = sl.node;
+    sl.path = glyphPath(sl.ch, fs, n.offsetWidth, n.offsetHeight, cs.fontFamily, cs.fontWeight);
+    sl.ox = n.offsetLeft; sl.oy = n.offsetTop;
+  }
+}
+function drawGhosts(){
+  const W = titleEl.offsetWidth, H = titleEl.offsetHeight;
+  if (!W || !H) return;
+  const k = titleEl.getBoundingClientRect().width/W;
+  const R = clamp(gdpr*k, 1, 3);
+  if (ghost.width !== Math.round(W*R)){ ghost.width = Math.round(W*R); ghost.height = Math.round(H*R); }
+  gx.setTransform(R, 0, 0, R, 0, 0);
+  gx.clearRect(0, 0, W, H);
+  gx.lineJoin = "round"; gx.lineCap = "round";
+  gx.lineWidth = Math.max(1, ghostFs*0.013);
+  gx.setLineDash([ghostFs*0.05, ghostFs*0.043]);
+  for (const sl of SLOTS){
+    if (sl.a < 0.004 || !sl.path) continue;
+    gx.save();
+    gx.translate(sl.ox, sl.oy);
+    gx.globalAlpha = sl.a*0.42;
+    gx.strokeStyle = "#ffffff";
+    gx.stroke(sl.path);
+    gx.restore();
+  }
+}
+/* they fade in and out rather than appearing */
+function stepGhosts(dt){
+  let live = false, move = false;
+  for (const sl of SLOTS){
+    const want = sl.by ? 0 : 1;
+    sl.node.classList.toggle("gone", want === 1);
+    if (Math.abs(want - sl.a) > 0.002){ sl.a += (want - sl.a)*Math.min(1, dt*5); move = true; }
+    else if (sl.a !== want){ sl.a = want; move = true; }
+    if (sl.a > 0.004) live = true;
+  }
+  if (move){
+    if (live && !SLOTS[0].path) buildGhosts();
+    drawGhosts();
+  }
+  return live;
+}
+const centreOf = n => { const b = n.getBoundingClientRect();
+                        return { x:b.left + b.width/2, y:b.top + b.height/2 }; };
 function sizeFallen(){
   const k = titleEl.offsetWidth ? titleEl.getBoundingClientRect().width/titleEl.offsetWidth : 1;
   fallen.style.fontSize = (parseFloat(getComputedStyle(titleEl).fontSize)*k).toFixed(2) + "px";
   for (const l of letters){ l.w = l.cl.offsetWidth || 1; l.h = l.cl.offsetHeight || 1; }
 }
 
-const GRAV = 2700, SNAP = 112;
+const GRAV = 5400, SNAP = 112, TOSS = 0.6, VMAX = 1500;
 let held = null;
-const homeOf = l => { const b = l.node.getBoundingClientRect();
-                      return { x:b.left + b.width/2, y:b.top + b.height/2 }; };
 
 function breakTitle(){
   const mid = (letters.length - 1)/2;
+  for (const l of letters) l.node.textContent = l.ch;   // never the scramble
   let any = false;
   letters.forEach((l, i)=>{
     if (l.st === "fall" || l.st === "held") return;    // already down, leave it
-    const b = l.node.getBoundingClientRect();
+    const b = (l.slot ? l.slot.node : l.node).getBoundingClientRect();
     l.fx = b.left + b.width/2; l.fy = b.top + b.height/2;
-    l.vx = (i - mid)*54 + (Math.random() - 0.5)*120;
-    l.vy = -210 - Math.random()*190;
+    l.vx = (i - mid)*84 + (Math.random() - 0.5)*170;
+    l.vy = -300 - Math.random()*270;
     l.rot = (Math.random() - 0.5)*0.3;
     l.vrot = (Math.random() - 0.5)*7;
     l.st = "fall"; l.lift = 0; l.snap = 0;
-    l.node.classList.add("gone"); l.node.style.transform = "";
+    if (l.slot){ l.slot.by = null; l.slot.node.classList.add("gone"); l.slot = null; }
+    l.want = null; l.node.style.transform = "";
     l.cl.style.visibility = "visible";
     any = true;
   });
@@ -362,36 +528,41 @@ function hitCta(l, B, dt){
 }
 
 function holdLetter(l, dt){
-  const h = homeOf(l);
   const tx = P.x + l.gx, ty = P.y + l.gy;
+  let h = null, bd = 1e9;
+  for (const s of SLOTS){
+    if (s.ch !== l.ch || (s.by && s.by !== l)) continue;
+    const c = centreOf(s.node), d = Math.hypot(tx - c.x, ty - c.y);
+    if (d < bd){ bd = d; h = c; l.want = s; }
+  }
+  if (!h){ h = { x:tx, y:ty }; l.want = null; }
   l.snap = easeInOut(clamp(1 - Math.hypot(tx - h.x, ty - h.y)/SNAP, 0, 1));
   const gx = lerp(tx, h.x, l.snap), gy = lerp(ty, h.y, l.snap);
   const ox = l.fx, oy = l.fy, f = Math.min(1, dt*20);
   l.fx = lerp(l.fx, gx, f); l.fy = lerp(l.fy, gy, f);
-  l.vx = clamp((l.fx - ox)/Math.max(dt, 0.004), -2000, 2000);
-  l.vy = clamp((l.fy - oy)/Math.max(dt, 0.004), -2000, 2000);
+  l.vx = clamp((l.fx - ox)/Math.max(dt, 0.004), -2600, 2600);
+  l.vy = clamp((l.fy - oy)/Math.max(dt, 0.004), -2600, 2600);
   l.rot = lerp(l.rot, 0, Math.min(1, dt*(2.5 + l.snap*16)));
   l.vrot = 0;
   l.lift += (1 - l.lift)*Math.min(1, dt*9);
 }
 
 function seatLetter(l, dt){
-  const h = homeOf(l), f = Math.min(1, dt*10);
+  const h = centreOf(l.slot.node), f = Math.min(1, dt*10);
   l.fx = lerp(l.fx, h.x, f); l.fy = lerp(l.fy, h.y, f);
   l.rot = lerp(l.rot, 0, f);
   l.lift += (0 - l.lift)*f;
   if (Math.hypot(l.fx - h.x, l.fy - h.y) < 0.7 && Math.abs(l.rot) < 0.005){
     l.st = "in"; l.snap = 0; l.lift = 0; l.rot = 0;
-    l.node.classList.remove("gone");
     l.cl.style.visibility = "hidden";
   }
 }
 
 function fallLetter(l, dt, floor, B){
-  l.vy += GRAV*dt;
-  l.vx *= Math.pow(0.72, dt);
+  l.vy = Math.min(l.vy + GRAV*dt, 3000);
+  l.vx *= Math.pow(0.42, dt);
   l.fx += l.vx*dt; l.fy += l.vy*dt;
-  l.rot += l.vrot*dt; l.vrot *= Math.pow(0.6, dt);
+  l.rot += l.vrot*dt; l.vrot *= Math.pow(0.35, dt);
   hitCta(l, B, dt);
   const ca = Math.abs(Math.cos(l.rot)), sa = Math.abs(Math.sin(l.rot));
   const ex = (ca*l.w + sa*l.h)/2, ey = (sa*l.w + ca*l.h)/2;
@@ -399,10 +570,10 @@ function fallLetter(l, dt, floor, B){
   if (l.fx + ex > innerWidth - 4){ l.fx = innerWidth - 4 - ex; l.vx = -Math.abs(l.vx)*0.34; }
   if (l.fy + ey > floor){
     l.fy = floor - ey;
-    if (l.vy > 90){ l.vy = -l.vy*0.3; l.vrot += l.vx*0.006; }     // one small bounce
+    if (l.vy > 150){ l.vy = -l.vy*0.2; l.vrot += l.vx*0.004; }    // one short bounce
     else l.vy = 0;
-    l.vx *= 0.7; l.vrot *= 0.5;
-    if (Math.abs(l.vy) < 60){ l.vx *= Math.pow(0.02, dt); l.vrot *= Math.pow(0.03, dt); }
+    l.vx *= 0.62; l.vrot *= 0.42;
+    if (Math.abs(l.vy) < 110){ l.vx *= Math.pow(0.008, dt); l.vrot *= Math.pow(0.012, dt); }
   }
   l.lift += (0 - l.lift)*Math.min(1, dt*8);
 }
@@ -463,8 +634,15 @@ function dropLetter(){
   if (!held) return;
   const l = held; held = null;
   l.cl.style.zIndex = "";
-  if (l.snap > 0.55) l.st = "seat";                  // seated only in its own slot
-  else { l.st = "fall"; l.vrot = clamp(l.vx*0.004, -7, 7); }
+  if (l.snap > 0.55 && l.want && !l.want.by){        // its slot is taken now
+    l.slot = l.want; l.slot.by = l; l.st = "seat";
+  }
+  else {                                             // a throw, not a launch
+    l.st = "fall";
+    l.vx = clamp(l.vx*TOSS, -VMAX, VMAX);
+    l.vy = clamp(l.vy*TOSS, -VMAX, VMAX);
+    l.vrot = clamp(l.vx*0.003, -6, 6);
+  }
   l.snap = 0;
 }
 addEventListener("pointerup", dropLetter);
@@ -602,7 +780,7 @@ function stepRage(dt, now){
   // ten straight seconds at the top of it and the wordmark gives way
   if (RAGE.v > 0.95) RAGE.full += dt;
   else if (RAGE.v < 0.80) RAGE.full = 0;
-  if (RAGE.full >= 10){ RAGE.full = 0; breakTitle(); }
+  if (RAGE.full >= 5){ RAGE.full = 0; breakTitle(); }
 }
 
 function drawGrid(){
@@ -1579,6 +1757,7 @@ function measure(){
   const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
   footY = foot.getBoundingClientRect().top;
   sizeFallen();
+  if (SLOTS[0].path){ buildGhosts(); drawGhosts(); }
   fit = clamp(Math.min((innerHeight - pad - 40)/Math.max(h,1), (innerWidth - 24)/Math.max(w,1)), 0.3, 1);
 }
 addEventListener("resize", measure);
@@ -1649,6 +1828,8 @@ function frame(now){
   /* title letters: nudged by the pointer, scrambled while it is over them */
   if (held && FX.zoom > 0.05) dropLetter();
   if (stepFallen(dt)) fallen.style.opacity = FX.planeFade.title.toFixed(3);
+  const rebuilt = whole();                    // the scramble waits for the word
+  stepGhosts(dt);
 
   letters.forEach(l=>{
     if (l.st !== "in"){                      // it is on the floor, or on its way back
@@ -1666,7 +1847,7 @@ function frame(now){
     l.node.style.transform =
       `translate3d(${l.sx.step(dt,120,13)}px,${l.sy.step(dt,120,13)}px,0) scale(${l.sc.step(dt,150,14)})`;
 
-    if (!REDUCED && titleHot && f > 0.18){
+    if (!REDUCED && titleHot && rebuilt && f > 0.18){
       if (Math.random() < 0.34) l.node.textContent = GLYPHS[(Math.random()*GLYPHS.length)|0];
       else l.node.textContent = l.node.dataset.real;
     } else if (l.node.textContent !== l.node.dataset.real){
