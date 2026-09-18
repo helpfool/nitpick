@@ -400,16 +400,51 @@ pre.trace{margin-top:9px;background:var(--bg);border:1px solid var(--line);borde
 .robot.hot .hint{opacity:1;transform:none}
 .robot.free .hint{display:none}
 
-.mbub{position:fixed;z-index:121;max-width:430px;min-width:210px;background:var(--elev);border:1px solid var(--line2);border-radius:calc(15px * var(--rk));
-  padding:15px 18px 16px;font-size:13px;font-weight:500;line-height:1.62;color:var(--mute);pointer-events:none;
-  box-shadow:0 22px 50px -20px var(--shadow);opacity:0;transform:translateY(8px) scale(.95);transition:opacity .16s,transform .24s cubic-bezier(.16,1.1,.3,1)}
+/* ---------------- Nit's bubble ----------------
+   Measured to its finished text before the first word appears, then locked and
+   left alone. Every word is in the DOM from the start and is only made visible,
+   so nothing can reflow or move while it is being read. */
+.mbub{position:fixed;z-index:121;max-width:min(430px,calc(100vw - 28px));min-width:220px;
+  background:var(--elev);border:1px solid var(--line2);border-radius:calc(17px * var(--rk));
+  padding:17px 20px 18px;font-size:15px;font-weight:500;line-height:1.72;color:var(--mute);
+  pointer-events:none;box-shadow:0 26px 60px -22px var(--shadow);
+  opacity:0;transform:translateY(8px) scale(.96);transition:opacity .18s,transform .26s cubic-bezier(.16,1.1,.3,1)}
 .mbub.on{opacity:1;transform:none}
-.mbub .roast{color:var(--slowInk);display:block;margin-bottom:6px;font-weight:800;font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase}
-/* what the thing is, in one line, before any of the detail */
-.mbub .lead{display:block;color:var(--txt);font-weight:800;font-size:15.5px;line-height:1.35;letter-spacing:-.25px;margin-bottom:6px}
+.mbub.wide{max-width:min(600px,calc(100vw - 28px))}
+.mbub.tall{overflow-y:auto;overscroll-behavior:contain}
+/* laid out for measuring, but never on screen for it */
+.mbub.measuring{opacity:0;transform:none;transition:none;width:auto;height:auto}
+.mbub.ask{pointer-events:auto}
+
+.mbub .roast{color:var(--slowInk);display:block;margin-bottom:7px;font-weight:800;font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase}
+/* what the thing is, then a rule, then the detail: two things, not one block */
+.mbub .lead{display:block;color:var(--txt);font-weight:800;font-size:18px;line-height:1.36;
+  letter-spacing:-.3px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.mbub .lead + .body{margin-top:12px}
 .mbub .body{display:block}
-.mbub .caret{display:inline-block;width:6px;height:13px;background:var(--mid);vertical-align:-2px;margin-left:2px;animation:mcaret .7s steps(1) infinite}
+.mbub .w{visibility:hidden}          /* present from the start, revealed in place */
+.mbub .w.on{visibility:visible}
+/* the blink lives on .talking, or the animation would keep it alive after he
+   has stopped, whatever the opacity underneath says */
+.mbub .caret{position:absolute;width:6px;height:15px;background:var(--mid);opacity:0}
+.mbub.talking .caret{animation:mcaret .7s steps(1) infinite}
 @keyframes mcaret{0%,50%{opacity:1}51%,100%{opacity:0}}
+
+/* his buttons, not a dialog's: his surface, his eye colour, his corners */
+.mbub .asks{display:flex;gap:9px;margin-top:16px;flex-wrap:wrap;opacity:0;
+  transition:opacity .34s ease}
+.mbub.ready .asks{opacity:1}
+.mbub .asks button{font:inherit;font-size:13.5px;font-weight:750;letter-spacing:-.1px;
+  padding:9px 17px;border-radius:calc(11px * var(--rk));border:0;cursor:pointer;
+  color:var(--mute);background:var(--ctl);box-shadow:inset 0 0 0 1px var(--line2);
+  transition:color .16s,background .16s,box-shadow .16s,transform .16s}
+.mbub .asks button:hover{color:var(--txt);background:var(--line2)}
+.mbub .asks button:active{transform:translateY(1px)}
+.mbub .asks button.go{color:var(--btnTxt);background:var(--mid);
+  box-shadow:0 0 20px -6px var(--mid)}
+.mbub .asks button.go:hover{filter:brightness(1.08);background:var(--mid)}
+.mbub .asks button:focus-visible{outline:2px solid var(--fastInk);outline-offset:3px}
+
 .mbub::after{content:"";position:absolute;width:12px;height:12px;background:var(--elev);transform:rotate(45deg)}
 .mbub.t-bottom::after{bottom:-7px;left:var(--tx);border-right:1px solid var(--line2);border-bottom:1px solid var(--line2)}
 .mbub.t-top::after{top:-7px;left:var(--tx);border-left:1px solid var(--line2);border-top:1px solid var(--line2)}

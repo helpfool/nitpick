@@ -1736,20 +1736,18 @@ function bloatFinish(){
 }
 
 /* ============ stopping ============ */
+/* Nit asks this one himself, rather than a dialog appearing over the app. */
 function askReset(){
-  openTool("Reset statistics",
-    '<p class="fnote">Averages, percentiles, loss and timeout counts all go back ' +
-    'to zero. The targets themselves are untouched.</p>' +
-    '<div class="actions"><button class="btn primary" id="rYes">Reset</button>' +
-    '<button class="btn" id="rNo">Cancel</button></div>');
-  $("rYes").addEventListener("click", function(){
-    closeTool();
-    api("/control", {action:"reset"}).then(function(){
-      Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
-      notifyConfirm("Statistics reset"); setTimeout(tick, 1100);
+  nitAsk("Start every number again from zero?",
+         [{label:"Reset", value:true, go:true}, {label:"Leave it", value:false}],
+         "Averages, percentiles, loss and timeout counts all go back to zero. The boxes themselves are untouched.")
+    .then(function(yes){
+      if (!yes) return;
+      api("/control", {action:"reset"}).then(function(){
+        Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
+        notifyConfirm("Statistics reset"); setTimeout(tick, 1100);
+      });
     });
-  });
-  $("rNo").addEventListener("click", closeTool);
 }
 
 var quitting = false;

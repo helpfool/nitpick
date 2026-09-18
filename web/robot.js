@@ -110,9 +110,8 @@ function rFrame(now){
   rDraw();
   if (bubWant && !bubEl.classList.contains("on")){
     var d = deskPoint();
-    if (Date.now() > bubBy || Math.hypot(pos.x - d.x, pos.y - d.y) < 50) bubEl.classList.add("on");
+    if (Date.now() > bubBy || Math.hypot(pos.x - d.x, pos.y - d.y) < 50) showBubble();
   }
-  placeBubble();
 }
 function rSize(){ return rbox.offsetWidth || 48; }
 /* far enough off both edges that his glow fades out rather than being cut */
@@ -215,10 +214,34 @@ function boxOverlap(a, b, pad){
 /* Four sides of Nit, scored on how much they cover the thing he is talking
    about, how much they cover him, and how far they had to be shoved on
    screen. The tail then goes on whichever edge of the bubble faces him. */
+/* Measured once, before a word of it is on screen, and never again. */
+var bubLock = null, blipTimers = [], asking = null;
+
+function measureBubble(){
+  bubEl.classList.add("measuring");
+  bubEl.classList.remove("wide", "tall");
+  bubEl.style.width = ""; bubEl.style.height = "";
+  var r = bubEl.getBoundingClientRect();
+  if (r.height > window.innerHeight * 0.62){        /* a long one: wider reads shorter */
+    bubEl.classList.add("wide");
+    r = bubEl.getBoundingClientRect();
+  }
+  var w = Math.ceil(r.width), h = Math.ceil(r.height);
+  var cap = Math.floor(window.innerHeight - 24);
+  if (h > cap){ h = cap; bubEl.classList.add("tall"); }
+  bubEl.style.width = w + "px"; bubEl.style.height = h + "px";
+  bubEl.classList.remove("measuring");
+  bubLock = { w: w, h: h };
+  return bubLock;
+}
+
+/* Four sides of Nit, scored on how much they cover the thing he is talking
+   about, how much they cover him, and how far they had to be shoved on
+   screen. Runs once per utterance: the bubble does not move while it is read. */
 function placeBubble(){
-  if (!bubEl.classList.contains("on")) return;
+  if (!bubLock) return;
   var r = rbox.getBoundingClientRect();
-  var w = bubEl.offsetWidth, h = bubEl.offsetHeight;
+  var w = bubLock.w, h = bubLock.h;
   var W = window.innerWidth, H = window.innerHeight, m = 10, gap = 13;
   var rx = r.left + r.width/2, ry = r.top + r.height/2;
   var places = [
@@ -243,8 +266,61 @@ function placeBubble(){
     bubEl.style.setProperty("--ty", Math.max(14, Math.min(h - 26, ry - best.top - 6)) + "px");
   bubEl.style.left = best.left + "px"; bubEl.style.top = best.top + "px";
 }
-function say(roast, lead, text, mood){
+function showBubble(){
+  if (bubEl.classList.contains("on")) return;
+  bubEl.classList.add("on");
+  placeBubble();
+}
+
+/* One span per word, all of them in the DOM from the start. Revealing is a
+   visibility flip, so the line breaks are the finished ones from frame one. */
+function fillWords(el, str){
+  var out = [], parts = str.match(/\S+\s*/g) || [];
+  el.textContent = "";
+  parts.forEach(function(p){
+    var w = document.createElement("span");
+    w.className = "w"; w.textContent = p;
+    el.appendChild(w); out.push(w);
+  });
+  return out;
+}
+function moveCaret(el){
+  var c = bubEl.querySelector(".caret"); if (!c || !el) return;
+  c.style.left = (el.offsetLeft + el.offsetWidth - 2) + "px";
+  c.style.top = (el.offsetTop + 3) + "px";
+}
+/* the reveal is per word; underneath it he still blips once a letter */
+function speakWord(plan, from, n, v){
+  for (var k = 0; k < n; k++){
+    var note = plan[from + k];
+    if (!note) continue;
+    if (k === 0) vSpeak(note);
+    else blipTimers.push(setTimeout(vSpeak.bind(null, note), k * v.rate));
+  }
+}
+function stopBlips(){
+  blipTimers.forEach(clearTimeout);
+  blipTimers = [];
+}
+function wordWait(str, v, voiced){
+  var base = voiced ? v.rate : 19, t = str.length * base;
+  var last = str.replace(/\s+$/, "").slice(-1);
+  if (".!?".indexOf(last) >= 0) t += 240;
+  else if (last === "," || last === ":") t += 110;
+  return Math.max(voiced ? 95 : 80, t);
+}
+
+function askRow(choices){
+  return '<div class="asks">' + choices.map(function(c, i){
+    return '<button type="button" data-i="' + i + '"' + (c.go ? ' class="go"' : '') + '>' +
+           String(c.label).replace(/[&<>"]/g, function(x){
+             return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[x]; }) + '</button>';
+  }).join("") + '</div>';
+}
+
+function say(roast, lead, text, mood, choices){
   talking = true;
+  stopBlips();
   var full = (lead || "") + (text || "");
   mood = vMoodFor(full, mood);
   var voiced = vOn(), v = vVoice(mood);
@@ -252,51 +328,103 @@ function say(roast, lead, text, mood){
   vNow = v;
   robotTalk(mood);
   if (!voiced) rPlaySound("talking");        /* his voice replaces the chime */
-  if (typeTimer) clearTimeout(typeTimer);
-  bubEl.innerHTML = '<span class="roast"></span><span class="lead"></span><span class="body"></span><span class="caret"></span>';
+  if (typeTimer){ clearTimeout(typeTimer); typeTimer = null; }
+  if (thinkTimer){ clearTimeout(thinkTimer); thinkTimer = null; thinking = false; }
+
+  bubEl.className = "mbub talking" + (choices ? " ask" : "");
+  bubEl.innerHTML = '<span class="roast"></span>' +
+    (lead ? '<span class="lead"></span>' : "") +
+    (text ? '<span class="body"></span>' : "") +
+    (choices ? askRow(choices) : "") + '<i class="caret"></i>';
   bubEl.querySelector(".roast").textContent = roast || "";
+
+  var units = [], leadEnd = 0;
+  if (lead){ units = fillWords(bubEl.querySelector(".lead"), lead); leadEnd = units.length; }
+  if (text) units = units.concat(fillWords(bubEl.querySelector(".body"), text));
+  measureBubble();                           /* the finished size, before anything shows */
+
   bubWant = true; bubBy = Date.now() + 900;
-  if (!free || !aimRect) bubEl.classList.add("on");
-  var leadEl = bubEl.querySelector(".lead"), body = bubEl.querySelector(".body");
-  var car = bubEl.querySelector(".caret");
-  var L = (lead || "").length, i = 0, jump = voiced ? 1 : 2;
+  if (!free || !aimRect) showBubble();
+
+  var i = 0, ci = 0;
   var step = function(){
-    i += jump;
-    /* the lead fills first, then the detail under it - one continuous type */
-    if (i <= L){ leadEl.textContent = lead.slice(0, i); leadEl.appendChild(car); }
-    else {
-      leadEl.textContent = lead || "";
-      body.textContent = text.slice(0, i - L);
-      body.appendChild(car);
-    }
-    if (plan) vSpeak(plan[i - 1]);
-    placeBubble();
-    if (i >= full.length){
+    var el = units[i], n = el.textContent.length;
+    el.classList.add("on");
+    if (plan) speakWord(plan, ci, n, v);
+    ci += n; i++;
+    moveCaret(el);
+    if (i >= units.length){
       typeTimer = null;
-      car.style.display = "none";
+      bubEl.classList.remove("talking");
+      bubEl.classList.add("ready");
       talking = false; rMotion = null;
       robot(mood === "talking" ? (repeatMode ? "skeptical" : "smug") : mood, false);
+      if (asking) armAsk();
       return;
     }
-    var ch = full.charAt(i-1), wait = voiced ? v.rate : 17;
-    if (i === L && L) wait = 300;                                  /* a beat after the lead */
-    else if (ch === "." || ch === "!" || ch === "?") wait = 260;
-    else if (ch === ",") wait = 130;
-    else if (voiced){
-      if (i > full.length - 3) wait *= v.tail;                     /* easing off at the end */
-      else if (v.hesitate && i % v.hesitate === 0) wait *= 1.8;    /* he is thinking */
-    }
+    var wait = wordWait(el.textContent, v, voiced);
+    if (i === leadEnd && leadEnd) wait += 260;          /* a beat after the lead */
     typeTimer = setTimeout(step, wait);
   };
   rBusyUntil = Date.now() + 600000;
   typeTimer = setTimeout(step, 40);
+}
+
+/* ---- Nit asks ----
+   Any part of the app can hand him a question and get the answer back:
+     nitAsk("Reset everything?",
+            [{label:"Reset", value:true, go:true}, {label:"Cancel", value:false}],
+            "Averages and counts all go back to zero.")
+       .then(function(v){ ... });
+   Resolves with the chosen value, or null if it was dismissed. */
+function nitAsk(question, choices, detail, mood){
+  return new Promise(function(resolve){
+    if (asking) asking.settle(null, true);
+    var a = { choices: choices, resolve: resolve, settled: false, off: null };
+    a.settle = function(v, quiet){
+      if (a.settled) return;
+      a.settled = true;
+      if (a.off) a.off();
+      if (asking === a) asking = null;
+      if (!quiet) hush();
+      resolve(v);
+    };
+    asking = a;
+    say("", question, detail || "", mood || "talking", choices);
+  });
+}
+function armAsk(){
+  var a = asking; if (!a) return;
+  var btns = bubEl.querySelectorAll(".asks button");
+  Array.prototype.forEach.call(btns, function(b){
+    b.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      rPlaySound("hover");
+      a.settle(a.choices[+b.dataset.i].value);
+    });
+  });
+  var go = bubEl.querySelector(".asks button.go") || btns[0];
+  if (go) go.focus();
+  var away = function(ev){ if (!bubEl.contains(ev.target)) a.settle(null); };
+  var key = function(ev){ if (ev.key === "Escape") a.settle(null); };
+  setTimeout(function(){                       /* not the click that opened it */
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", key, true);
+  }, 0);
+  a.off = function(){
+    document.removeEventListener("pointerdown", away, true);
+    document.removeEventListener("keydown", key, true);
+  };
 }
 function hush(){
   talking = false; spokeFor = null; thinking = false; bubWant = false; vNow = null;
   highlight(null); aimRect = null;
   if (typeTimer){ clearTimeout(typeTimer); typeTimer = null; }
   if (thinkTimer){ clearTimeout(thinkTimer); thinkTimer = null; }
+  stopBlips();
+  if (asking) { var a = asking; asking = null; a.settle(null, true); }
   bubEl.classList.remove("on");
+  bubLock = null;
   rMotion = null; rBusyUntil = 0;
   if (free) robot("idle", false);
 }
@@ -399,7 +527,7 @@ function nitExplain(el, x, y){
   return { key: "junk", el: el, lead: j[0], text: j[1] };
 }
 function nitTick(){
-  if (!free) return;
+  if (!free || asking) return;
   var quiet = Date.now() - lastMoveAt;
   if (quiet < 340) return;
   var el = document.elementFromPoint(mx, my);
@@ -421,13 +549,13 @@ function nitTick(){
   thinking = true;
   robot("thinking", false); rPlaySound("thinking");
   if (thinkTimer) clearTimeout(thinkTimer);
-  thinkTimer = setTimeout(function(){ thinking = false; thinkTimer = null; say(roast, found.lead, found.text); }, 460);
+  thinkTimer = setTimeout(function(){ thinking = false; thinkTimer = null; if (!asking) say(roast, found.lead, found.text); }, 460);
 }
 
 /* ---- wiring ---- */
 document.addEventListener("mousemove", function(e){
   mx = e.clientX; my = e.clientY; lastMoveAt = Date.now();
-  if (!free || !spokeFor) return;
+  if (asking || !free || !spokeFor) return;
   if (spokeFor === "idle" || spokeFor === "hello"){ hush(); return; }
   var f = nitExplain(document.elementFromPoint(mx,my), mx, my);
   if (!f || f.key !== spokeFor) hush();
@@ -446,7 +574,7 @@ function initRobot(){
     hot = false; rbox.classList.remove("hot"); if (!free) robotRelease();
   });
   rbox.addEventListener("click", function(){ rAudio(); setAskNit(!free); });
-  window.addEventListener("resize", function(){ rResize(); if (!free) dockRobot(); });
+  window.addEventListener("resize", function(){ rResize(); if (!free) dockRobot(); placeBubble(); });
   try { new ResizeObserver(function(){ rResize(); }).observe(rbox); } catch(e){}
   requestAnimationFrame(rFrame);
   setTimeout(function(){ robot("greet"); }, 900);
