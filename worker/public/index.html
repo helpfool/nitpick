@@ -81,26 +81,27 @@ a,button{cursor:none}
 .version{color:inherit}
 
 /* ---- download ---- */
-.ctaWrap{position:relative;display:inline-flex;will-change:transform}
+.ctaWrap{position:relative;display:inline-flex}
 .cta{
   position:relative;border:0;
   display:flex;align-items:baseline;justify-content:center;
   padding:clamp(13px,2.0vh,19px) clamp(30px,3.8vw,50px);
-  background:#f6f7f9;color:#14161a;
+  background:transparent;color:#14161a;
   font-family:var(--brand);font-weight:600;
   font-size:clamp(14px,1.85vh,18px);letter-spacing:-.01em;
-  overflow:hidden;
   -webkit-font-smoothing:antialiased;
-  /* the outline is a real squircle, cut by clipPath from the shared rig */
-  box-shadow:0 1px 0 rgba(255,255,255,.55) inset;
-  transition:transform .55s var(--ease),background .55s var(--ease),box-shadow .55s var(--ease);
+  transition:transform .55s var(--ease);
 }
-.ctaWrap.hot .cta{
-  transform:translate3d(0,-3px,0);
-  background:#ffffff;
-  box-shadow:0 1px 0 rgba(255,255,255,.7) inset;
-}
-/* clipPath would cut an outline off the button, so the ring sits on the wrap */
+/* The surface is a drawn shape, not a cut one: a clip has a hard binary edge
+   that stair-steps the moment the button is tilted off the pixel grid, a fill
+   is antialiased and re-rasterised like the eyes and the text. */
+.cta .skin{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.cta .face{fill:#f6f7f9;transition:fill .55s var(--ease)}
+.ctaWrap.hot .cta .face{fill:#ffffff}
+.cta .hl stop:first-child{stop-opacity:.55;transition:stop-opacity .55s var(--ease)}
+.ctaWrap.hot .cta .hl stop:first-child{stop-opacity:.7}
+.ctaWrap.hot .cta{transform:translate3d(0,-3px,0)}
+/* an outline would be cut off the button, so the focus ring sits on the wrap */
 .ctaWrap:has(.cta:focus-visible){outline:2px solid var(--blue);outline-offset:8px;border-radius:18px}
 .cta .label{position:relative;z-index:2;white-space:nowrap}
 .cta .size{
@@ -111,8 +112,8 @@ a,button{cursor:none}
 }
 .ctaWrap.hot .cta .size{max-width:9em;opacity:1;margin-left:.62em}
 .cta .fill{
-  position:absolute;inset:0;background:rgba(0,0,0,.11);
-  transform:scaleX(0);transform-origin:left;z-index:1;
+  fill:rgba(0,0,0,.11);
+  transform:scaleX(0);transform-box:fill-box;transform-origin:0 50%;
 }
 
 /* ---- cursor ---- */
@@ -193,7 +194,18 @@ a,button{cursor:none}
     <div class="plane" data-z="190" data-fx="cta">
       <span class="ctaWrap" id="ctaWrap">
         <button class="cta" id="cta" type="button">
-          <span class="fill"></span>
+          <svg class="skin" aria-hidden="true">
+            <defs>
+              <linearGradient class="hl" id="ctaHl" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fff" />
+                <stop offset=".022" stop-color="#fff" stop-opacity="0" />
+              </linearGradient>
+              <mask id="ctaMask"><path class="maskp" fill="#fff" /></mask>
+            </defs>
+            <path class="face" />
+            <rect class="fill" width="100%" height="100%" mask="url(#ctaMask)" />
+            <path class="hlp" fill="url(#ctaHl)" />
+          </svg>
           <span class="label" id="ctaLabel"></span>
           <span class="size" id="ctaSize"></span>
         </button>
@@ -821,6 +833,7 @@ function drawGrid(){
    It follows the pointer, but its shape no longer changes on hover: hovering
    eases a glow ring in, lifts it a little, and Nit glances over at it. */
 const cta = $("cta"), ctaWrap = $("ctaWrap"), ctaLabel = $("ctaLabel"), fill = cta.querySelector(".fill");
+const ctaShape = [...cta.querySelectorAll(".face,.maskp,.hlp")];
 const FIELD = 265;
 const mx = spring(0), my = spring(0);
 let squash = 0, ctaHot = false;
@@ -877,9 +890,12 @@ let ctaW = 0, ctaH = 0;
 function updateMagnet(dt){
   const r = cta.getBoundingClientRect();
   const ow = cta.offsetWidth, oh = cta.offsetHeight;
-  if (ow !== ctaW || oh !== ctaH){     // the size slides in on hover, so recut
+  if (ow !== ctaW || oh !== ctaH){     // the size slides in on hover, so redraw
     ctaW = ow; ctaH = oh;
-    if (ow > 0 && oh > 0) cta.style.clipPath = 'path("' + ctaSquircle(ow, oh) + '")';
+    if (ow > 0 && oh > 0){
+      const d = ctaSquircle(ow, oh);
+      for (const n of ctaShape) n.setAttribute("d", d);
+    }
   }
   const dx = P.x - (r.left + r.width/2), dy = P.y - (r.top + r.height/2);
   const dist = Math.hypot(dx,dy);
