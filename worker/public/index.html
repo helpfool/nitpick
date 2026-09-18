@@ -1034,10 +1034,25 @@ function cornerInset(x){
   return CARD_R*(1 - Math.pow(Math.max(0, 1 - Math.pow(t, SEN)), 1/SEN));
 }
 
-/* ---- the pieces a card is built from ---- */
+/* ---- the pieces a card is built from ----
+   A card is 900 wide in its own space but only about 0.42 to 0.67 of that on
+   screen, so every size here is roughly twice what it would be in a page. */
+const M = 56, CW = PW - M*2;
+
+/* the largest size at or below px that still fits w */
+function fitFont(txt, px, wt, w, floor){
+  ux.font = uiF(px, wt);
+  const m = ux.measureText(txt).width;
+  if (m > w) ux.font = uiF(Math.max(floor, px*w/m), wt);
+}
+function rule(y){
+  ux.strokeStyle = RULE; ux.lineWidth = 1.5;
+  ux.beginPath(); ux.moveTo(M, y); ux.lineTo(PW - M, y); ux.stroke();
+}
+
 function chart(x, y, w, h, hist, col, now){
   const c = ux;
-  squircle(c, x, y, w, h, 20);
+  squircle(c, x, y, w, h, 22);
   c.save(); c.clip();
   c.fillStyle = "rgba(255,255,255,.035)"; c.fillRect(x, y, w, h);
   if (hist.length >= 2){
@@ -1045,8 +1060,8 @@ function chart(x, y, w, h, hist, col, now){
     for (const v of hist){ if (v < lo) lo = v; if (v > hi) hi = v; }
     const pad = Math.max((hi-lo)*0.3, hi*0.06 + 0.001);
     lo -= pad; hi += pad;
-    const n = hist.length, sx = w/(n-1), k = (h-24)/Math.max(hi-lo, 0.001);
-    const px = i => x + i*sx, py = i => y + h - 12 - (hist[i]-lo)*k;
+    const n = hist.length, sx = w/(n-1), k = (h-28)/Math.max(hi-lo, 0.001);
+    const px = i => x + i*sx, py = i => y + h - 14 - (hist[i]-lo)*k;
 
     c.beginPath(); c.moveTo(px(0), py(0));
     for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
@@ -1057,12 +1072,12 @@ function chart(x, y, w, h, hist, col, now){
 
     c.beginPath(); c.moveTo(px(0), py(0));
     for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
-    c.strokeStyle = col; c.lineWidth = 3; c.lineJoin = "round"; c.lineCap = "round"; c.stroke();
+    c.strokeStyle = col; c.lineWidth = 4; c.lineJoin = "round"; c.lineCap = "round"; c.stroke();
 
     const hx = px(n-1), hy = py(n-1);
     c.fillStyle = col + "3a";
-    c.beginPath(); c.arc(hx, hy, 11 + 2*Math.sin(now/420), 0, TAU); c.fill();
-    c.fillStyle = col; c.beginPath(); c.arc(hx, hy, 5.5, 0, TAU); c.fill();
+    c.beginPath(); c.arc(hx, hy, 13 + 2.5*Math.sin(now/420), 0, TAU); c.fill();
+    c.fillStyle = col; c.beginPath(); c.arc(hx, hy, 7, 0, TAU); c.fill();
   }
   c.restore();
 }
@@ -1070,11 +1085,11 @@ function chart(x, y, w, h, hist, col, now){
 function bar(x, y, w, label, val, pct, col){
   const c = ux;
   c.textAlign = "left"; sp("0px");
-  c.font = uiF(19, 500); c.fillStyle = AP.ink2;
+  fitFont(label, 34, 500, w*0.62, 26); c.fillStyle = AP.ink2;
   c.fillText(label, x, y);
-  c.textAlign = "right"; c.font = uiF(24, 600); c.fillStyle = AP.ink;
+  c.textAlign = "right"; fitFont(val, 40, 600, w*0.34, 30); c.fillStyle = AP.ink;
   c.fillText(val, x + w, y);
-  const by = y + 15, bh = 9;
+  const by = y + 13, bh = 11;
   c.fillStyle = "rgba(255,255,255,.10)";
   squircle(c, x, by, w, bh, bh/2); c.fill();
   const fw = Math.max(bh, w*clamp(pct/100, 0, 1));
@@ -1083,20 +1098,20 @@ function bar(x, y, w, label, val, pct, col){
 }
 
 function stats(list, x, y, w){
-  const c = ux, n = list.length, slot = w/n;
+  const c = ux, n = list.length, slot = w/n, inner = slot - 30;
   for (let i=0;i<n;i++){
     const it = list[i], sx = x + slot*i;
     c.textAlign = "left"; sp("0.08em");
-    c.font = uiF(15, 500); c.fillStyle = AP.ink3;
+    fitFont(it.k, 30, 600, inner, 22); c.fillStyle = AP.ink3;
     c.fillText(it.k, sx, y);
-    sp("0px"); c.font = uiF(29, 600);
+    sp("-0.01em"); fitFont(it.v, 46, 600, inner, 32);
     c.fillStyle = it.g === undefined ? AP.ink : HUE[it.g];
-    c.fillText(it.v, sx, y + 36);
+    c.fillText(it.v, sx, y + 48);
   }
 }
 
 /* ---- the card surface: charcoal frosted glass, quiet and restrained ---- */
-function card(title, value, note, sample){
+function card(title, value, note, tag, tagCol){
   const c = ux;
   c.clearRect(0, 0, PW, PH);
   const solid = cardHV;                       // pointing at it settles the glass
@@ -1113,65 +1128,62 @@ function card(title, value, note, sample){
   c.strokeStyle = "rgba(255,255,255,.10)"; c.lineWidth = 1.5; c.stroke();
 
   c.textBaseline = "alphabetic"; c.textAlign = "left";
-  sp("0.16em"); c.font = uiF(16, 600); c.fillStyle = AP.ink3;
-  c.fillText(title.toUpperCase(), 52, 74);
-  if (sample){
-    c.textAlign = "right"; c.fillText("SAMPLE DATA", PW - 52, 74); c.textAlign = "left";
+  sp("0.14em"); c.font = uiF(30, 600); c.fillStyle = AP.ink3;
+  c.fillText(title.toUpperCase(), M, 66);
+  if (tag){                                   // a status, or the honest disclaimer
+    c.textAlign = "right"; sp("0.14em"); c.font = uiF(26, 600);
+    c.fillStyle = tagCol || AP.ink3;
+    c.fillText(tag, PW - M, 66);
+    c.textAlign = "left";
   }
-  sp("-0.025em"); c.font = uiF(96, 600); c.fillStyle = AP.ink;
-  c.fillText(value, 52, 188);
-  sp("0px"); c.font = uiF(20, 400); c.fillStyle = AP.ink2;
-  c.fillText(note, 52, 224);
+  sp("-0.03em"); fitFont(value, 130, 600, CW, 92); c.fillStyle = AP.ink;
+  c.fillText(value, M, 200);
+  sp("0px"); fitFont(note, 32, 400, CW, 24); c.fillStyle = AP.ink2;
+  c.fillText(note, M, 248);
 }
 
 const CARDS = [
   { y:-20, sy:-0.3, draw(P, now){
       ux = P.ctx;
       const nl = netLine(), st = steady();
+      const ans = D.answering ? ["ANSWERING", AP.green]
+                : D.rtts.length ? ["NO ANSWER", AP.red] : ["WAITING", AP.ink3];
       card("Connection", D.ping == null ? "—" : Math.round(D.ping) + " ms",
-        "Round trip to this server, measured live", false);
-      chart(52, 250, PW - 104, 150, D.pingH, AP.blue, now);
+        "Round trip to this server, measured live", ans[0], ans[1]);
+      chart(M, 278, CW, 140, D.pingH, AP.blue, now);
+      rule(452);
       stats([
         { k:"WOBBLE", v:D.rtts.length < 3 ? "—" : D.wobble.toFixed(1) + " ms", g:D.rtts.length < 3 ? 3 : band(D.wobble, 8, 22) },
-        { k:"STEADINESS", v:st[0], g:st[1] },
-        { k:"SERVER", v:D.answering ? "Answering" : D.rtts.length ? "No answer" : "…", g:D.answering ? 0 : D.rtts.length ? 2 : 3 },
-        { k:"LINK", v:nl[0], g:nl[1] }
-      ], 52, 452, PW - 104);
-      ux.strokeStyle = RULE; ux.lineWidth = 1.5;
-      ux.beginPath(); ux.moveTo(52, 500); ux.lineTo(PW - 52, 500); ux.stroke();
-      ux.textAlign = "left"; sp("0.12em"); ux.font = uiF(13, 600); ux.fillStyle = AP.ink3;
-      ux.fillText("SAMPLE DATA", 52, 534); sp("0px");
-      ux.font = uiF(17, 500); ux.fillStyle = AP.ink2;
-      ux.fillText("Lost data " + D.loss.toFixed(1) + " %     Route hops " + Math.round(D.hops), 190, 534);
+        { k:"STEADY", v:st[0], g:st[1] },
+        { k:"LINK", v:nl[0], g:nl[1] },
+        { k:"HOPS", v:String(Math.round(D.hops)), g:band(D.hops, 14, 20) }
+      ], M, 488, CW);
     } },
   { y:14, sy:-1.0, draw(P, now){
       ux = P.ctx;
       card("This machine", Math.round(D.fps) + " fps",
-        "Frames this page is drawing on your machine", false);
-      chart(52, 250, PW - 104, 150, D.fpsH, AP.green, now);
+        "Frames this page is drawing on your machine", "", null);
+      chart(M, 278, CW, 140, D.fpsH, AP.green, now);
+      rule(452);
       stats([
         { k:"FRAME TIME", v:(1000/Math.max(D.fps,1)).toFixed(1) + " ms", g:D.fps >= 55 ? 0 : 1 },
         { k:"PROCESSOR", v:CORES ? CORES + " cores" : "—", g:CORES ? 0 : 3 },
         { k:"MEMORY", v:GIB ? GIB + " GB" : "—", g:GIB ? 0 : 3 }
-      ], 52, 452, PW - 104);
-      ux.strokeStyle = RULE; ux.lineWidth = 1.5;
-      ux.beginPath(); ux.moveTo(52, 500); ux.lineTo(PW - 52, 500); ux.stroke();
-      ux.textAlign = "left"; sp("0.12em"); ux.font = uiF(13, 600); ux.fillStyle = AP.ink3;
-      ux.fillText("SAMPLE DATA", 52, 534); sp("0px");
-      ux.font = uiF(17, 500); ux.fillStyle = AP.ink2;
-      ux.fillText("Drivers " + (D.drv < 0.5 ? "up to date" : "worth a check"), 190, 534);
+      ], M, 488, CW);
     } },
   { y:-12, sy:-0.3, draw(P, now){
       ux = P.ctx;
       card("Load", Math.round(D.cpuL) + " %",
-        "No browser can measure these. They are a demonstration.", true);
-      const rows = [
-        ["Processor", D.cpuL, band(D.cpuL, 70, 88)],
-        ["Graphics", D.gpuL, band(D.gpuL, 80, 92)],
-        ["Memory pressure", D.memP, band(D.memP, 72, 89)],
-        ["Background", D.bgL, band(D.bgL, 45, 70)]
-      ];
-      rows.forEach((r, k)=> bar(52, 282 + k*68, PW - 104, r[0], Math.round(r[1]) + " %", r[1], HUE[r[2]]));
+        "Processor load. None of it is measured.", "SAMPLE DATA", AP.ink3);
+      [["Graphics", D.gpuL, band(D.gpuL, 80, 92)],
+       ["Memory pressure", D.memP, band(D.memP, 72, 89)]]
+        .forEach((r, k)=> bar(M, 306 + k*78, CW, r[0], Math.round(r[1]) + " %", r[1], HUE[r[2]]));
+      rule(452);
+      stats([
+        { k:"BACKGROUND", v:Math.round(D.bgL) + " %", g:band(D.bgL, 45, 70) },
+        { k:"LOST DATA", v:D.loss.toFixed(1) + " %", g:band(D.loss, 1, 3) },
+        { k:"DRIVERS", v:D.drv < 0.5 ? "Current" : "Stale", g:D.drv < 0.5 ? 0 : 1 }
+      ], M, 488, CW);
     } }
 ];
 for (const p of CARDS){
@@ -1198,9 +1210,9 @@ if (document.fonts && document.fonts.ready)
 /* all three the same distance out, in one row across the view, the outer two
    turned a little toward the middle */
 function layoutCards(){
-  const wide = innerWidth*0.30;                        // each card, on screen
+  const wide = innerWidth*0.312;                       // each card, on screen
   const R = PLW*FOCAL/wide;
-  const step = (wide + innerWidth*0.018)*R/FOCAL;
+  const step = (wide + innerWidth*0.014)*R/FOCAL;
   CARDS.forEach((p, i)=>{
     p.x = (i - 1)*step;
     p.z = T_READ*RUN + R;
