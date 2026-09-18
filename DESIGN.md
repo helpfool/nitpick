@@ -91,7 +91,7 @@ The switch works like this today, and this system keeps the mechanism:
   `toggleTheme()` (`web/app.js:122`, `:1993`).
 - `data-theme` on the root element is available to CSS and is used for the two
   cases a token cannot express: swapping the sun/moon icon
-  (`web/style.css:100`) and a light-only offline filter (`web/style.css:258`).
+  (`web/style.css:104`) and a light-only offline filter (`web/style.css:262`).
 
 Two notes on that mechanism. The OS setting is ignored — there is no
 `prefers-color-scheme` query anywhere in the product, so the theme is the
@@ -438,6 +438,13 @@ interface motion.
 
 ## States
 
+**State chrome is always neutral.** Selection, focus and hover are Slate and
+nothing else — a selected card, a chosen option, a focused field, an active
+toggle, a hovered row, a drag target. Jade, Amber and Red are reserved for
+measured readings: a latency, a loss figure, a signal strength, an up or down
+verdict. If a colour is not reporting a measurement, it is Slate. The test is
+simple: would the colour change if the network changed? If not, it is chrome.
+
 **Focus.** Every interactive element shows a focus ring on `:focus-visible`:
 `2px solid` Slate 12 (`#edeef0`) at `outline-offset: 2px`, with the outline
 radius following the element's own radius. Focus rings are never removed, only
@@ -503,7 +510,7 @@ system sans behind it. `nitpick.py` serves the two `.woff2` files and
 
 | Where | Current | Should be |
 | --- | --- | --- |
-| `web/style.css:297` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
+| `web/style.css:301` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
 | `worker/public/index.html:1024` | `UI = '"Instrument Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif'` | correct family, but duplicated as a JS string rather than read from the token |
 | `worker/public/index.html:931` | `RAINFONT = '"MS Gothic","Hiragino Kaku Gothic ProN","Noto Sans JP",ui-monospace,monospace'` | decorative effect — exempt, but should be named as an exception |
 | `worker/public/index.html:11` | Instrument Sans loaded as `wght@400..700` | narrow to `wght@400..600` |
@@ -532,12 +539,12 @@ Allowed: **400, 500, 600**.
 
 ### Type scale
 
-The app is on the scale. `web/style.css:626` to the end of the file is one
+The app is on the scale. `web/style.css:629` to the end of the file is one
 block per role, with the selectors that carry it; nothing above it sets size,
 weight, line height or tracking.
 
 - Two things in `web/` are deliberately off the scale: `pre.trace`, named
-  above, and the theme preview in Settings (`web/style.css:323-332`), which is
+  above, and the theme preview in Settings (`web/style.css:327-336`), which is
   a miniature drawing of the interface rather than interface text — the same
   exemption Nit has.
 - The download page is not on the scale at all.
@@ -552,20 +559,12 @@ colour values, only the non-colour knobs at `:1-25`.
 
 What is left in `web/`:
 
-- **Jade used for a focus ring.** `web/style.css:448` —
-  `outline:2px solid var(--fastInk)` on Nit's buttons. The only
-  `:focus-visible` rule in the app, and it is a status colour doing chrome.
-- **Selection chrome is a status hue.** `--mid` marks the chosen theme card,
-  the chosen down-style, a focused input and Nit's parking slot
-  (`web/style.css:304`, `:318`, `:335`, `:340`, `:506`, `:515`, `:552`).
-  `--mid` is now Amber 9, so "selected" and "degraded" are the same colour.
-  Selection should be Slate.
 - **Status backgrounds are mixed, not a step.** Around twenty rules build a
   tint with `color-mix(in srgb, <status> 14–22%, transparent)`. Under this
   system each is step 3 of the relevant scale.
 - **One theme-specific CSS hack.**
   `:root[data-theme="light"] body.offline .app{filter:grayscale(.55)
-  brightness(.96) opacity(.8)}` (`web/style.css:258`) — a filter that only
+  brightness(.96) opacity(.8)}` (`web/style.css:262`) — a filter that only
   exists because the light palette was not doing the work. The palette does it
   now, so the rule should go.
 - **Not drift:** Nit's own tokens. `--robot`, `--robotEye` and `--robotGlow`
@@ -636,8 +635,8 @@ Easing curves in use, none of which is the system curve:
 
 | Curve | Where |
 | --- | --- |
-| `cubic-bezier(.4,0,.2,1)` | `web/style.css:38`, `:68` |
-| `cubic-bezier(.35,0,.15,1)` | `web/style.css:146`, `:196` |
+| `cubic-bezier(.4,0,.2,1)` | `web/style.css:42`, `:72` |
+| `cubic-bezier(.35,0,.15,1)` | `web/style.css:150`, `:200` |
 | `cubic-bezier(.16,1.1,.3,1)` | `web/style.css` ×3 — a spring with overshoot |
 | `cubic-bezier(.3,.9,.3,1)` | `web/style.css` |
 | `cubic-bezier(.2,.9,.25,1)` | `web/style.css` ×3 |
@@ -667,12 +666,12 @@ This system uses none. Currently:
 
 ### Focus and states
 
-- Only two `:focus-visible` rules exist in the whole product:
-  `web/style.css:448` (Jade ring, 3px offset) and
-  `worker/public/index.html:103` (blue ring, 8px offset, 18px radius).
-  Everything else that takes focus sets `outline:none` with no replacement —
-  `web/style.css:302`, `:514`.
-- Focus offsets `3px` and `8px` are both off the system's `2px`.
+- The app is done. `web/style.css:36-38` is one `:focus-visible` rule —
+  `2px solid` Slate 12 at `2px` offset — scoped to `button`, `input`,
+  `select`, `a` and `[tabindex]`, so nothing that cannot take focus gets a
+  ring. No rule in `web/` sets `outline:none` any more.
+- The download page still has its own: `worker/public/index.html:103`, a blue
+  ring at 8px offset and 18px radius.
 - Disabled states are expressed with `opacity` (`.75`, `.5`) rather than
   colour.
 
