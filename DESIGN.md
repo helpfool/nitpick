@@ -41,59 +41,120 @@ product, so nothing here has to survive a translation into XAML or Win32.
 
 ## Colour
 
-**Radix Colors, dark only.** Slate is the neutral scale. Jade, Amber and Red
-are status scales and nothing else. There is no light theme in this system.
+**Radix Colors.** Slate is the neutral scale. Jade, Amber and Red are status
+scales and nothing else. Two themes: **dark is the default, light is a
+supported alternate.** Light is the same design in a different set of values —
+not a second design, and not a place to make different decisions.
 
-Values are Radix Colors v3, taken from the published `@radix-ui/colors`
-package (`slate-dark.css`, `jade-dark.css`, `amber-dark.css`, `red-dark.css`).
+Values below are Radix Colors **v3.0.0**, read out of the installed
+`@radix-ui/colors` package: `slate.css` / `slate-dark.css`, `jade.css` /
+`jade-dark.css`, `amber.css` / `amber-dark.css`, `red.css` / `red-dark.css`.
+
+### Rules are written by step, never by hex
+
+**Every colour rule in this file names a scale and a step, never a hex value.**
+"Primary actions use Slate 12" is one rule that holds in both themes — in dark
+it resolves to `#edeef0`, in light to `#1c2024`, and the rule itself does not
+change or need restating per theme.
+
+This is why the step jobs are identical across the two themes. Step 1 is the
+app background in dark and in light. Step 3 is the component background in
+both. Step 6 is the subtle border in both. Step 12 is high-contrast text in
+both. The hex tables below exist to be read, not to be quoted in a rule.
+
+One consequence is worth being explicit about: Radix light scales run the
+opposite way to dark ones. In dark, step 1 is the darkest value and surfaces
+get lighter as they rise. In light, step 1 is the lightest value and surfaces
+get darker as they rise. The job of each step is unchanged; only the direction
+of the ladder flips.
+
+### Themes
+
+The switch works like this today, and this system keeps the mechanism:
+
+- `THEMES` (`web/app.js:20`) holds one flat object per theme — `dark` and
+  `light` — mapping token name to value.
+- `setTheme(id)` (`web/app.js:131`) writes every token as an inline custom
+  property on the root element with
+  `document.documentElement.style.setProperty("--" + k, v)`, sets
+  `document.documentElement.dataset.theme = id`, and persists the choice to
+  `localStorage["nit.theme"]`.
+- It then calls `rTheme()` (`web/nit-core.js:21`), which re-reads Nit's own
+  colours — `--robot`, `--robotEdge`, `--robotEye`, `--robotGlowIn`,
+  `--robotGlowOut`, `--robotGlow`, `--shadow` — through `getComputedStyle`, so
+  the canvas follows the DOM.
+- On boot, `themeId = localStorage.getItem("nit.theme") || "dark"`
+  (`web/app.js:88`) and `setTheme(themeId)` runs (`web/app.js:2123`). Dark is
+  the fallback when nothing is stored.
+- `:root` in `web/style.css:3` repeats the dark values literally, so the page
+  is never unstyled in the moment before the script runs.
+- The toggle is the `#bTheme` header button (`web/index.html:51`), wired to
+  `toggleTheme()` (`web/app.js:148`, `:2021`).
+- `data-theme` on the root element is available to CSS and is used for the two
+  cases a token cannot express: swapping the sun/moon icon
+  (`web/style.css:102`) and a light-only offline filter (`web/style.css:264`).
+
+Two notes on that mechanism. The OS setting is ignored — there is no
+`prefers-color-scheme` query anywhere in the product, so the theme is the
+user's explicit choice and nothing else. And the download page has no theme at
+all: it is dark, fixed, with no switch.
+
+Nit himself is exempt. He stays a charcoal device with lit eyes in both themes;
+only the glow strength changes (`--robotGlow` is `1` in dark, `0.6` in light)
+so he still reads against a pale background. That is character design, not
+interface colour.
 
 ### Slate — neutral
 
-| Step | Job | Hex |
-| --- | --- | --- |
-| 1 | App background. The window behind everything. | `#111113` |
-| 2 | Subtle background. Striped rows, inset wells, the rail. | `#18191b` |
-| 3 | Component background. Buttons, inputs, cards, tiles at rest. | `#212225` |
-| 6 | Subtle border. Every 1px separator, card edge and divider. | `#363a3f` |
-| 9 | Solid fill. Disabled text, placeholder text, inactive icons. | `#696e77` |
-| 11 | Low-contrast text. Secondary copy, labels, captions, units. | `#b0b4ba` |
-| 12 | High-contrast text. Primary copy, headings, and the fill of primary buttons. | `#edeef0` |
+| Step | Job | Dark | Light |
+| --- | --- | --- | --- |
+| 1 | App background. The window behind everything. | `#111113` | `#fcfcfd` |
+| 2 | Subtle background. Striped rows, inset wells, the rail. | `#18191b` | `#f9f9fb` |
+| 3 | Component background. Buttons, inputs, cards, tiles at rest. | `#212225` | `#f0f0f3` |
+| 6 | Subtle border. Every 1px separator, card edge and divider. | `#363a3f` | `#d9d9e0` |
+| 9 | Solid fill. Disabled text, placeholder text, inactive icons. | `#696e77` | `#8b8d98` |
+| 11 | Low-contrast text. Secondary copy, labels, captions, units. | `#b0b4ba` | `#60646c` |
+| 12 | High-contrast text. Primary copy, headings, and the fill of primary buttons. | `#edeef0` | `#1c2024` |
 
 ### Jade — all clear
 
-| Step | Job | Hex |
-| --- | --- | --- |
-| 1 | Background tint behind a full-width all-clear region. | `#0d1512` |
-| 2 | Subtle all-clear background. | `#121c18` |
-| 3 | All-clear badge and pill background. | `#0f2e22` |
-| 6 | All-clear border. | `#1b5745` |
-| 9 | All-clear solid fill: status dots, bars, the stripe on a healthy card. | `#29a383` |
-| 11 | All-clear text on a dark background. | `#1fd8a4` |
-| 12 | All-clear text on a Jade 3 badge. | `#adf0d4` |
+| Step | Job | Dark | Light |
+| --- | --- | --- | --- |
+| 1 | Background tint behind a full-width all-clear region. | `#0d1512` | `#fbfefd` |
+| 2 | Subtle all-clear background. | `#121c18` | `#f4fbf7` |
+| 3 | All-clear badge and pill background. | `#0f2e22` | `#e6f7ed` |
+| 6 | All-clear border. | `#1b5745` | `#acdec8` |
+| 9 | All-clear solid fill: status dots, bars, the stripe on a healthy card. | `#29a383` | `#29a383` |
+| 11 | All-clear text on the app background. | `#1fd8a4` | `#208368` |
+| 12 | All-clear text on a Jade 3 badge. | `#adf0d4` | `#1d3b31` |
 
 ### Amber — degraded
 
-| Step | Job | Hex |
-| --- | --- | --- |
-| 1 | Background tint behind a full-width degraded region. | `#16120c` |
-| 2 | Subtle degraded background. | `#1d180f` |
-| 3 | Degraded badge and pill background. | `#302008` |
-| 6 | Degraded border. | `#5c3d05` |
-| 9 | Degraded solid fill: dots, bars, card stripe. | `#ffc53d` |
-| 11 | Degraded text on a dark background. | `#ffca16` |
-| 12 | Degraded text on an Amber 3 badge. | `#ffe7b3` |
+| Step | Job | Dark | Light |
+| --- | --- | --- | --- |
+| 1 | Background tint behind a full-width degraded region. | `#16120c` | `#fefdfb` |
+| 2 | Subtle degraded background. | `#1d180f` | `#fefbe9` |
+| 3 | Degraded badge and pill background. | `#302008` | `#fff7c2` |
+| 6 | Degraded border. | `#5c3d05` | `#f3d673` |
+| 9 | Degraded solid fill: dots, bars, card stripe. | `#ffc53d` | `#ffc53d` |
+| 11 | Degraded text on the app background. | `#ffca16` | `#ab6400` |
+| 12 | Degraded text on an Amber 3 badge. | `#ffe7b3` | `#4f3422` |
 
 ### Red — critical
 
-| Step | Job | Hex |
-| --- | --- | --- |
-| 1 | Background tint behind a full-width critical region. | `#191111` |
-| 2 | Subtle critical background. | `#201314` |
-| 3 | Critical badge and pill background. | `#3b1219` |
-| 6 | Critical border. | `#72232d` |
-| 9 | Critical solid fill: dots, bars, card stripe, down badge. | `#e5484d` |
-| 11 | Critical text on a dark background. | `#ff9592` |
-| 12 | Critical text on a Red 3 badge. | `#ffd1d9` |
+| Step | Job | Dark | Light |
+| --- | --- | --- | --- |
+| 1 | Background tint behind a full-width critical region. | `#191111` | `#fffcfc` |
+| 2 | Subtle critical background. | `#201314` | `#fff7f7` |
+| 3 | Critical badge and pill background. | `#3b1219` | `#feebec` |
+| 6 | Critical border. | `#72232d` | `#fdbdbe` |
+| 9 | Critical solid fill: dots, bars, card stripe, down badge. | `#e5484d` | `#e5484d` |
+| 11 | Critical text on the app background. | `#ff9592` | `#ce2c31` |
+| 12 | Critical text on a Red 3 badge. | `#ffd1d9` | `#641723` |
+
+Step 9 is the one step that is deliberately the same value in both themes —
+`#29a383`, `#ffc53d` and `#e5484d` are Radix's pure hues and are tuned to hold
+their meaning on either background. Everything else moves.
 
 ### Jade is reserved
 
@@ -105,30 +166,51 @@ colour.
 - Jade is **never** used for brand chrome: not the wordmark, not the logo mark,
   not the active state in the rail, not a focus ring, not a selected tab.
 
-**Primary actions use Slate 12** (`#edeef0`) as the fill with Slate 1
-(`#111113`) as the label. Secondary actions use a Slate 3 fill with Slate 12
-text and a Slate 6 border. Links are Slate 12 with an underline.
+**This holds in light theme exactly as it does in dark.** The rule is written
+by step and job, so it needs no light-theme restatement: Jade 9 / 11 / 12 in
+light are still all-clear and nothing else. A light theme is not an opportunity
+to let the green back into the chrome, and the fact that Jade 11 reads as a
+deep green on white rather than a bright one on black changes nothing about
+what it is allowed to mean.
+
+**Primary actions use Slate 12** as the fill with Slate 1 as the label.
+Secondary actions use a Slate 3 fill with Slate 12 text and a Slate 6 border.
+Links are Slate 12 with an underline. All four hold in both themes without
+being restated.
 
 The reason is legibility of meaning, not taste: if Jade also paints the
 download button and the logo, a green dot next to a target stops reading as
 "this one is fine" and starts reading as "this one is ours".
 
-There is no separate accent or brand colour. The brand is the wordmark, Nit's
-eyes and the shape language — not a hue.
+There is no separate accent or brand colour, in either theme. The brand is the
+wordmark, Nit's eyes and the shape language — not a hue.
 
 ---
 
 ## Typography
 
-Two families. No third.
+**Instrument Sans is the only typeface in the product.** One family, everywhere
+— the wordmark, the tagline, verdicts, buttons, labels, prose and every
+measured number. There is no second face and no monospace companion.
 
-**Instrument Sans** — the wordmark, the tagline, verdicts, buttons, labels and
-all prose. Everything that is read as language.
+**All measured numbers use `font-variant-numeric: tabular-nums`.** Instrument
+Sans' default figures are proportional, so a number that changes will jump
+sideways as it changes. Tabular figures lock every digit to the same advance
+width, which is what makes a column of readings sit still.
 
-**IBM Plex Mono** — measured digits only: latencies, frame times, percentages,
-byte counts, timestamps, IP addresses. Never labels, never units in running
-prose, never a heading, never body copy. If a number is part of a sentence, it
-is Instrument Sans.
+This applies to any number that refreshes or is compared against another
+number: live readings, timers and elapsed times, percentages, byte counts,
+frame times, latencies, and any column of figures in a table. Numbers inside
+running prose do not need it — a latency quoted mid-sentence should keep the
+proportional figures that read better in text.
+
+The product ships a single typeface, and that is a deliberate constraint rather
+than an omission. **Adding a second face is a change to this file first** — it
+is not a decision that belongs in a stylesheet.
+
+One exception, and only one: raw console output reproduced verbatim — the
+traceroute pane — keeps the platform monospace stack, because it is a
+transcript of another program's output rather than product typography.
 
 **Weights: 400, 500 and 600 only.** No light weights (100–300), and nothing
 above 600. Instrument Sans is a variable font with a `wght` axis of 400–700, so
@@ -145,12 +227,10 @@ half the width of `0`. The font carries a real `tnum` feature (alongside
 
 So a number column set in Instrument Sans **must** carry
 `font-variant-numeric: tabular-nums` or it will visibly jitter on every tick.
-Applying it on `body` is the cheapest correct answer, with `pnum` restored on
-any display-size prose that wants proportional figures.
 
-This is also why IBM Plex Mono exists in the system at all: tabular Instrument
-Sans is even-width but still a proportional design, and a live-updating column
-of latencies reads better in a true monospace.
+Set it on the metric roles in the scale below, not on `body`. A blanket
+`body { font-variant-numeric: tabular-nums }` is one line cheaper but puts
+tabular figures on prose as well, which the rule above says they do not want.
 
 ### Type scale
 
@@ -162,20 +242,22 @@ carries negative tracking.
 | Role | Family | Size | Weight | Line height | Tracking |
 | --- | --- | --- | --- | --- | --- |
 | Wordmark | Instrument Sans | `clamp(40px, 13.4vw, 150px)` | 600 | 0.88 | `-0.03em` |
-| Display number | IBM Plex Mono | 48px | 500 | 1.0 | `-0.02em` |
-| Large metric | IBM Plex Mono | 30px | 500 | 1.0 | `-0.01em` |
+| Display number | Instrument Sans | 48px | 500 | 1.0 | `-0.02em` |
+| Large metric | Instrument Sans | 30px | 500 | 1.0 | `-0.01em` |
 | Verdict | Instrument Sans | 24px | 600 | 1.25 | `0` |
 | Heading | Instrument Sans | 18px | 600 | 1.3 | `0` |
 | Subheading | Instrument Sans | 16px | 500 | 1.4 | `0` |
 | Body / tagline | Instrument Sans | 15px | 400 | 1.55 | `0` |
 | Button | Instrument Sans | 15px | 600 | 1.0 | `0` |
 | Secondary body | Instrument Sans | 13px | 400 | 1.5 | `0` |
-| Inline metric | IBM Plex Mono | 13px | 400 | 1.4 | `0` |
+| Inline metric | Instrument Sans | 13px | 400 | 1.4 | `0` |
 | Label (uppercase) | Instrument Sans | 11px | 500 | 1.2 | `+0.09em` |
 | Micro label (uppercase) | Instrument Sans | 10px | 600 | 1.2 | `+0.16em` |
 
 Only the two label roles are capitalised. Nothing else uses
-`text-transform: uppercase`.
+`text-transform: uppercase`. The three metric roles carry
+`font-variant-numeric: tabular-nums`; every other role uses the default
+proportional figures.
 
 ---
 
@@ -377,11 +459,25 @@ system. Nothing here has been changed — this is the migration list.
 | Where | Current | Should be |
 | --- | --- | --- |
 | `web/style.css:30` | `"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Inter",Roboto,sans-serif` | Instrument Sans |
-| `web/style.css:306` | `font:12px/1.5 ui-monospace,Consolas,monospace` | IBM Plex Mono |
+| `web/style.css:306` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
 | `worker/public/index.html:1024` | `UI = '"Instrument Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif'` | correct family, but duplicated as a JS string rather than read from the token |
 | `worker/public/index.html:931` | `RAINFONT = '"MS Gothic","Hiragino Kaku Gothic ProN","Noto Sans JP",ui-monospace,monospace'` | decorative effect — exempt, but should be named as an exception |
-| everywhere | **IBM Plex Mono is not loaded at all.** No `@font-face`, no Google Fonts link. Every measured number in the product is currently set in a UI sans. | add IBM Plex Mono 400/500 |
 | `worker/public/index.html:11` | Instrument Sans loaded as `wght@400..700` | narrow to `wght@400..600` |
+| everywhere | The app never loads Instrument Sans at all — no `@font-face`, no Google Fonts link in `web/`. | load it |
+
+### Tabular figures
+
+- `web/style.css:31` sets `font-feature-settings:"tnum"` on `body`, and
+  `font-variant-numeric:tabular-nums` is then repeated on 9 individual rules
+  (`.sval`, `.tile b`, `.verrow .vnums b`, `.ah`, `.achip em`, `.locrow em`,
+  `.ftnow b`, `.ftstat b`, `.ftbar b`). With the body rule in place the repeats
+  are redundant, and the low-level `font-feature-settings` should be
+  `font-variant-numeric` throughout.
+- Applying tabular figures to the whole `body` also puts them on prose numbers,
+  which this system says do not need them.
+- The download page sets no tabular figures anywhere. Every number it shows —
+  version string, file size, the measured counts — currently uses Instrument
+  Sans' proportional defaults.
 
 ### Font weights
 
@@ -394,7 +490,8 @@ Allowed: **400, 500, 600**.
 
 ### Colour
 
-No colour currently in the product is a Radix value. Every hex below is drift.
+No colour currently in the product is a Radix value. Every hex below is drift,
+in both themes.
 
 App dark theme (`web/style.css:1-26`, duplicated in `THEMES` at `web/app.js:20`):
 `#0B0D11` `#0E1117` `#14181F` `#1B2029` `#232936` `#E4E9F1` `#A5B0C0` `#6B7686`
@@ -404,7 +501,53 @@ App dark theme (`web/style.css:1-26`, duplicated in `THEMES` at `web/app.js:20`)
 App light theme (`web/app.js:34`): `#EAEEF4` `#E0E6EE` `#F2F5FA` `#F7F9FC`
 `#DEE4EE` `#16202E` `#4C5868` `#768294` `#008D84` `#0083C9` `#D69D00` `#DA2449`
 `#07625D` `#0E5D88` `#7E5F0C` `#A42740` `#0079BA` `#6B46C1`
-— plus the whole light theme is outside this system, which is dark only.
+
+The light theme is **inside** this system — it is the supported alternate, and
+the mechanism that drives it (`THEMES` + `setTheme`) is the mechanism this
+system keeps. What does not match is the values in it, and one structural
+decision:
+
+- **The surface ladder runs the wrong way.** In the current light theme the app
+  background `#EAEEF4` is the *darkest* surface and `--elev` `#F7F9FC` is the
+  lightest, mirroring how the dark theme stacks. Radix light inverts that: step
+  1 (`#fcfcfd`) is the lightest value and step 3 (`#f0f0f3`) is darker, so
+  components sit *darker* than the page behind them. This is the one change
+  that is not a straight hex swap.
+- **Every neutral is a blue-grey, not Slate.** `#EAEEF4`, `#E0E6EE`, `#F2F5FA`,
+  `#F7F9FC`, `#DEE4EE` for surfaces; `#16202E`, `#4C5868`, `#768294` for text.
+  Slate light is `#fcfcfd` / `#f9f9fb` / `#f0f0f3` / `#d9d9e0` / `#8b8d98` /
+  `#60646c` / `#1c2024`.
+- **Borders are alpha black, not a step.** `rgba(16,32,56,.10)` and
+  `rgba(16,32,56,.19)` instead of Slate 6 `#d9d9e0`.
+- **A second, hand-mixed status set exists only for light.** `--fastInk`
+  `#07625D`, `--midInk` `#0E5D88`, `--slowInk` `#7E5F0C`, `--badInk` `#A42740`
+  are darker variants authored so status text reads on a pale background. That
+  is exactly the job of step 11, so all four disappear under this system: fill
+  is step 9, text is step 11, and no per-theme mixing is needed.
+- **Status hues are not Radix.** `#008D84` for all clear (against Jade 9
+  `#29a383`), `#D69D00` for degraded (against Amber 9 `#ffc53d`), `#DA2449` for
+  critical (against Red 9 `#e5484d`).
+- **The Jade rule is broken in light too.** `web/style.css:55`, `:56`, `:45`
+  and `:46` reference `var(--fastInk)` with no theme condition, so the logo
+  mark and the active rail item are green in light exactly as they are in dark.
+- **Primary action is blue in light as well.** `--btnFill:#0079BA` /
+  `--btnTxt:#FFFFFF`, where this system says Slate 12 `#1c2024` on Slate 1.
+- **The two extra hues carry over.** `--mid` `#0083C9` as an informational
+  status and `--new` `#6B46C1` for new items, neither of which the system has.
+- **Shadows are defined per theme.** `--shadow` `rgba(20,35,60,.26)`,
+  `--shadowSoft` `rgba(20,35,60,.14)`, `--ovBg` `rgba(22,32,46,.42)`, plus
+  three-layer `--lift` and `--liftHi` stacks in `rgba(23,42,77,…)`. This system
+  uses no shadows in either theme, so all five tokens go.
+- **One theme-specific CSS hack.**
+  `:root[data-theme="light"] body.offline .app{filter:grayscale(.55)
+  brightness(.96) opacity(.8)}` (`web/style.css:264`) — a filter that only
+  exists because the light palette is not doing the work.
+- **Not drift:** Nit's own tokens. `--robot` `#14161B`, `--robotEye` `#FFFFFF`
+  and `--robotGlow` `0.6` keep him a charcoal device with a softer glow on a
+  pale background. Character, not interface.
+
+Counting it up: the light theme hand-authors 18 hex values plus 5 alpha colours
+where this system defines 28 step values, all of which come from the package.
 
 Download page (`worker/public/index.html:13-27`): `#05060a` `#f4f6f9` `#8e96a3`
 `#545c68` `#0083C9` `#008D84` `#ffffff` `#35C9AE` `#E9B765` `#F08A80`
@@ -538,8 +681,3 @@ This system uses none. Currently:
   roles.
 - Line heights in `web/style.css`: `1, 1.15, 1.42, 1.45, 1.5, 1.55, 1.6, 1.65,
   1.66, 1.7, 1.76` — eleven values.
-- `font-feature-settings:"tnum"` is set on `body` (`web/style.css:31`) and
-  `font-variant-numeric:tabular-nums` is repeated on 9 individual rules; with
-  the body rule in place the repeats are redundant.
-- The download page sets no tabular figures at all, so any number it shows
-  uses Instrument Sans' proportional default.
