@@ -72,27 +72,26 @@ of the ladder flips.
 
 The switch works like this today, and this system keeps the mechanism:
 
-- `THEMES` (`web/app.js:20`) holds one flat object per theme — `dark` and
-  `light` — mapping token name to value.
-- `setTheme(id)` (`web/app.js:131`) writes every token as an inline custom
-  property on the root element with
-  `document.documentElement.style.setProperty("--" + k, v)`, sets
-  `document.documentElement.dataset.theme = id`, and persists the choice to
-  `localStorage["nit.theme"]`.
+- `web/tokens.css` holds both themes: a `:root` block and a
+  `:root[data-theme="light"]` block, by scale and step.
+- `setTheme(id)` (`web/app.js:108`) sets
+  `document.documentElement.dataset.theme = id` and persists the choice to
+  `localStorage["nit.theme"]`. It writes no inline custom properties; CSS
+  resolves the swap.
 - It then calls `rTheme()` (`web/nit-core.js:21`), which re-reads Nit's own
   colours — `--robot`, `--robotEdge`, `--robotEye`, `--robotGlowIn`,
   `--robotGlowOut`, `--robotGlow`, `--shadow` — through `getComputedStyle`, so
   the canvas follows the DOM.
 - On boot, `themeId = localStorage.getItem("nit.theme") || "dark"`
-  (`web/app.js:88`) and `setTheme(themeId)` runs (`web/app.js:2123`). Dark is
+  (`web/app.js:65`) and `setTheme(themeId)` runs (`web/app.js:2095`). Dark is
   the fallback when nothing is stored.
-- `:root` in `web/style.css:3` repeats the dark values literally, so the page
-  is never unstyled in the moment before the script runs.
-- The toggle is the `#bTheme` header button (`web/index.html:51`), wired to
-  `toggleTheme()` (`web/app.js:148`, `:2021`).
+- `web/index.html` links `tokens.css` before `style.css`, so the page is never
+  unstyled in the moment before the script runs.
+- The toggle is the `#bTheme` header button (`web/index.html:52`), wired to
+  `toggleTheme()` (`web/app.js:122`, `:1993`).
 - `data-theme` on the root element is available to CSS and is used for the two
   cases a token cannot express: swapping the sun/moon icon
-  (`web/style.css:102`) and a light-only offline filter (`web/style.css:264`).
+  (`web/style.css:100`) and a light-only offline filter (`web/style.css:258`).
 
 Two notes on that mechanism. The OS setting is ignored — there is no
 `prefers-color-scheme` query anywhere in the product, so the theme is the
@@ -496,25 +495,26 @@ system. Nothing here has been changed — this is the migration list.
 
 ### Fonts
 
+The app is done. `web/style.css:1-17` self-hosts Instrument Sans from
+`web/fonts/`, with the variable `wght` axis clamped to 400–600 in the files
+themselves, and `web/style.css:29` sets it as the only family with a plain
+system sans behind it. `nitpick.py` serves the two `.woff2` files and
+`build.py` inlines them as data URIs for the single-file build.
+
 | Where | Current | Should be |
 | --- | --- | --- |
-| `web/style.css:30` | `"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Inter",Roboto,sans-serif` | Instrument Sans |
-| `web/style.css:306` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
+| `web/style.css:297` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
 | `worker/public/index.html:1024` | `UI = '"Instrument Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif'` | correct family, but duplicated as a JS string rather than read from the token |
 | `worker/public/index.html:931` | `RAINFONT = '"MS Gothic","Hiragino Kaku Gothic ProN","Noto Sans JP",ui-monospace,monospace'` | decorative effect — exempt, but should be named as an exception |
 | `worker/public/index.html:11` | Instrument Sans loaded as `wght@400..700` | narrow to `wght@400..600` |
-| everywhere | The app never loads Instrument Sans at all — no `@font-face`, no Google Fonts link in `web/`. | load it |
 
 ### Tabular figures
 
-- `web/style.css:31` sets `font-feature-settings:"tnum"` on `body`, and
-  `font-variant-numeric:tabular-nums` is then repeated on 9 individual rules
-  (`.sval`, `.tile b`, `.verrow .vnums b`, `.ah`, `.achip em`, `.locrow em`,
-  `.ftnow b`, `.ftstat b`, `.ftbar b`). With the body rule in place the repeats
-  are redundant, and the low-level `font-feature-settings` should be
-  `font-variant-numeric` throughout.
-- Applying tabular figures to the whole `body` also puts them on prose numbers,
-  which this system says do not need them.
+The blanket rule is gone. `web/style.css` no longer sets
+`font-feature-settings` on `body`; `font-variant-numeric: tabular-nums` is
+declared once per metric role in the type scale block at the foot of the file
+and nowhere else.
+
 - The download page sets no tabular figures anywhere. Every number it shows —
   version string, file size, the measured counts — currently uses Instrument
   Sans' proportional defaults.
@@ -523,75 +523,54 @@ system. Nothing here has been changed — this is the migration list.
 
 Allowed: **400, 500, 600**.
 
-- `web/` uses `400, 420, 500, 600, 620, 650, 700, 750, 800` —
-  drift: `420` (×1), `620` (×1), `650` (×9), `700` (×34), `750` (×1), `800` (×22).
+- `web/` is clean: `web/style.css` and `web/app.js` use 400, 500 and 600 only.
+- `web/nit-say.js` still carries `font-weight="700"` on the text inside his
+  explanatory SVG diagrams. The shipped font stops at 600, so they already
+  render at 600; the attributes are stale rather than visible.
 - `worker/public/index.html` uses `500, 600, 650` — drift: `650` (×2, the
   wordmark and the fallen letters).
 
+### Type scale
+
+The app is on the scale. `web/style.css:626` to the end of the file is one
+block per role, with the selectors that carry it; nothing above it sets size,
+weight, line height or tracking.
+
+- Two things in `web/` are deliberately off the scale: `pre.trace`, named
+  above, and the theme preview in Settings (`web/style.css:323-332`), which is
+  a miniature drawing of the interface rather than interface text — the same
+  exemption Nit has.
+- The download page is not on the scale at all.
+
 ### Colour
 
-No colour currently in the product is a Radix value. Every hex below is drift,
-in both themes.
+The app is on the scales. `web/tokens.css` defines Slate, Jade, Amber and Red
+by step for both themes, and maps every product token onto a step. `THEMES` is
+gone from `web/app.js`: `setTheme` only sets `data-theme` on the root element,
+so no colour is written inline at runtime any more. `web/style.css` holds no
+colour values, only the non-colour knobs at `:1-25`.
 
-App dark theme (`web/style.css:1-26`, duplicated in `THEMES` at `web/app.js:20`):
-`#0B0D11` `#0E1117` `#14181F` `#1B2029` `#232936` `#E4E9F1` `#A5B0C0` `#6B7686`
-`#21CABE` `#3EAEEA` `#E9B320` `#DA6C82` `#9A7BF0` `#14161B` `#FFFFFF`
-`rgba(150,178,212,.10)` `rgba(150,178,212,.19)`
+What is left in `web/`:
 
-App light theme (`web/app.js:34`): `#EAEEF4` `#E0E6EE` `#F2F5FA` `#F7F9FC`
-`#DEE4EE` `#16202E` `#4C5868` `#768294` `#008D84` `#0083C9` `#D69D00` `#DA2449`
-`#07625D` `#0E5D88` `#7E5F0C` `#A42740` `#0079BA` `#6B46C1`
-
-The light theme is **inside** this system — it is the supported alternate, and
-the mechanism that drives it (`THEMES` + `setTheme`) is the mechanism this
-system keeps. What does not match is the values in it, and one structural
-decision:
-
-- **The surface ladder runs the wrong way.** In the current light theme the app
-  background `#EAEEF4` is the *darkest* surface and `--elev` `#F7F9FC` is the
-  lightest, mirroring how the dark theme stacks. Radix light inverts that: step
-  1 (`#fcfcfd`) is the lightest value and step 3 (`#f0f0f3`) is darker, so
-  components sit *darker* than the page behind them. This is the one change
-  that is not a straight hex swap.
-- **Every neutral is a blue-grey, not Slate.** `#EAEEF4`, `#E0E6EE`, `#F2F5FA`,
-  `#F7F9FC`, `#DEE4EE` for surfaces; `#16202E`, `#4C5868`, `#768294` for text.
-  Slate light is `#fcfcfd` / `#f9f9fb` / `#f0f0f3` / `#d9d9e0` / `#8b8d98` /
-  `#60646c` / `#1c2024`.
-- **Borders are alpha black, not a step.** `rgba(16,32,56,.10)` and
-  `rgba(16,32,56,.19)` instead of Slate 6 `#d9d9e0`.
-- **A second, hand-mixed status set exists only for light.** `--fastInk`
-  `#07625D`, `--midInk` `#0E5D88`, `--slowInk` `#7E5F0C`, `--badInk` `#A42740`
-  are darker variants authored so status text reads on a pale background. That
-  is exactly the job of step 11, so all four disappear under this system: fill
-  is step 9, text is step 11, and no per-theme mixing is needed.
-- **Status hues are not Radix.** `#008D84` for all clear (against Jade 9
-  `#29a383`), `#D69D00` for degraded (against Amber 9 `#ffc53d`), `#DA2449` for
-  critical (against Red 9 `#e5484d`).
-- **The Jade rule is broken in light too.** `web/style.css:55`, `:56`, `:45`
-  and `:46` reference `var(--fastInk)` with no theme condition, so the logo
-  mark and the active rail item are green in light exactly as they are in dark.
-- **Primary action is blue in light as well.** `--btnFill:#0079BA` /
-  `--btnTxt:#FFFFFF`, where this system says Slate 12 `#1c2024` on Slate 1.
-- **The two extra hues carry over.** `--mid` `#0083C9` as an informational
-  status and `--new` `#6B46C1` for new items, neither of which the system has.
-- **Shadows are defined per theme.** `--shadow` `rgba(20,35,60,.26)`,
-  `--shadowSoft` `rgba(20,35,60,.14)`, plus three-layer `--lift` and `--liftHi`
-  stacks in `rgba(23,42,77,…)`. This system uses no shadows in either theme, so
-  all four tokens go.
-- **`--ovBg` is not a shadow and is kept.** `rgba(22,32,46,.42)`
-  (`web/app.js:41`) is the modal scrim: a colour, and the only overlay backdrop
-  in the product. Under this system it is mixed from Slate per theme rather
-  than hand-authored. What changes is the value, not whether the token exists.
+- **Jade used for a focus ring.** `web/style.css:448` —
+  `outline:2px solid var(--fastInk)` on Nit's buttons. The only
+  `:focus-visible` rule in the app, and it is a status colour doing chrome.
+- **Selection chrome is a status hue.** `--mid` marks the chosen theme card,
+  the chosen down-style, a focused input and Nit's parking slot
+  (`web/style.css:304`, `:318`, `:335`, `:340`, `:506`, `:515`, `:552`).
+  `--mid` is now Amber 9, so "selected" and "degraded" are the same colour.
+  Selection should be Slate.
+- **Status backgrounds are mixed, not a step.** Around twenty rules build a
+  tint with `color-mix(in srgb, <status> 14–22%, transparent)`. Under this
+  system each is step 3 of the relevant scale.
 - **One theme-specific CSS hack.**
   `:root[data-theme="light"] body.offline .app{filter:grayscale(.55)
-  brightness(.96) opacity(.8)}` (`web/style.css:264`) — a filter that only
-  exists because the light palette is not doing the work.
-- **Not drift:** Nit's own tokens. `--robot` `#14161B`, `--robotEye` `#FFFFFF`
-  and `--robotGlow` `0.6` keep him a charcoal device with a softer glow on a
-  pale background. Character, not interface.
-
-Counting it up: the light theme hand-authors 18 hex values plus 5 alpha colours
-where this system defines 28 step values, all of which come from the package.
+  brightness(.96) opacity(.8)}` (`web/style.css:258`) — a filter that only
+  exists because the light palette was not doing the work. The palette does it
+  now, so the rule should go.
+- **Not drift:** Nit's own tokens. `--robot`, `--robotEye` and `--robotGlow`
+  keep him a charcoal device with a softer glow on a pale background.
+  Character, not interface.
 
 Download page (`worker/public/index.html:13-27`): `#05060a` `#f4f6f9` `#8e96a3`
 `#545c68` `#0083C9` `#008D84` `#ffffff` `#35C9AE` `#E9B765` `#F08A80`
@@ -602,23 +581,6 @@ Apple system palette, hard-coded (`worker/public/index.html:1027`):
 — a direct copy of Apple's dark system colours, which the Rejected section
 rules out.
 
-Specific rule violations:
-
-- **Jade used as brand chrome.** The teal `--fastInk` paints the logo mark
-  (`web/style.css:55`, `:56`) and the active rail item (`:45`, `:46`). Under
-  this system both are Slate 12.
-- **Jade used for a focus ring.** `web/style.css:458` —
-  `outline:2px solid var(--fastInk)`.
-- **Primary action is blue, not Slate 12.** `--btnFill:#3EAEEA` /
-  `--btnTxt:#0B0D11` (`web/style.css:12`).
-- **A fifth and sixth hue exist.** `--mid` blue `#3EAEEA` is used as an
-  informational status alongside the three status scales, and `--new` purple
-  `#9A7BF0` marks new items. Neither has a home in this system.
-- **Derived colours.** `--hot` and `--hotInk` were produced with `color-mix()`
-  between Amber and Red, which is a fourth ramp tier in all but name. Under
-  this system they are the bad tier: `--hot` is Red 9 and `--hotInk` is Red 11.
-  The status *backgrounds* built with `color-mix(in srgb, <status> 14–18%,
-  transparent)` are a separate case: those are step 3 of the relevant scale.
 - **The blue/green pair on the download page** (`#0083C9`, `#008D84`,
   `:19`–`:20`) is brand chrome in a status hue.
 
@@ -631,7 +593,7 @@ Allowed: `6px`, `10px`, `16px`, `999px`, `50%`.
   where the ladder has three. Plus raw `1.5px`, `2px`, `3px`, `99px`, `100px`,
   `50%`, and the asymmetric `3px 3px 1px 1px`, `2px 2px 0 0`, `1px 1px 0 0`,
   `0 3px 3px 0`, `calc(13px*var(--rk)) 0 0 calc(13px*var(--rk))`.
-- `--rk` (`web/style.css:25`) is a global radius multiplier documented as
+- `--rk` (`web/style.css:24`) is a global radius multiplier documented as
   "1 for circular corners, more for squircles". It is a knob this system does
   not have; the plain/squircle relationship is fixed by the table above.
 - `worker/public/index.html` uses `18px`, `100px`, `50%`.
@@ -657,7 +619,7 @@ Allowed: `4, 8, 16, 24, 32, 48, 64`.
   `clamp(8px,2vh,24px)`, `clamp(12px,1.6vw,20px)` — resolves to off-grid values
   at almost every viewport size.
 - `--railw:54px`, `--railOpen:212px`, `--rsize:48px`, `--rfree:84px`,
-  `--rpad:64px` (`web/style.css:22-24`): `48` and `64` are on grid, `54`, `212`
+  `--rpad:64px` (`web/style.css:21-22`): `48` and `64` are on grid, `54`, `212`
   and `84` are not.
 
 ### Motion
@@ -674,8 +636,8 @@ Easing curves in use, none of which is the system curve:
 
 | Curve | Where |
 | --- | --- |
-| `cubic-bezier(.4,0,.2,1)` | `web/style.css:39`, `:69` |
-| `cubic-bezier(.35,0,.15,1)` | `web/style.css:148`, `:200` |
+| `cubic-bezier(.4,0,.2,1)` | `web/style.css:38`, `:68` |
+| `cubic-bezier(.35,0,.15,1)` | `web/style.css:146`, `:196` |
 | `cubic-bezier(.16,1.1,.3,1)` | `web/style.css` ×3 — a spring with overshoot |
 | `cubic-bezier(.3,.9,.3,1)` | `web/style.css` |
 | `cubic-bezier(.2,.9,.25,1)` | `web/style.css` ×3 |
@@ -690,8 +652,9 @@ Easing curves in use, none of which is the system curve:
 
 This system uses none. Currently:
 
-- `--lift` and `--liftHi` (`web/style.css:14-15`) are two- and three-layer drop
-  shadows, applied to cards, panels and overlays.
+- `--lift` and `--liftHi` (`web/tokens.css:122-137`, in the block marked
+  legacy) are two- and three-layer drop shadows, applied to cards, panels and
+  overlays.
 - Around 20 further `box-shadow` declarations in `web/style.css`, including
   coloured glows: `0 14px 40px -12px var(--bad)`,
   `0 10px 30px -16px color-mix(in srgb,var(--slow) 70%,transparent)`,
@@ -705,10 +668,10 @@ This system uses none. Currently:
 ### Focus and states
 
 - Only two `:focus-visible` rules exist in the whole product:
-  `web/style.css:458` (Jade ring, 3px offset) and
+  `web/style.css:448` (Jade ring, 3px offset) and
   `worker/public/index.html:103` (blue ring, 8px offset, 18px radius).
   Everything else that takes focus sets `outline:none` with no replacement —
-  `web/style.css:310`, `:524`.
+  `web/style.css:302`, `:514`.
 - Focus offsets `3px` and `8px` are both off the system's `2px`.
 - Disabled states are expressed with `opacity` (`.75`, `.5`) rather than
   colour.

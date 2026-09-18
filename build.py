@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, "web")
 DIST = os.path.join(HERE, "dist")
 
+TOKENS_TAG = '<link rel="stylesheet" href="tokens.css">\n'
 CSS_TAG = '<link rel="stylesheet" href="style.css">\n'
 JS_FILES = ("catalog.js", "app.js", "nit-say.js", "nit-core.js", "robot.js")
 JS_TAGS = "".join('<script src="%s"></script>\n' % f for f in JS_FILES)
@@ -36,13 +37,22 @@ def data_uri(name):
     return "data:image/svg+xml," + urllib.parse.quote(svg, safe="")
 
 
+def font_uri(name):
+    """The typeface, inline, for the same reason."""
+    with open(os.path.join(WEB, "fonts", name), "rb") as f:
+        return "data:font/woff2;base64," + base64.b64encode(f.read()).decode("ascii")
+
+
 def bundle():
     """Every web file as one HTML document."""
     html = read(WEB, "index.html")
-    for tag in (CSS_TAG, JS_TAGS):
+    for tag in (TOKENS_TAG, CSS_TAG, JS_TAGS):
         if html.count(tag) != 1:
             sys.exit("build: web/index.html must contain exactly one %r" % tag)
     css = read(WEB, "style.css").replace('url("logo.svg")', 'url("%s")' % data_uri("logo.svg"))
+    for f in ("instrument-sans-latin.woff2", "instrument-sans-latin-ext.woff2"):
+        css = css.replace('url("fonts/%s")' % f, 'url("%s")' % font_uri(f))
+    html = html.replace(TOKENS_TAG, "<style>\n" + read(WEB, "tokens.css") + "</style>\n")
     html = html.replace(CSS_TAG, "<style>\n" + css + "</style>\n")
     html = html.replace('href="icon.svg"', 'href="%s"' % data_uri("icon.svg"))
     # one script tag each, not one big one: concatenating them hoists every
