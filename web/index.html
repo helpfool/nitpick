@@ -198,8 +198,17 @@
   <div id="rpBody"></div>
 </div></div>
 
+<button class="edgeup" id="bEdgeUp" title="Update Nitpick" aria-label="Update Nitpick"
+  data-lead="A new version is ready." data-tip="Click to get the new version. Nothing installs on its own and nothing restarts until you say so."><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V6M6.5 11.5L12 6l5.5 5.5"/></svg>Update<em id="edgeVer"></em></button>
+
 <div class="ov" id="ovSet"><div class="mo" style="width:min(760px,93vw)">
   <h2>Settings<button class="x" id="sClose">&times;</button></h2>
+  <div class="sechead" data-lead="Which version you are on." data-tip="Nitpick asks the download site once, when it starts, whether there is a newer version. Never on a timer. You can also ask here whenever you like.">VERSION</div>
+  <div class="verrow" id="verRow"></div>
+  <div class="clearrow" style="margin-top:9px">
+    <div>What changed<small>Every release, newest first, all the way back.</small></div>
+    <button class="btn" id="sNotes">Release notes</button>
+  </div>
   <div class="sechead" data-lead="Two colour schemes, same four colours." data-tip="Two schemes, both built from the same four brand colours: green is healthy, blue is information, yellow is slow, red is broken. Click either one and the whole dashboard changes instantly.">COLOUR THEME</div>
   <div class="themes" id="themeList"></div>
   <div class="sechead" data-lead="How a box announces that it died." data-tip="How a card should announce that it has failed three checks in a row. Pick whichever reads fastest for you from across the room.">WHEN A BOX GOES DOWN</div>

@@ -56,6 +56,7 @@ jobs:
             --version-file version.txt \
             --icon assets/nitpick.ico \
             --add-data "web;web" \
+            --add-data "VERSION;." \
             --add-data "assets;assets" \
             --add-data "tools/presentmon;tools/presentmon" \
             --distpath out --workpath build \
@@ -89,7 +90,7 @@ jobs:
         shell: bash
         run: |
           cp out/Nitpick.exe worker/public/Nitpick.exe
-          python worker/build.py
+          python worker/build.py --release
 
       - name: Check it fits Cloudflare's per-asset limit
         shell: bash

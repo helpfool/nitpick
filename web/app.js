@@ -24,7 +24,7 @@ var THEMES = [
     txt:"#E4E9F1", mute:"#A5B0C0", dim:"#6B7686",
     fast:"#21CABE", mid:"#3EAEEA", slow:"#E9B320", bad:"#DA6C82",
     fastInk:"#21CABE", midInk:"#3EAEEA", slowInk:"#E9B320", badInk:"#DA6C82",
-    btnFill:"#3EAEEA", btnTxt:"#0B0D11",
+    btnFill:"#3EAEEA", btnTxt:"#0B0D11", new:"#9A7BF0",
     shadow:"rgba(0,0,0,.9)", shadowSoft:"rgba(0,0,0,.6)", ovBg:"rgba(0,0,0,.68)",
     lift:"0 1px 2px rgba(0,0,0,.55), 0 10px 26px -12px rgba(0,0,0,.85)",
     liftHi:"0 2px 5px rgba(0,0,0,.6), 0 34px 64px -26px rgba(0,0,0,.95)",
@@ -37,7 +37,7 @@ var THEMES = [
     txt:"#16202E", mute:"#4C5868", dim:"#768294",
     fast:"#008D84", mid:"#0083C9", slow:"#D69D00", bad:"#DA2449",
     fastInk:"#07625D", midInk:"#0E5D88", slowInk:"#7E5F0C", badInk:"#A42740",
-    btnFill:"#0079BA", btnTxt:"#FFFFFF",
+    btnFill:"#0079BA", btnTxt:"#FFFFFF", new:"#6B46C1",
     shadow:"rgba(20,35,60,.26)", shadowSoft:"rgba(20,35,60,.14)", ovBg:"rgba(22,32,46,.42)",
     lift:"0 1px 2px rgba(23,42,77,.055), 0 4px 10px -4px rgba(23,42,77,.075), 0 18px 34px -20px rgba(23,42,77,.20)",
     liftHi:"0 2px 5px rgba(23,42,77,.08), 0 10px 22px -8px rgba(23,42,77,.13), 0 40px 70px -30px rgba(23,42,77,.30)",
@@ -320,6 +320,121 @@ function finishShift(e){
   s.style.transition = "none"; s.style.transform = "translateX(0)"; void s.offsetWidth; e.anim = false; e.pendingRemove = 0;
 }
 
+
+/* ============ updating ============
+   The engine asks the download site once, at startup. Everything here just
+   reflects what it found. Nothing installs, restarts or nags on its own: Nit
+   asks once per launch, and the Settings row is always there either way. */
+var UPD = null, updOffered = false, restartOffered = false, notesOffered = false;
+var bootAt = Date.now();   /* let the dashboard arrive before he says anything */
+
+function updSay(u){
+  if (u.state === "downloading") return "Getting it, " + u.pct + "%";
+  if (u.state === "ready") return "Ready to install";
+  if (u.state === "checking") return "Asking the site...";
+  if (u.state === "error") return u.error || "Could not check.";
+  if (u.newer) return "Version " + u.latest + " is out" + (u.size ? ", " + u.size : "");
+  if (u.latest) return "You are on the newest version.";
+  return "Not checked yet.";
+}
+function updApi(action){ return api("/update", {action:action}).then(function(r){
+  if (r && r.update){ UPD = r.update; paintUpdate(UPD); } return r; }); }
+
+function paintUpdate(u){
+  UPD = u;
+  var waiting = u.newer && !u.hidden;
+  document.body.classList.toggle("hasnew", !!(waiting && u.state !== "downloading"));
+  var ev = $("edgeVer"); if (ev) ev.textContent = u.latest ? u.latest : "";
+  /* a quiet dot on Settings so there is a reason to open it */
+  var sb = document.querySelector('.ri[data-a="settings"]');
+  if (sb){
+    var dot = sb.querySelector(".newdot");
+    if (waiting && !dot){ dot = document.createElement("i"); dot.className = "newdot"; sb.appendChild(dot); }
+    else if (!waiting && dot) dot.remove();
+  }
+  if ($("ovSet").classList.contains("show")) paintVerRow(u);
+  if (Date.now() - bootAt < 2500) return;
+  if (u.newer && !u.hidden && !updOffered && u.state === "available") offerUpdate(u);
+  if (u.state === "ready" && !restartOffered) offerRestart(u);
+  if (u.fresh && !notesOffered) offerNotes();
+}
+
+function paintVerRow(u){
+  var r = $("verRow"); if (!r) return;
+  var busy = u.state === "downloading", ready = u.state === "ready";
+  var btn = "";
+  if (ready) btn = '<button class="btn new" id="vGo">Restart into it</button>';
+  else if (busy) btn = "";
+  else if (u.newer) btn = '<button class="btn new" id="vGo">Get version ' + esc(u.latest) + '</button>';
+  else btn = '<button class="btn" id="vGo">Check again</button>';
+  r.innerHTML =
+    '<div class="vnums">' +
+      '<div><span>YOURS</span><b>' + esc(u.version) + '</b></div>' +
+      '<div><span>LATEST</span><b class="' + (u.newer ? "up" : "") + '">' +
+        esc(u.latest || "\u2014") + '</b></div>' +
+    '</div>' +
+    '<div class="vsay">' + esc(updSay(u)) +
+      (busy ? '<div class="verbar"><i style="width:' + u.pct + '%"></i></div>' : "") + '</div>' + btn;
+  var b = $("vGo");
+  if (b) b.addEventListener("click", function(){
+    if (ready) updApi("apply");
+    else if (u.newer) startDownload();
+    else updApi("check");
+  });
+}
+
+function startDownload(){
+  updOffered = true;
+  updApi("download");
+  notifyConfirm("Getting version " + (UPD ? UPD.latest : ""), "it downloads in the background");
+}
+
+/* Nit is the only thing that brings this up. No toast, no banner, no modal. */
+function offerUpdate(u){
+  updOffered = true;
+  nitAsk("Version " + u.latest + " is out. Want it?",
+         [{label:"Update now", value:"go", go:true}, {label:"Skip this one", value:"skip"}],
+         "You are on " + u.version + ". It is " + (u.size || "a small download") +
+         " and it happens in the background - nothing restarts until you say so.")
+    .then(function(v){
+      if (v === "go") startDownload();
+      else if (v === "skip") updApi("skip").then(function(){
+        notifyConfirm("Skipped version " + u.latest, "you will hear about the next one");
+      });
+      /* dismissed rather than answered: leave it, and ask again next launch */
+    });
+}
+function offerRestart(u){
+  restartOffered = true;
+  nitAsk("Version " + u.latest + " is ready. Restart into it?",
+         [{label:"Restart now", value:"go", go:true}, {label:"Later", value:"no"}],
+         "It takes a couple of seconds. Nothing you have set up is touched.")
+    .then(function(v){ if (v === "go") updApi("apply"); });
+}
+function offerNotes(){
+  notesOffered = true;
+  nitAsk("You are on " + UPD.version + " now. Want to see what changed?",
+         [{label:"Show me", value:"go", go:true}, {label:"No thanks", value:"no"}])
+    .then(function(v){ updApi("seen"); if (v === "go") showNotes(); });
+}
+
+function showNotes(){
+  openTool("Release notes", '<p class="fnote">Getting the list...</p>');
+  fetch("/notes.json").then(function(r){ return r.json(); }).then(function(d){
+    var rel = (d && d.releases) || [];
+    if (!rel.length) return $("tBody").innerHTML =
+      '<p class="fnote">No notes here yet. They arrive with the next version.</p>';
+    $("tBody").innerHTML = rel.map(function(r){
+      var mine = UPD && r.v === UPD.version;
+      return '<div class="rel"><h4' + (mine ? ' class="now"' : '') + '>' + esc(r.v) +
+        (mine ? '<em>YOURS</em>' : '') + (r.title ? '<i>' + esc(r.title) + '</i>' : '') + '</h4><ul>' +
+        r.items.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join("") + '</ul></div>';
+    }).join("");
+  }).catch(function(){
+    $("tBody").innerHTML = '<p class="fnote">The notes could not be loaded.</p>';
+  });
+}
+
 function render(d){
   lastData = d;
   var key = d.targets.map(function(t){ return t.key; }).join("|");
@@ -346,6 +461,7 @@ function render(d){
 
   ensureLocCard();
   watchFrameState(d.frames);
+  if (d.update) paintUpdate(d.update);
 
   d.targets.forEach(function(t){
     var e = els[t.key]; if (!e) return;
@@ -1864,7 +1980,7 @@ $("rail").addEventListener("click", function(ev){
   else if (a === "mtu") openMtu();
   else if (a === "heat") openHeat();
   else if (a === "conns") openConns();
-  else if (a === "settings"){ buildSettings(); $("ovSet").classList.add("show"); }
+  else if (a === "settings"){ buildSettings(); if (UPD) paintVerRow(UPD); $("ovSet").classList.add("show"); }
   else if (a === "reset") askReset();
   else if (a === "quit") askQuit();
 });
@@ -1884,6 +2000,12 @@ $("swCompact").addEventListener("click", function(){
   compact = !compact; localStorage.setItem("nit.compact", compact ? "1" : "0");
   document.body.classList.toggle("compact", compact); $("swCompact").className = "sw2" + (compact ? " on" : "");
   Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
+});
+$("sNotes").addEventListener("click", function(){ $("ovSet").classList.remove("show"); showNotes(); });
+$("bEdgeUp").addEventListener("click", function(){
+  if (!UPD) return;
+  if (UPD.state === "ready") updApi("apply");
+  else if (UPD.newer) startDownload();
 });
 $("sClose").addEventListener("click", function(){ $("ovSet").classList.remove("show"); });
 $("ovSet").addEventListener("click", function(ev){ if (ev.target === this) this.classList.remove("show"); });

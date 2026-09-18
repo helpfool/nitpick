@@ -75,7 +75,16 @@ def main():
     chunks = "\n".join('    "%s"' % b64[i:i + 100] for i in range(0, len(b64), 100))
 
     src = read(HERE, "nitpick.py")
-    src = src.replace("import json, os,", "import base64, json, os,", 1)
+    ver = read(HERE, "VERSION").strip()
+    tag = "VERSION = _my_version()"
+    if tag not in src:
+        sys.exit("build: could not find the version line in nitpick.py")
+    src = src.replace(tag, 'VERSION = "%s"' % ver, 1)   # no VERSION file beside one file
+
+    anchor = "import hashlib, json, os,"
+    if anchor not in src:
+        sys.exit("build: the engine's import line moved; update this replacement")
+    src = src.replace(anchor, "import base64, " + anchor[len("import "):], 1)
     src = swap(src, "static files",
                "UI_B64 = (\n%s\n)\n\nUI = base64.b64decode(UI_B64).decode(\"utf-8\")\n" % chunks)
     src = swap_indented(src, "serve static",

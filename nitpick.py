@@ -10,7 +10,7 @@ beyond what Python already ships with.
 Then open http://127.0.0.1:8787/ (it opens by itself).
 """
 
-import json, os, platform, random, re, shutil, signal, socket, struct, subprocess
+import hashlib, json, os, platform, random, re, shutil, signal, socket, struct, subprocess
 import sys, threading, time, webbrowser
 from collections import deque
 from datetime import datetime
@@ -58,6 +58,30 @@ DEFAULT_TARGETS = [
     {"name": "Quad9",  "host": "9.9.9.9",       "group": "DOMESTIC", "highMs": 120, "probe": "icmp", "port": 0},
     {"name": "OpenDNS","host": "208.67.222.222",          "group": "ROUTE",    "highMs": 300, "probe": "icmp", "port": 0},
 ]
+
+SITE = "https://nitpick.helpfool.workers.dev"   # where the download page lives
+# --site <url> points the updater somewhere else. Only for testing a release
+# against a stand-in of the real site before it is live.
+if "--site" in sys.argv:
+    _i = sys.argv.index("--site")
+    if _i + 1 < len(sys.argv):
+        SITE = sys.argv[_i + 1].rstrip("/")
+
+
+def _my_version():
+    """Read from the VERSION file, bundled beside the app. One source, no copy."""
+    for base in (BUNDLE, HERE, os.path.dirname(os.path.abspath(__file__))):
+        try:
+            with open(os.path.join(base, "VERSION")) as f:
+                v = f.read().strip()
+                if v:
+                    return v
+        except OSError:
+            pass
+    return "0.0.0"
+
+
+VERSION = _my_version()
 
 NOFLASH = 0x08000000 if IS_WIN else 0     # CREATE_NO_WINDOW: no console flash on Windows
 LOG = os.path.join(DATA, "nitpick-errors.log")
@@ -356,6 +380,7 @@ class State:
         self.cmd = {"path": "", "mtu": "", "conns": 0, "relayscan": 0, "rig": 0}
         self.netinfo = {"gateway": "", "resolvers": [], "isp": "", "ready": False}
         self.seen_ips = {}
+        self.meta = {}                    # skipped version, last version run
         self.load()
 
     def load(self):
@@ -365,13 +390,16 @@ class State:
                 cfg = json.load(f)
         except Exception:
             pass
-        items = (cfg or {}).get("targets") or DEFAULT_TARGETS
+        cfg = cfg or {}
+        items = cfg.get("targets") or DEFAULT_TARGETS
         self.targets = [Target(dict(t)) for t in items]
+        self.meta = cfg.get("meta") or {}
 
     def save(self):
         try:
             with open(SETTINGS, "w") as f:
-                json.dump({"targets": [t.cfg for t in self.targets]}, f, indent=2)
+                json.dump({"targets": [t.cfg for t in self.targets], "meta": self.meta},
+                          f, indent=2)
         except Exception:
             pass
 
@@ -382,6 +410,256 @@ class State:
 
 
 S = State()
+
+
+# ---------------------------------------------------------------------------
+# updating
+#
+# Once per launch, never on a schedule, never in the foreground. The download
+# page already publishes the version, the size, a hash and the release notes,
+# so that is what we read. Nothing installs itself: Nit asks, the user decides.
+# ---------------------------------------------------------------------------
+UPDIR = os.path.join(DATA, "update")
+
+
+def vkey(v):
+    return tuple(int(x) for x in (re.findall(r"\d+", v or "") + ["0", "0", "0"])[:3])
+
+
+def _get(url, timeout=12):
+    req = Request(url, headers={"User-Agent": "Nitpick/%s" % VERSION,
+                                "Cache-Control": "no-cache"})
+    return urlopen(req, timeout=timeout)
+
+
+class Updater:
+    """state: idle | checking | available | downloading | ready | error | current"""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.state = "idle"
+        self.latest = ""
+        self.size = ""
+        self.bytes = 0
+        self.sha = ""
+        self.error = ""
+        self.pct = 0
+        self.file = ""
+        self.checked = False
+        self.notes = self._cached_notes()
+
+    # ---- what the dashboard sees ----
+    def payload(self):
+        skipped = S.meta.get("skipped", "")
+        newer = bool(self.latest) and vkey(self.latest) > vkey(VERSION)
+        return {
+            "version": VERSION,
+            "latest": self.latest,
+            "state": self.state,
+            "newer": newer,
+            "skipped": skipped,
+            "hidden": bool(newer and skipped and vkey(skipped) >= vkey(self.latest)),
+            "pct": self.pct,
+            "size": self.size,
+            "error": self.error,
+            "can": bool(getattr(sys, "frozen", False)),
+            "fresh": S.meta.get("seen") not in ("", None, VERSION),
+        }
+
+    # ---- once, at startup ----
+    def start(self):
+        if self.checked:
+            return
+        self.checked = True
+        threading.Thread(target=self._check, daemon=True).start()
+
+    def _check(self):
+        self.state = "checking"
+        try:
+            raw = _get(SITE + "/version.js").read().decode("utf-8", "replace")
+        except Exception as e:
+            self.state = "error"
+            self.error = self._why(e)
+            log("update check failed: %s" % e)
+            return
+        m = re.search(r'NIT_VERSION\s*=\s*"([^"]+)"', raw)
+        if not m:
+            self.state = "error"
+            self.error = "The download page did not say which version is current."
+            return
+        self.latest = m.group(1)
+        b = re.search(r"NIT_BYTES\s*=\s*(\d+)", raw)
+        self.bytes = int(b.group(1)) if b else 0
+        h = re.search(r'NIT_SHA256\s*=\s*"([0-9a-f]{64})"', raw)
+        self.sha = h.group(1) if h else ""
+        sz = re.search(r'NIT_SIZE\s*=\s*"([^"]+)"', raw)
+        self.size = sz.group(1) if sz else ""
+        self.state = "available" if vkey(self.latest) > vkey(VERSION) else "current"
+        self._fetch_notes()
+
+    def _why(self, e):
+        t = str(e).lower()
+        if "name or service" in t or "nodename" in t or "getaddrinfo" in t:
+            return "No internet, so there was nothing to ask."
+        if "timed out" in t or "timeout" in t:
+            return "The download site did not answer in time."
+        return "Could not reach the download site."
+
+    # ---- release notes, cached so the list works offline afterwards ----
+    def _cache(self):
+        return os.path.join(DATA, "notes.json")
+
+    def _cached_notes(self):
+        try:
+            with open(self._cache(), encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {"latest": "", "releases": []}
+
+    def _fetch_notes(self):
+        try:
+            data = json.loads(_get(SITE + "/notes.json").read().decode("utf-8", "replace"))
+            if isinstance(data.get("releases"), list):
+                self.notes = data
+                with open(self._cache(), "w", encoding="utf-8") as f:
+                    json.dump(data, f)
+        except Exception as e:
+            log("release notes unavailable: %s" % e)
+
+    # ---- the download ----
+    def download(self):
+        with self.lock:
+            if self.state in ("downloading", "ready"):
+                return
+            if self.state != "available":
+                return
+            self.state = "downloading"
+            self.pct = 0
+            self.error = ""
+        threading.Thread(target=self._download, daemon=True).start()
+
+    def _download(self):
+        try:
+            os.makedirs(UPDIR, exist_ok=True)
+            part = os.path.join(UPDIR, "Nitpick-%s.part" % self.latest)
+            out = os.path.join(UPDIR, "Nitpick-%s.exe" % self.latest)
+            got, h = 0, hashlib.sha256()
+            with _get(SITE + "/download", timeout=30) as r, open(part, "wb") as f:
+                total = self.bytes or int(r.headers.get("Content-Length") or 0)
+                while True:
+                    chunk = r.read(262144)
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    h.update(chunk)
+                    got += len(chunk)
+                    if total:
+                        self.pct = min(99, int(got * 100 / total))
+            if self.bytes and got != self.bytes:
+                raise ValueError("the file arrived incomplete (%d of %d bytes)" % (got, self.bytes))
+            if self.sha and h.hexdigest() != self.sha:
+                raise ValueError("the file does not match what the site said it would be")
+            if IS_WIN:
+                with open(part, "rb") as f:
+                    if f.read(2) != b"MZ":
+                        raise ValueError("what arrived is not a Windows program")
+            os.replace(part, out)
+            self.file = out
+            self.pct = 100
+            self.state = "ready"
+        except Exception as e:
+            self.state = "error"
+            self.error = self._dlwhy(e)
+            log("update download failed: %s" % e)
+            try:
+                os.remove(part)
+            except Exception:
+                pass
+
+    def _dlwhy(self, e):
+        t = str(e)
+        if "does not match" in t or "not a Windows program" in t:
+            return "What arrived is not the file the site said it would be, so it was thrown away."
+        if "incomplete" in t:
+            return "The download did not arrive in one piece, so it was thrown away."
+        return "The download stopped partway. Nothing was changed."
+
+    # ---- swap and restart ----
+    def apply(self):
+        if self.state != "ready" or not self.file:
+            return False
+        if not getattr(sys, "frozen", False):
+            self.state = "error"
+            self.error = "This copy runs from source, so there is no program file to replace."
+            return False
+        cur = os.path.abspath(sys.executable)
+        try:
+            script = self._helper(cur, self.file)
+        except Exception as e:
+            self.state = "error"
+            self.error = "Could not prepare the swap. Nothing was changed."
+            log("update helper failed: %s" % e)
+            return False
+        S.meta["seen"] = VERSION
+        S.save()
+        try:
+            if IS_WIN:
+                subprocess.Popen(["cmd", "/c", script], creationflags=NOFLASH | 0x00000008,
+                                 close_fds=True)
+            else:
+                subprocess.Popen(["/bin/sh", script], start_new_session=True,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception as e:
+            self.state = "error"
+            self.error = "Could not start the swap. Nothing was changed."
+            log("update spawn failed: %s" % e)
+            return False
+        threading.Thread(target=lambda: (time.sleep(0.4), shutdown(0)), daemon=True).start()
+        return True
+
+    def _helper(self, cur, new):
+        """Waits for us to exit, replaces the program, starts it, deletes itself."""
+        pid = os.getpid()
+        if IS_WIN:
+            path = os.path.join(UPDIR, "swap.cmd")
+            body = ("@echo off\r\n"
+                    ":wait\r\n"
+                    'tasklist /fi "PID eq %d" 2>nul | find "%d" >nul\r\n'
+                    "if not errorlevel 1 (\r\n"
+                    "  ping -n 2 127.0.0.1 >nul\r\n"
+                    "  goto wait\r\n"
+                    ")\r\n"
+                    'move /y "%s" "%s" >nul\r\n'
+                    'start "" "%s"\r\n'
+                    'del "%%~f0"\r\n' % (pid, pid, new, cur, cur))
+        else:
+            path = os.path.join(UPDIR, "swap.sh")
+            body = ("#!/bin/sh\n"
+                    "while kill -0 %d 2>/dev/null; do sleep 0.2; done\n"
+                    'mv -f "%s" "%s"\n'
+                    'chmod +x "%s"\n'
+                    '"%s" &\n'
+                    'rm -f "$0"\n' % (pid, new, cur, cur, cur))
+        os.makedirs(UPDIR, exist_ok=True)
+        with open(path, "w", newline="") as f:
+            f.write(body)
+        os.chmod(path, 0o755)
+        return path
+
+    # ---- the user's answers ----
+    def skip(self):
+        if self.latest:
+            S.meta["skipped"] = self.latest
+            S.save()
+
+    def recheck(self):
+        """Settings asked directly. Still not a schedule - only when clicked."""
+        self.state = "checking"
+        self.error = ""
+        threading.Thread(target=self._check, daemon=True).start()
+
+
+UP = Updater()
 
 
 # ---------------------------------------------------------------------------
@@ -975,6 +1253,7 @@ def payload():
         "netinfo": S.netinfo,
         "frames": FC.payload(),
         "session": {"game": FC.game, "active": FC.state == "live"},
+        "update": UP.payload(),
     }
 
 
@@ -1558,6 +1837,8 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/trace.json":
             host = (q.get("host") or [""])[0]
             return self.send(json.dumps(S.trace.get(host, {"text": "", "running": False})))
+        if p == "/notes.json":
+            return self.send(json.dumps(UP.notes))
         if p == "/report.json":
             return self.send(json.dumps(FC.report() or {}))
         if p == "/assets.json":
@@ -1615,6 +1896,20 @@ class Handler(BaseHTTPRequestHandler):
                 # through shutdown(), so PresentMon and the window go too
                 threading.Thread(target=lambda: (time.sleep(0.4), shutdown()), daemon=True).start()
             return self.send('{"ok":true}')
+        if p == "/update":
+            a = (body or {}).get("action")
+            if a == "check":
+                UP.recheck()
+            elif a == "download":
+                UP.download()
+            elif a == "apply":
+                return self.send(json.dumps({"ok": UP.apply(), "update": UP.payload()}))
+            elif a == "skip":
+                UP.skip()
+            elif a == "seen":
+                S.meta["seen"] = VERSION
+                S.save()
+            return self.send(json.dumps({"ok": True, "update": UP.payload()}))
         if p == "/path":
             S.cmd["path"] = body.get("host", "")
             return self.send('{"ok":true}')
@@ -1824,6 +2119,7 @@ def main():
     print("  platform : %s" % platform.platform())
     print("  app      : %s" % HERE)
     print("  settings : %s" % DATA)
+    print("  version  : %s" % VERSION)
     print("  targets  : %d" % len(S.targets))
     if "--replay" in sys.argv:
         i = sys.argv.index("--replay")
@@ -1833,6 +2129,7 @@ def main():
             print("  replay    : %s" % REPLAY)
     threading.Thread(target=ping_loop, daemon=True).start()
     threading.Thread(target=worker, daemon=True).start()
+    UP.start()                       # once, now, in the background. never again
     try:
         srv = Server(("127.0.0.1", PORT), Handler)
     except OSError:

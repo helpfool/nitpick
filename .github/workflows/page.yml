@@ -28,7 +28,7 @@ jobs:
       # A deploy replaces the whole asset list, so the executable has to come
       # along or it would disappear from the site. Wrangler sees it is
       # unchanged and does not re-upload it.
-      - name: Carry the current Nitpick.exe across
+      - name: Carry the published build across
         env:
           SITE: https://nitpick.helpfool.workers.dev
         run: |
@@ -38,6 +38,9 @@ jobs:
             rm -f worker/public/Nitpick.exe
             echo "::warning::no Nitpick.exe published yet - deploying the page without it"
           fi
+          # and the version it advertises, so a page deploy cannot move it
+          curl -fsSL --retry 3 --retry-delay 2 -o worker/public/version.js "$SITE/version.js" \
+            && cat worker/public/version.js || echo "::warning::no version.js published yet"
 
       - name: Build worker/public
         run: python3 worker/build.py

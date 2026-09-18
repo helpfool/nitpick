@@ -9,7 +9,7 @@
   --fast:#21CABE; --mid:#3EAEEA; --slow:#E9B320; --bad:#DA6C82;
   /* ink = the same meaning, dark enough to read as text on a light background */
   --fastInk:#21CABE; --midInk:#3EAEEA; --slowInk:#E9B320; --badInk:#DA6C82;
-  --btnFill:#3EAEEA; --btnTxt:#0B0D11;
+  --btnFill:#3EAEEA; --btnTxt:#0B0D11; --new:#9A7BF0;
   --shadow:rgba(0,0,0,.9); --shadowSoft:rgba(0,0,0,.6); --ovBg:rgba(0,0,0,.68);
   --lift:0 1px 2px rgba(0,0,0,.55), 0 10px 26px -12px rgba(0,0,0,.85);
   --liftHi:0 2px 5px rgba(0,0,0,.6), 0 34px 64px -26px rgba(0,0,0,.95);
@@ -450,6 +450,46 @@ pre.trace{margin-top:9px;background:var(--bg);border:1px solid var(--line);borde
 .mbub.t-top::after{top:-7px;left:var(--tx);border-left:1px solid var(--line2);border-top:1px solid var(--line2)}
 .mbub.t-left::after{left:-7px;top:var(--ty);border-left:1px solid var(--line2);border-bottom:1px solid var(--line2)}
 .mbub.t-right::after{right:-7px;top:var(--ty);border-right:1px solid var(--line2);border-top:1px solid var(--line2)}
+
+
+/* ---------------- something new is waiting ----------------
+   One colour, used by nothing else in the product, so it never reads as a
+   status. A dot on Settings, and a tab at the edge that does it directly. */
+.ri .newdot{position:absolute;left:23px;top:7px;width:7px;height:7px;border-radius:50%;
+  background:var(--new);box-shadow:0 0 9px var(--new);flex:none}
+.edgeup{position:fixed;right:0;top:50%;transform:translate(110%,-50%);z-index:118;
+  display:flex;align-items:center;gap:9px;padding:11px 15px 11px 13px;
+  border-radius:calc(13px * var(--rk)) 0 0 calc(13px * var(--rk));
+  background:var(--new);color:#fff;font-size:12px;font-weight:800;letter-spacing:-.1px;
+  white-space:nowrap;box-shadow:0 14px 34px -12px var(--new);
+  transition:transform .42s cubic-bezier(.16,1.1,.3,1),filter .16s}
+body.hasnew .edgeup{transform:translate(0,-50%)}
+.edgeup:hover{filter:brightness(1.1)}
+.edgeup em{font-style:normal;opacity:.78;font-weight:650}
+
+/* the version row in Settings, and the release notes */
+.verrow{display:flex;align-items:center;gap:14px;padding:13px 15px;border-radius:calc(13px * var(--rk));
+  background:var(--ctl);font-size:13px}
+.verrow .vnums{display:flex;gap:18px;flex:1;min-width:0;flex-wrap:wrap}
+.verrow .vnums div{display:flex;flex-direction:column;gap:2px}
+.verrow .vnums span{font-size:9.5px;letter-spacing:1.2px;color:var(--dim);font-weight:700}
+.verrow .vnums b{font-weight:700;color:var(--txt);font-variant-numeric:tabular-nums}
+.verrow .vnums b.up{color:var(--new)}
+.verrow .vsay{color:var(--mute);font-weight:600;font-size:12.5px}
+.verrow .btn.new{background:var(--new);color:#fff;border-color:transparent}
+.verrow .btn.new:hover{filter:brightness(1.1)}
+.verbar{height:5px;border-radius:99px;background:var(--line2);overflow:hidden;margin-top:7px;width:150px}
+.verbar i{display:block;height:100%;width:0;background:var(--new);border-radius:99px;
+  transition:width .9s cubic-bezier(.3,0,.2,1)}
+.rel{padding-bottom:6px}
+.rel h4{font-size:15px;font-weight:800;color:var(--txt);letter-spacing:-.2px;
+  display:flex;align-items:baseline;gap:10px;margin-bottom:3px}
+.rel h4 em{font-style:normal;font-size:10px;font-weight:800;letter-spacing:1.2px;color:var(--btnTxt);
+  background:var(--mute);padding:2px 7px;border-radius:99px}
+.rel h4.now em{background:var(--new);color:#fff}
+.rel h4 i{font-style:normal;font-weight:650;font-size:12.5px;color:var(--dim);letter-spacing:0}
+.rel ul{margin:9px 0 20px;padding-left:17px;color:var(--mute);font-size:13px;line-height:1.66}
+.rel li{margin-bottom:5px}
 
 /* ---------------- Ask Nit mode ---------------- */
 body.asknit{cursor:help}

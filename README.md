@@ -183,9 +183,30 @@ into the executable by the release build.
 Nothing else in the project defines the shape. Change the pose in
 `packaging/make_logo.mjs`, run both, and every mark follows.
 
+## Updating
+
+Nitpick asks the download site once, when it starts, whether there is a newer
+version. Never on a timer, never more than once a launch, and never in the
+foreground. If there is one, Nit asks you himself whether you want it - nothing
+else announces it, and nothing installs or restarts without you saying so.
+
+Skip a version and it is never mentioned again; the next one still is. Settings
+always has a row with your version, the latest version, a button when there is
+something to install, and the release notes.
+
+Release notes come from `CHANGELOG.md`. `worker/build.py` turns it into
+`notes.json` beside the download page, so publishing a version publishes its
+notes with it. The app caches the list, so it still reads offline.
+
 ## Releasing
 
 `VERSION` is the single source of truth for the version number. Two workflows read it.
+
+`worker/build.py --release` is the only thing that moves the version the site
+advertises, and the release workflow only runs it with a freshly built
+executable already staged. A page-only deploy carries the live `version.js`
+across untouched, so the site can never advertise a version that was never
+built.
 
 **The app** is built by `.github/workflows/release.yml`, only when a version tag is pushed.
 Windows runners cost double, so this never runs on an ordinary push. The tag has to match

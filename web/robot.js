@@ -238,9 +238,15 @@ function measureBubble(){
 /* Four sides of Nit, scored on how much they cover the thing he is talking
    about, how much they cover him, and how far they had to be shoved on
    screen. Runs once per utterance: the bubble does not move while it is read. */
+/* Anchored to where he settles, not where he happens to be this frame. He may
+   still be flying to his corner, and the bubble is pinned once and left. */
+function anchorRect(){
+  var p = free ? deskPoint() : homePoint(), sz = rSize();
+  return { left:p.x, top:p.y, right:p.x + sz, bottom:p.y + sz, width:sz, height:sz };
+}
 function placeBubble(){
   if (!bubLock) return;
-  var r = rbox.getBoundingClientRect();
+  var r = anchorRect();
   var w = bubLock.w, h = bubLock.h;
   var W = window.innerWidth, H = window.innerHeight, m = 10, gap = 13;
   var rx = r.left + r.width/2, ry = r.top + r.height/2;

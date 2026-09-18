@@ -41,3 +41,4 @@ worker/public/nit-core.js
 worker/public/version.js
 worker/public/logo.svg
 worker/public/icon.svg
+worker/public/notes.json
