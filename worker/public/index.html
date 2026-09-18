@@ -75,32 +75,45 @@ a,button{cursor:none}
 
 /* ---- download ---- */
 .ctaWrap{position:relative;display:inline-flex;will-change:transform}
-.ring{
-  position:absolute;inset:-10px;border-radius:100px;pointer-events:none;z-index:0;
-  box-shadow:0 0 0 1px rgba(0,131,201,.42), 0 0 30px 3px rgba(0,131,201,.26),
-             inset 0 0 20px rgba(0,131,201,.10);
-  opacity:0;transform:scale(.955);
-  transition:opacity .52s var(--ease), transform .52s var(--ease);
-}
-.ctaWrap.hot .ring{opacity:1;transform:scale(1)}
 .cta{
   position:relative;border:0;color:var(--fg);
   background:rgba(255,255,255,.07);
-  border-radius:100px;padding:clamp(12px,1.9vh,18px) clamp(28px,3.6vw,46px);
-  font-family:var(--mono);font-size:clamp(10px,1.35vh,12px);letter-spacing:.22em;text-transform:uppercase;
+  border-radius:100px;padding:clamp(18px,2.7vh,26px) clamp(44px,5.4vw,72px);
+  font-family:var(--mono);font-size:clamp(12px,1.75vh,15px);letter-spacing:.24em;text-transform:uppercase;
   overflow:hidden;will-change:transform;
   -webkit-font-smoothing:antialiased;
   transform:translate3d(0,0,0);
-  transition:transform .5s var(--ease);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10), 0 18px 50px -24px rgba(0,0,0,.9);
+  transition:transform .55s var(--ease),background .55s var(--ease),box-shadow .55s var(--ease);
 }
-.ctaWrap.hot .cta{transform:translate3d(0,-3px,0)}
+.ctaWrap.hot .cta{
+  transform:translate3d(0,-3px,0);
+  background:rgba(255,255,255,.11);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.22), 0 26px 60px -28px rgba(0,0,0,.95);
+}
+/* a slow sheen crossing the face, nothing drawn outside it */
+.cta::after{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(105deg,transparent 34%,rgba(255,255,255,.16) 50%,transparent 66%);
+  transform:translateX(-62%);opacity:0;
+  transition:transform 1.05s var(--ease),opacity .5s var(--ease);
+}
+.ctaWrap.hot .cta::after{transform:translateX(62%);opacity:1}
 .cta:focus-visible{outline:2px solid var(--blue);outline-offset:6px}
 .cta .label{display:block;position:relative;z-index:2}
+.cta .size{
+  display:block;position:relative;z-index:2;overflow:hidden;
+  font-size:.74em;letter-spacing:.18em;color:var(--fg-dim);
+  height:0;opacity:0;transform:translateY(-5px);
+  transition:height .55s var(--ease),opacity .55s var(--ease),
+             transform .55s var(--ease),margin-top .55s var(--ease);
+}
+.ctaWrap.hot .cta .size{height:1.35em;margin-top:.35em;opacity:1;transform:none}
 .cta .fill{
   position:absolute;inset:0;background:var(--fg);
   transform:scaleX(0);transform-origin:left;z-index:1;
 }
-.cta.filling .label{mix-blend-mode:difference}
+.cta.filling .label,.cta.filling .size{mix-blend-mode:difference}
 
 /* ---- cursor ---- */
 #cursor{
@@ -170,9 +183,10 @@ a,button{cursor:none}
 
     <div class="plane" data-z="190" data-fx="cta">
       <span class="ctaWrap" id="ctaWrap">
-        <span class="ring" aria-hidden="true"></span>
         <button class="cta" id="cta" type="button">
-          <span class="fill"></span><span class="label" id="ctaLabel"></span>
+          <span class="fill"></span>
+          <span class="label" id="ctaLabel"></span>
+          <span class="size" id="ctaSize"></span>
         </button>
       </span>
     </div>
@@ -241,7 +255,7 @@ addEventListener("pointerup",   ()=>{ P.down = false; });
 /* the page never scrolls; selection never starts */
 addEventListener("selectstart", e=>e.preventDefault());
 addEventListener("dragstart",   e=>e.preventDefault());
-addEventListener("contextmenu", e=>{ if (e.target.closest("button")) e.preventDefault(); });
+addEventListener("contextmenu", e=>e.preventDefault());
 
 /* ---------------- content ---------------- */
 const titleEl = $("title");
@@ -256,23 +270,11 @@ $("ver").textContent      = "v" + PRODUCT.version;
 $("platform").textContent = PRODUCT.platform;
 $("size").textContent     = PRODUCT.fileSize;
 $("ctaLabel").textContent = PRODUCT.cta;
+if (typeof NIT_SIZE === "string" && NIT_SIZE) $("ctaSize").textContent = NIT_SIZE;
+else $("ctaSize").remove();
 $("foot").textContent     = PRODUCT.footer;
 
-/* ---------------- glyph scramble ---------------- */
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&$*+=/";
-function scrambleText(node, final, dur=650){
-  if (REDUCED){ node.textContent = final; return; }
-  const start = performance.now(), chars = final.split("");
-  (function f(now){
-    const p = clamp((now-start)/dur,0,1);
-    node.textContent = chars.map((c,i)=>{
-      if (c === " " || c === ".") return c;
-      return p > (i/chars.length)*0.6 + 0.35 ? c : GLYPHS[(Math.random()*GLYPHS.length)|0];
-    }).join("");
-    if (p<1) requestAnimationFrame(f); else node.textContent = final;
-  })(performance.now());
-}
-$("ver").addEventListener("pointerenter", ()=>scrambleText($("ver"), "v"+PRODUCT.version, 520));
 
 /* the product name scrambles under the pointer, letter by letter */
 let titleHot = 0;
@@ -343,9 +345,9 @@ function drawEyes(dt, ctaPull, focusPoint){
   eye.tilt.target  = dx * 3.4;
 
   // he is angry to begin with, and narrows further at the download button
-  eye.press.target = 0.10 + ctaPull*0.42;
-  eye.scowl.target = 1 - P.speed*0.30 - ctaPull*0.15;
-  eye.open.target  = 0.92 + P.speed*0.14 - ctaPull*0.05;
+  eye.press.target = 0.10 + ctaPull*0.42 + RAGE.v*0.46;
+  eye.scowl.target = 1 - P.speed*0.30 - ctaPull*0.15 + RAGE.v*0.55;
+  eye.open.target  = 0.92 + P.speed*0.14 - ctaPull*0.05 - RAGE.v*0.26;
 
   eye.lookX.step(dt, 80, 13); eye.lookY.step(dt, 80, 13);
   eye.press.step(dt, 110, 15); eye.open.step(dt, 130, 16); eye.tilt.step(dt, 90, 14);
@@ -391,7 +393,24 @@ function sizeGrid(){
   grid.width = innerWidth*gdpr; grid.height = innerHeight*gdpr;
 }
 addEventListener("pointerdown", ()=>{ click = 1; });
-$("eyesPlane").addEventListener("pointerdown", ()=>{ eye.blink = 1; });
+
+/* every click anywhere is a blink, and a fast run of them is a temper */
+const RAGE = { v:0, hits:[], shake:0 };
+addEventListener("pointerdown", ()=>{
+  eye.blink = 1;
+  if (FX.zoom > 0.05) return;                // in the corridor a click is a destination
+  const now = performance.now();
+  RAGE.hits.push(now);
+  while (RAGE.hits.length && now - RAGE.hits[0] > 1700) RAGE.hits.shift();
+});
+function stepRage(dt, now){
+  while (RAGE.hits.length && now - RAGE.hits[0] > 1700) RAGE.hits.shift();
+  const want = clamp((RAGE.hits.length - 2)/5, 0, 1);
+  // it climbs quickly and comes down over a few seconds
+  RAGE.v += (want - RAGE.v) * Math.min(1, dt*(want > RAGE.v ? 7 : 0.62));
+  const amp = clamp((RAGE.v - 0.58)/0.42, 0, 1);
+  RAGE.shake = amp*amp*13;
+}
 
 function drawGrid(){
   gctx.setTransform(gdpr,0,0,gdpr,0,0);
@@ -665,15 +684,15 @@ let camZ = 0, Fx = 0, Fy = 0;              // where the camera is aimed, on scre
    A blurred copy of the sheet is made each frame; distance cross-fades to it. */
 const RAINSET = "ﾊﾐﾋｰｳｼﾅﾓﾆｻﾜﾂｵﾘｱﾎﾃﾏｹﾒｴｶｷﾑﾕﾗｾﾈｽﾀﾇﾍ0123456789:.=*+-<>¦｜╌";
 const RAINFONT = '"MS Gothic","Hiragino Kaku Gothic ProN","Noto Sans JP",ui-monospace,monospace';
-const STRIPS = 48, ROWS = 20, CELL_A = 34;
-const AW = STRIPS*CELL_A, AH = ROWS*CELL_A;
+const STRIPS = 48, ROWS = 20, CELL_A = 34, GUT = 12, SW = CELL_A + GUT;
+const AW = STRIPS*SW, AH = ROWS*CELL_A;
 const acv = document.createElement("canvas"), actx = acv.getContext("2d");
 const bcv = document.createElement("canvas"), bctx = bcv.getContext("2d");
 const tcv = document.createElement("canvas"), tctx = tcv.getContext("2d");
 acv.width = bcv.width = AW; acv.height = bcv.height = AH;
 tcv.width = Math.round(AW/3.5); tcv.height = Math.round(AH/3.5);
 const STRIP = [];
-for (let i=0;i<STRIPS;i++) STRIP.push({ row:(Math.random()*ROWS)|0, t:0, iv:0.055 + Math.random()*0.085 });
+for (let i=0;i<STRIPS;i++) STRIP.push({ row:(Math.random()*ROWS)|0, t:0, iv:0.055 + Math.random()*0.085, last:"0" });
 
 /* three shells of columns, so every distance is populated: a few big sharp
    ones close by, a dense fine field far off */
@@ -703,6 +722,11 @@ function placeCol(c){
   c.strip = (Math.random()*STRIPS)|0;
 }
 
+function clearCell(c, i, row){
+  c.globalCompositeOperation = "destination-out";
+  c.fillStyle = "#000"; c.fillRect(i*SW, row*CELL_A, SW, CELL_A);
+  c.globalCompositeOperation = "source-over";
+}
 function stepRain(dt){
   const c = actx;
   c.globalCompositeOperation = "destination-out";
@@ -712,28 +736,27 @@ function stepRain(dt){
   c.font = (CELL_A*0.94).toFixed(0) + "px " + RAINFONT;
   c.textAlign = "center"; c.textBaseline = "top";
   for (let i=0;i<STRIPS;i++){
-    const s = STRIP[i], x = i*CELL_A + CELL_A/2;
+    const s = STRIP[i], x = i*SW + SW/2;
     s.t += dt;
     if (s.t >= s.iv){
-      s.t = 0; s.row = (s.row + 1) % ROWS;
-      const y = s.row*CELL_A;
-      c.globalCompositeOperation = "destination-out";
-      c.fillStyle = "#000"; c.fillRect(i*CELL_A, y, CELL_A, CELL_A);
-      c.globalCompositeOperation = "source-over";
-      c.shadowColor = "rgba(120,255,165,.85)"; c.shadowBlur = CELL_A*0.42;
-      c.fillStyle = "rgba(205,255,214,.96)";
-      c.fillText(RAINSET[(Math.random()*RAINSET.length)|0], x, y);
-      c.shadowBlur = 0;
+      s.t = 0;
+      // the glyph that was the head hands its brightness back to the green
+      clearCell(c, i, s.row);
+      c.fillStyle = "rgba(60,255,110,.95)";
+      c.fillText(s.last, x, s.row*CELL_A);
+      s.row = (s.row + 1) % ROWS;
+      s.last = RAINSET[(Math.random()*RAINSET.length)|0];
+      clearCell(c, i, s.row);
+      c.fillStyle = "rgba(222,255,229,.99)";
+      c.fillText(s.last, x, s.row*CELL_A);
     }
     // a glyph somewhere down the tail changes where it stands
     if (Math.random() < 0.3){
-      const back = 1 + ((Math.random()*9)|0);
-      const r = (s.row - back + ROWS) % ROWS, y = r*CELL_A;
-      c.globalCompositeOperation = "destination-out";
-      c.fillStyle = "#000"; c.fillRect(i*CELL_A, y, CELL_A, CELL_A);
-      c.globalCompositeOperation = "source-over";
-      c.fillStyle = "rgba(0,230,72," + Math.exp(-back*0.17).toFixed(3) + ")";
-      c.fillText(RAINSET[(Math.random()*RAINSET.length)|0], x, y);
+      const back = 2 + ((Math.random()*9)|0);
+      const r = (s.row - back + ROWS) % ROWS;
+      clearCell(c, i, r);
+      c.fillStyle = "rgba(0,255,70," + Math.exp(-back*0.16).toFixed(3) + ")";
+      c.fillText(RAINSET[(Math.random()*RAINSET.length)|0], x, r*CELL_A);
     }
   }
   // the out-of-focus copy, in two cheap steps
@@ -743,205 +766,282 @@ function stepRain(dt){
   bctx.drawImage(tcv, 0, 0, tcv.width, tcv.height, 0, 0, AW, AH);
 }
 
-/* ---------------- the panels ----------------
-   Each is drawn into its own buffer and flown as a billboard. */
-const PW = 760, PH = 440;
-let ux = null;                               // the buffer a panel is drawing into
-function panelCv(){
-  const cv = document.createElement("canvas");
-  cv.width = PW; cv.height = PH;
-  return { cv, ctx:cv.getContext("2d"), next:0 };
-}
+/* ======================================================================
+   THE CORRIDOR
+   The camera travels down an invisible corridor. The readings are glass
+   plates mounted flat on its left and right walls, so the space is implied
+   by how they sit rather than by anything drawn.
+   ====================================================================== */
+const PW = 880, PH = 520;                    // plate texture
+const WALL = 660, PLW = 620, PLH = 380;      // wall distance, plate size in the world
+const GRN = "0,255,102", GRN_SOFT = "120,255,170";
+let ux = null;                               // the buffer a plate is drawing into
 function sp(v){ ux.letterSpacing = v; }
 
-function spark(x, y, w, h, hist, tone, now, phase){
-  const c = ux;
-  if (hist.length < 2){
-    c.strokeStyle = rgba(FAINT, .3); c.lineWidth = 1;
-    c.beginPath(); c.moveTo(x, y+h); c.lineTo(x+w, y+h); c.stroke();
-    return;
-  }
-  let lo = Infinity, hi = -Infinity;
-  for (const v of hist){ if (v < lo) lo = v; if (v > hi) hi = v; }
-  const pad = Math.max((hi-lo)*0.25, hi*0.06 + 0.001);
-  lo -= pad; hi += pad;
-  const n = hist.length, sx = w/(n-1), k = h/Math.max(hi-lo, 0.001);
-  const px = i => x + i*sx, py = i => y + h - (hist[i]-lo)*k;
-
-  c.beginPath(); c.moveTo(px(0), py(0));
-  for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
-  c.lineTo(x+w, y+h); c.lineTo(x, y+h); c.closePath();
-  c.fillStyle = rgba(tone, .12); c.fill();
-
-  c.beginPath(); c.moveTo(px(0), py(0));
-  for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
-  c.strokeStyle = rgba(tone, .85); c.lineWidth = Math.max(1.4, h*0.035); c.stroke();
-
-  const t = ((now/1000/3.4 + phase) % 1), gx = x + t*w, gw = w*0.16;
-  const g = c.createLinearGradient(gx - gw, 0, gx + gw*0.35, 0);
-  g.addColorStop(0, rgba(tone, 0)); g.addColorStop(0.72, rgba(tone, .17)); g.addColorStop(1, rgba(tone, 0));
-  c.fillStyle = g; c.fillRect(gx - gw, y, gw*1.35, h);
-
-  c.fillStyle = rgba(tone, 0.55 + 0.45*Math.sin(now/260 + phase*6));
-  c.beginPath(); c.arc(px(n-1), py(n-1), Math.max(2, h*0.075), 0, TAU); c.fill();
+/* a squircle, drawn by hand so the corners are the same everywhere */
+function squircle(c, x, y, w, h, r){
+  const k = r*0.42;
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y);      c.bezierCurveTo(x + w - k, y, x + w, y + k, x + w, y + r);
+  c.lineTo(x + w, y + h - r);  c.bezierCurveTo(x + w, y + h - k, x + w - k, y + h, x + w - r, y + h);
+  c.lineTo(x + r, y + h);      c.bezierCurveTo(x + k, y + h, x, y + h - k, x, y + h - r);
+  c.lineTo(x, y + r);          c.bezierCurveTo(x, y + k, x + k, y, x + r, y);
+  c.closePath();
 }
 
-function chipRow(list, cy, x0, w, now, seed){
+/* ---- the pieces a plate is built from ---- */
+function spark(x, y, w, h, hist, now, phase){
+  const c = ux;
+  squircle(c, x, y, w, h, h*0.14);
+  c.save(); c.clip();                        // the sweep can never show a rectangle
+  c.fillStyle = "rgba(0,255,102,.045)"; c.fillRect(x, y, w, h);
+  if (hist.length >= 2){
+    let lo = Infinity, hi = -Infinity;
+    for (const v of hist){ if (v < lo) lo = v; if (v > hi) hi = v; }
+    const pad = Math.max((hi-lo)*0.28, hi*0.06 + 0.001);
+    lo -= pad; hi += pad;
+    const n = hist.length, sx = w/(n-1), k = h/Math.max(hi-lo, 0.001);
+    const px = i => x + i*sx, py = i => y + h - (hist[i]-lo)*k;
+
+    c.beginPath(); c.moveTo(px(0), py(0));
+    for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
+    c.lineTo(x+w, y+h); c.lineTo(x, y+h); c.closePath();
+    const g0 = c.createLinearGradient(0, y, 0, y+h);
+    g0.addColorStop(0, rgba(GRN, .22)); g0.addColorStop(1, rgba(GRN, 0));
+    c.fillStyle = g0; c.fill();
+
+    c.beginPath(); c.moveTo(px(0), py(0));
+    for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
+    c.strokeStyle = rgba(GRN_SOFT, .9); c.lineWidth = 2.4;
+    c.lineJoin = "round"; c.stroke();
+
+    const t = ((now/1000/3.6 + phase) % 1), gx = x + t*w, gw = w*0.18;
+    const g = c.createLinearGradient(gx - gw, 0, gx + gw*0.35, 0);
+    g.addColorStop(0, rgba(GRN, 0)); g.addColorStop(0.74, rgba(GRN, .13)); g.addColorStop(1, rgba(GRN, 0));
+    c.fillStyle = g; c.fillRect(gx - gw, y, gw*1.35, h);
+
+    c.fillStyle = rgba(GRN_SOFT, 0.6 + 0.4*Math.sin(now/280 + phase*6));
+    c.beginPath(); c.arc(px(n-1), py(n-1), 4.5, 0, TAU); c.fill();
+  }
+  c.restore();
+  squircle(c, x, y, w, h, h*0.14);
+  c.strokeStyle = rgba(GRN, .18); c.lineWidth = 1; c.stroke();
+}
+
+function arcMeter(cx, cy, r, pct, label, val, now, phase){
+  const c = ux;
+  const a0 = Math.PI*0.75, sweep = Math.PI*1.5;
+  c.lineCap = "round";
+  c.strokeStyle = rgba(GRN, .14); c.lineWidth = r*0.17;
+  c.beginPath(); c.arc(cx, cy, r, a0, a0 + sweep); c.stroke();
+  const p = clamp(pct/100, 0, 1);
+  c.strokeStyle = rgba(GRN_SOFT, .88); c.lineWidth = r*0.17;
+  c.beginPath(); c.arc(cx, cy, r, a0, a0 + sweep*p); c.stroke();
+  const t = a0 + sweep*p;
+  c.fillStyle = rgba(GRN_SOFT, 0.5 + 0.5*Math.sin(now/340 + phase*5));
+  c.beginPath(); c.arc(cx + Math.cos(t)*r, cy + Math.sin(t)*r, r*0.11, 0, TAU); c.fill();
+  c.textAlign = "center"; sp("0px");
+  c.font = mono(r*0.62, 500); c.fillStyle = "rgba(236,255,242,.97)";
+  c.fillText(val, cx, cy + r*0.2);
+  sp("0.2em"); c.font = mono(r*0.23); c.fillStyle = rgba(GRN, .52);
+  c.fillText(label, cx, cy + r*0.72); sp("0px");
+}
+
+function dots(list, x, y, w, now, seed){
   const c = ux, n = list.length, slot = w/n;
   for (let i=0;i<n;i++){
-    const it = list[i], tx = x0 + slot*i + 10, tone = TONE[it.g];
-    c.fillStyle = rgba(tone, 0.35 + 0.45*(0.5 + 0.5*Math.sin(now/(520 + i*130) + seed + i)));
-    c.beginPath(); c.arc(tx - 11, cy - 7, 4.5, 0, TAU); c.fill();
-    c.textAlign = "left"; sp("0.14em");
-    c.font = mono(15); c.fillStyle = rgba(FAINT, .95);
-    c.fillText(it.k, tx, cy - 2);
-    sp("0.03em");
-    c.font = mono(28, 500); c.fillStyle = rgba(it.g === 3 ? FAINT : FG, .97);
-    c.fillText(it.v, tx - 11, cy + 30);
-  }
-  sp("0px");
-}
-
-function meter(x, y, w, label, val, pct, tone, now, phase){
-  const c = ux;
-  c.textAlign = "left"; sp("0.14em");
-  c.font = mono(15); c.fillStyle = rgba(FAINT, .95);
-  c.fillText(label, x, y);
-  sp("0px");
-  c.textAlign = "right";
-  c.font = mono(26, 500); c.fillStyle = rgba(tone, .97);
-  c.fillText(val, x + w, y + 2);
-  const by = y + 16, bh = 5;
-  c.fillStyle = rgba(FAINT, .3); c.fillRect(x, by, w, bh);
-  const fw = w * clamp(pct/100, 0, 1);
-  c.fillStyle = rgba(tone, .8); c.fillRect(x, by, fw, bh);
-  if (fw > bh*2){
-    const t = ((now/1000/(2.2 + phase*1.7)) % 1);
-    c.fillStyle = rgba(FG, .5); c.fillRect(x + t*fw - bh, by, bh*2, bh);
+    const it = list[i], dx = x + slot*i;
+    const pulse = 0.4 + 0.5*(0.5 + 0.5*Math.sin(now/(560 + i*150) + seed + i));
+    c.fillStyle = it.g === 3 ? rgba(GRN, .25) : it.g ? "rgba(240,190,110," + pulse + ")" : rgba(GRN_SOFT, pulse);
+    c.beginPath(); c.arc(dx + 7, y - 7, 6, 0, TAU); c.fill();
+    c.textAlign = "left"; sp("0.16em");
+    c.font = mono(15); c.fillStyle = rgba(GRN, .5);
+    c.fillText(it.k, dx + 22, y - 2);
+    sp("0px"); c.font = mono(30, 500); c.fillStyle = "rgba(236,255,242,.97)";
+    c.fillText(it.v, dx, y + 38);
   }
 }
 
-function panelFrame(title, sample){
+/* ---- the plate itself: a frame of light, and nothing solid behind it ---- */
+function plate(title, value, note, sample){
   const c = ux;
   c.clearRect(0, 0, PW, PH);
-  c.fillStyle = "rgba(5,9,12,.96)";
-  c.fillRect(0, 0, PW, PH);
-  c.strokeStyle = "rgba(0,235,90,.22)"; c.lineWidth = 2;
-  c.strokeRect(1, 1, PW-2, PH-2);
-  c.textBaseline = "alphabetic"; c.textAlign = "left"; sp("0.24em");
-  c.font = mono(15); c.fillStyle = rgba(FAINT, .95);
-  c.fillText(title, 34, 46);
+  const pad = 14, r = 54;
+  squircle(c, pad, pad, PW - pad*2, PH - pad*2, r);
+  const g = c.createLinearGradient(0, pad, 0, PH - pad);
+  g.addColorStop(0, "rgba(6,26,14,.40)");
+  g.addColorStop(0.55, "rgba(3,14,8,.30)");
+  g.addColorStop(1, "rgba(6,26,14,.42)");
+  c.fillStyle = g; c.fill();
+  c.strokeStyle = rgba(GRN, .5); c.lineWidth = 2; c.stroke();
+  c.strokeStyle = rgba(GRN_SOFT, .14); c.lineWidth = 8; c.stroke();
+
+  c.textBaseline = "alphabetic"; c.textAlign = "left";
+  sp("0.3em"); c.font = mono(16); c.fillStyle = rgba(GRN, .62);
+  c.fillText(title.toUpperCase(), 58, 86);
   if (sample){
-    c.textAlign = "right"; c.fillStyle = rgba(FAINT, .8);
-    c.fillText("SAMPLE VALUES", PW - 34, 46);
+    c.textAlign = "right"; c.fillStyle = rgba(GRN, .4);
+    c.fillText("SAMPLE", PW - 58, 86); c.textAlign = "left";
   }
   sp("0px");
-  c.strokeStyle = "rgba(255,255,255,.09)"; c.lineWidth = 1;
-  c.beginPath(); c.moveTo(34, 62); c.lineTo(PW - 34, 62); c.stroke();
+  c.font = sans(92, 300); c.fillStyle = "rgba(240,255,245,.99)";
+  c.fillText(value, 58, 196);
+  c.font = sans(19, 400); c.fillStyle = rgba(GRN, .5);
+  c.fillText(note, 58, 232);
 }
 
-function graphPanel(P, now, label, value, sub, hist, tone, phase){
-  ux = P.ctx;
-  panelFrame(label, false);
-  const c = ux;
-  c.textAlign = "left"; c.font = mono(84, 500); c.fillStyle = rgba(tone, .98);
-  c.fillText(value, 34, 190);
-  sp("0.14em"); c.font = mono(16); c.fillStyle = rgba(FAINT, .85);
-  c.fillText(sub, 34, 228); sp("0px");
-  spark(34, 258, PW - 68, 148, hist, tone, now, phase);
-}
-
-const PANELS = [
-  { z:5200, draw(P, now){
-      const tone = TONE[D.ping == null ? 3 : band(D.ping, 45, 110)];
-      graphPanel(P, now, "PING", D.ping == null ? "—" : Math.round(D.ping) + " ms",
-        D.rtts.length < 3 ? "WOBBLE —" : "WOBBLE " + D.wobble.toFixed(1) + " MS", D.pingH, tone, 0);
-    } },
-  { z:6300, draw(P, now){
-      const tone = TONE[D.fps >= 55 ? 0 : D.fps >= 38 ? 1 : 2];
-      graphPanel(P, now, "FRAME RATE", Math.round(D.fps) + " fps",
-        "FRAME TIME " + (1000/Math.max(D.fps,1)).toFixed(1) + " MS", D.fpsH, tone, 0.47);
-    } },
-  { z:7300, draw(P, now){
-      ux = P.ctx; panelFrame("WHAT HE CAN SEE", false);
-      const nl = netLine(), st = steady();
-      chipRow([
-        { k:"CONNECTION", v:nl[0], g:nl[1] },
-        { k:"SERVER", v:D.answering ? "Answering" : D.rtts.length ? "No answer" : "…", g:D.answering ? 0 : D.rtts.length ? 2 : 3 },
-        { k:"STEADINESS", v:st[0], g:st[1] }
-      ], 150, 34, PW - 68, now, 0);
-      chipRow([
-        { k:"CPU CORES", v:CORES ? String(CORES) : "—", g:CORES ? 0 : 3 },
-        { k:"MEMORY", v:GIB ? GIB + " GB" : "—", g:GIB ? 0 : 3 },
-        { k:"ROUND TRIPS", v:String(D.rtts.length), g:D.rtts.length ? 0 : 3 }
-      ], 300, 34, PW - 68, now, 2);
-    } },
-  { z:8250, draw(P, now){
-      ux = P.ctx; panelFrame("LOAD", true);
-      const rows = [
-        ["PROCESSOR LOAD", D.cpuL, band(D.cpuL, 70, 88)],
-        ["GRAPHICS LOAD",  D.gpuL, band(D.gpuL, 80, 92)],
-        ["MEMORY PRESSURE",D.memP, band(D.memP, 72, 89)],
-        ["BACKGROUND LOAD",D.bgL,  band(D.bgL, 45, 70)]
-      ];
-      rows.forEach((r, i)=> meter(34, 128 + i*76, PW - 68, r[0], Math.round(r[1]) + " %", r[1], TONE[r[2]], now, i*0.31));
-    } },
-  { z:9150, draw(P, now){
-      ux = P.ctx; panelFrame("CHECKS", true);
-      chipRow([
-        { k:"ROUTE HOPS", v:String(Math.round(D.hops)), g:D.hops > 16 ? 1 : 0 },
-        { k:"LOST DATA", v:D.loss.toFixed(1) + " %", g:band(D.loss, 0.5, 2) },
-        { k:"DRIVERS", v:D.drv < 0.5 ? "Up to date" : "Check", g:D.drv < 0.5 ? 0 : 1 }
-      ], 190, 34, PW - 68, now, 1);
-      ux.textAlign = "left"; sp("0.14em");
-      ux.font = mono(15); ux.fillStyle = rgba(FAINT, .8);
-      ux.fillText("NO BROWSER CAN MEASURE THESE. THEY ARE A DEMONSTRATION.", 34, 330);
-      sp("0px");
-    } },
-  { z:10800, verdict:true, draw(P, now){
+const PLATES = [
+  { z:3400, side:-1, draw(P, now){
       ux = P.ctx;
-      const c = ux;
-      c.clearRect(0, 0, PW, PH);
-      c.textBaseline = "alphabetic"; c.textAlign = "center"; sp("0px");
-      const line = verdict(), size = 40;
-      c.font = sans(size, 400);
-      const words = line.split(" "), lines = []; let cur = "";
-      for (const w of words){
-        const t = cur ? cur + " " + w : w;
-        if (c.measureText(t).width > PW - 90 && cur){ lines.push(cur); cur = w; } else cur = t;
-      }
-      if (cur) lines.push(cur);
-      c.fillStyle = "rgba(0,240,95,.28)"; c.font = mono(14);
-      sp("0.3em"); c.fillText("NIT'S VERDICT", PW/2, 92); sp("0px");
-      c.font = sans(size, 400); c.fillStyle = rgba(FG, .98);
-      const top = PH/2 - (lines.length-1)*size*0.7;
-      lines.forEach((ln, i)=> c.fillText(ln, PW/2, top + i*size*1.4));
+      plate("Ping", D.ping == null ? "—" : Math.round(D.ping) + " ms",
+        "Round trip to this server, timed live", false);
+      spark(58, 268, PW - 116, 186, D.pingH, now, 0);
+    } },
+  { z:4450, side:1, draw(P, now){
+      ux = P.ctx;
+      plate("Frame rate", Math.round(D.fps) + " fps",
+        "Frames this page is drawing on your machine", false);
+      spark(58, 268, PW - 116, 186, D.fpsH, now, 0.47);
+    } },
+  { z:5500, side:-1, draw(P, now){
+      ux = P.ctx;
+      const nl = netLine(), st = steady();
+      plate("Connection", nl[0], "What your browser reports about the link", false);
+      dots([
+        { k:"SERVER", v:D.answering ? "Answering" : D.rtts.length ? "No answer" : "…", g:D.answering ? 0 : D.rtts.length ? 2 : 3 },
+        { k:"STEADINESS", v:st[0], g:st[1] },
+        { k:"WOBBLE", v:D.rtts.length < 3 ? "—" : D.wobble.toFixed(1) + " ms", g:D.rtts.length < 3 ? 3 : band(D.wobble, 8, 22) }
+      ], 58, 330, PW - 116, now, 0);
+    } },
+  { z:6550, side:1, draw(P, now){
+      ux = P.ctx;
+      plate("This machine", CORES ? CORES + " cores" : "—",
+        "What the browser will admit about your hardware", false);
+      dots([
+        { k:"MEMORY", v:GIB ? GIB + " GB" : "—", g:GIB ? 0 : 3 },
+        { k:"FRAME TIME", v:(1000/Math.max(D.fps,1)).toFixed(1) + " ms", g:D.fps >= 55 ? 0 : 1 },
+        { k:"ROUND TRIPS", v:String(D.rtts.length), g:D.rtts.length ? 0 : 3 }
+      ], 58, 330, PW - 116, now, 2);
+    } },
+  { z:7600, side:-1, draw(P, now){
+      ux = P.ctx;
+      plate("Load", Math.round(D.cpuL) + " %", "No browser can measure this. It is a demonstration.", true);
+      arcMeter(PW*0.28, 358, 74, D.gpuL, "GRAPHICS", Math.round(D.gpuL) + "%", now, 0.2);
+      arcMeter(PW*0.52, 358, 74, D.memP, "MEMORY", Math.round(D.memP) + "%", now, 0.6);
+      arcMeter(PW*0.76, 358, 74, D.bgL, "BACKGROUND", Math.round(D.bgL) + "%", now, 1.0);
+    } },
+  { z:8650, side:1, draw(P, now){
+      ux = P.ctx;
+      plate("Checks", Math.round(D.hops) + " hops", "No browser can measure these. They are a demonstration.", true);
+      dots([
+        { k:"LOST DATA", v:D.loss.toFixed(1) + " %", g:band(D.loss, 0.5, 2) },
+        { k:"DRIVERS", v:D.drv < 0.5 ? "Up to date" : "Check", g:D.drv < 0.5 ? 0 : 1 },
+        { k:"ROUTE", v:D.hops > 16 ? "Long" : "Direct", g:D.hops > 16 ? 1 : 0 }
+      ], 58, 330, PW - 116, now, 1);
     } }
 ];
-for (const p of PANELS) p.buf = panelCv();
+for (const p of PLATES){
+  const cv = document.createElement("canvas");
+  cv.width = PW; cv.height = PH;
+  p.buf = { cv, ctx:cv.getContext("2d"), next:0 };
+  p.hv = 0; p.quad = null;
+}
+
+/* where a plate's corner sits in the world, blended from wall to facing */
+function plateXZ(p, u, hv){
+  const half = PLW/2;
+  const zw = p.side < 0 ? p.z - half + u*PLW : p.z + half - u*PLW;
+  const xw = p.side*WALL;
+  const zf = p.z;
+  const xf = p.side*WALL*0.30 + (u - 0.5)*PLW*0.92;
+  return [lerp(xw, xf, hv), lerp(zw, zf, hv)];
+}
+
+function drawPlate(c, p, now, gate){
+  const hv = p.hv;
+  const dmid = p.z - camZ;
+  const N = clamp(Math.round(FOCAL/Math.max(dmid,1)*PLW/16), 16, 72);
+  const top = -PLH/2, h = PLH;
+  const lit = 0.8 + 0.3*hv;
+  const pts = [];
+  for (let j=0;j<=N;j++){
+    const [xw, zw] = plateXZ(p, j/N, hv);
+    const d = zw - camZ;
+    if (d < 260) return;                     // it is beside or behind the camera
+    const m = FOCAL/d;
+    pts.push({ x:Fx + xw*m, yt:Fy + top*m, yb:Fy + (top + h)*m, m, d });
+  }
+  const dc = pts[(N/2)|0].d;
+  const a = clamp((11000 - dc)/3600, 0, 1) * clamp((dc - 260)/340, 0, 1) * gate;
+  if (a <= 0.012) return;
+  if (now > p.buf.next && a > 0.05){ p.buf.next = now + 100; p.draw(p.buf, now); }
+  const soft = clamp((dc - 1100)/3400, 0, 0.85);
+
+  c.globalCompositeOperation = "source-over";
+  c.globalAlpha = a*lit*(1 - soft*0.5);
+  for (let j=0;j<N;j++){
+    const A = pts[j], B = pts[j+1];
+    const x0 = Math.min(A.x, B.x), x1 = Math.max(A.x, B.x);
+    if (x1 < -80 || x0 > innerWidth + 80) continue;
+    const y = (A.yt + B.yt)/2, hh = ((A.yb - A.yt) + (B.yb - B.yt))/2;
+    c.drawImage(p.buf.cv, (j/N)*PW, 0, PW/N, PH, x0, y, (x1 - x0) + 1.2, hh);
+  }
+  c.globalAlpha = 1;
+  p.quad = [pts[0].x, pts[0].yt, pts[N].x, pts[N].yt, pts[N].x, pts[N].yb, pts[0].x, pts[0].yb];
+}
+
+/* ---- pointer over a plate, and click to travel to it ---- */
+function inQuad(q, px, py){
+  let sign = 0;
+  for (let i=0;i<4;i++){
+    const ax = q[i*2], ay = q[i*2+1], bx = q[((i+1)%4)*2], by = q[((i+1)%4)*2+1];
+    const cr = (bx - ax)*(py - ay) - (by - ay)*(px - ax);
+    if (cr === 0) continue;
+    const sg = cr > 0 ? 1 : -1;
+    if (sign === 0) sign = sg; else if (sg !== sign) return false;
+  }
+  return true;
+}
+let hotPlate = null;
+function pickPlate(){
+  hotPlate = null;
+  if (FX.zoom < 0.05) return;
+  for (const p of PLATES) if (p.quad && inQuad(p.quad, P.tx, P.ty)){ hotPlate = p; break; }
+}
+addEventListener("pointerdown", ()=>{
+  if (hotPlate) W.pt = clamp((hotPlate.z - 980)/RUN, 0, 1);   // fly to it, same easing
+});
 
 /* ---------------- drawing the volume ---------------- */
 /* distance cross-fades a column from the sharp sheet to the blurred one */
 function billboardCol(c, strip, x, y, w, h, alpha, soft){
   if (alpha <= 0.004) return;
-  const sx = strip*CELL_A;
-  if (soft < 0.97){ c.globalAlpha = alpha*(1 - soft); c.drawImage(acv, sx, 0, CELL_A, AH, x, y, w, h); }
-  if (soft > 0.03){ c.globalAlpha = alpha*soft;       c.drawImage(bcv, sx, 0, CELL_A, AH, x, y, w, h); }
+  const sx = strip*SW;
+  if (soft < 0.97){ c.globalAlpha = alpha*(1 - soft); c.drawImage(acv, sx, 0, SW, AH, x, y, w, h); }
+  if (soft > 0.03){ c.globalAlpha = alpha*soft;       c.drawImage(bcv, sx, 0, SW, AH, x, y, w, h); }
+  if (alpha > 0.25){                                  // the stream's own glow
+    const e = w*0.22, f = h*0.012;
+    c.globalAlpha = alpha*0.20;
+    c.drawImage(acv, sx, 0, SW, AH, x - e, y - f, w + e*2, h + f*2);
+  }
 }
 
-function drawVolume(c, now, gate){
-  const ps = [];
+function drawVolume(c, now, gate, calm){
+  pickPlate();
   let near = 0;
-  for (const p of PANELS){
+  const ps = [];
+  for (const p of PLATES){
+    p.hv += ((p === hotPlate ? 1 : 0) - p.hv) * Math.min(1, DT*4.2);
     const d = p.z - camZ;
-    if (d > 150 && d < 11000){
-      const a = clamp((9500 - d)/3200, 0, 1) * clamp(d/420, 0, 1) * gate*gate;
-      ps.push({ p, d, a });
-      if (a > near) near = a;
+    p.quad = null;
+    if (d > 260 && d < 12000){
+      ps.push({ p, d });
+      near = Math.max(near, clamp((2600 - d)/2000, 0, 1));
     }
   }
   ps.sort((a,b)=> b.d - a.d);
-  gate *= 1 - 0.62*near;                     // the rain thins around a reading
+  gate *= 1 - 0.42*near - 0.55*calm;          // the rain eases off around a reading, and at the end
   let pi = 0;
 
   const order = [];
@@ -958,51 +1058,74 @@ function drawVolume(c, now, gate){
 
   c.globalCompositeOperation = "lighter";
   for (const col of order){
-    while (pi < ps.length && ps[pi].d > col.d){ drawPanel(c, ps[pi++], now); c.globalCompositeOperation = "lighter"; }
+    while (pi < ps.length && ps[pi].d > col.d){
+      drawPlate(c, ps[pi++].p, now, 1);
+      c.globalCompositeOperation = "lighter";
+    }
     const m = FOCAL/col.d;
-    const w = CELL_W*m, h = STRIP_H*m;
+    const w = CELL_W*(SW/CELL_A)*m, h = STRIP_H*m;
     const x = Fx + col.x*m - w/2, y = Fy + col.y*m;
     if (x > innerWidth + w || x < -w*2 || y > innerHeight || y < -h) continue;
     const a = clamp(1.35 - col.d/2400, 0.3, 1) * gate;
     const soft = clamp((col.d - 540)/1700, 0, 0.86);
     billboardCol(c, col.strip, x, y, w, h, a, soft);
   }
-  while (pi < ps.length) drawPanel(c, ps[pi++], now);
+  while (pi < ps.length) drawPlate(c, ps[pi++].p, now, 1);
   c.globalCompositeOperation = "source-over";
   c.globalAlpha = 1;
 }
 
-function drawPanel(c, item, now){
-  const { p, d, a } = item;
-  if (a <= 0.01) return;
-  const m = FOCAL/d;
-  const w = PW*m*0.85, h = PH*m*0.85;
-  const x = Fx - w/2, y = Fy - h/2;
-  const soft = clamp((d - 800)/2800, 0, 0.88);
-  if (now > p.buf.next && a > 0.06){ p.buf.next = now + 90; p.draw(p.buf, now); }
-  c.globalCompositeOperation = "source-over";
-  // the rain is thinned and darkened where a reading is, so it stays readable
-  const pad = w*0.42;
-  const g = c.createRadialGradient(Fx, Fy, Math.min(w,h)*0.42, Fx, Fy, Math.max(w,h)*0.95);
-  const ba = a*(1 - soft*0.55);
-  g.addColorStop(0, "rgba(2,4,6," + (0.99*ba).toFixed(3) + ")");
-  g.addColorStop(0.62, "rgba(2,4,6," + (0.92*ba).toFixed(3) + ")");
-  g.addColorStop(1, "rgba(2,4,6,0)");
-  c.globalAlpha = 1; c.fillStyle = g;
-  c.fillRect(x - pad, y - pad, w + pad*2, h + pad*2);
-  c.globalAlpha = a*(1 - soft*0.45);
-  c.drawImage(p.buf.cv, x, y, w, h);
-  if (soft > 0.03){                          // distance blooms it instead of sharpening it
-    const e = w*soft*0.09, f = h*soft*0.09;
-    c.globalAlpha = a*soft*0.5;
-    c.drawImage(p.buf.cv, x - e, y - f, w + e*2, h + f*2);
+/* ---------------- the end of the corridor ----------------
+   Nit's sentence, alone, with the rain quiet around it. */
+let endLines = null, endKey = "";
+function drawEnd(c, now, k){
+  if (k <= 0.004) return;
+  const w = Math.min(innerWidth*0.78, 1080);
+  const size = clamp(innerWidth*0.034, 22, 50);
+  const line = verdict(), key = line + "|" + (w|0) + "|" + (size|0);
+  if (key !== endKey){
+    endKey = key;
+    c.font = sans(size, 300);
+    const words = line.split(" "); endLines = []; let cur = "";
+    for (const q of words){
+      const t = cur ? cur + " " + q : q;
+      if (c.measureText(t).width > w && cur){ endLines.push(cur); cur = q; } else cur = t;
+    }
+    if (cur) endLines.push(cur);
   }
+  const cx = innerWidth/2, cy = innerHeight/2;
+  const rise = (1 - k)*26;
+  c.globalCompositeOperation = "source-over";
+
+  const g = c.createRadialGradient(cx, cy, 0, cx, cy, Math.max(innerWidth, innerHeight)*0.62);
+  g.addColorStop(0, "rgba(2,9,5," + (0.90*k).toFixed(3) + ")");
+  g.addColorStop(0.55, "rgba(2,7,4," + (0.72*k).toFixed(3) + ")");
+  g.addColorStop(1, "rgba(2,6,4,0)");
+  c.fillStyle = g; c.fillRect(0, 0, innerWidth, innerHeight);
+
+  const top = cy - (endLines.length - 1)*size*0.72 + rise;
+  c.textAlign = "center"; c.textBaseline = "alphabetic";
+  c.globalAlpha = k;
+  sp2(c, "0.42em"); c.font = mono(clamp(innerWidth*0.0092, 10, 15));
+  c.fillStyle = rgba(GRN, .62);
+  c.fillText("NIT'S VERDICT", cx, top - size*2.35);
+  sp2(c, "0px");
+
+  c.strokeStyle = rgba(GRN, .22); c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(cx - size*1.6, top - size*1.75); c.lineTo(cx + size*1.6, top - size*1.75);
+  c.stroke();
+
+  c.font = sans(size, 300); c.fillStyle = "rgba(240,255,246,.985)";
+  endLines.forEach((ln, i)=> c.fillText(ln, cx, top + i*size*1.45));
   c.globalAlpha = 1;
 }
+function sp2(c, v){ c.letterSpacing = v; }
 
 /* ---------------- the whole picture, once a frame ---------------- */
-let lastBox = null;
+let lastBox = null, DT = 1/60;
 function paintFx(dt, now, t, box, tiltDeg){
+  DT = dt;
   const c = fx;
   c.setTransform(gdpr, 0, 0, gdpr, 0, 0);
   // clear only what was drawn, and what is about to be
@@ -1019,7 +1142,8 @@ function paintFx(dt, now, t, box, tiltDeg){
   const ecx  = box.left + 313*k, ecy = box.top + 105*k;
   Fx = lerp(ecx, innerWidth/2,  pan);
   Fy = lerp(ecy, innerHeight/2, pan);
-  const m = Math.min(1/Math.max(1 - t/0.42, 0.02), 60);
+  const through = t >= 0.42;               // the camera is past the eye plane
+  const m = through ? 60 : Math.min(1/(1 - t/0.42), 60);
 
   if (dark > 0.001){
     c.fillStyle = "rgba(4,6,10," + (dark*0.99).toFixed(3) + ")";
@@ -1027,26 +1151,30 @@ function paintFx(dt, now, t, box, tiltDeg){
   }
 
   const awake = t > 0.002 && document.visibilityState === "visible";
-  if (awake) stepRain(dt);
+  const calm = easeInOut(clamp((t - 0.88)/0.12, 0, 1));    // the arrival
+  if (awake) stepRain(dt*(1 - 0.62*calm));                 // the rain quietens with it
 
-  const through = m >= 59.5;                 // the camera is past the eye plane
   if (!through){
     c.save();
     c.translate(Fx, Fy);
     c.scale(m*k, m*k);
     c.translate(-313, -105);
     c.translate(200, 105); c.rotate(tiltDeg*Math.PI/180); c.translate(-200, -105);
-    const v = Math.round(lerp(255, 4, dark)), g2 = Math.round(lerp(255, 6, dark)), b = Math.round(lerp(255, 10, dark));
-    c.fillStyle = "rgb(" + v + "," + g2 + "," + b + ")";
+    const red = clamp((RAGE.v - 0.52)/0.34, 0, 1);
+    const v = lerp(lerp(255, 4, dark), 255, red);
+    const g2 = lerp(lerp(255, 6, dark), 38, red);
+    const b2 = lerp(lerp(255, 10, dark), 32, red);
+    c.fillStyle = "rgb(" + (v|0) + "," + (g2|0) + "," + (b2|0) + ")";
     c.fill(EYES.both);
     if (awake){
       c.clip(EYES.both);
       c.setTransform(gdpr, 0, 0, gdpr, 0, 0);
-      drawVolume(c, now, dark);
+      drawVolume(c, now, dark, 0);
     }
     c.restore();
   } else if (awake){
-    drawVolume(c, now, 1);
+    drawVolume(c, now, 1, calm);
+    drawEnd(c, now, calm);
   }
 }
 
@@ -1085,6 +1213,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
 
 /* ---------------- main loop ---------------- */
 const planes = [...document.querySelectorAll(".plane")];
+let shakeX = 0, shakeY = 0;
 const rotX = spring(0), rotY = spring(0), depth = spring(0);
 let t0 = performance.now();
 
@@ -1108,8 +1237,22 @@ function frame(now){
   depth.target = s * 0.55;
   rotY.step(dt,70,13); rotX.step(dt,70,13); depth.step(dt,90,14);
 
+  stepRage(dt, now);
+  let sx = 0, sy = 0;
+  if (RAGE.shake > 0.02){
+    sx = (Math.sin(now/1000*47) + Math.sin(now/1000*29)*0.6) * RAGE.shake*0.62;
+    sy = (Math.sin(now/1000*61) + Math.sin(now/1000*37)*0.6) * RAGE.shake*0.42;
+  }
+  if (sx !== shakeX || sy !== shakeY){
+    shakeX = sx; shakeY = sy;
+    const tr = sx || sy ? `translate3d(${sx.toFixed(2)}px,${sy.toFixed(2)}px,0)` : "";
+    fxc.style.transform = tr;
+    grid.style.transform = tr;
+    $("foot").style.transform = `translateX(-50%) ${tr}`;
+  }
+
   world.style.transform =
-    `scale(${fit.toFixed(4)}) `+
+    `translate3d(${sx.toFixed(2)}px,${sy.toFixed(2)}px,0) scale(${fit.toFixed(4)}) `+
     `rotateX(${rotX.v.toFixed(2)}deg) rotateY(${rotY.v.toFixed(2)}deg) translateZ(${(depth.v*70).toFixed(1)}px)`;
 
   planes.forEach(pl=>{
