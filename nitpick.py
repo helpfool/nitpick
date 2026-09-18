@@ -1020,40 +1020,200 @@ def scan_relays():
                     "updated": datetime.now().strftime("%H:%M:%S"), "best": []}
 
 
-def scan_conns():
-    rows, udp = [], []
+# What a program is called, who an address belongs to, and what a port is for.
+# Everything the user sees on the connections screen comes from these three.
+PROGRAMS = {
+    "steam": "Steam", "steamwebhelper": "Steam", "steamservice": "Steam",
+    "gameoverlayui": "Steam", "steamerrorreporter": "Steam",
+    "discord": "Discord", "discordptb": "Discord", "discordcanary": "Discord",
+    "epicgameslauncher": "Epic Games", "epicwebhelper": "Epic Games",
+    "battle.net": "Battle.net", "agent": "Battle.net",
+    "riotclientservices": "Riot Games", "riotclientux": "Riot Games",
+    "eadesktop": "EA app", "origin": "EA app", "ubisoftconnect": "Ubisoft Connect",
+    "upc": "Ubisoft Connect", "gog galaxy": "GOG Galaxy", "galaxyclient": "GOG Galaxy",
+    "nvcontainer": "your graphics driver", "nvidia share": "GeForce Experience",
+    "radeonsoftware": "your graphics driver", "amddvr": "your graphics driver",
+    "obs64": "OBS", "obs32": "OBS", "spotify": "Spotify",
+}
+# these are the machine itself or a web browser, not a game
+SYSTEM = {
+    "svchost", "system", "services", "lsass", "wininit", "smss", "csrss", "spoolsv",
+    "searchapp", "searchhost", "searchindexer", "explorer", "taskhostw", "sihost",
+    "runtimebroker", "backgroundtaskhost", "onedrive", "wuauclt", "usoclient",
+    "trustedinstaller", "msmpeng", "securityhealthservice", "widgets", "widgetservice",
+    "phoneexperiencehost", "startmenuexperiencehost", "shellexperiencehost",
+    "dllhost", "conhost", "ctfmon", "wermgr", "compattelrunner", "officeclicktorun",
+    "chrome", "msedge", "firefox", "opera", "brave", "vivaldi", "iexplore",
+    "msedgewebview2", "nitpick", "python", "pythonw",
+}
+SYSTEM_LABEL = {
+    "svchost": "Windows", "system": "Windows", "services": "Windows",
+    "searchapp": "Windows search", "searchhost": "Windows search",
+    "explorer": "Windows", "onedrive": "OneDrive", "wuauclt": "Windows Update",
+    "usoclient": "Windows Update", "msmpeng": "Windows Defender",
+    "chrome": "Chrome", "msedge": "Edge", "firefox": "Firefox", "opera": "Opera",
+    "brave": "Brave", "vivaldi": "Vivaldi", "nitpick": "Nitpick",
+}
+# who an address belongs to, matched on the name it answers to
+OWNERS = [
+    ("steamserver.net", "Steam"), ("steampowered.com", "Steam"),
+    ("steamcommunity.com", "Steam"), ("valve.net", "Steam"), ("valvesoftware", "Steam"),
+    ("discord", "Discord"), ("discordapp", "Discord"),
+    ("epicgames", "Epic Games"), ("unrealengine", "Epic Games"),
+    ("riotgames", "Riot Games"), ("blizzard", "Battle.net"), ("battle.net", "Battle.net"),
+    ("ea.com", "EA"), ("ubisoft", "Ubisoft"), ("gog.com", "GOG"),
+    ("cloudflare", "Cloudflare, who host a lot of the internet"),
+    ("amazonaws", "Amazon's servers, who host a lot of games"),
+    ("akamai", "Akamai, who deliver game downloads"),
+    ("azure", "Microsoft"), ("microsoft", "Microsoft"), ("windowsupdate", "Windows Update"),
+    ("msedge.net", "Microsoft"), ("1e100.net", "Google"), ("google", "Google"),
+    ("googlevideo", "YouTube"), ("youtube", "YouTube"),
+    ("nvidia", "NVIDIA"), ("spotify", "Spotify"), ("apple", "Apple"),
+    ("fastly", "Fastly, who deliver game downloads"),
+    ("digitalocean", "a hosting company"), ("hetzner", "a hosting company"),
+    ("ovh", "a hosting company"), ("linode", "a hosting company"),
+]
+# what a port is for, in words. ranges first, then exact numbers
+PORT_RANGES = [
+    (27014, 27050, "a Steam game connection"),
+    (27060, 27075, "a Steam download"),
+    (3478, 3481, "a voice or matchmaking connection"),
+    (7000, 9000, "a game connection"),
+    (30000, 45000, "a game connection"),
+]
+PORTS = {
+    443: "a secure web connection", 80: "an ordinary web connection",
+    53: "a name lookup", 123: "a clock check", 993: "email", 465: "email",
+    22: "a remote login", 1935: "a video stream", 8080: "a web connection",
+    5222: "a chat connection", 6667: "a chat connection",
+}
+
+
+def port_means(n):
+    if n in PORTS:
+        return PORTS[n]
+    for lo, hi, what in PORT_RANGES:
+        if lo <= n <= hi:
+            return what
+    return "a game or app connection"
+
+
+def program_name(image):
+    """steam.exe -> Steam. Unknown ones keep their own name, tidied up."""
+    base = re.sub(r"\.exe$", "", (image or "").strip(), flags=re.I).lower()
+    if not base:
+        return "", False
+    if base in PROGRAMS:
+        return PROGRAMS[base], False
+    if base in SYSTEM:
+        return SYSTEM_LABEL.get(base, image.rsplit(".", 1)[0]), True
+    return image.rsplit(".", 1)[0], False
+
+
+OWNER_CACHE = {}
+
+
+def _lookup(ip):
+    name = ""
+    try:
+        socket.setdefaulttimeout(1.5)
+        name = socket.gethostbyaddr(ip)[0].lower()
+    except Exception:
+        pass
+    who = ""
+    for needle, label in OWNERS:
+        if needle in name:
+            who = label
+            break
+    if not who and ip in (S.dns.get("seen") or []):
+        who = "Steam"
+    OWNER_CACHE[ip] = (who, name)
+
+
+def resolve_owners(ips):
+    """Ask who each address belongs to, all at once. Cached between scans."""
+    todo = [ip for ip in dict.fromkeys(ips) if ip not in OWNER_CACHE]
+    for i in range(0, len(todo), 16):
+        batch = [threading.Thread(target=_lookup, args=(ip,), daemon=True)
+                 for ip in todo[i:i + 16]]
+        for t in batch:
+            t.start()
+        for t in batch:
+            t.join(2.0)
+    for ip in todo:
+        OWNER_CACHE.setdefault(ip, ("", ""))
+
+
+def owner_of(ip):
+    return OWNER_CACHE.get(ip, ("", ""))
+
+
+def pid_names():
+    """pid -> program image name, from the system's own list."""
+    out = {}
     try:
         if IS_WIN:
+            for line in run(["tasklist", "/fo", "csv", "/nh"], 10).splitlines():
+                parts = [x.strip('"') for x in line.split('","')]
+                if len(parts) >= 2:
+                    out[parts[1].strip('"')] = parts[0].strip('"')
+    except Exception:
+        pass
+    return out
+
+
+def scan_conns():
+    rows = []
+    udp = []
+    try:
+        if IS_WIN:
+            names = pid_names()
             out = run(["netstat", "-ano"], 10)
             for line in out.splitlines():
                 p = line.split()
                 if len(p) >= 5 and p[0] == "TCP" and ":" in p[2]:
                     ip, _, port = p[2].rpartition(":")
-                    if not ip.startswith(("127.", "0.0", "[")):
-                        rows.append({"proc": "pid " + p[4], "ip": ip, "port": int(port or 0)})
+                    if ip.startswith(("127.", "0.0", "[", "169.254.")):
+                        continue
+                    image = names.get(p[4], "")
+                    who, system = program_name(image)
+                    rows.append({"app": who, "system": system, "pid": p[4],
+                                 "ip": ip, "port": int(port or 0)})
         else:
-            out = run(["lsof", "-i", "-n", "-P"], 12)
+            out = run(["lsof", "-i", "-n", "-P", "+c", "0"], 12)
             for line in out.splitlines():
-                low = line.lower()
-                if not any(k in low for k in ("steam", "game", "vermintide", "unity", "unreal")):
-                    continue
-                m = re.search(r"(\S+)\s+\d+.*?(TCP|UDP)\s+\S*?->?([\d.]+):(\d+)", line)
+                m = re.search(r"^(\S+)\s+\d+.*?(TCP|UDP)\s+\S*?->([\d.]+):(\d+)", line)
                 if m and m.group(2) == "TCP":
-                    rows.append({"proc": m.group(1), "ip": m.group(3), "port": int(m.group(4))})
+                    who, system = program_name(m.group(1))
+                    rows.append({"app": who, "system": system, "pid": "",
+                                 "ip": m.group(3), "port": int(m.group(4))})
                 elif "UDP" in line:
                     u = re.search(r":(\d+)", line)
                     if u:
                         udp.append(u.group(1))
     except Exception:
         pass
+
+    resolve_owners([r["ip"] for r in rows][:80])
     seen, uniq = set(), []
     for r in rows:
         k = (r["ip"], r["port"])
-        if k not in seen:
-            seen.add(k)
-            uniq.append(r)
-    S.conns = {"updated": datetime.now().strftime("%H:%M:%S"), "rows": uniq[:25],
-               "udp": sorted(set(udp))[:14]}
+        if k in seen:
+            continue
+        seen.add(k)
+        who, host = owner_of(r["ip"])
+        r["who"] = who
+        r["host"] = host
+        r["what"] = port_means(r["port"])
+        if not r["app"]:
+            r["app"] = "a program that has since closed"
+            r["unknown"] = True
+        uniq.append(r)
+        if len(uniq) >= 60:
+            break
+    games = sum(1 for r in uniq if not r.get("system"))
+    S.conns = {"updated": datetime.now().strftime("%H:%M:%S"), "rows": uniq,
+               "udp": sorted(set(udp))[:14], "games": games, "total": len(uniq)}
 
 
 def default_gateway():

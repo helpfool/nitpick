@@ -123,7 +123,6 @@ body.ds-pulse .card.s-down{animation:downpulse 1.9s ease-in-out infinite}
 body.ds-pulse .card.s-down::before{width:9px}
 @keyframes downpulse{0%,100%{box-shadow:var(--lift),0 10px 30px -14px color-mix(in srgb,var(--bad) 55%,transparent)}
   50%{box-shadow:var(--lift),0 14px 40px -12px var(--bad)}}
-body.ds-flat .card.s-down{}
 
 body.arrange .card{cursor:grab;animation:wobble 1.1s ease-in-out infinite}
 body.arrange .card:nth-child(2n){animation-delay:-.18s}
@@ -227,7 +226,18 @@ body.compact .now{font-size:clamp(26px,5vh,50px)}
 table.t{width:100%;border-collapse:collapse}
 table.t td,table.t th{padding:3px 8px 3px 0;text-align:left;font-weight:600}
 table.t th{color:var(--dim);font-size:.85em;letter-spacing:.9px;font-weight:700}
-table.t td.n{text-align:right;padding-right:14px}
+table.t td.n,table.t th.n{text-align:right;padding-right:14px}   /* header follows its column */
+/* the connections table: a headline anyone can read, the raw value beneath it */
+table.t.conns td{padding:7px 14px 7px 0;vertical-align:top}
+table.t.conns th{padding-bottom:6px}
+table.t.conns th:nth-child(1){width:16%} table.t.conns th:nth-child(2){width:36%}
+table.t.conns th:nth-child(3){width:27%}
+table.t.conns em{word-break:break-word}
+table.t.conns tr+tr td{border-top:1px solid var(--line)}
+table.t.conns b{display:block;color:var(--txt);font-weight:700}
+table.t.conns em{display:block;font-style:normal;color:var(--dim);font-size:.86em;font-weight:600;margin-top:1px}
+table.t.conns .act{width:1%;white-space:nowrap;padding-right:0}   /* no dead space after it */
+.seg.connseg{margin:2px 0 12px}
 .minibtn{padding:3px 10px;border-radius:calc(7px * var(--rk));background:var(--ctl);border:1px solid var(--line);color:var(--mute);font-size:.92em;font-weight:700}
 .minibtn:hover{color:var(--txt)}
 .verdict{margin-top:auto;padding-top:8px;color:var(--mute);font-weight:600}
@@ -296,6 +306,12 @@ body.offline .app{filter:grayscale(.55) brightness(.7)}
 @keyframes mopen{from{opacity:0;transform:translateY(12px) scale(.982)}to{opacity:1;transform:none}}
 .mo h2{font-size:19px;font-weight:800;letter-spacing:-.3px;display:flex;align-items:center;gap:11px}
 .mo h2 .badge{margin-left:0}
+/* the way back to whatever this was opened from */
+.mo h2 .goback{display:inline-flex;align-items:center;gap:6px;padding:5px 11px 5px 8px;
+  border-radius:calc(9px * var(--rk));background:var(--ctl);color:var(--mute);
+  font-size:12px;font-weight:700;letter-spacing:-.1px;flex:none;
+  transition:color .15s,background .15s}
+.mo h2 .goback:hover{background:var(--line2);color:var(--txt)}
 .mo .x{margin-left:auto;width:32px;height:32px;border-radius:calc(9px * var(--rk));color:var(--mute);font-size:18px}
 .mo .x:hover{background:var(--ctl);color:var(--txt)}
 .mo .sub{margin-bottom:12px}

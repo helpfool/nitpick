@@ -72,8 +72,8 @@ function eventKind(m){
 }
 
 var DOWNSTYLES = [
-  {id:"shrink", name:"Shrinks back", desc:"The card pulls away and loses its colour, like it stepped out of the group."},
   {id:"tilt", name:"Falls over", desc:"The card tips backwards in 3D and drops a shadow, like a card knocked flat."},
+  {id:"shrink", name:"Shrinks back", desc:"The card pulls away and loses its colour, like it stepped out of the group."},
   {id:"pulse", name:"Red pulse", desc:"A thick red edge that breathes slowly. Loudest of the three."},
   {id:"flat", name:"Nothing extra", desc:"Only the red edge stripe and the DOWN badge. Quietest option."}
 ];
@@ -86,7 +86,7 @@ var alertPrefs = loadAlertPrefs();
 var pinned = localStorage.getItem("nit.pin") === "1";
 var motion = localStorage.getItem("nit.motion") !== "0";
 var themeId = localStorage.getItem("nit.theme") || "dark";
-var downId = localStorage.getItem("nit.down") || "shrink";
+var downId = localStorage.getItem("nit.down") || "tilt";
 var editingKey = null, detailKey = null, detailMins = 10, traceTimer = null, audio = null;
 var tab = localStorage.getItem("nit.tab") || "dns", toolMode = null, bloat = null;
 var uiPaused = false, waitingResume = false, resumeFrom = -1;
@@ -490,7 +490,7 @@ function render(d){
 
   renderTab(d);
   if (detailKey) refreshDetailStats();
-  if (toolMode === "Game connections" && d.conns && d.conns.updated) renderConns(d.conns);
+  if (toolMode === "What your games are talking to" && d.conns && d.conns.updated) renderConns(d.conns);
   if (bloat && bloat.running) bloatSample(d);
 }
 
@@ -635,7 +635,7 @@ function renderTab(d){
       var norm = function(x){ return (x || "").split(/\s*,\s*/).sort().join(","); };
       var agree = {}; rows.forEach(function(r){ if (r.ok) agree[norm(r.ips)] = (agree[norm(r.ips)] || 0) + 1; });
       var top = ""; Object.keys(agree).forEach(function(k){ if (!top || agree[k] > agree[top]) top = k; });
-      html += '<div class="scap" style="text-align:left;margin:9px 0 2px">FIVE RESOLVERS, RACED</div><div class="rows c-dns">';
+      html += '<div class="scap" style="text-align:left;margin:9px 0 2px">FIVE ADDRESS BOOKS, RACED</div><div class="rows c-dns">';
       rows.forEach(function(r){
         var odd = r.ok && top && norm(r.ips) !== top;
         var lvl = !r.ok ? "bad" : odd ? "warn" : "ok";
@@ -646,8 +646,8 @@ function renderTab(d){
       });
       html += '</div>';
       html += d.dnsRace.disagree
-        ? verdict("bad", "Resolvers disagree - one is poisoned or stale. Prefer the one whose addresses you can actually reach.")
-        : verdict("ok", "All five resolvers agree on the same addresses.");
+        ? verdict("bad", "They do not agree. One of them is being tampered with, or is out of date. Prefer the one whose addresses you can actually reach.")
+        : verdict("ok", "All five agree on the same addresses, so nothing is being tampered with.");
     }
   }
 
@@ -662,7 +662,7 @@ function renderTab(d){
       html += '<div class="rows c-relay">';
       best.forEach(function(r, i){
         html += '<div class="srow">' + mark(r.ms < 0 ? "bad" : r.ms < 120 ? "ok" : r.ms < 260 ? "warn" : "bad") +
-          '<div class="sname">' + esc(r.desc) + '<em>' + esc(r.code) + (i === 0 ? " &middot; best" : "") + '</em></div>' +
+          '<div class="sname">' + esc(r.desc) + (i === 0 ? '<em>the best route for you</em>' : '') + '</div>' +
           (r.ms < 0 ? '<div class="smute">no answer</div>' : meter((r.ms / worst) * 100, msFill(r.ms))) +
           '<div class="sval" style="color:' + msInk(r.ms) + '">' + (r.ms < 0 ? "--" : r.ms + "ms") + '</div>' +
           '<button class="minibtn" onclick="addRelay(\'' + esc(r.code) + '\',\'' + esc(r.ip) + '\')">monitor</button></div>';
@@ -682,8 +682,9 @@ function renderTab(d){
       html = thead(GLYPH.lock, "Steam services", okN + " of " + rws.length + " answering normally");
       html += '<div class="rows c-steam">';
       rws.forEach(function(r){
-        var m = {ok:["answers", "ok"], forbidden:["refused - 403", "bad"], filtered:["filter page returned", "bad"],
-                 unreachable:["no answer at all", "bad"], error:["error " + r.code, "warn"]};
+        var m = {ok:["answers normally", "ok"], forbidden:["you are being blocked", "bad"],
+               filtered:["something returned a block page", "bad"],
+               unreachable:["no answer at all", "bad"], error:["it answered with a problem", "warn"]};
         var v = m[r.state] || [r.state, "warn"];
         html += '<div class="srow">' + mark(v[1]) +
           '<div class="sname">' + esc(r.name) + '</div>' +
@@ -709,8 +710,8 @@ function renderTab(d){
     d.targets.forEach(function(t){ if (t.p99 > worstP) worstP = t.p99; });
     html = thead(GLYPH.spike, "What you actually feel", "P95, P99 and the spikes the average hides");
     html += '<div class="srow" style="grid-template-columns:16px minmax(80px,1.1fr) minmax(34px,1fr) 44px 44px 46px 48px;border-bottom:1px solid var(--line2)">' +
-      '<span></span><span class="scap" style="text-align:left">TARGET</span><span class="scap" style="text-align:left">P99 AGAINST THE WORST</span>' +
-      '<span class="scap">P95</span><span class="scap">P99</span><span class="scap">SPIKES</span><span class="scap">LOSS 1h</span></div>';
+      '<span></span><span class="scap" style="text-align:left">WHAT</span><span class="scap" style="text-align:left">ITS WORST, AGAINST THE WORST OF ALL</span>' +
+      '<span class="scap">95% UNDER</span><span class="scap">99% UNDER</span><span class="scap">SPIKES</span><span class="scap">LOST 1h</span></div>';
     html += '<div class="rows c-spike">';
     d.targets.forEach(function(t){
       var lvl = t.lossHour >= 2 ? "bad" : (t.spikes10 >= 10 || t.p99 > t.highMs) ? "warn" : "ok";
@@ -722,7 +723,7 @@ function renderTab(d){
         '<div class="sval" style="color:' + (t.spikes10 >= 10 ? "var(--badInk)" : t.spikes10 > 0 ? "var(--slowInk)" : "var(--mute)") + '">' + t.spikes10 + '</div>' +
         '<div class="sval" style="color:' + (t.lossHour >= 2 ? "var(--badInk)" : t.lossHour > 0 ? "var(--slowInk)" : "var(--mute)") + '">' + t.lossHour + '%</div></div>';
     });
-    html += '</div>' + verdict("idle", "P95 means 95% of your pings were faster than that number. A spike is any reply over twice that target's own average. The worst reply recorded is in each card's own panel.");
+    html += '</div>' + verdict("idle", "95% under means 95 out of every 100 replies were faster than that. The other 5 are the ones you feel. A spike is any reply more than twice that box's own normal.");
   }
 
   else if (tab === "rig"){
@@ -779,12 +780,20 @@ function renderTab(d){
   }
   if (b.dataset.k !== html){ b.dataset.k = html; b.innerHTML = html; }
 }
+/* which router this step is, in words. the address stays as the detail. */
+function hopName(h, all){
+  if (h.ip === "*") return "This one does not answer";
+  if (h.ttl === 1) return "Your own router, in your house";
+  if (all.length && h.ttl === all[all.length - 1].ttl) return "The other end";
+  if (h.ttl <= 3) return "Your internet provider";
+  return "A router on the way";
+}
 function renderPath(p, compactMode){
   if (!p.hops || !p.hops.length) return '<div class="note">No hops yet.</div>';
   var worst = null;
   p.hops.forEach(function(h){ if (h.ip !== "*" && h.sent > 4 && h.loss >= 5 && !worst) worst = h; });
   var html = '<div class="srow" style="grid-template-columns:22px minmax(80px,1fr) 46px 48px 42px minmax(58px,1.2fr);border-bottom:1px solid var(--line2)">' +
-    '<span class="scap" style="text-align:left">#</span><span class="scap" style="text-align:left">ROUTER</span>' +
+    '<span class="scap" style="text-align:left">STEP</span><span class="scap" style="text-align:left">WHICH ROUTER</span>' +
     '<span class="scap">LAST</span><span class="scap">AVG</span><span class="scap">LOSS</span>' +
     '<span class="scap" style="text-align:left">&nbsp;LAST 40 SECONDS</span></div><div class="rows c-hop">';
   p.hops.forEach(function(h){
@@ -797,7 +806,7 @@ function renderPath(p, compactMode){
     }).join("");
     html += '<div class="srow"><span class="sval" style="color:' + (worst && worst.ttl === h.ttl ? "var(--badInk)" : "var(--dim)") + ';text-align:left">' + h.ttl + '</span>' +
       '<div class="sname" style="font-weight:' + (dead ? 600 : 700) + ';color:' + (dead ? "var(--dim)" : "inherit") + '">' +
-        (dead ? "no reply (hidden router)" : esc(h.ip)) + '</div>' +
+        esc(hopName(h, p.hops)) + (dead ? '' : '<em>' + esc(h.ip) + '</em>') + '</div>' +
       '<div class="sval" style="color:' + (h.last >= 0 ? msInk(h.last) : "var(--dim)") + '">' + msTxt(h.last) + '</div>' +
       '<div class="sval smute">' + (h.avg ? h.avg + "ms" : "-") + '</div>' +
       '<div class="sval" style="color:' + (lvl === "bad" ? "var(--badInk)" : lvl === "warn" ? "var(--slowInk)" : "var(--mute)") + '">' + (dead ? "-" : h.loss + "%") + '</div>' +
@@ -1139,9 +1148,9 @@ function openEdit(key){
   $("eProbe").value = t ? t.probe : "icmp"; $("ePort").value = t && t.port ? t.port : 443;
   groupOptions($("eGroup"), t ? t.group : "OTHER");
   $("eDelete").style.display = t ? "" : "none";
-  syncProbe(); $("ovEdit").classList.add("show"); setTimeout(function(){ $("eName").focus(); }, 50);
+  syncProbe(); showPanel("ovEdit"); setTimeout(function(){ $("eName").focus(); }, 50);
 }
-function closeEdit(){ $("ovEdit").classList.remove("show"); editingKey = null; }
+function closeEdit(){ hidePanel("ovEdit"); editingKey = null; }
 function saveEdit(){
   var name = $("eName").value.trim(), host = $("eHost").value.trim(), group = $("eGroup").value;
   var hi = parseInt($("eHigh").value,10) || 300, probe = $("eProbe").value, port = parseInt($("ePort").value,10) || 443;
@@ -1318,10 +1327,10 @@ function openAdd(){
   if (!browseCat) browseCat = CATALOG[0].id;
   $("aQ").value = ""; $("aHost").value = ""; $("aName").value = "";
   groupOptions($("aGroup"), "OTHER");
-  $("ovAdd").classList.add("show");
+  showPanel("ovAdd");
   setAddPane("search");
 }
-function closeAdd(){ $("ovAdd").classList.remove("show"); }
+function closeAdd(){ hidePanel("ovAdd"); }
 
 /* ============ location card ============ */
 var loc = null;
@@ -1436,12 +1445,12 @@ function showLocStep(step){
   if (step === "sug") renderLocList();
 }
 function openLoc(){
-  $("ovLoc").classList.add("show");
+  showPanel("ovLoc");
   if (loc) showLocStep("sug");
   else if (localStorage.getItem("nit.locdenied") === "1") showLocStep("pick");
   else showLocStep("ask");
 }
-function closeLoc(){ $("ovLoc").classList.remove("show"); }
+function closeLoc(){ hidePanel("ovLoc"); }
 function askLocation(){
   if (!navigator.geolocation){ showLocStep("pick"); return; }
   $("lAllow").disabled = true; $("lAllow").textContent = "Waiting for your browser...";
@@ -1587,7 +1596,7 @@ function framesExplained(){ try { return localStorage.getItem("nit.framesok") ==
 function showFramesPanel(asGate){
   $("ovFrames").classList.toggle("info", !asGate);
   $("fTitle").textContent = asGate ? "Before it starts" : "Why this needs permission";
-  $("ovFrames").classList.add("show");
+  showPanel("ovFrames");
 }
 function askFrames(){
   framesAsked = true;
@@ -1596,7 +1605,7 @@ function askFrames(){
 }
 function confirmFrames(){
   try { localStorage.setItem("nit.framesok", "1"); } catch(e){}
-  $("ovFrames").classList.remove("show");
+  hidePanel("ovFrames");
   startFrames();
 }
 function startFrames(){
@@ -1623,7 +1632,7 @@ function openReport(){
       '<div class="sechead">YOUR CONNECTION</div><div class="verdict">' +
         esc(rp.net.text.charAt(0).toUpperCase() + rp.net.text.slice(1)) + ' during the same period.</div>' +
       '<div class="sechead">WHICH ONE WAS IT</div><div class="verdict ftfinal">' + esc(rp.blame) + '</div>';
-    $("ovReport").classList.add("show");
+    showPanel("ovReport");
   });
 }
 
@@ -1634,9 +1643,9 @@ function openDetail(key){
   $("dTraceOut").style.display = "none"; $("dTraceOut").textContent = "";
   $("dTrace").textContent = "Traceroute"; $("dTrace").disabled = false;
   if (traceTimer){ clearInterval(traceTimer); traceTimer = null; }
-  $("ovDetail").classList.add("show"); refreshDetailStats(); loadHistory();
+  showPanel("ovDetail"); refreshDetailStats(); loadHistory();
 }
-function closeDetail(){ $("ovDetail").classList.remove("show"); detailKey = null; if (traceTimer){ clearInterval(traceTimer); traceTimer = null; } }
+function closeDetail(){ hidePanel("ovDetail"); detailKey = null; if (traceTimer){ clearInterval(traceTimer); traceTimer = null; } }
 function refreshDetailStats(){
   var t = cfg[detailKey]; if (!t) return;
   var k = statusKind(t.status);
@@ -1694,15 +1703,71 @@ function runTrace(){
 }
 
 /* ============ tools ============ */
-function openTool(title, html){ toolMode = title; $("tTitle").textContent = title; $("tBody").innerHTML = html; $("ovTool").classList.add("show"); }
+/* ---- layered panels ----
+   Opening one on top of another remembers what was underneath, so closing the
+   top one goes back to it instead of dumping you on the dashboard. */
+var panels = [];
+var PANELNAME = { ovSet:"Settings", ovFrames:"Frametimes", ovReport:"Session report",
+                  ovAdd:"Add something to watch", ovEdit:"Edit", ovLoc:"Local servers" };
+function panelLabel(id){
+  if (id === "ovTool") return $("tTitle").textContent || "back";
+  if (id === "ovDetail") return $("dTitle") ? $("dTitle").textContent : "the box";
+  return PANELNAME[id] || "back";
+}
+function showPanel(id){
+  var i = panels.indexOf(id);
+  if (i >= 0) panels.length = i;              /* reopening one we are already inside */
+  var under = panels[panels.length - 1];
+  if (under) $(under).classList.remove("show");
+  panels.push(id);
+  $(id).classList.add("show");
+  paintBack();
+}
+function hidePanel(id){
+  var i = panels.indexOf(id);
+  $(id).classList.remove("show");
+  if (i < 0) return paintBack();
+  panels.splice(i, 1);
+  var under = panels[panels.length - 1];
+  if (under) $(under).classList.add("show");
+  paintBack();
+}
+function topPanel(){ return panels[panels.length - 1] || ""; }
+function paintBack(){
+  document.querySelectorAll(".mo .goback").forEach(function(b){ b.remove(); });
+  if (panels.length < 2) return;
+  var top = panels[panels.length - 1], under = panels[panels.length - 2];
+  var h = $(top) && $(top).querySelector(".mo h2");
+  if (!h) return;
+  var b = document.createElement("button");
+  b.className = "goback"; b.type = "button";
+  b.title = "Back to " + panelLabel(under);
+  b.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>' +
+    esc(panelLabel(under));
+  b.addEventListener("click", function(){ closeTopPanel(); });
+  h.insertBefore(b, h.firstChild);
+}
+/* one step back, whatever is on top */
+function closeTopPanel(){
+  var id = topPanel(); if (!id) return;
+  if (id === "ovTool") return closeTool();
+  if (id === "ovDetail") return closeDetail();
+  if (id === "ovEdit") return closeEdit();
+  if (id === "ovAdd") return closeAdd();
+  if (id === "ovLoc") return closeLoc();
+  hidePanel(id);
+}
+
+function openTool(title, html){ toolMode = title; $("tTitle").textContent = title; $("tBody").innerHTML = html; showPanel("ovTool"); }
 function closeTool(){
-  $("ovTool").classList.remove("show");
+  hidePanel("ovTool");
   if (toolMode === "Live path") api("/path", {host:"stop"});
   toolMode = null; if (bloat) bloat.running = false; bloat = null;
 }
 function openPath(){
   var t = cfg[detailKey]; if (!t) return;
-  var host = t.host; closeDetail();
+  var host = t.host;
   openTool("Live path", '<div class="row" style="margin:0 0 12px;color:var(--mute);font-weight:600"><div class="spin"></div>Finding the routers between you and ' + esc(host) + '</div>' + skTable(6, 4));
   api("/path", {host:host});
 }
@@ -1717,7 +1782,7 @@ function pathPoll(){
 function openMtu(){
   var t = cfg[detailKey] || (lastData && lastData.targets.length ? lastData.targets[0] : null);
   if (!t) return;
-  var host = t.host; closeDetail();
+  var host = t.host;
   openTool("Path MTU",
     '<div class="row" style="margin:0 0 14px;color:var(--mute);font-weight:600"><div class="spin"></div>Testing packet sizes to ' + esc(host) + '</div>' +
     '<div class="bigstats"><div><span>PATH MTU</span><div class="sk" style="width:110px;height:34px;margin-top:4px"></div></div></div>' +
@@ -1734,31 +1799,72 @@ function openMtu(){
     }).catch(function(){});
   }, 700);
 }
+var connFilter = "games";       /* games and game services, or everything */
+
 function openConns(){
-  openTool("Game connections", '<div class="row" style="margin:0 0 12px;color:var(--mute);font-weight:600"><div class="spin"></div>Reading what Steam and the game are connected to</div>' + skTable(5, 4));
+  openTool("What your games are talking to",
+    '<div class="row" style="margin:0 0 12px;color:var(--mute);font-weight:600"><div class="spin"></div>Looking at what is connected right now</div>' + skTable(5, 4));
   if (lastData && lastData.conns) lastData.conns.updated = "";
   api("/conns", {});
 }
+function setConnFilter(f){ connFilter = f; if (lastData && lastData.conns) renderConns(lastData.conns); }
+
 function renderConns(c){
-  if (toolMode !== "Game connections") return;
-  var html = "";
-  if (!c.rows || !c.rows.length) html = '<div class="note">No Steam or game connections found right now. Start the game, then open this again.</div>';
-  else {
-    html = '<table class="t"><tr><th>PROCESS</th><th>REMOTE ADDRESS</th><th class="n">PORT</th><th></th></tr>';
-    c.rows.forEach(function(r){
-      html += '<tr><td>' + esc(r.proc) + '</td><td>' + esc(r.ip) + '</td><td class="n">' + r.port + '</td>' +
-        '<td><button class="minibtn" onclick="addConn(\'' + esc(r.ip) + '\',' + r.port + ')">monitor</button></td></tr>';
+  if (toolMode !== "What your games are talking to") return;
+  var rows = c.rows || [];
+  var show = connFilter === "all" ? rows : rows.filter(function(r){ return !r.system; });
+  var hidden = rows.length - (connFilter === "all" ? rows.length : show.length);
+
+  var html = '<p class="fnote">Every program on your PC that is currently connected to something ' +
+    'out on the internet, and what it is connected to. If a game feels bad, this tells you whether ' +
+    'it is talking to anything at all, and to whom.</p>' +
+    '<div class="seg connseg">' +
+      '<button class="' + (connFilter === "games" ? "on" : "") + '" data-f="games">Games and game services</button>' +
+      '<button class="' + (connFilter === "all" ? "on" : "") + '" data-f="all">Everything on this PC</button>' +
+    '</div>';
+
+  if (!show.length){
+    html += '<div class="note">' + (rows.length
+      ? "Nothing here but Windows and your browser. Start a game, then open this again."
+      : "Nothing is connected out right now. Start a game, then open this again.") + '</div>';
+  } else {
+    html += '<table class="t conns"><tr><th>PROGRAM</th><th>TALKING TO</th>' +
+            '<th>WHAT KIND OF CONNECTION</th><th class="act">WATCH IT</th></tr>';
+    show.forEach(function(r){
+      var who = r.who || (r.host ? r.host : "Not sure who this is");
+      var sub = r.who && r.host ? r.ip + " \u00b7 " + r.host : r.ip;
+      html += '<tr>' +
+        '<td><b>' + esc(r.app) + '</b>' + (r.system ? '<em>part of Windows or your browser</em>' : '') + '</td>' +
+        '<td><b>' + esc(who) + '</b><em>' + esc(sub) + '</em></td>' +
+        '<td><b>' + esc(r.what) + '</b><em>on ' + r.port + '</em></td>' +
+        '<td class="act"><button class="minibtn" data-ip="' + esc(r.ip) + '" data-port="' + r.port + '">Watch this</button></td>' +
+        '</tr>';
     });
     html += '</table>';
   }
-  if (c.udp && c.udp.length) html += '<div class="note">Game UDP ports in use: ' + c.udp.slice(0,14).join(", ") + '</div>';
-  html += '<div class="note">Windows only reports the far end of TCP connections. Vermintide\'s peer-to-peer traffic is UDP through Valve\'s relays, so the host itself does not appear here - watch the relay with the lowest ping in STEAM RELAYS instead, that is the path your session takes.</div>';
+  html += '<div class="note"><b>Watch this</b> adds that address to the boxes on the main screen, ' +
+    'so its ping is tested every second alongside everything else.</div>';
+  if (hidden > 0) html += '<div class="note">' + hidden + ' connection' + (hidden === 1 ? "" : "s") +
+    ' from Windows and your browser ' + (hidden === 1 ? "is" : "are") + ' hidden. Switch to Everything on this PC to see them.</div>';
+  if (c.udp && c.udp.length) html += '<div class="note">Your games are also using ' + c.udp.length +
+    ' direct connections that Windows does not name (' + c.udp.slice(0,10).join(", ") + '). ' +
+    'Those are normal for multiplayer, and there is nothing to do about them.</div>';
+  html += '<div class="note">Windows only names the far end of some connections. A lot of multiplayer ' +
+    'traffic goes through Valve\'s relays instead, so the other players do not appear here - ' +
+    'watch the relay with the lowest ping in STEAM RELAYS for that.</div>';
+
   $("tBody").innerHTML = html;
+  $("tBody").querySelectorAll(".connseg button").forEach(function(b){
+    b.addEventListener("click", function(){ setConnFilter(b.dataset.f); });
+  });
+  $("tBody").querySelectorAll(".conns .act button").forEach(function(b){
+    b.addEventListener("click", function(){ addConn(b.dataset.ip, +b.dataset.port); });
+  });
 }
 function addConn(ip, port){
   var list = currentList();
   list.push({name:ip, host:ip, group:"STEAM", highMs:300, probe:"tcp", port:port});
-  api("/targets", {targets:list}).then(function(){ closeTool(); notifyConfirm("Now monitoring " + ip); setTimeout(tick, 1100); });
+  api("/targets", {targets:list}).then(function(){ closeTool(); notifyConfirm("Now watching " + ip, "it is on the main screen"); setTimeout(tick, 1100); });
 }
 function openHeat(){
   var sk = '<div class="heat">';
@@ -1980,7 +2086,7 @@ $("rail").addEventListener("click", function(ev){
   else if (a === "mtu") openMtu();
   else if (a === "heat") openHeat();
   else if (a === "conns") openConns();
-  else if (a === "settings"){ buildSettings(); if (UPD) paintVerRow(UPD); $("ovSet").classList.add("show"); }
+  else if (a === "settings"){ buildSettings(); if (UPD) paintVerRow(UPD); showPanel("ovSet"); }
   else if (a === "reset") askReset();
   else if (a === "quit") askQuit();
 });
@@ -2001,14 +2107,14 @@ $("swCompact").addEventListener("click", function(){
   document.body.classList.toggle("compact", compact); $("swCompact").className = "sw2" + (compact ? " on" : "");
   Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
 });
-$("sNotes").addEventListener("click", function(){ $("ovSet").classList.remove("show"); showNotes(); });
+$("sNotes").addEventListener("click", function(){ showNotes(); });   /* layers over Settings */
 $("bEdgeUp").addEventListener("click", function(){
   if (!UPD) return;
   if (UPD.state === "ready") updApi("apply");
   else if (UPD.newer) startDownload();
 });
-$("sClose").addEventListener("click", function(){ $("ovSet").classList.remove("show"); });
-$("ovSet").addEventListener("click", function(ev){ if (ev.target === this) this.classList.remove("show"); });
+$("sClose").addEventListener("click", function(){ hidePanel("ovSet"); });
+$("ovSet").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovSet"); });
 $("tabs").addEventListener("click", function(ev){
   var t = ev.target.dataset ? ev.target.dataset.t : null; if (!t) return;
   tab = t; localStorage.setItem("nit.tab", t); if (lastData){ $("tabbody").dataset.k = ""; renderTab(lastData); }
@@ -2038,23 +2144,23 @@ $("ovLoc").addEventListener("click", function(ev){ if (ev.target === this) close
 $("lAllow").addEventListener("click", askLocation);
 $("lManual").addEventListener("click", function(){ showLocStep("pick"); });
 $("lChange").addEventListener("click", function(){ showLocStep("pick"); });
-$("fClose").addEventListener("click", function(){ $("ovFrames").classList.remove("show"); });
-$("fNo").addEventListener("click", function(){ $("ovFrames").classList.remove("show"); });
-$("fOk").addEventListener("click", function(){ $("ovFrames").classList.remove("show"); });
+$("fClose").addEventListener("click", function(){ hidePanel("ovFrames"); });
+$("fNo").addEventListener("click", function(){ hidePanel("ovFrames"); });
+$("fOk").addEventListener("click", function(){ hidePanel("ovFrames"); });
 $("fGo").addEventListener("click", confirmFrames);
-$("ovFrames").addEventListener("click", function(ev){ if (ev.target === this) this.classList.remove("show"); });
-$("rpClose").addEventListener("click", function(){ $("ovReport").classList.remove("show"); });
-$("ovReport").addEventListener("click", function(ev){ if (ev.target === this) this.classList.remove("show"); });
+$("ovFrames").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovFrames"); });
+$("rpClose").addEventListener("click", function(){ hidePanel("ovReport"); });
+$("ovReport").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovReport"); });
 $("sClear").addEventListener("click", function(){
   if ($("sClear").dataset.sure !== "1"){ $("sClear").dataset.sure = "1"; $("sClear").textContent = "Sure? Click again"; return; }
   $("sClear").dataset.sure = ""; $("sClear").textContent = "Clear the board";
-  $("ovSet").classList.remove("show"); clearAllTargets();
+  hidePanel("ovSet"); clearAllTargets();
 });
 $("ovTool").addEventListener("click", function(ev){ if (ev.target === this) closeTool(); });
 document.querySelectorAll("#ovDetail .seg button").forEach(function(b){ b.addEventListener("click", function(){ document.querySelectorAll("#ovDetail .seg button").forEach(function(x){ x.className = ""; }); b.className = "on"; detailMins = parseInt(b.dataset.mins,10); loadHistory(); }); });
 $("eProbe").addEventListener("change", syncProbe);
 document.addEventListener("keydown", function(ev){
-  if (ev.key === "Escape"){ closeDetail(); closeEdit(); closeTool(); $("ovSet").classList.remove("show"); }
+  if (ev.key === "Escape") closeTopPanel();      /* one step back, not everything */
   if (ev.key === "Enter" && $("ovEdit").classList.contains("show")) saveEdit();
 });
 window.addEventListener("resize", function(){ Object.keys(els).forEach(function(k){ els[k].lastSample = -1; }); if (riveOk && riveInst){ try{ riveInst.resizeDrawingSurfaceToCanvas(); }catch(e){} } });
