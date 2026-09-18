@@ -138,44 +138,8 @@ a,button{cursor:none}
 }
 #diag{
   position:fixed;top:0;left:0;z-index:4;pointer-events:none;opacity:0;
-  width:min(330px,78vw);will-change:transform,opacity;
-  font-family:var(--mono);font-size:11px;
+  width:100%;height:100%;will-change:opacity;
 }
-#diag .head{
-  display:flex;justify-content:space-between;align-items:baseline;
-  color:var(--fg-faint);font-size:9px;letter-spacing:.24em;text-transform:uppercase;
-  padding:0 2px 9px;border-bottom:1px solid rgba(120,200,255,.14);margin-bottom:8px;
-}
-#diag .row{
-  display:grid;grid-template-columns:1fr auto 7px;align-items:center;gap:0 14px;padding:4.5px 2px;
-}
-#diag .row .k{color:var(--fg-dim);font-size:9.5px;letter-spacing:.17em;text-transform:uppercase}
-#diag .row .v{
-  color:var(--fg);font-size:11.5px;letter-spacing:.06em;font-variant-numeric:tabular-nums;
-  transition:color .7s var(--ease);
-}
-#diag .row .v.warn{color:var(--warn)}
-#diag .row .v.bad{color:var(--bad)}
-#diag .row .v.idle{color:var(--fg-faint)}
-#diag .row .s{
-  width:7px;height:7px;border-radius:50%;background:var(--ok);
-  box-shadow:0 0 9px rgba(53,201,174,.45);
-  transition:background .8s var(--ease),box-shadow .8s var(--ease);
-}
-#diag .row .s.warn{background:var(--warn);box-shadow:0 0 9px rgba(233,183,101,.40)}
-#diag .row .s.bad{background:var(--bad);box-shadow:0 0 9px rgba(240,138,128,.42)}
-#diag .row .s.idle{background:var(--fg-faint);box-shadow:none}
-#diag .mark{
-  display:flex;align-items:center;gap:9px;margin:9px 2px 3px;
-  color:var(--fg-faint);font-size:8.5px;letter-spacing:.22em;text-transform:uppercase;
-}
-#diag .mark::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.07)}
-#diag .verdict{
-  margin-top:13px;padding-top:12px;border-top:1px solid rgba(120,200,255,.14);
-  font-family:var(--sans);font-size:13px;line-height:1.5;color:var(--fg);
-  transition:opacity .34s var(--ease);
-}
-
 
 @media (prefers-reduced-motion: reduce){ #cursor{display:none} body{cursor:auto} }
 @media (hover: none){
@@ -226,7 +190,7 @@ a,button{cursor:none}
 </div>
 
 <div id="pupilDisc" aria-hidden="true"></div>
-<div id="diag" aria-hidden="true"></div>
+<canvas id="diag" aria-hidden="true"></canvas>
 
 <div id="cursor" aria-hidden="true"></div>
 <div class="foot" id="foot"></div>
@@ -573,72 +537,51 @@ addEventListener("touchmove", e=>e.preventDefault(), {passive:false});
 
 /* ======================================================================
    WHAT NIT IS CHECKING
-   Real numbers wherever the browser has them. The three it cannot measure
-   are marked on screen as samples, and drift off the real ones.
+   Real numbers wherever the browser has them. The ones it cannot measure
+   drift off the real ones, under a heading that says they are samples.
    ====================================================================== */
 const CORES = navigator.hardwareConcurrency || 0;
+const GIB   = navigator.deviceMemory || 0;
 const NET = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
 
 const D = {
-  ping:null, wobble:null, fps:60,
-  loss:0.2, cpu:40, gpu:56,
-  lossT:0.2, cpuT:40, gpuT:56,
-  rtts:[], fails:0, busy:false, nextProbe:0, nextRoll:0, nextPaint:0, said:""
+  ping:null, wobble:null, fps:60, answering:false,
+  pingH:[], fpsH:[], nextFpsH:0,
+  rtts:[], fails:0, busy:false,
+  nextProbe:0, said:"", lines:null, lineKey:"",
+  loss:0.2, cpuL:38, gpuL:54, memP:42, bgL:18, hops:11, drv:0
 };
 
-/* 0 fine, 1 worth noticing, 2 this is your problem */
+/* 0 fine, 1 worth noticing, 2 this is your problem, 3 nothing to say yet */
 const band = (v, good, bad) => v <= good ? 0 : v <= bad ? 1 : 2;
+const wob  = () => D.wobble == null ? 4 : D.wobble;
+const slow = () => 60 - clamp(D.fps, 10, 60);
+const rnd  = a => (Math.random()-0.5)*a;
+
+/* each sample moves on its own clock, so nothing updates in lockstep */
+const SIM = [
+  { k:"loss", every:1700, ease:0.85, to:()=> clamp((wob()-5)/38 + Math.random()*0.22, 0, 4.5) },
+  { k:"cpuL", every:1150, ease:1.15, to:()=> clamp(34 + slow()*0.62 + (CORES ? (8-Math.min(CORES,16))*1.4 : 0) + rnd(9), 8, 97) },
+  { k:"gpuL", every:980,  ease:1.35, to:()=> clamp(50 + slow()*0.95 + rnd(11), 10, 99) },
+  { k:"memP", every:2600, ease:0.5,  to:()=> clamp(40 + (GIB ? (8-Math.min(GIB,16))*2.2 : 0) + slow()*0.35 + rnd(8), 12, 94) },
+  { k:"bgL",  every:2100, ease:0.7,  to:()=> clamp(14 + slow()*0.8 + rnd(10), 2, 88) },
+  { k:"hops", every:5200, ease:0.35, to:()=> clamp(Math.round(8 + (D.ping||20)/22 + rnd(2)), 6, 22) },
+  { k:"drv",  every:7400, ease:0.6,  to:()=> Math.random() < 0.9 ? 0 : 1 }
+];
+for (const m of SIM){ m.t = D[m.k]; m.next = 400 + Math.random()*m.every; }
 
 function netLine(){
   if (!NET) return ["Not exposed", 3];
   const t = NET.effectiveType, dl = NET.downlink;
-  const txt = (t ? t.toUpperCase() : "Unknown") + (dl ? " · " + dl.toFixed(1) + " Mb/s" : "");
+  const txt = (t ? t.toUpperCase() : "Unknown") + (dl ? " · " + dl.toFixed(1) : "");
   const g = t === "4g" ? 0 : t === "3g" ? 1 : t ? 2 : (dl >= 5 ? 0 : dl >= 1.5 ? 1 : 2);
   return [txt, g];
 }
-
-const ROWS = [
-  { k:"Ping",  get:()=> D.ping   == null ? ["—", 3] : [Math.round(D.ping) + " ms", band(D.ping, 45, 110)] },
-  { k:"Wobble",get:()=> D.rtts.length < 3 ? ["—", 3] : [D.wobble.toFixed(1) + " ms", band(D.wobble, 8, 22)] },
-  { k:"Frame rate", get:()=> [Math.round(D.fps) + " fps", D.fps >= 55 ? 0 : D.fps >= 38 ? 1 : 2] },
-  { k:"Connection", get:netLine },
-  { mark:"Sample values" },
-  { k:"Lost data", get:()=> [D.loss.toFixed(1) + " %", band(D.loss, 0.5, 2)] },
-  { k:CORES ? "Processor · " + CORES + " cores" : "Processor", get:()=> [Math.round(D.cpu) + " %", band(D.cpu, 70, 88)] },
-  { k:"Graphics",   get:()=> [Math.round(D.gpu) + " %", band(D.gpu, 80, 92)] }
-];
-const GRADE = ["", "warn", "bad", "idle"];
-
-/* build the panel once */
-const diag = $("diag");
-const cells = [];
-(function buildDiag(){
-  const head = document.createElement("div");
-  head.className = "head";
-  head.innerHTML = "<span>Nit is checking</span><span>Live</span>";
-  diag.appendChild(head);
-  for (const r of ROWS){
-    if (r.mark){
-      const m = document.createElement("div");
-      m.className = "mark"; m.textContent = r.mark;
-      diag.appendChild(m); continue;
-    }
-    const row = document.createElement("div"); row.className = "row";
-    const k = document.createElement("span"); k.className = "k"; k.textContent = r.k;
-    const v = document.createElement("span"); v.className = "v";
-    const d = document.createElement("span"); d.className = "s";
-    row.append(k, v, d); diag.appendChild(row);
-    cells.push({ r, v, d, last:"", lastG:-1 });
-  }
-  const vd = document.createElement("div");
-  vd.className = "verdict"; vd.id = "verdict";
-  diag.appendChild(vd);
-})();
-const verdictEl = $("verdict");
-
-/* seeded so the panel has its real height before it is measured */
-verdictEl.textContent = verdict();
-D.said = verdictEl.textContent;
+function steady(){
+  if (D.rtts.length < 3) return ["—", 3];
+  const w = D.wobble;
+  return [w < 8 ? "Steady" : w < 22 ? "Uneven" : "Erratic", band(w, 8, 22)];
+}
 
 /* round trip, timed off this same worker. small, and only while he is open */
 function probe(){
@@ -656,15 +599,17 @@ function probe(){
       const sd = Math.sqrt(D.rtts.reduce((a,b)=>a + (b-mean)*(b-mean), 0) / n);
       D.ping   = D.ping   == null ? mean : lerp(D.ping, mean, 0.5);
       D.wobble = D.wobble == null ? sd   : lerp(D.wobble, sd, 0.5);
-      D.fails = 0;
+      D.pingH.push(D.ping);
+      if (D.pingH.length > 64) D.pingH.shift();
+      D.fails = 0; D.answering = true;
     })
-    .catch(()=>{ D.fails++; })
+    .catch(()=>{ D.fails++; if (D.fails > 1) D.answering = false; })
     .finally(()=>{ D.busy = false; });
 }
 
 /* one plain sentence, and it follows the numbers */
 function verdict(){
-  const p = D.ping, w = D.wobble, f = Math.round(D.fps);
+  const p = D.ping, w = wob(), f = Math.round(D.fps);
   if (p == null) return f < 45
     ? "I can't reach anything from here, but this machine is already struggling at " + f + " frames a second."
     : "I can't reach anything from here, so I can't tell you about your connection yet.";
@@ -679,54 +624,277 @@ function verdict(){
   if (rigWarn) return "The internet is fine. It's this machine, dipping to " + f + " frames a second.";
   return "Nothing wrong here. " + ms + " ms and a steady " + f + " — this is a good day.";
 }
-let sayTimer = 0;
-function say(line){
-  if (line === D.said) return;
-  D.said = line;
-  if (!verdictEl.textContent){ verdictEl.textContent = line; return; }
-  verdictEl.style.opacity = "0";
-  clearTimeout(sayTimer);
-  sayTimer = setTimeout(()=>{ verdictEl.textContent = line; verdictEl.style.opacity = "1"; }, 340);
-}
 
 function stepDiag(dt, now, live){
-  // the three he cannot really see drift toward targets set off the real ones
-  if (now > D.nextRoll){
-    D.nextRoll = now + 1500 + Math.random()*900;
-    const w = D.wobble == null ? 4 : D.wobble;
-    const slow = 60 - clamp(D.fps, 10, 60);
-    D.lossT = clamp((w - 5)/38 + Math.random()*0.22, 0, 4.5);
-    D.cpuT  = clamp(34 + slow*0.62 + (CORES ? (8 - Math.min(CORES,16))*1.4 : 0) + (Math.random()-0.5)*9, 8, 97);
-    D.gpuT  = clamp(50 + slow*0.95 + (Math.random()-0.5)*11, 10, 99);
+  for (const m of SIM){
+    if (now > m.next){ m.next = now + m.every*(0.8 + Math.random()*0.45); m.t = m.to(); }
+    D[m.k] = lerp(D[m.k], m.t, Math.min(1, dt*m.ease));
   }
-  const g = Math.min(1, dt*0.85);
-  D.loss = lerp(D.loss, D.lossT, g);
-  D.cpu  = lerp(D.cpu,  D.cpuT,  g);
-  D.gpu  = lerp(D.gpu,  D.gpuT,  g);
-
+  if (now > D.nextFpsH){
+    D.nextFpsH = now + 180;
+    D.fpsH.push(D.fps);
+    if (D.fpsH.length > 72) D.fpsH.shift();
+  }
   if (!live) return;
   if (now > D.nextProbe && D.fails < 3 && document.visibilityState === "visible"){
     D.nextProbe = now + 1600;
     probe();
   }
-  if (now < D.nextPaint) return;
-  D.nextPaint = now + 110;
-  for (const c of cells){
-    const [txt, gr] = c.r.get();
-    if (txt !== c.last){ c.v.textContent = txt; c.last = txt; }
-    if (gr !== c.lastG){
-      c.v.className = "v " + GRADE[gr];
-      c.d.className = "s " + GRADE[gr];
-      c.lastG = gr;
-    }
+}
+
+/* ======================================================================
+   THE READOUT, DRAWN INTO THE PUPIL
+   Everything is laid out to the circle: each band is only as wide as the
+   chord it sits on, so the composition is round, not a box in the middle.
+   ====================================================================== */
+const dcv = $("diag"), dctx = dcv.getContext("2d");
+const TAU = Math.PI*2;
+const TONE = ["53,201,174", "233,183,101", "240,138,128", "84,92,104"];
+const FG = "244,246,249", DIM = "142,150,163", FAINT = "84,92,104";
+const rgba = (c,a) => "rgba(" + c + "," + a + ")";
+const mono = (px,w) => (w||400) + " " + px.toFixed(1) + "px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
+const sans = (px,w) => (w||400) + " " + px.toFixed(1) + "px -apple-system,BlinkMacSystemFont,Inter,Helvetica,Arial,sans-serif";
+const INSET = 0.945;                       // content never touches the rim
+const chord = (y,r) => Math.sqrt(Math.max(0, r*r - y*y)) * INSET;
+const bandW = (a,b,r) => chord(Math.max(Math.abs(a), Math.abs(b)), r);
+
+/* faint traffic circling the inside of the pupil */
+const MOTES = [];
+for (let i=0;i<14;i++) MOTES.push({ a:Math.random()*TAU, v:0.06 + Math.random()*0.16, rr:0.90 + Math.random()*0.085 });
+
+let lastR = 0, lastCx = 0, lastCy = 0;
+function sp(v){ dctx.letterSpacing = v; }
+function wipe(cx, cy, r){ const p = r*1.06 + 6; dctx.clearRect(cx-p, cy-p, p*2, p*2); }
+
+function spark(x, y, w, h, hist, tone, now, phase){
+  const c = dctx;
+  if (hist.length < 2){
+    c.strokeStyle = rgba(FAINT, .3); c.lineWidth = 1;
+    c.beginPath(); c.moveTo(x, y+h); c.lineTo(x+w, y+h); c.stroke();
+    return;
   }
-  say(verdict());
+  let lo = Infinity, hi = -Infinity;
+  for (const v of hist){ if (v < lo) lo = v; if (v > hi) hi = v; }
+  const pad = Math.max((hi-lo)*0.25, hi*0.06 + 0.001);
+  lo -= pad; hi += pad;
+  const n = hist.length, sx = w/(n-1), k = h/Math.max(hi-lo, 0.001);
+  const px = i => x + i*sx, py = i => y + h - (hist[i]-lo)*k;
+
+  c.beginPath(); c.moveTo(px(0), py(0));
+  for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
+  c.lineTo(x+w, y+h); c.lineTo(x, y+h); c.closePath();
+  c.fillStyle = rgba(tone, .10); c.fill();
+
+  c.beginPath(); c.moveTo(px(0), py(0));
+  for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
+  c.strokeStyle = rgba(tone, .82); c.lineWidth = Math.max(1, h*0.035); c.stroke();
+
+  // the reading refreshes left to right, on its own beat
+  const t = ((now/1000/3.4 + phase) % 1), gx = x + t*w, gw = w*0.16;
+  const g = c.createLinearGradient(gx - gw, 0, gx + gw*0.35, 0);
+  g.addColorStop(0, rgba(tone, 0)); g.addColorStop(0.72, rgba(tone, .17)); g.addColorStop(1, rgba(tone, 0));
+  c.fillStyle = g; c.fillRect(gx - gw, y, gw*1.35, h);
+
+  const pulse = 0.55 + 0.45*Math.sin(now/260 + phase*6);
+  c.fillStyle = rgba(tone, pulse);
+  c.beginPath(); c.arc(px(n-1), py(n-1), Math.max(1.5, h*0.075), 0, TAU); c.fill();
+}
+
+function chips(list, cy, hw, sizes, now){
+  const c = dctx, n = list.length, slot = (hw*2)/n*0.98;
+  for (let i=0;i<n;i++){
+    const it = list[i], x = -hw + slot*(i+0.5), tone = TONE[it.g];
+    const pulse = 0.35 + 0.45*(0.5 + 0.5*Math.sin(now/(520 + i*130) + i));
+    const tx = x - slot*0.36;
+    c.fillStyle = rgba(tone, pulse);
+    c.beginPath(); c.arc(tx - sizes.tiny*0.9, cy - sizes.tiny*0.35, Math.max(1.6, sizes.tiny*0.21), 0, TAU); c.fill();
+    c.textAlign = "left"; sp("0.14em");
+    c.font = mono(sizes.tiny); c.fillStyle = rgba(FAINT, .95);
+    c.fillText(it.k, tx, cy - sizes.tiny*0.1);
+    sp("0.03em");
+    c.font = mono(sizes.chip, 500); c.fillStyle = rgba(it.g === 3 ? FAINT : FG, .96);
+    c.fillText(it.v, tx, cy + sizes.chip*1.02);
+  }
+  sp("0px");
+}
+
+function meter(x, y, w, label, val, pct, tone, sizes, now, phase){
+  const c = dctx;
+  c.textAlign = "left"; sp("0.14em");
+  c.font = mono(sizes.tiny); c.fillStyle = rgba(FAINT, .95);
+  c.fillText(label, x, y);
+  sp("0px");
+  c.textAlign = "right";
+  c.font = mono(sizes.chip, 500); c.fillStyle = rgba(tone, .96);
+  c.fillText(val, x + w, y);
+  const by = y + sizes.tiny*0.95, bh = Math.max(2, sizes.tiny*0.26);
+  c.fillStyle = rgba(FAINT, .28); c.fillRect(x, by, w, bh);
+  const fw = w * clamp(pct/100, 0, 1);
+  c.fillStyle = rgba(tone, .75); c.fillRect(x, by, fw, bh);
+  // a bead runs the filled part, each meter at its own speed
+  if (fw > bh*2){
+    const t = ((now/1000/(2.2 + phase*1.7)) % 1);
+    c.fillStyle = rgba(FG, .45);
+    c.fillRect(x + t*fw - bh, by, bh*2, bh);
+  }
+}
+
+function wrapRound(text, size, r, top, lineH, maxLines){
+  const c = dctx;
+  c.font = sans(size, 400);
+  const words = text.split(" "), lines = [];
+  let line = "";
+  for (let i=0;i<words.length;i++){
+    const y = top + lines.length*lineH;
+    const max = chord(Math.abs(y) + lineH*0.4, r) * 2 * 0.94;
+    const test = line ? line + " " + words[i] : words[i];
+    if (c.measureText(test).width > max && line){
+      lines.push(line); line = words[i];
+      if (lines.length >= maxLines - 1){ line = words.slice(i).join(" "); break; }
+    } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function drawDiag(now, cx, cy, r, alpha){
+  const c = dctx;
+  c.setTransform(gdpr, 0, 0, gdpr, 0, 0);
+  if (lastR > 0) wipe(lastCx, lastCy, lastR);
+  wipe(cx, cy, r);
+  lastCx = cx; lastCy = cy; lastR = alpha < 0.004 ? 0 : r;
+  if (alpha < 0.004) return;
+
+  const S = {
+    tiny: clamp(r*0.0335, 7.5, 15),
+    chip: clamp(r*0.052,  10,  25),
+    val:  clamp(r*0.105,  14,  52),
+    verd: clamp(r*0.064,  12,   31)
+  };
+
+  c.save();
+  c.translate(cx, cy);
+  c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip();
+  c.globalAlpha = alpha;
+  c.textBaseline = "alphabetic";
+
+  /* ---- the rim, and the traffic going round it ---- */
+  c.strokeStyle = rgba(FAINT, .20); c.lineWidth = 1;
+  c.beginPath(); c.arc(0, 0, r*0.965, 0, TAU); c.stroke();
+  const sweep = (now/2700) % TAU;
+  c.strokeStyle = rgba(TONE[0], .30); c.lineWidth = Math.max(1.2, r*0.004);
+  c.beginPath(); c.arc(0, 0, r*0.965, sweep, sweep + 0.72); c.stroke();
+  for (const m of MOTES){
+    m.a += m.v * 0.016;
+    c.fillStyle = rgba(FG, .16);
+    c.beginPath(); c.arc(Math.cos(m.a)*r*m.rr, Math.sin(m.a)*r*m.rr, Math.max(1, r*0.004), 0, TAU); c.fill();
+  }
+  /* a slow pass down the whole face, so something is always moving */
+  const scanY = (((now/7400) % 1) * 2.4 - 1.2) * r;
+  const sg = c.createLinearGradient(0, scanY - r*0.16, 0, scanY + r*0.03);
+  sg.addColorStop(0, rgba(TONE[0], 0)); sg.addColorStop(1, rgba(TONE[0], .055));
+  c.fillStyle = sg; c.fillRect(-r, scanY - r*0.16, r*2, r*0.19);
+
+  /* ---- header ---- */
+  let y = -r*0.845, hw = chord(y, r);
+  c.font = mono(S.tiny); sp("0.2em"); c.textAlign = "left";
+  c.fillStyle = rgba(FAINT, .95); c.fillText("NIT IS CHECKING", -hw, y);
+  c.textAlign = "right"; c.fillText("LIVE", hw, y);
+  const lw = c.measureText("LIVE").width;
+  sp("0px");
+  const lp = 0.4 + 0.6*(0.5 + 0.5*Math.sin(now/620));
+  c.fillStyle = rgba(TONE[0], lp);
+  c.beginPath(); c.arc(hw - lw - S.tiny*1.2, y - S.tiny*0.3, Math.max(1.6, S.tiny*0.22), 0, TAU); c.fill();
+
+  /* ---- the two graphs ---- */
+  const pingTone = TONE[D.ping == null ? 3 : band(D.ping, 45, 110)];
+  const fpsTone  = TONE[D.fps >= 55 ? 0 : D.fps >= 38 ? 1 : 2];
+  const gh = r*0.245;
+  [
+    { top:-r*0.745, k:"PING", v: D.ping == null ? "—" : Math.round(D.ping) + " ms",
+      sub: D.rtts.length < 3 ? "WOBBLE —" : "WOBBLE " + D.wobble.toFixed(1) + " ms",
+      hist:D.pingH, tone:pingTone, ph:0 },
+    { top:-r*0.455, k:"FRAME RATE", v: Math.round(D.fps) + " fps",
+      sub: "FRAME TIME " + (1000/Math.max(D.fps,1)).toFixed(1) + " ms",
+      hist:D.fpsH, tone:fpsTone, ph:0.47 }
+  ].forEach(g=>{
+    const w2 = bandW(g.top, g.top + gh, r), tw = w2*0.62;
+    c.textAlign = "left"; sp("0.16em");
+    c.font = mono(S.tiny); c.fillStyle = rgba(FAINT, .95);
+    c.fillText(g.k, -w2, g.top + S.tiny);
+    sp("0px");
+    c.font = mono(S.val, 500); c.fillStyle = rgba(g.tone, .97);
+    c.fillText(g.v, -w2, g.top + gh*0.80);
+    sp("0.14em");
+    c.font = mono(S.tiny); c.fillStyle = rgba(FAINT, .8);
+    c.fillText(g.sub, -w2, g.top + gh);
+    sp("0px");
+    spark(-w2 + tw, g.top + gh*0.12, w2*2 - tw, gh*0.78, g.hist, g.tone, now, g.ph);
+  });
+
+  /* ---- what he can really see ---- */
+  const nl = netLine(), st = steady();
+  hw = bandW(-r*0.175, -r*0.02, r);
+  chips([
+    { k:"CONNECTION", v:nl[0], g:nl[1] },
+    { k:"SERVER",     v:D.answering ? "Answering" : D.rtts.length ? "No answer" : "…", g:D.answering ? 0 : D.rtts.length ? 2 : 3 },
+    { k:"STEADINESS", v:st[0], g:st[1] },
+    { k:"CPU CORES",  v:CORES ? String(CORES) : "—", g:CORES ? 0 : 3 },
+    { k:"MEMORY",     v:GIB ? GIB + " GB" : "—",     g:GIB ? 0 : 3 }
+  ], -r*0.115, hw, S, now);
+
+  /* ---- and the ones no browser can measure ---- */
+  hw = chord(r*0.055, r);
+  c.textAlign = "center"; sp("0.22em");
+  c.font = mono(S.tiny); c.fillStyle = rgba(FAINT, .9);
+  c.fillText("SAMPLE VALUES", 0, r*0.055);
+  sp("0px");
+  const tw2 = c.measureText("SAMPLE VALUES").width;
+  c.strokeStyle = rgba(FAINT, .22); c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(-hw, r*0.049); c.lineTo(-tw2*0.85, r*0.049);
+  c.moveTo(tw2*0.85, r*0.049); c.lineTo(hw, r*0.049);
+  c.stroke();
+
+  const bw = bandW(r*0.10, r*0.38, r), colW = (bw*2 - bw*0.10)/2, gap = bw*0.10;
+  [
+    { k:"PROCESSOR LOAD",  v:D.cpuL, g:band(D.cpuL, 70, 88) },
+    { k:"GRAPHICS LOAD",   v:D.gpuL, g:band(D.gpuL, 80, 92) },
+    { k:"MEMORY PRESSURE", v:D.memP, g:band(D.memP, 72, 89) },
+    { k:"BACKGROUND LOAD", v:D.bgL,  g:band(D.bgL,  45, 70) }
+  ].forEach((b, i)=>{
+    const col = i % 2, row = (i/2)|0;
+    meter(-bw + col*(colW + gap), r*0.155 + row*r*0.138, colW,
+          b.k, Math.round(b.v) + " %", b.v, TONE[b.g], S, now, i*0.31);
+  });
+
+  hw = bandW(r*0.395, r*0.51, r);
+  chips([
+    { k:"ROUTE HOPS", v:String(Math.round(D.hops)), g:D.hops > 16 ? 1 : 0 },
+    { k:"LOST DATA",  v:D.loss.toFixed(1) + " %",   g:band(D.loss, 0.5, 2) },
+    { k:"DRIVERS",    v:D.drv < 0.5 ? "Up to date" : "Check", g:D.drv < 0.5 ? 0 : 1 }
+  ], r*0.455, hw, S, now);
+
+  /* ---- the conclusion ---- */
+  hw = chord(r*0.55, r);
+  c.strokeStyle = rgba(FAINT, .22); c.lineWidth = 1;
+  c.beginPath(); c.moveTo(-hw, r*0.55); c.lineTo(hw, r*0.55); c.stroke();
+
+  const line = verdict();
+  const key = line + "|" + Math.round(r);
+  if (key !== D.lineKey){
+    D.lineKey = key;
+    D.lines = wrapRound(line, S.verd, r, r*0.655, S.verd*1.3, 3);
+  }
+  c.textAlign = "center"; c.font = sans(S.verd, 400); c.fillStyle = rgba(FG, .97);
+  D.lines.forEach((ln, i)=> c.fillText(ln, 0, r*0.655 + i*S.verd*1.3));
+
+  c.restore();
 }
 
 /* ---------------- the zoom into Nit's eye ---------------- */
 const disc = $("pupilDisc");
 const PUP = { x:0, y:0 };
-let diagReach = 200;                       // half the panel's diagonal, for the fit
 function fxZoom(dt, now){
   W.p += (W.pt - W.p) * Math.min(1, dt*5.5);
   const z = W.p;
@@ -737,7 +905,6 @@ function fxZoom(dt, now){
 
   const vis = clamp((z - 0.03)/0.22, 0, 1);
   const R = Math.pow(z, 1.25) * Math.hypot(innerWidth, innerHeight) * 0.775;
-
   const px = PUP.x.toFixed(1), py = PUP.y.toFixed(1);
 
   disc.style.opacity = vis.toFixed(3);
@@ -746,16 +913,14 @@ function fxZoom(dt, now){
       `translate3d(${px}px,${py}px,0) translate(-50%,-50%) scale(${(R/120).toFixed(4)})`;
   }
 
-  // the readout grows with the pupil and only shows once it is big enough to read
-  const sc = clamp(R*0.70/diagReach, 0.4, 1);
-  const shown = clamp((sc - 0.6)/0.32, 0, 1) * vis;
-  diag.style.opacity = shown.toFixed(3);
-  if (shown > 0.002){
-    diag.style.transform =
-      `translate3d(${px}px,${py}px,0) translate(-50%,-50%) scale(${sc.toFixed(3)})`;
-  }
+  // the readout fills the pupil, up to the size it stays comfortable at
+  const cap = 0.475 * Math.min(innerWidth, innerHeight);
+  const r = Math.min(R*0.76, cap);
+  const shown = clamp((r/cap - 0.62)/0.3, 0, 1) * vis;
+  dcv.style.opacity = shown.toFixed(3);
   if (z < 0.05) D.fails = 0;               // a closed eye forgets a bad patch
   stepDiag(dt, now, shown > 0.02);
+  if (!REDUCED && (shown > 0.002 || lastR > 0)) drawDiag(now, PUP.x, PUP.y, r, shown);
 }
 
 /* ---------------- fit, so the page never overflows ---------------- */
@@ -763,7 +928,8 @@ const world = $("world");
 let fit = 1, pupilDX = 0, pupilDY = 0;
 function measure(){
   sizeGrid();
-  diagReach = Math.hypot(diag.offsetWidth, diag.offsetHeight)/2 || 200;
+  dcv.width = innerWidth*gdpr; dcv.height = innerHeight*gdpr;
+  lastR = 0;
   const h = world.offsetHeight;
   // the wordmark never wraps, so it can be wider than the column it sits in
   const w = Math.max(world.offsetWidth, $("title").scrollWidth);
