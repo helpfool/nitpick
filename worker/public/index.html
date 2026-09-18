@@ -129,16 +129,10 @@ a,button{cursor:none}
   color:var(--fg-faint);pointer-events:none;
 }
 
-/* ---- the zoom into Nit's eye ---- */
-#pupilDisc{
-  position:fixed;top:0;left:0;width:240px;height:240px;border-radius:50%;
-  z-index:3;pointer-events:none;opacity:0;will-change:transform,opacity;
-  background:radial-gradient(circle closest-side,
-    rgba(4,6,11,.975) 0%, rgba(4,6,11,.975) 76%, rgba(5,9,16,.90) 90%, rgba(6,12,22,0) 100%);
-}
-#diag{
-  position:fixed;top:0;left:0;z-index:4;pointer-events:none;opacity:0;
-  width:100%;height:100%;will-change:opacity;
+/* ---- the journey into Nit's eye ---- */
+#fx{
+  position:fixed;top:0;left:0;z-index:6;pointer-events:none;
+  width:100%;height:100%;
 }
 
 @media (prefers-reduced-motion: reduce){ #cursor{display:none} body{cursor:auto} }
@@ -155,10 +149,7 @@ a,button{cursor:none}
   <div class="world" id="world">
 
     <div class="plane eyes" data-z="130" data-fx="eyes" id="eyesPlane">
-      <svg viewBox="0 0 400 210" role="img" aria-label="Nit, watching">
-        <path id="eyeL" d=""></path>
-        <path id="eyeR" d=""></path>
-      </svg>
+      <svg viewBox="0 0 400 210" role="img" aria-label="Nit, watching"></svg>
     </div>
 
     <div class="plane" data-z="20" data-fx="title">
@@ -189,8 +180,7 @@ a,button{cursor:none}
   </div>
 </div>
 
-<div id="pupilDisc" aria-hidden="true"></div>
-<canvas id="diag" aria-hidden="true"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
 
 <div id="cursor" aria-hidden="true"></div>
 <div class="foot" id="foot"></div>
@@ -297,15 +287,24 @@ for (const k of FXKEYS) FX.planeFade[k] = 1;
 
 /* ---------------- Nit's eyes ---------------- */
 const EYE = { w:150, h:186, r:48, gap:76 };
-const eyeL = $("eyeL"), eyeR = $("eyeR");
+const EYES = { L:null, R:null, both:null };     // this frame's shapes, in viewBox units
 
 /* The shape is drawn by the shared rig in nit-core.js, so the page, the app and
    the logo can never drift apart. o is the rig's own deformation: r0..r3 corner
-   radii clockwise from top-left, c0y/c1y corner offsets, bT/bB edge bow. */
+   radii clockwise from top-left, c0y/c1y corner offsets, bT/bB edge bow.
+   Here it goes into a Path2D so the eye can be redrawn crisp at any size. */
 function eyePath(x, y, w, h, o){
   const e = reye();
   for (const k in o) e[k] = o[k];
-  return rEyeSvg(e, w, h, x + w/2, y + h/2);
+  const p = new Path2D(), cx = x + w/2, cy = y + h/2;
+  rEyePath({
+    beginPath(){},
+    moveTo(a, b){ p.moveTo(a + cx, b + cy); },
+    lineTo(a, b){ p.lineTo(a + cx, b + cy); },
+    quadraticCurveTo(a, b, c2, d2){ p.quadraticCurveTo(a + cx, b + cy, c2 + cx, d2 + cy); },
+    closePath(){ p.closePath(); }
+  }, e, w, h);
+  return p;
 }
 
 const eye = {
@@ -377,10 +376,10 @@ function drawEyes(dt, ctaPull, focusPoint){
               c1y: sc*0.36, c0y: 0, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
   const R = { r0: rr*0.04, r1: rr*0.56, r2: rr*0.52, r3: rr*0.52,
               c0y: sc*0.36, c1y: 0, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
-  eyeL.setAttribute("d", eyePath(lx + ox*(1 + (dx<0?0.35:0)), y + oy, EYE.w, h, L));
-  eyeR.setAttribute("d", eyePath(rx + ox*(1 + (dx>0?0.35:0)), y + oy, EYE.w, h, R));
-
-  $("eyesPlane").style.setProperty("--tilt", eye.tilt.v.toFixed(2)+"deg");
+  EYES.L = eyePath(lx + ox*(1 + (dx<0?0.35:0)), y + oy, EYE.w, h, L);
+  EYES.R = eyePath(rx + ox*(1 + (dx>0?0.35:0)), y + oy, EYE.w, h, R);
+  EYES.both = new Path2D();
+  EYES.both.addPath(EYES.L); EYES.both.addPath(EYES.R);
   return box;
 }
 
@@ -643,50 +642,117 @@ function stepDiag(dt, now, live){
 }
 
 /* ======================================================================
-   THE READOUT, DRAWN INTO THE PUPIL
-   Everything is laid out to the circle: each band is only as wide as the
-   chord it sits on, so the composition is round, not a box in the middle.
+   THE JOURNEY
+   One camera. It starts at rest, pushes toward Nit's right eye, and carries
+   on through it into a volume of falling code with the readings floating in
+   it. Everything is drawn on one canvas, behind the eye and clipped to it
+   until the camera has passed through.
    ====================================================================== */
-const dcv = $("diag"), dctx = dcv.getContext("2d");
-const rcv = document.createElement("canvas"), ux = rcv.getContext("2d");
+const fxc = $("fx"), fx = fxc.getContext("2d");
 const TAU = Math.PI*2;
 const TONE = ["53,201,174", "233,183,101", "240,138,128", "84,92,104"];
-const FG = "244,246,249", DIM = "142,150,163", FAINT = "84,92,104";
+const FG = "244,246,249", FAINT = "84,92,104";
 const rgba = (c,a) => "rgba(" + c + "," + a + ")";
 const mono = (px,w) => (w||400) + " " + px.toFixed(1) + "px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
 const sans = (px,w) => (w||400) + " " + px.toFixed(1) + "px -apple-system,BlinkMacSystemFont,Inter,Helvetica,Arial,sans-serif";
-const INSET = 0.945;                       // content never touches the rim
-const chord = (y,r) => Math.sqrt(Math.max(0, r*r - y*y)) * INSET;
-const bandW = (a,b,r) => chord(Math.max(Math.abs(a), Math.abs(b)), r);
 
-/* faint traffic circling the inside of the pupil */
-const MOTES = [];
-for (let i=0;i<14;i++) MOTES.push({ a:Math.random()*TAU, v:0.06 + Math.random()*0.16, rr:0.90 + Math.random()*0.085 });
+/* camera, in the same units as the volume */
+const FOCAL = 1100, RUN = 10330;
+let camZ = 0, Fx = 0, Fy = 0;              // where the camera is aimed, on screen
 
-let lastR = 0, lastCx = 0, lastCy = 0;
-function sp(v){ ux.letterSpacing = v; }
-function wipe(cx, cy, r){ const p = r*1.06 + 6; dctx.clearRect(cx-p, cy-p, p*2, p*2); }
+/* ---------------- the code rain ----------------
+   Every column is one slice of a shared sheet, so a column costs one draw.
+   A blurred copy of the sheet is made each frame; distance cross-fades to it. */
+const RAINSET = "ﾊﾐﾋｰｳｼﾅﾓﾆｻﾜﾂｵﾘｱﾎﾃﾏｹﾒｴｶｷﾑﾕﾗｾﾈｽﾀﾇﾍ0123456789:.=*+-<>¦｜╌";
+const RAINFONT = '"MS Gothic","Hiragino Kaku Gothic ProN","Noto Sans JP",ui-monospace,monospace';
+const STRIPS = 48, ROWS = 20, CELL_A = 34;
+const AW = STRIPS*CELL_A, AH = ROWS*CELL_A;
+const acv = document.createElement("canvas"), actx = acv.getContext("2d");
+const bcv = document.createElement("canvas"), bctx = bcv.getContext("2d");
+const tcv = document.createElement("canvas"), tctx = tcv.getContext("2d");
+acv.width = bcv.width = AW; acv.height = bcv.height = AH;
+tcv.width = Math.round(AW/3.5); tcv.height = Math.round(AH/3.5);
+const STRIP = [];
+for (let i=0;i<STRIPS;i++) STRIP.push({ row:(Math.random()*ROWS)|0, t:0, iv:0.055 + Math.random()*0.085 });
 
-/* rain glyphs, and the slow churn that keeps unresolved text from strobing */
-const SUB = "0123456789·%:+-/<>=*#0123456789";
-let churn = 0, churnAt = 0;
-function hash2(a, b){
-  let h = (a*374761393 + b*668265263 + churn*1274126177) | 0;
-  h = ((h ^ (h >> 13)) * 1274126177) | 0;
-  return ((h ^ (h >> 16)) >>> 0) / 4294967296;
-}
-/* a reading on its way in: raw digits that settle into the real characters */
-function resolve(str, p, seed){
-  if (p >= 0.999) return str;
-  let out = "";
-  for (let i=0;i<str.length;i++){
-    const ch = str[i];
-    if (ch === " "){ out += ch; continue; }
-    const t = (i/str.length)*0.28 + hash2(seed, i)*0.72;
-    out += p > t ? ch : SUB[(hash2(seed+97, i)*SUB.length)|0];
+/* three shells of columns, so every distance is populated: a few big sharp
+   ones close by, a dense fine field far off */
+const BANDS = [
+  { near:420,  span:360,  share:0.11, spread:1.35 },
+  { near:760,  span:600,  share:0.26, spread:1.25 },
+  { near:1360, span:1300, share:0.63, spread:1.15 }
+];
+const CELL_W = 11, STRIP_H = ROWS*CELL_W;
+let COLS = [];
+function buildCols(){
+  const n = clamp(Math.round(innerWidth*innerHeight/2800), 240, 560);
+  COLS = [];
+  for (const B of BANDS){
+    const k = Math.max(6, Math.round(n*B.share));
+    for (let i=0;i<k;i++){
+      const c = { B, zBase:(i/k)*B.span, strip:0, x:0, y:0, d:0 };
+      placeCol(c); COLS.push(c);
+    }
   }
-  return out;
 }
+function primeRain(){ for (let i=0;i<220;i++) stepRain(1/60); }   // already falling when you arrive
+function placeCol(c){
+  const far = (c.B.near + c.B.span) * c.B.spread / FOCAL;
+  c.x = (Math.random()*2 - 1) * innerWidth*0.5  * far;
+  c.y = (Math.random()*2 - 1) * innerHeight*0.5 * far;
+  c.strip = (Math.random()*STRIPS)|0;
+}
+
+function stepRain(dt){
+  const c = actx;
+  c.globalCompositeOperation = "destination-out";
+  c.fillStyle = "rgba(0,0,0," + (1 - Math.exp(-2.35*dt)).toFixed(4) + ")";
+  c.fillRect(0, 0, AW, AH);
+  c.globalCompositeOperation = "source-over";
+  c.font = (CELL_A*0.94).toFixed(0) + "px " + RAINFONT;
+  c.textAlign = "center"; c.textBaseline = "top";
+  for (let i=0;i<STRIPS;i++){
+    const s = STRIP[i], x = i*CELL_A + CELL_A/2;
+    s.t += dt;
+    if (s.t >= s.iv){
+      s.t = 0; s.row = (s.row + 1) % ROWS;
+      const y = s.row*CELL_A;
+      c.globalCompositeOperation = "destination-out";
+      c.fillStyle = "#000"; c.fillRect(i*CELL_A, y, CELL_A, CELL_A);
+      c.globalCompositeOperation = "source-over";
+      c.shadowColor = "rgba(120,255,165,.85)"; c.shadowBlur = CELL_A*0.42;
+      c.fillStyle = "rgba(205,255,214,.96)";
+      c.fillText(RAINSET[(Math.random()*RAINSET.length)|0], x, y);
+      c.shadowBlur = 0;
+    }
+    // a glyph somewhere down the tail changes where it stands
+    if (Math.random() < 0.3){
+      const back = 1 + ((Math.random()*9)|0);
+      const r = (s.row - back + ROWS) % ROWS, y = r*CELL_A;
+      c.globalCompositeOperation = "destination-out";
+      c.fillStyle = "#000"; c.fillRect(i*CELL_A, y, CELL_A, CELL_A);
+      c.globalCompositeOperation = "source-over";
+      c.fillStyle = "rgba(0,230,72," + Math.exp(-back*0.17).toFixed(3) + ")";
+      c.fillText(RAINSET[(Math.random()*RAINSET.length)|0], x, y);
+    }
+  }
+  // the out-of-focus copy, in two cheap steps
+  tctx.clearRect(0, 0, tcv.width, tcv.height);
+  tctx.drawImage(acv, 0, 0, tcv.width, tcv.height);
+  bctx.clearRect(0, 0, AW, AH);
+  bctx.drawImage(tcv, 0, 0, tcv.width, tcv.height, 0, 0, AW, AH);
+}
+
+/* ---------------- the panels ----------------
+   Each is drawn into its own buffer and flown as a billboard. */
+const PW = 760, PH = 440;
+let ux = null;                               // the buffer a panel is drawing into
+function panelCv(){
+  const cv = document.createElement("canvas");
+  cv.width = PW; cv.height = PH;
+  return { cv, ctx:cv.getContext("2d"), next:0 };
+}
+function sp(v){ ux.letterSpacing = v; }
 
 function spark(x, y, w, h, hist, tone, now, phase){
   const c = ux;
@@ -705,371 +771,311 @@ function spark(x, y, w, h, hist, tone, now, phase){
   c.beginPath(); c.moveTo(px(0), py(0));
   for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
   c.lineTo(x+w, y+h); c.lineTo(x, y+h); c.closePath();
-  c.fillStyle = rgba(tone, .10); c.fill();
+  c.fillStyle = rgba(tone, .12); c.fill();
 
   c.beginPath(); c.moveTo(px(0), py(0));
   for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
-  c.strokeStyle = rgba(tone, .82); c.lineWidth = Math.max(1, h*0.035); c.stroke();
+  c.strokeStyle = rgba(tone, .85); c.lineWidth = Math.max(1.4, h*0.035); c.stroke();
 
-  // the reading refreshes left to right, on its own beat
   const t = ((now/1000/3.4 + phase) % 1), gx = x + t*w, gw = w*0.16;
   const g = c.createLinearGradient(gx - gw, 0, gx + gw*0.35, 0);
   g.addColorStop(0, rgba(tone, 0)); g.addColorStop(0.72, rgba(tone, .17)); g.addColorStop(1, rgba(tone, 0));
   c.fillStyle = g; c.fillRect(gx - gw, y, gw*1.35, h);
 
-  const pulse = 0.55 + 0.45*Math.sin(now/260 + phase*6);
-  c.fillStyle = rgba(tone, pulse);
-  c.beginPath(); c.arc(px(n-1), py(n-1), Math.max(1.5, h*0.075), 0, TAU); c.fill();
+  c.fillStyle = rgba(tone, 0.55 + 0.45*Math.sin(now/260 + phase*6));
+  c.beginPath(); c.arc(px(n-1), py(n-1), Math.max(2, h*0.075), 0, TAU); c.fill();
 }
 
-function chips(list, cy, hw, sizes, now, P, PV, seed){
-  const c = ux, n = list.length, slot = (hw*2)/n*0.98;
+function chipRow(list, cy, x0, w, now, seed){
+  const c = ux, n = list.length, slot = w/n;
   for (let i=0;i<n;i++){
-    const it = list[i], x = -hw + slot*(i+0.5), tone = TONE[it.g];
-    const pulse = 0.35 + 0.45*(0.5 + 0.5*Math.sin(now/(520 + i*130) + i));
-    const tx = x - slot*0.36;
-    c.fillStyle = rgba(tone, pulse);
-    c.beginPath(); c.arc(tx - sizes.tiny*0.9, cy - sizes.tiny*0.35, Math.max(1.6, sizes.tiny*0.21), 0, TAU); c.fill();
+    const it = list[i], tx = x0 + slot*i + 10, tone = TONE[it.g];
+    c.fillStyle = rgba(tone, 0.35 + 0.45*(0.5 + 0.5*Math.sin(now/(520 + i*130) + seed + i)));
+    c.beginPath(); c.arc(tx - 11, cy - 7, 4.5, 0, TAU); c.fill();
     c.textAlign = "left"; sp("0.14em");
-    c.font = mono(sizes.tiny); c.fillStyle = rgba(FAINT, .95);
-    c.fillText(resolve(it.k, P, seed + i*2), tx, cy - sizes.tiny*0.1);
+    c.font = mono(15); c.fillStyle = rgba(FAINT, .95);
+    c.fillText(it.k, tx, cy - 2);
     sp("0.03em");
-    c.font = mono(sizes.chip, 500); c.fillStyle = rgba(it.g === 3 ? FAINT : FG, .96);
-    c.fillText(resolve(it.v, PV, seed + i*2 + 1), tx, cy + sizes.chip*1.02);
+    c.font = mono(28, 500); c.fillStyle = rgba(it.g === 3 ? FAINT : FG, .97);
+    c.fillText(it.v, tx - 11, cy + 30);
   }
   sp("0px");
 }
 
-function meter(x, y, w, label, val, pct, tone, sizes, now, phase, res){
+function meter(x, y, w, label, val, pct, tone, now, phase){
   const c = ux;
   c.textAlign = "left"; sp("0.14em");
-  c.font = mono(sizes.tiny); c.fillStyle = rgba(FAINT, .95);
+  c.font = mono(15); c.fillStyle = rgba(FAINT, .95);
   c.fillText(label, x, y);
   sp("0px");
   c.textAlign = "right";
-  c.font = mono(sizes.chip, 500); c.fillStyle = rgba(tone, .96);
-  c.fillText(val, x + w, y);
-  const by = y + sizes.tiny*0.95, bh = Math.max(2, sizes.tiny*0.26);
-  c.fillStyle = rgba(FAINT, .28); c.fillRect(x, by, w, bh);
+  c.font = mono(26, 500); c.fillStyle = rgba(tone, .97);
+  c.fillText(val, x + w, y + 2);
+  const by = y + 16, bh = 5;
+  c.fillStyle = rgba(FAINT, .3); c.fillRect(x, by, w, bh);
   const fw = w * clamp(pct/100, 0, 1);
-  c.fillStyle = rgba(tone, .75); c.fillRect(x, by, fw, bh);
-  // a bead runs the filled part, each meter at its own speed
+  c.fillStyle = rgba(tone, .8); c.fillRect(x, by, fw, bh);
   if (fw > bh*2){
     const t = ((now/1000/(2.2 + phase*1.7)) % 1);
-    c.fillStyle = rgba(FG, .45);
-    c.fillRect(x + t*fw - bh, by, bh*2, bh);
+    c.fillStyle = rgba(FG, .5); c.fillRect(x + t*fw - bh, by, bh*2, bh);
   }
 }
 
-function wrapRound(text, size, r, top, lineH, maxLines){
+function panelFrame(title, sample){
   const c = ux;
-  c.font = sans(size, 400);
-  const words = text.split(" "), lines = [];
-  let line = "";
-  for (let i=0;i<words.length;i++){
-    const y = top + lines.length*lineH;
-    const max = chord(Math.abs(y) + lineH*0.4, r) * 2 * 0.94;
-    const test = line ? line + " " + words[i] : words[i];
-    if (c.measureText(test).width > max && line){
-      lines.push(line); line = words[i];
-      if (lines.length >= maxLines - 1){ line = words.slice(i).join(" "); break; }
-    } else line = test;
+  c.clearRect(0, 0, PW, PH);
+  c.fillStyle = "rgba(5,9,12,.96)";
+  c.fillRect(0, 0, PW, PH);
+  c.strokeStyle = "rgba(0,235,90,.22)"; c.lineWidth = 2;
+  c.strokeRect(1, 1, PW-2, PH-2);
+  c.textBaseline = "alphabetic"; c.textAlign = "left"; sp("0.24em");
+  c.font = mono(15); c.fillStyle = rgba(FAINT, .95);
+  c.fillText(title, 34, 46);
+  if (sample){
+    c.textAlign = "right"; c.fillStyle = rgba(FAINT, .8);
+    c.fillText("SAMPLE VALUES", PW - 34, 46);
   }
-  if (line) lines.push(line);
-  return lines;
+  sp("0px");
+  c.strokeStyle = "rgba(255,255,255,.09)"; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(34, 62); c.lineTo(PW - 34, 62); c.stroke();
 }
 
-/* ======================================================================
-   THE RAIN
-   Several layers of falling figures, each its own buffer so each can be
-   focused separately. Far ones are small, dim, slow and soft; near ones
-   large, bright and quick. They fill the pupil at every depth.
-   ====================================================================== */
-const RAIN = [
-  { rf:0.50, glyph:0.020, iv:0.078, k:1.05, a:0.60, soft:0.17, depth:0.15 },
-  { rf:0.72, glyph:0.030, iv:0.072, k:1.65, a:0.80, soft:0.07, depth:0.50 },
-  { rf:1.00, glyph:0.043, iv:0.058, k:2.45, a:1.00, soft:0.00, depth:1.00 }
+function graphPanel(P, now, label, value, sub, hist, tone, phase){
+  ux = P.ctx;
+  panelFrame(label, false);
+  const c = ux;
+  c.textAlign = "left"; c.font = mono(84, 500); c.fillStyle = rgba(tone, .98);
+  c.fillText(value, 34, 190);
+  sp("0.14em"); c.font = mono(16); c.fillStyle = rgba(FAINT, .85);
+  c.fillText(sub, 34, 228); sp("0px");
+  spark(34, 258, PW - 68, 148, hist, tone, now, phase);
+}
+
+const PANELS = [
+  { z:5200, draw(P, now){
+      const tone = TONE[D.ping == null ? 3 : band(D.ping, 45, 110)];
+      graphPanel(P, now, "PING", D.ping == null ? "—" : Math.round(D.ping) + " ms",
+        D.rtts.length < 3 ? "WOBBLE —" : "WOBBLE " + D.wobble.toFixed(1) + " MS", D.pingH, tone, 0);
+    } },
+  { z:6300, draw(P, now){
+      const tone = TONE[D.fps >= 55 ? 0 : D.fps >= 38 ? 1 : 2];
+      graphPanel(P, now, "FRAME RATE", Math.round(D.fps) + " fps",
+        "FRAME TIME " + (1000/Math.max(D.fps,1)).toFixed(1) + " MS", D.fpsH, tone, 0.47);
+    } },
+  { z:7300, draw(P, now){
+      ux = P.ctx; panelFrame("WHAT HE CAN SEE", false);
+      const nl = netLine(), st = steady();
+      chipRow([
+        { k:"CONNECTION", v:nl[0], g:nl[1] },
+        { k:"SERVER", v:D.answering ? "Answering" : D.rtts.length ? "No answer" : "…", g:D.answering ? 0 : D.rtts.length ? 2 : 3 },
+        { k:"STEADINESS", v:st[0], g:st[1] }
+      ], 150, 34, PW - 68, now, 0);
+      chipRow([
+        { k:"CPU CORES", v:CORES ? String(CORES) : "—", g:CORES ? 0 : 3 },
+        { k:"MEMORY", v:GIB ? GIB + " GB" : "—", g:GIB ? 0 : 3 },
+        { k:"ROUND TRIPS", v:String(D.rtts.length), g:D.rtts.length ? 0 : 3 }
+      ], 300, 34, PW - 68, now, 2);
+    } },
+  { z:8250, draw(P, now){
+      ux = P.ctx; panelFrame("LOAD", true);
+      const rows = [
+        ["PROCESSOR LOAD", D.cpuL, band(D.cpuL, 70, 88)],
+        ["GRAPHICS LOAD",  D.gpuL, band(D.gpuL, 80, 92)],
+        ["MEMORY PRESSURE",D.memP, band(D.memP, 72, 89)],
+        ["BACKGROUND LOAD",D.bgL,  band(D.bgL, 45, 70)]
+      ];
+      rows.forEach((r, i)=> meter(34, 128 + i*76, PW - 68, r[0], Math.round(r[1]) + " %", r[1], TONE[r[2]], now, i*0.31));
+    } },
+  { z:9150, draw(P, now){
+      ux = P.ctx; panelFrame("CHECKS", true);
+      chipRow([
+        { k:"ROUTE HOPS", v:String(Math.round(D.hops)), g:D.hops > 16 ? 1 : 0 },
+        { k:"LOST DATA", v:D.loss.toFixed(1) + " %", g:band(D.loss, 0.5, 2) },
+        { k:"DRIVERS", v:D.drv < 0.5 ? "Up to date" : "Check", g:D.drv < 0.5 ? 0 : 1 }
+      ], 190, 34, PW - 68, now, 1);
+      ux.textAlign = "left"; sp("0.14em");
+      ux.font = mono(15); ux.fillStyle = rgba(FAINT, .8);
+      ux.fillText("NO BROWSER CAN MEASURE THESE. THEY ARE A DEMONSTRATION.", 34, 330);
+      sp("0px");
+    } },
+  { z:10800, verdict:true, draw(P, now){
+      ux = P.ctx;
+      const c = ux;
+      c.clearRect(0, 0, PW, PH);
+      c.textBaseline = "alphabetic"; c.textAlign = "center"; sp("0px");
+      const line = verdict(), size = 40;
+      c.font = sans(size, 400);
+      const words = line.split(" "), lines = []; let cur = "";
+      for (const w of words){
+        const t = cur ? cur + " " + w : w;
+        if (c.measureText(t).width > PW - 90 && cur){ lines.push(cur); cur = w; } else cur = t;
+      }
+      if (cur) lines.push(cur);
+      c.fillStyle = "rgba(0,240,95,.28)"; c.font = mono(14);
+      sp("0.3em"); c.fillText("NIT'S VERDICT", PW/2, 92); sp("0px");
+      c.font = sans(size, 400); c.fillStyle = rgba(FG, .98);
+      const top = PH/2 - (lines.length-1)*size*0.7;
+      lines.forEach((ln, i)=> c.fillText(ln, PW/2, top + i*size*1.4));
+    } }
 ];
-for (const L of RAIN){ L.cv = document.createElement("canvas"); L.cx = L.cv.getContext("2d"); L.cols = []; }
+for (const p of PANELS) p.buf = panelCv();
 
-/* Focus is resolution, not a blur filter: a layer is drawn down to a smaller
-   square and stretched back out. The amount slides, so the pull is smooth. */
-const scv = document.createElement("canvas"), sc = scv.getContext("2d");
-function soften(c, src, srcSize, dx, dy, dw, amount, alpha){
-  c.globalAlpha = alpha;
-  if (amount < 0.006){ c.drawImage(src, dx, dy, dw, dw); return; }
-  const q = Math.max(4, Math.round(Math.min(srcSize, dw)*(1 - amount*0.97)));
-  sc.clearRect(0, 0, q, q);
-  sc.drawImage(src, 0, 0, srcSize, srcSize, 0, 0, q, q);
-  c.drawImage(scv, 0, 0, q, q, dx, dy, dw, dw);
+/* ---------------- drawing the volume ---------------- */
+/* distance cross-fades a column from the sharp sheet to the blurred one */
+function billboardCol(c, strip, x, y, w, h, alpha, soft){
+  if (alpha <= 0.004) return;
+  const sx = strip*CELL_A;
+  if (soft < 0.97){ c.globalAlpha = alpha*(1 - soft); c.drawImage(acv, sx, 0, CELL_A, AH, x, y, w, h); }
+  if (soft > 0.03){ c.globalAlpha = alpha*soft;       c.drawImage(bcv, sx, 0, CELL_A, AH, x, y, w, h); }
 }
 
-let RES = 512;
-function sizePupilFx(){
-  const cap = 0.475 * Math.min(innerWidth, innerHeight);
-  RES = Math.round(clamp(2*cap*Math.min(gdpr, 2), 320, 1200));
-  rcv.width = rcv.height = RES;
-  scv.width = scv.height = RES;
-  for (const L of RAIN){
-    L.res = Math.max(120, Math.round(RES*L.rf));
-    L.cv.width = L.cv.height = L.res;
-    L.fs = Math.max(6, L.glyph*L.res);
-    L.cell = L.fs*1.02;
-    L.cols = [];
-    L.rows = Math.ceil(L.res/L.cell) + 2;
-    const n = Math.max(6, Math.floor(L.res/L.cell));
-    // two drops per column, started anywhere, so the field is never patchy
-    for (let i=0;i<n;i++) for (let d=0; d<2; d++)
-      L.cols.push({ x:(i+0.5)*L.cell, row:((Math.random()*L.rows)|0) - L.rows,
-                    t:Math.random()*0.2, iv:L.iv*(0.7 + Math.random()*0.7) });
-    for (let i=0;i<140;i++) stepRain(L, 1/60);     // already raining when you arrive
-  }
-}
-
-function stepRain(L, dt){
-  const c = L.cx;
-  c.globalCompositeOperation = "destination-out";
-  c.fillStyle = "rgba(0,0,0," + (1 - Math.exp(-L.k*dt)).toFixed(4) + ")";
-  c.fillRect(0, 0, L.res, L.res);
-  c.globalCompositeOperation = "source-over";
-  c.font = L.fs.toFixed(1) + "px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
-  c.textBaseline = "top";
-  for (const col of L.cols){
-    col.t += dt;
-    if (col.t < col.iv) continue;
-    col.t = 0; col.row++;
-    const y = col.row*L.cell;
-    if (y > L.res + L.cell){
-      col.row = -((Math.random()*L.rows)|0);
-      col.iv = L.iv*(0.7 + Math.random()*0.7);
-      continue;
+function drawVolume(c, now, gate){
+  const ps = [];
+  let near = 0;
+  for (const p of PANELS){
+    const d = p.z - camZ;
+    if (d > 150 && d < 11000){
+      const a = clamp((9500 - d)/3200, 0, 1) * clamp(d/420, 0, 1) * gate*gate;
+      ps.push({ p, d, a });
+      if (a > near) near = a;
     }
-    const q = Math.random();
-    c.fillStyle = q < 0.06 ? "rgba(226,246,252,.92)" : q < 0.26 ? "rgba(0,131,201,.60)" : "rgba(53,201,174,.62)";
-    c.fillText(SUB[(Math.random()*SUB.length)|0], col.x, y);
   }
+  ps.sort((a,b)=> b.d - a.d);
+  gate *= 1 - 0.62*near;                     // the rain thins around a reading
+  let pi = 0;
+
+  const order = [];
+  for (const col of COLS){
+    const B = col.B;
+    let d = (col.zBase - camZ) % B.span;
+    if (d < 0) d += B.span;
+    d += B.near;
+    if (col.d && d > col.d + B.span*0.5) placeCol(col);   // it wrapped round the back
+    col.d = d;
+    order.push(col);
+  }
+  order.sort((a,b)=> b.d - a.d);
+
+  c.globalCompositeOperation = "lighter";
+  for (const col of order){
+    while (pi < ps.length && ps[pi].d > col.d){ drawPanel(c, ps[pi++], now); c.globalCompositeOperation = "lighter"; }
+    const m = FOCAL/col.d;
+    const w = CELL_W*m, h = STRIP_H*m;
+    const x = Fx + col.x*m - w/2, y = Fy + col.y*m;
+    if (x > innerWidth + w || x < -w*2 || y > innerHeight || y < -h) continue;
+    const a = clamp(1.35 - col.d/2400, 0.3, 1) * gate;
+    const soft = clamp((col.d - 540)/1700, 0, 0.86);
+    billboardCol(c, col.strip, x, y, w, h, a, soft);
+  }
+  while (pi < ps.length) drawPanel(c, ps[pi++], now);
+  c.globalCompositeOperation = "source-over";
+  c.globalAlpha = 1;
 }
 
-/* ---------------- the readout, drawn into its own buffer ---------------- */
-function drawReadout(now, rScreen, read){
-  const c = ux, r = RES/2*0.985, k = r/Math.max(rScreen, 1);
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  c.clearRect(0, 0, RES, RES);
-  const gate = Math.min(1, rScreen/220);
-  const S = {
-    tiny: clamp(rScreen*0.0335, 7.5*gate, 15)*k,
-    chip: clamp(rScreen*0.052,  10*gate,  25)*k,
-    val:  clamp(rScreen*0.105,  14*gate,  52)*k,
-    verd: clamp(rScreen*0.064,  12*gate,  31)*k
-  };
-  const P = read, PV = clamp((read - 0.18)/0.82, 0, 1);
-
-  c.save();
-  c.translate(RES/2, RES/2);
-  c.textBaseline = "alphabetic";
-
-  /* ---- the rim, and the traffic going round it ---- */
-  c.strokeStyle = rgba(FAINT, .20); c.lineWidth = Math.max(1, r*0.0022);
-  c.beginPath(); c.arc(0, 0, r*0.965, 0, TAU); c.stroke();
-  const sweep = (now/2700) % TAU;
-  c.strokeStyle = rgba(TONE[0], .30); c.lineWidth = Math.max(1.2, r*0.004);
-  c.beginPath(); c.arc(0, 0, r*0.965, sweep, sweep + 0.72); c.stroke();
-  for (const m of MOTES){
-    m.a += m.v * 0.016;
-    c.fillStyle = rgba(FG, .16);
-    c.beginPath(); c.arc(Math.cos(m.a)*r*m.rr, Math.sin(m.a)*r*m.rr, Math.max(1, r*0.004), 0, TAU); c.fill();
-  }
-  const scanY = (((now/7400) % 1) * 2.4 - 1.2) * r;
-  const sg = c.createLinearGradient(0, scanY - r*0.16, 0, scanY + r*0.03);
-  sg.addColorStop(0, rgba(TONE[0], 0)); sg.addColorStop(1, rgba(TONE[0], .055));
-  c.fillStyle = sg; c.fillRect(-r, scanY - r*0.16, r*2, r*0.19);
-
-  /* ---- header ---- */
-  let y = -r*0.845, hw = chord(y, r);
-  c.font = mono(S.tiny); sp("0.2em"); c.textAlign = "left";
-  c.fillStyle = rgba(FAINT, .95); c.fillText(resolve("NIT IS CHECKING", P, 3), -hw, y);
-  c.textAlign = "right"; c.fillText(resolve("LIVE", P, 5), hw, y);
-  const lw = c.measureText("LIVE").width;
-  sp("0px");
-  const lp = 0.4 + 0.6*(0.5 + 0.5*Math.sin(now/620));
-  c.fillStyle = rgba(TONE[0], lp);
-  c.beginPath(); c.arc(hw - lw - S.tiny*1.2, y - S.tiny*0.3, Math.max(1.6, S.tiny*0.22), 0, TAU); c.fill();
-
-  /* ---- the two graphs ---- */
-  const pingTone = TONE[D.ping == null ? 3 : band(D.ping, 45, 110)];
-  const fpsTone  = TONE[D.fps >= 55 ? 0 : D.fps >= 38 ? 1 : 2];
-  const gh = r*0.245;
-  [
-    { top:-r*0.745, k:"PING", v: D.ping == null ? "—" : Math.round(D.ping) + " ms",
-      sub: D.rtts.length < 3 ? "WOBBLE —" : "WOBBLE " + D.wobble.toFixed(1) + " ms",
-      hist:D.pingH, tone:pingTone, ph:0, sd:11 },
-    { top:-r*0.455, k:"FRAME RATE", v: Math.round(D.fps) + " fps",
-      sub: "FRAME TIME " + (1000/Math.max(D.fps,1)).toFixed(1) + " ms",
-      hist:D.fpsH, tone:fpsTone, ph:0.47, sd:23 }
-  ].forEach(g=>{
-    const w2 = bandW(g.top, g.top + gh, r), tw = w2*0.62;
-    c.textAlign = "left"; sp("0.16em");
-    c.font = mono(S.tiny); c.fillStyle = rgba(FAINT, .95);
-    c.fillText(resolve(g.k, P, g.sd), -w2, g.top + S.tiny);
-    sp("0px");
-    c.font = mono(S.val, 500); c.fillStyle = rgba(g.tone, .97);
-    c.fillText(resolve(g.v, PV, g.sd + 1), -w2, g.top + gh*0.80);
-    sp("0.14em");
-    c.font = mono(S.tiny); c.fillStyle = rgba(FAINT, .8);
-    c.fillText(resolve(g.sub, P, g.sd + 2), -w2, g.top + gh);
-    sp("0px");
-    c.globalAlpha = PV;
-    spark(-w2 + tw, g.top + gh*0.12, w2*2 - tw, gh*0.78, g.hist, g.tone, now, g.ph);
-    c.globalAlpha = 1;
-  });
-
-  /* ---- what he can really see ---- */
-  const nl = netLine(), st = steady();
-  hw = bandW(-r*0.175, -r*0.02, r);
-  chips([
-    { k:"CONNECTION", v:nl[0], g:nl[1] },
-    { k:"SERVER",     v:D.answering ? "Answering" : D.rtts.length ? "No answer" : "…", g:D.answering ? 0 : D.rtts.length ? 2 : 3 },
-    { k:"STEADINESS", v:st[0], g:st[1] },
-    { k:"CPU CORES",  v:CORES ? String(CORES) : "—", g:CORES ? 0 : 3 },
-    { k:"MEMORY",     v:GIB ? GIB + " GB" : "—",     g:GIB ? 0 : 3 }
-  ], -r*0.115, hw, S, now, P, PV, 31);
-
-  /* ---- and the ones no browser can measure ---- */
-  hw = chord(r*0.055, r);
-  c.textAlign = "center"; sp("0.22em");
-  c.font = mono(S.tiny); c.fillStyle = rgba(FAINT, .9);
-  c.fillText(resolve("SAMPLE VALUES", P, 47), 0, r*0.055);
-  sp("0px");
-  const tw2 = c.measureText("SAMPLE VALUES").width;
-  c.strokeStyle = rgba(FAINT, .22); c.lineWidth = Math.max(1, r*0.0022);
-  c.beginPath();
-  c.moveTo(-hw, r*0.049); c.lineTo(-tw2*0.85, r*0.049);
-  c.moveTo(tw2*0.85, r*0.049); c.lineTo(hw, r*0.049);
-  c.stroke();
-
-  const bw = bandW(r*0.10, r*0.38, r), colW = (bw*2 - bw*0.10)/2, gap = bw*0.10;
-  [
-    { k:"PROCESSOR LOAD",  v:D.cpuL, g:band(D.cpuL, 70, 88) },
-    { k:"GRAPHICS LOAD",   v:D.gpuL, g:band(D.gpuL, 80, 92) },
-    { k:"MEMORY PRESSURE", v:D.memP, g:band(D.memP, 72, 89) },
-    { k:"BACKGROUND LOAD", v:D.bgL,  g:band(D.bgL,  45, 70) }
-  ].forEach((b, i)=>{
-    const col = i % 2, row = (i/2)|0;
-    meter(-bw + col*(colW + gap), r*0.155 + row*r*0.138, colW,
-          resolve(b.k, P, 53 + i), resolve(Math.round(b.v) + " %", PV, 61 + i),
-          b.v*PV, TONE[b.g], S, now, i*0.31);
-  });
-
-  hw = bandW(r*0.395, r*0.51, r);
-  chips([
-    { k:"ROUTE HOPS", v:String(Math.round(D.hops)), g:D.hops > 16 ? 1 : 0 },
-    { k:"LOST DATA",  v:D.loss.toFixed(1) + " %",   g:band(D.loss, 0.5, 2) },
-    { k:"DRIVERS",    v:D.drv < 0.5 ? "Up to date" : "Check", g:D.drv < 0.5 ? 0 : 1 }
-  ], r*0.455, hw, S, now, P, PV, 71);
-
-  /* ---- the conclusion, the last thing to settle ---- */
-  hw = chord(r*0.55, r);
-  c.strokeStyle = rgba(FAINT, .22); c.lineWidth = Math.max(1, r*0.0022);
-  c.beginPath(); c.moveTo(-hw, r*0.55); c.lineTo(hw, r*0.55); c.stroke();
-
-  const line = verdict();
-  const key = line + "|" + RES;
-  if (key !== D.lineKey){
-    D.lineKey = key;
-    D.lines = wrapRound(line, S.verd, r, r*0.655, S.verd*1.3, 3);
-  }
-  const PW = clamp((read - 0.3)/0.7, 0, 1);
-  c.textAlign = "center"; c.font = sans(S.verd, 400); c.fillStyle = rgba(FG, .97);
-  D.lines.forEach((ln, i)=> c.fillText(resolve(ln, PW, 83 + i), 0, r*0.655 + i*S.verd*1.3));
-
-  c.restore();
-}
-
-/* ---------------- one descent: rain, then focus, then the reading ---------------- */
-function paintPupil(dt, now, cx, cy, rPupil, rRead, vis, focus, read, live){
-  const c = dctx;
-  c.setTransform(gdpr, 0, 0, gdpr, 0, 0);
-  if (lastR > 0) wipe(lastCx, lastCy, lastR);
-  wipe(cx, cy, rPupil);
-  lastCx = cx; lastCy = cy; lastR = live ? rPupil : 0;
-  if (!live || rPupil < 3) return;
-  if (now > churnAt){ churnAt = now + 90; churn++; }
-
-  c.save();
-  c.beginPath(); c.arc(cx, cy, rPupil, 0, TAU); c.clip();
-
-  // the rain fills the whole pupil, whatever size it is
-  const blur = 1 - focus;
-  for (const L of RAIN){
-    stepRain(L, dt);
-    const q = rPupil * (1 + FX.zoom*0.22*L.depth);
-    soften(c, L.cv, L.res, cx - q, cy - q, q*2,
-           clamp(L.soft + blur*0.88, 0, 0.965), vis * L.a * (1 - 0.70*read));
-  }
-
-  const ra = vis * (0.14 + 0.86*read);
-  if (ra > 0.015){
-    drawReadout(now, rRead, read);
-    const rr = rRead/0.985;
-    soften(c, rcv, RES, cx - rr, cy - rr, rr*2, clamp((1 - read)*0.90, 0, 0.965), ra);
+function drawPanel(c, item, now){
+  const { p, d, a } = item;
+  if (a <= 0.01) return;
+  const m = FOCAL/d;
+  const w = PW*m*0.85, h = PH*m*0.85;
+  const x = Fx - w/2, y = Fy - h/2;
+  const soft = clamp((d - 800)/2800, 0, 0.88);
+  if (now > p.buf.next && a > 0.06){ p.buf.next = now + 90; p.draw(p.buf, now); }
+  c.globalCompositeOperation = "source-over";
+  // the rain is thinned and darkened where a reading is, so it stays readable
+  const pad = w*0.42;
+  const g = c.createRadialGradient(Fx, Fy, Math.min(w,h)*0.42, Fx, Fy, Math.max(w,h)*0.95);
+  const ba = a*(1 - soft*0.55);
+  g.addColorStop(0, "rgba(2,4,6," + (0.99*ba).toFixed(3) + ")");
+  g.addColorStop(0.62, "rgba(2,4,6," + (0.92*ba).toFixed(3) + ")");
+  g.addColorStop(1, "rgba(2,4,6,0)");
+  c.globalAlpha = 1; c.fillStyle = g;
+  c.fillRect(x - pad, y - pad, w + pad*2, h + pad*2);
+  c.globalAlpha = a*(1 - soft*0.45);
+  c.drawImage(p.buf.cv, x, y, w, h);
+  if (soft > 0.03){                          // distance blooms it instead of sharpening it
+    const e = w*soft*0.09, f = h*soft*0.09;
+    c.globalAlpha = a*soft*0.5;
+    c.drawImage(p.buf.cv, x - e, y - f, w + e*2, h + f*2);
   }
   c.globalAlpha = 1;
-  c.restore();
 }
 
-/* ---------------- the zoom into Nit's eye ---------------- */
-const disc = $("pupilDisc");
-const PUP = { x:0, y:0 };
-function fxZoom(dt, now){
-  W.p += (W.pt - W.p) * Math.min(1, dt*5.5);
-  const z = W.p;
-  FX.zoom = z;
-  const f = clamp(1 - z*2.3, 0, 1);
-  FX.planeFade.title = f; FX.planeFade.desc = f; FX.planeFade.meta = f; FX.planeFade.cta = f;
-  FX.rotDamp = clamp(1 - z*1.7, 0, 1);
+/* ---------------- the whole picture, once a frame ---------------- */
+let lastBox = null;
+function paintFx(dt, now, t, box, tiltDeg){
+  const c = fx;
+  c.setTransform(gdpr, 0, 0, gdpr, 0, 0);
+  // clear only what was drawn, and what is about to be
+  const grow = t > 0.004 ? null : box;
+  if (lastBox) c.clearRect(lastBox[0], lastBox[1], lastBox[2], lastBox[3]);
+  const nb = grow ? [box.left-24, box.top-24, box.width+48, box.height+48]
+                  : [0, 0, innerWidth, innerHeight];
+  if (!lastBox || !grow) c.clearRect(nb[0], nb[1], nb[2], nb[3]);
+  lastBox = nb;
 
-  const vis = clamp((z - 0.03)/0.22, 0, 1);
-  const R = Math.pow(z, 1.25) * Math.hypot(innerWidth, innerHeight) * 0.775;
-  const px = PUP.x.toFixed(1), py = PUP.y.toFixed(1);
+  const dark = easeInOut(clamp((t - 0.012)/0.33, 0, 1));
+  const pan  = easeInOut(clamp(t/0.30, 0, 1));
+  const k    = box.width/400;
+  const ecx  = box.left + 313*k, ecy = box.top + 105*k;
+  Fx = lerp(ecx, innerWidth/2,  pan);
+  Fy = lerp(ecy, innerHeight/2, pan);
+  const m = Math.min(1/Math.max(1 - t/0.42, 0.02), 60);
 
-  disc.style.opacity = vis.toFixed(3);
-  if (vis > 0.002){
-    disc.style.transform =
-      `translate3d(${px}px,${py}px,0) translate(-50%,-50%) scale(${(R/120).toFixed(4)})`;
+  if (dark > 0.001){
+    c.fillStyle = "rgba(4,6,10," + (dark*0.99).toFixed(3) + ")";
+    c.fillRect(0, 0, innerWidth, innerHeight);
   }
 
-  // one unbroken descent: the pupil fills with rain, the focus pulls in,
-  // and the rain settles into the reading. Nothing switches on anywhere.
-  const cap = 0.475 * Math.min(innerWidth, innerHeight);
-  const rPupil = R*0.76;                   // the dark of the pupil, all of it
-  const rRead = Math.min(rPupil, cap);     // the reading stops at a size that reads
-  const live = vis > 0.006 && document.visibilityState === "visible";
-  const focus = easeInOut(clamp((z - 0.08)/0.70, 0, 1));
-  const read  = easeInOut(clamp((z - 0.30)/0.52, 0, 1));
+  const awake = t > 0.002 && document.visibilityState === "visible";
+  if (awake) stepRain(dt);
 
-  dcv.style.opacity = vis.toFixed(3);
-  if (z < 0.05) D.fails = 0;               // a closed eye forgets a bad patch
-  stepDiag(dt, now, live);
-  if (!REDUCED && (live || lastR > 0))
-    paintPupil(dt, now, PUP.x, PUP.y, rPupil, rRead, vis, focus, read, live);
+  const through = m >= 59.5;                 // the camera is past the eye plane
+  if (!through){
+    c.save();
+    c.translate(Fx, Fy);
+    c.scale(m*k, m*k);
+    c.translate(-313, -105);
+    c.translate(200, 105); c.rotate(tiltDeg*Math.PI/180); c.translate(-200, -105);
+    const v = Math.round(lerp(255, 4, dark)), g2 = Math.round(lerp(255, 6, dark)), b = Math.round(lerp(255, 10, dark));
+    c.fillStyle = "rgb(" + v + "," + g2 + "," + b + ")";
+    c.fill(EYES.both);
+    if (awake){
+      c.clip(EYES.both);
+      c.setTransform(gdpr, 0, 0, gdpr, 0, 0);
+      drawVolume(c, now, dark);
+    }
+    c.restore();
+  } else if (awake){
+    drawVolume(c, now, 1);
+  }
+}
+
+/* ---------------- the scroll drives the camera ---------------- */
+function fxZoom(dt, now){
+  W.p += (W.pt - W.p) * Math.min(1, dt*5.5);
+  const t = W.p;
+  FX.zoom = t;
+  const f = clamp(1 - t*4.5, 0, 1);
+  FX.planeFade.title = f; FX.planeFade.desc = f; FX.planeFade.meta = f; FX.planeFade.cta = f;
+  FX.rotDamp = clamp(1 - t*2.6, 0, 1);
+  camZ = t*RUN;
+  if (t < 0.02) D.fails = 0;                 // a closed eye forgets a bad patch
+  stepDiag(dt, now, t > 0.02 && document.visibilityState === "visible");
 }
 
 /* ---------------- fit, so the page never overflows ---------------- */
 const world = $("world");
-let fit = 1, pupilDX = 0, pupilDY = 0;
+let fit = 1;
 function measure(){
   sizeGrid();
-  dcv.width = innerWidth*gdpr; dcv.height = innerHeight*gdpr;
-  sizePupilFx();
-  lastR = 0; D.lineKey = "";
+  fxc.width = innerWidth*gdpr; fxc.height = innerHeight*gdpr;
+  lastBox = null;
+  buildCols();
+  primeRain();
   const h = world.offsetHeight;
   // the wordmark never wraps, so it can be wider than the column it sits in
   const w = Math.max(world.offsetWidth, $("title").scrollWidth);
   fit = clamp(Math.min((innerHeight - 118)/Math.max(h,1), (innerWidth - 24)/Math.max(w,1)), 0.3, 1);
-  // where the right eye sits, relative to the middle of the world
-  const ep = $("eyesPlane");
-  pupilDX = (ep.offsetLeft + ep.offsetWidth*0.7825) - w/2;
-  pupilDY = (ep.offsetTop  + ep.offsetHeight*0.50)  - h/2;
 }
 addEventListener("resize", measure);
 addEventListener("orientationchange", measure);
@@ -1083,7 +1089,7 @@ const rotX = spring(0), rotY = spring(0), depth = spring(0);
 let t0 = performance.now();
 
 function frame(now){
-  const raw = now - t0;
+  const raw = Math.max(0, now - t0);      // a frame stamp can arrive behind the clock
   const dt = Math.min(raw/1000, 0.05); t0 = now;
   if (raw > 0) D.fps = lerp(D.fps, clamp(1000/raw, 5, 144), Math.min(1, dt*1.6));
   P.x = lerp(P.x, P.tx, Math.min(1, dt*14));
@@ -1102,34 +1108,23 @@ function frame(now){
   depth.target = s * 0.55;
   rotY.step(dt,70,13); rotX.step(dt,70,13); depth.step(dt,90,14);
 
-  // the zoom keeps the right eye pinned where it already is, so nothing jumps.
-  // depth flattens on the way in, so perspective cannot run away with the eye.
-  const k = 1 + easeInOut(clamp(FX.zoom,0,1)) * 7.5;
-  const flat = 1 - clamp(FX.zoom*1.8, 0, 0.97);
-  // and the eye he is looking through eases into the middle of the window
-  const settle = easeInOut(clamp((FX.zoom - 0.15)/0.55, 0, 1));
-  const tx = pupilDX*(1 - settle - k), ty = pupilDY*(1 - settle - k);
   world.style.transform =
     `scale(${fit.toFixed(4)}) `+
-    `rotateX(${rotX.v.toFixed(2)}deg) rotateY(${rotY.v.toFixed(2)}deg) translateZ(${(depth.v*70*flat).toFixed(1)}px) `+
-    `translate3d(${tx.toFixed(1)}px,${ty.toFixed(1)}px,0) scale(${k.toFixed(4)})`;
+    `rotateX(${rotX.v.toFixed(2)}deg) rotateY(${rotY.v.toFixed(2)}deg) translateZ(${(depth.v*70).toFixed(1)}px)`;
 
   planes.forEach(pl=>{
     const z = Number(pl.dataset.z), key = pl.dataset.fx;
     const isCTA = z > 180;
-    const tilt = pl.style.getPropertyValue("--tilt") || "0deg";
-    const zz = (z + (isCTA ? depth.v*90 : -depth.v*60)) * flat;
-    pl.style.transform =
-      `translateZ(${zz.toFixed(1)}px) rotateZ(${pl.classList.contains("eyes") ? tilt : "0deg"})`;
+    pl.style.transform = `translateZ(${(z + (isCTA ? depth.v*90 : -depth.v*60)).toFixed(1)}px)`;
     const base = (isCTA || pl.classList.contains("eyes")) ? 1 : 1 - depth.v*0.75;
     const op = base * FX.planeFade[key];
     pl.style.opacity = op.toFixed(3);
     pl.style.pointerEvents = op < 0.06 ? "none" : "";
   });
 
+  // the eye shape is rebuilt every frame and drawn crisp at whatever size it is
   const eb = drawEyes(dt, s, downloadFocus || (ctaHot ? ctaCentre() : null));
-  PUP.x = eb.left + eb.width*0.7825;      // the right eye, inside its plane
-  PUP.y = eb.top  + eb.height*0.50;
+  paintFx(dt, now, FX.zoom, eb, eye.tilt.v);
 
   /* title letters: nudged by the pointer, scrambled while it is over them */
   letters.forEach(l=>{
