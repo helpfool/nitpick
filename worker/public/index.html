@@ -548,7 +548,7 @@ addEventListener("wheel", e=>{
   e.preventDefault();
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
   const d = clamp(e.deltaY * unit, -220, 220);
-  if (d) W.pt = clamp(W.pt + d/8000, 0, 1);
+  if (d) W.pt = clamp(W.pt + d/2600, 0, 1);
 }, {passive:false});
 addEventListener("touchmove", e=>e.preventDefault(), {passive:false});
 
@@ -675,7 +675,7 @@ const mono = (px,w) => (w||400) + " " + px.toFixed(1) + "px ui-monospace,SFMono-
 const sans = (px,w) => (w||400) + " " + px.toFixed(1) + "px -apple-system,BlinkMacSystemFont,Inter,Helvetica,Arial,sans-serif";
 
 /* camera, in the same units as the volume */
-const FOCAL = 1100, RUN = 16000;
+const FOCAL = 1100, RUN = 7900, T_EYE = 0.22, T_READ = 0.46;
 let camZ = 0, Fx = 0, Fy = 0;              // where the camera is aimed, on screen
 
 /* ---------------- the code rain ----------------
@@ -884,7 +884,7 @@ function card(title, value, note, sample){
 }
 
 const CARDS = [
-  { z:10520, x:-150, y:-34, yaw:0.30, draw(P, now){
+  { y:-20, sy:-0.3, draw(P, now){
       ux = P.ctx;
       const nl = netLine(), st = steady();
       card("Connection", D.ping == null ? "—" : Math.round(D.ping) + " ms",
@@ -903,7 +903,7 @@ const CARDS = [
       ux.font = ui(17, 500); ux.fillStyle = AP.ink2;
       ux.fillText("Lost data " + D.loss.toFixed(1) + " %     Route hops " + Math.round(D.hops), 190, 534);
     } },
-  { z:12000, x:170, y:30, yaw:-0.28, draw(P, now){
+  { y:14, sy:-1.0, draw(P, now){
       ux = P.ctx;
       card("This machine", Math.round(D.fps) + " fps",
         "Frames this page is drawing on your machine", false);
@@ -920,7 +920,7 @@ const CARDS = [
       ux.font = ui(17, 500); ux.fillStyle = AP.ink2;
       ux.fillText("Drivers " + (D.drv < 0.5 ? "up to date" : "worth a check"), 190, 534);
     } },
-  { z:13480, x:-130, y:-18, yaw:0.26, draw(P, now){
+  { y:-12, sy:-0.3, draw(P, now){
       ux = P.ctx;
       card("Load", Math.round(D.cpuL) + " %",
         "No browser can measure these. They are a demonstration.", true);
@@ -937,7 +937,19 @@ for (const p of CARDS){
   const cv = document.createElement("canvas");
   cv.width = PW; cv.height = PH;
   p.buf = { cv, ctx:cv.getContext("2d"), next:0 };
-  p.hv = 0; p.quad = null;
+  p.hv = 0; p.quad = null; p.vis = 0; p.x = 0; p.z = 0; p.yaw = 0;
+}
+/* all three the same distance out, in one row across the view, the outer two
+   turned a little toward the middle */
+function layoutCards(){
+  const wide = innerWidth*0.30;                        // each card, on screen
+  const R = PLW*FOCAL/wide;
+  const step = (wide + innerWidth*0.018)*R/FOCAL;
+  CARDS.forEach((p, i)=>{
+    p.x = (i - 1)*step;
+    p.z = T_READ*RUN + R;
+    p.yaw = (i - 1)*0.2 + (i === 1 ? 0.07 : 0);
+  });
 }
 
 /* the frosted backdrop: what is behind the card, blurred by being resampled */
@@ -946,21 +958,23 @@ gcv.width = 180; gcv.height = 120;
 
 /* where a card's edge sits, blended from its angle in space to facing you */
 function cardPt(p, u, hv, out){
-  const push = clamp((900 - (p.z - camZ))/760, 0, 1);       // it sweeps aside as you pass
   const cz = lerp(p.z, camZ + VIEW, hv);
-  const cx = lerp(p.x*(1 + push*2.6), 0, hv);
+  const cx = lerp(p.x, 0, hv);
   const yaw = p.yaw*(1 - hv);
   out[0] = cx + (u - 0.5)*PLW*Math.cos(yaw);
   out[1] = cz + (u - 0.5)*PLW*Math.sin(yaw);
   return out;
 }
 
+const cardAlpha = d => clamp((3400 - d)/900, 0, 1) * clamp((d - 260)/300, 0, 1);
 const tmpPt = [0,0];
 function drawCard(c, p, now){
   const hv = p.hv, dmid = lerp(p.z - camZ, VIEW, hv);
   if (dmid < 180) return;
   const N = clamp(Math.round(FOCAL/dmid*PLW/18), 10, 54);
-  const top = -PLH/2 + p.y, pts = [];
+  // as the camera pushes through, they part and clear the view
+  const part = clamp((1500 - (p.z - camZ))/1200, 0, 1) * (1 - hv);
+  const top = -PLH/2 + p.y + p.sy*part*part*900, pts = [];
   for (let jj=0; jj<=N; jj++){
     cardPt(p, jj/N, hv, tmpPt);
     const d = tmpPt[1] - camZ;
@@ -968,7 +982,8 @@ function drawCard(c, p, now){
     const m = FOCAL/d;
     pts.push({ x:Fx + tmpPt[0]*m, yt:Fy + top*m, yb:Fy + (top + PLH)*m });
   }
-  const aDist = clamp((3000 - (p.z - camZ))/1400, 0, 1) * clamp((p.z - camZ - 260)/300, 0, 1);
+  const aDist = cardAlpha(p.z - camZ);
+  p.vis = aDist;
   const a = lerp(aDist, 1, hv);
   if (a <= 0.012) return;
   if (now > p.buf.next){ p.buf.next = now + 100; p.draw(p.buf, now); }
@@ -1021,8 +1036,9 @@ function inQuad(q, px, py){
 let hotCard = null;
 function pickCard(){
   hotCard = null;
-  if (FX.zoom < 0.43) return;
-  for (const p of CARDS) if (p.quad && inQuad(p.quad, P.tx, P.ty)){ hotCard = p; break; }
+  if (FX.zoom < T_EYE) return;
+  for (const p of CARDS)
+    if (p.quad && (p.vis > 0.3 || p.hv > 0.2) && inQuad(p.quad, P.tx, P.ty)){ hotCard = p; break; }
 }
 addEventListener("pointerdown", ()=>{
   if (hotCard) W.pt = clamp((hotCard.z - VIEW)/RUN, 0, 1);   // fly to it, same easing
@@ -1052,11 +1068,11 @@ function drawVolume(c, now, gate, calm, inside){
     p.quad = null;
     if (inside && d > 200 && d < 4200){
       ps.push({ p, d });
-      near = Math.max(near, clamp((2900 - d)/2100, 0, 1));
+      near = Math.max(near, Math.max(cardAlpha(p.z - camZ), p.hv));
     }
   }
   ps.sort((a,b)=> b.d - a.d);
-  gate *= 1 - 0.78*near - 0.55*calm;          // the rain stands back around a reading, and at the end
+  gate *= 1 - 0.72*near - 0.55*calm;          // the rain stands back around a reading, and at the end
   let pi = 0;
 
   const order = [];
@@ -1077,7 +1093,7 @@ function drawVolume(c, now, gate, calm, inside){
     while (pi < ps.length && ps[pi].d > col.d){
       const it = ps[pi++];
       drawCard(c, it.p, now);
-      front = Math.min(front, 1 - 0.72*clamp((2900 - it.d)/2100, 0, 1)*Math.max(it.p.hv, 0.55));
+      front = Math.min(front, 1 - 0.78*near);
       c.globalCompositeOperation = "lighter";
     }
     const m = FOCAL/col.d;
@@ -1151,14 +1167,14 @@ function paintFx(dt, now, t, box, tiltDeg){
   if (!lastBox || !grow) c.clearRect(nb[0], nb[1], nb[2], nb[3]);
   lastBox = nb;
 
-  const dark = easeInOut(clamp((t - 0.012)/0.33, 0, 1));
-  const pan  = easeInOut(clamp(t/0.30, 0, 1));
+  const dark = easeInOut(clamp((t - 0.008)/0.175, 0, 1));
+  const pan  = easeInOut(clamp(t/0.16, 0, 1));
   const k    = box.width/400;
   const ecx  = box.left + 313*k, ecy = box.top + 105*k;
   Fx = lerp(ecx, innerWidth/2,  pan);
   Fy = lerp(ecy, innerHeight/2, pan);
-  const through = t >= 0.42;               // the camera is past the eye plane
-  const m = through ? 60 : Math.min(1/(1 - t/0.42), 60);
+  const through = t >= T_EYE;              // the camera is past the eye plane
+  const m = through ? 60 : Math.min(1/(1 - t/T_EYE), 60);
 
   if (dark > 0.001){
     c.fillStyle = "rgba(4,6,10," + (dark*0.99).toFixed(3) + ")";
@@ -1166,7 +1182,7 @@ function paintFx(dt, now, t, box, tiltDeg){
   }
 
   const awake = t > 0.002 && document.visibilityState === "visible";
-  const calm = easeInOut(clamp((t - 0.88)/0.12, 0, 1));    // the arrival
+  const calm = easeInOut(clamp((t - 0.74)/0.20, 0, 1));    // the arrival
   if (awake) stepRain(dt*(1 - 0.62*calm));                 // the rain quietens with it
 
   if (!through){
@@ -1198,9 +1214,9 @@ function fxZoom(dt, now){
   W.p += (W.pt - W.p) * Math.min(1, dt*5.5);
   const t = W.p;
   FX.zoom = t;
-  const f = clamp(1 - t*4.5, 0, 1);
+  const f = clamp(1 - t*8, 0, 1);
   FX.planeFade.title = f; FX.planeFade.desc = f; FX.planeFade.meta = f; FX.planeFade.cta = f;
-  FX.rotDamp = clamp(1 - t*2.6, 0, 1);
+  FX.rotDamp = clamp(1 - t*5, 0, 1);
   camZ = t*RUN;
   if (t < 0.02) D.fails = 0;                 // a closed eye forgets a bad patch
   stepDiag(dt, now, t > 0.02 && document.visibilityState === "visible");
@@ -1214,6 +1230,7 @@ function measure(){
   fxc.width = innerWidth*gdpr; fxc.height = innerHeight*gdpr;
   lastBox = null;
   buildCols();
+  layoutCards();
   primeRain();
   const h = world.offsetHeight;
   // the wordmark never wraps, so it can be wider than the column it sits in
