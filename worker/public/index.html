@@ -24,6 +24,7 @@
   --bad:#F08A80;
   --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;
+  --brand:"Instrument Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -48,7 +49,7 @@ a,button{cursor:none}
 .scene{
   position:fixed;inset:0;z-index:2;perspective:1200px;overflow:hidden;
   display:flex;align-items:center;justify-content:center;
-  padding:18px 12px 60px;                 /* clears the fixed footer line */
+  padding:18px 12px clamp(96px,13vh,144px);   /* clears the fixed footer line */
 }
 .world{
   position:relative;transform-style:preserve-3d;
@@ -79,26 +80,26 @@ a,button{cursor:none}
 /* ---- download ---- */
 .ctaWrap{position:relative;display:inline-flex;will-change:transform}
 .cta{
-  position:relative;border:0;color:var(--fg);
-  background:rgba(255,255,255,.07);
+  position:relative;border:0;
   display:flex;align-items:baseline;justify-content:center;
-  border-radius:clamp(22px,3.1vh,30px);
-  padding:clamp(20px,3vh,29px) clamp(46px,5.6vw,74px);
+  padding:clamp(13px,2.0vh,19px) clamp(30px,3.8vw,50px);
   background:#f6f7f9;color:#14161a;
-  font-family:var(--sans);font-weight:600;
-  font-size:clamp(17px,2.4vh,23px);letter-spacing:-.01em;
+  font-family:var(--brand);font-weight:600;
+  font-size:clamp(14px,1.85vh,18px);letter-spacing:-.01em;
   overflow:hidden;will-change:transform;
   -webkit-font-smoothing:antialiased;
   transform:translate3d(0,0,0);
-  box-shadow:0 2px 0 rgba(255,255,255,.55) inset, 0 20px 46px -22px rgba(0,0,0,.85);
+  /* the outline is a real squircle, cut by clipPath from the shared rig */
+  box-shadow:0 1px 0 rgba(255,255,255,.55) inset;
   transition:transform .55s var(--ease),background .55s var(--ease),box-shadow .55s var(--ease);
 }
 .ctaWrap.hot .cta{
   transform:translate3d(0,-3px,0);
   background:#ffffff;
-  box-shadow:0 2px 0 rgba(255,255,255,.7) inset, 0 30px 60px -24px rgba(0,0,0,.95);
+  box-shadow:0 1px 0 rgba(255,255,255,.7) inset;
 }
-.cta:focus-visible{outline:2px solid var(--blue);outline-offset:6px}
+/* clipPath would cut an outline off the button, so the ring sits on the wrap */
+.ctaWrap:has(.cta:focus-visible){outline:2px solid var(--blue);outline-offset:8px;border-radius:18px}
 .cta .label{position:relative;z-index:2;white-space:nowrap}
 .cta .size{
   position:relative;z-index:2;overflow:hidden;white-space:nowrap;
@@ -467,23 +468,56 @@ cta.addEventListener("pointerleave", ()=>setHot(false));
 cta.addEventListener("focus", e=>{ if (cta.matches(":focus-visible")) ctaWrap.classList.add("hot"); });
 cta.addEventListener("blur",  ()=>{ if (!ctaHot) ctaWrap.classList.remove("hot"); });
 
+/* the button's outline, cut from the same superellipse as the cards */
+const PEN = { d:[],
+  moveTo(x,y){ this.d.push("M" + x.toFixed(2) + " " + y.toFixed(2)); },
+  lineTo(x,y){ this.d.push("L" + x.toFixed(2) + " " + y.toFixed(2)); } };
+function ctaSquircle(w, h){
+  const r = Math.min(h*0.46, w*0.28);
+  PEN.d = [];
+  PEN.moveTo(r, 0);
+  PEN.lineTo(w-r, 0);  seCorner(PEN, [w-r,0], [w,0], [w,r]);
+  PEN.lineTo(w, h-r);  seCorner(PEN, [w,h-r], [w,h], [w-r,h]);
+  PEN.lineTo(r, h);    seCorner(PEN, [r,h], [0,h], [0,h-r]);
+  PEN.lineTo(0, r);    seCorner(PEN, [0,r], [0,0], [r,0]);
+  return PEN.d.join("") + "Z";
+}
+
+const MAX_DOWN = 24;                   // local px it may ever drift downward
+let ctaW = 0, ctaH = 0;
 function updateMagnet(dt){
   const r = cta.getBoundingClientRect();
+  const ow = cta.offsetWidth, oh = cta.offsetHeight;
+  if (ow !== ctaW || oh !== ctaH){     // the size slides in on hover, so recut
+    ctaW = ow; ctaH = oh;
+    if (ow > 0 && oh > 0) cta.style.clipPath = 'path("' + ctaSquircle(ow, oh) + '")';
+  }
   const dx = P.x - (r.left + r.width/2), dy = P.y - (r.top + r.height/2);
   const dist = Math.hypot(dx,dy);
   const pull = clamp(1 - dist/FIELD, 0, 1), s = pull*pull;
 
   mx.target = dx * s * 0.42;
-  // it may drift, but never far enough to touch the line underneath
-  const room = Math.max(0, $("foot").getBoundingClientRect().top - 14 - r.bottom);
-  my.target = clamp(dy * s * 0.42, -260, room);
+  /* The wrap is translated in the world's own space, which the page scales and
+     tilts, so screen room has to be converted back through that scale. */
+  const k = ow > 0 ? r.width/ow : 1;
+  const restBottom = r.bottom - my.v*k;                  // where it sits undrifted
+  const gap = Math.max(34, innerHeight*0.05);
+  const headroom = (footTop() - gap - restBottom)/Math.max(k, 0.05);
+  const hi = Math.max(-260, Math.min(MAX_DOWN, headroom));
+  my.target = clamp(dy * s * 0.42, -260, hi);
   const press = 1 - squash*0.055;                 // click only, never hover
   squash *= 0.90;
 
+  const tx = mx.step(dt, 170, 15);
+  let ty = my.step(dt, 170, 15);
+  if (ty > hi){ ty = my.v = hi; my.vel = Math.min(my.vel, 0); }   // no overshoot past the limit
   ctaWrap.style.transform =
-    `translate3d(${mx.step(dt,170,15).toFixed(2)}px,${my.step(dt,170,15).toFixed(2)}px,0) scale(${press.toFixed(4)})`;
+    `translate3d(${tx.toFixed(2)}px,${ty.toFixed(2)}px,0) scale(${press.toFixed(4)})`;
   return s;
 }
+const foot = $("foot");
+let footY = 0;
+const footTop = () => footY;
 
 /* ---------------- download ---------------- */
 let busy = false, downloadFocus = null;
@@ -1308,7 +1342,7 @@ function fxZoom(dt, now){
 }
 
 /* ---------------- fit, so the page never overflows ---------------- */
-const world = $("world");
+const world = $("world"), scene = document.querySelector(".scene");
 let fit = 1;
 function measure(){
   sizeGrid();
@@ -1320,7 +1354,10 @@ function measure(){
   const h = world.offsetHeight;
   // the wordmark never wraps, so it can be wider than the column it sits in
   const w = Math.max(world.offsetWidth, $("title").scrollWidth);
-  fit = clamp(Math.min((innerHeight - 118)/Math.max(h,1), (innerWidth - 24)/Math.max(w,1)), 0.3, 1);
+  const cs = getComputedStyle(scene);
+  const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  footY = foot.getBoundingClientRect().top;
+  fit = clamp(Math.min((innerHeight - pad - 40)/Math.max(h,1), (innerWidth - 24)/Math.max(w,1)), 0.3, 1);
 }
 addEventListener("resize", measure);
 addEventListener("orientationchange", measure);
