@@ -66,10 +66,13 @@ a,button{cursor:none}
 
 /* ---- type ---- */
 .title{
+  position:relative;
   display:flex;font-size:clamp(40px,min(13.4vw,15vh),150px);line-height:.88;font-weight:650;
   letter-spacing:-.035em;white-space:nowrap;
 }
-.title span{display:inline-block;will-change:transform;transform-origin:50% 60%}
+.title span{position:relative;display:inline-block;will-change:transform;transform-origin:50% 50%}
+/* a letter that has given way leaves a faint outline where it belongs */
+.title span.gone{color:transparent;-webkit-text-stroke:1.2px rgba(255,255,255,.18)}
 .desc{max-width:36ch;text-align:center;font-size:clamp(12px,1.75vh,15.5px);line-height:1.55;color:var(--fg-dim)}
 .meta{
   display:flex;gap:clamp(12px,1.6vw,20px);flex-wrap:wrap;justify-content:center;
@@ -134,6 +137,15 @@ a,button{cursor:none}
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
+/* ---- the wordmark once it has given way ---- */
+#fallen{position:fixed;inset:0;z-index:5;pointer-events:none;will-change:transform}
+#fallen span{
+  position:absolute;left:0;top:0;display:block;
+  font-size:inherit;font-weight:650;letter-spacing:-.035em;line-height:.88;
+  color:var(--fg);visibility:hidden;will-change:transform;
+  -webkit-font-smoothing:antialiased;
+}
+
 .foot{
   position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:5;
   font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;
@@ -196,6 +208,7 @@ a,button{cursor:none}
 
 <div id="cursor" aria-hidden="true"></div>
 <div class="foot" id="foot"></div>
+<div id="fallen" aria-hidden="true"></div>
 
 <script src="version.js"></script>
 <script src="nit-core.js"></script>
@@ -284,6 +297,180 @@ const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&$*+=/";
 let titleHot = 0;
 titleEl.addEventListener("pointerenter", ()=>{ titleHot = 1; letters.forEach(l=>l.scr = 1); });
 titleEl.addEventListener("pointerleave", ()=>{ titleHot = 0; });
+
+/* ---------------- the wordmark can give way ----------------
+   A clone of each letter falls in screen space; the original stays in the
+   flow as the ghost, so the layout and the slot never move. */
+const fallen = $("fallen");
+for (const l of letters){
+  const c = document.createElement("span");
+  c.textContent = l.node.dataset.real;
+  fallen.appendChild(c);
+  Object.assign(l, { cl:c, st:"in", fx:0, fy:0, vx:0, vy:0,
+                     rot:0, vrot:0, lift:0, snap:0, gx:0, gy:0, w:1, h:1 });
+}
+function sizeFallen(){
+  const k = titleEl.offsetWidth ? titleEl.getBoundingClientRect().width/titleEl.offsetWidth : 1;
+  fallen.style.fontSize = (parseFloat(getComputedStyle(titleEl).fontSize)*k).toFixed(2) + "px";
+  for (const l of letters){ l.w = l.cl.offsetWidth || 1; l.h = l.cl.offsetHeight || 1; }
+}
+
+const GRAV = 2700, SNAP = 112;
+let held = null;
+const homeOf = l => { const b = l.node.getBoundingClientRect();
+                      return { x:b.left + b.width/2, y:b.top + b.height/2 }; };
+
+function breakTitle(){
+  const mid = (letters.length - 1)/2;
+  let any = false;
+  letters.forEach((l, i)=>{
+    if (l.st === "fall" || l.st === "held") return;    // already down, leave it
+    const b = l.node.getBoundingClientRect();
+    l.fx = b.left + b.width/2; l.fy = b.top + b.height/2;
+    l.vx = (i - mid)*54 + (Math.random() - 0.5)*120;
+    l.vy = -210 - Math.random()*190;
+    l.rot = (Math.random() - 0.5)*0.3;
+    l.vrot = (Math.random() - 0.5)*7;
+    l.st = "fall"; l.lift = 0; l.snap = 0;
+    l.node.classList.add("gone"); l.node.style.transform = "";
+    l.cl.style.visibility = "visible";
+    any = true;
+  });
+  if (any) sizeFallen();
+}
+
+/* the download button is solid: letters land on it and slide off */
+function hitCta(l, B, dt){
+  if (B.width < 2) return;
+  const ca = Math.abs(Math.cos(l.rot)), sa = Math.abs(Math.sin(l.rot));
+  const ex = (ca*l.w + sa*l.h)/2, ey = (sa*l.w + ca*l.h)/2;
+  const ox = Math.min(l.fx+ex, B.right) - Math.max(l.fx-ex, B.left);
+  const oy = Math.min(l.fy+ey, B.bottom) - Math.max(l.fy-ey, B.top);
+  if (ox <= 0 || oy <= 0) return;
+  const side = l.fx < (B.left + B.right)/2 ? -1 : 1;
+  if (oy < ox){
+    if (l.fy < (B.top + B.bottom)/2){
+      l.fy = B.top - ey;
+      if (l.vy > 0) l.vy = -l.vy*0.26;
+      l.vx += side*980*dt; l.vrot += side*2.4*dt;     // it never balances up there
+    } else {
+      l.fy = B.bottom + ey;
+      if (l.vy < 0) l.vy = -l.vy*0.26;
+    }
+  } else {
+    l.fx = side < 0 ? B.left - ex : B.right + ex;
+    l.vx = side*(Math.abs(l.vx)*0.3 + 34);
+  }
+}
+
+function holdLetter(l, dt){
+  const h = homeOf(l);
+  const tx = P.x + l.gx, ty = P.y + l.gy;
+  l.snap = easeInOut(clamp(1 - Math.hypot(tx - h.x, ty - h.y)/SNAP, 0, 1));
+  const gx = lerp(tx, h.x, l.snap), gy = lerp(ty, h.y, l.snap);
+  const ox = l.fx, oy = l.fy, f = Math.min(1, dt*20);
+  l.fx = lerp(l.fx, gx, f); l.fy = lerp(l.fy, gy, f);
+  l.vx = clamp((l.fx - ox)/Math.max(dt, 0.004), -2000, 2000);
+  l.vy = clamp((l.fy - oy)/Math.max(dt, 0.004), -2000, 2000);
+  l.rot = lerp(l.rot, 0, Math.min(1, dt*(2.5 + l.snap*16)));
+  l.vrot = 0;
+  l.lift += (1 - l.lift)*Math.min(1, dt*9);
+}
+
+function seatLetter(l, dt){
+  const h = homeOf(l), f = Math.min(1, dt*10);
+  l.fx = lerp(l.fx, h.x, f); l.fy = lerp(l.fy, h.y, f);
+  l.rot = lerp(l.rot, 0, f);
+  l.lift += (0 - l.lift)*f;
+  if (Math.hypot(l.fx - h.x, l.fy - h.y) < 0.7 && Math.abs(l.rot) < 0.005){
+    l.st = "in"; l.snap = 0; l.lift = 0; l.rot = 0;
+    l.node.classList.remove("gone");
+    l.cl.style.visibility = "hidden";
+  }
+}
+
+function fallLetter(l, dt, floor, B){
+  l.vy += GRAV*dt;
+  l.vx *= Math.pow(0.72, dt);
+  l.fx += l.vx*dt; l.fy += l.vy*dt;
+  l.rot += l.vrot*dt; l.vrot *= Math.pow(0.6, dt);
+  hitCta(l, B, dt);
+  const ca = Math.abs(Math.cos(l.rot)), sa = Math.abs(Math.sin(l.rot));
+  const ex = (ca*l.w + sa*l.h)/2, ey = (sa*l.w + ca*l.h)/2;
+  if (l.fx - ex < 4){ l.fx = 4 + ex; l.vx = Math.abs(l.vx)*0.34; }
+  if (l.fx + ex > innerWidth - 4){ l.fx = innerWidth - 4 - ex; l.vx = -Math.abs(l.vx)*0.34; }
+  if (l.fy + ey > floor){
+    l.fy = floor - ey;
+    if (l.vy > 90){ l.vy = -l.vy*0.3; l.vrot += l.vx*0.006; }     // one small bounce
+    else l.vy = 0;
+    l.vx *= 0.7; l.vrot *= 0.5;
+    if (Math.abs(l.vy) < 60){ l.vx *= Math.pow(0.02, dt); l.vrot *= Math.pow(0.03, dt); }
+  }
+  l.lift += (0 - l.lift)*Math.min(1, dt*8);
+}
+
+/* on the ground they lie beside each other rather than in one heap */
+function spread(dt, floor){
+  const f = Math.min(1, dt*9);
+  for (let i=0;i<letters.length;i++){
+    const a = letters[i];
+    if (a.st !== "fall" || a.fy < floor - a.h*1.4) continue;
+    for (let j=i+1;j<letters.length;j++){
+      const c = letters[j];
+      if (c.st !== "fall" || c.fy < floor - c.h*1.4) continue;
+      const dx = c.fx - a.fx, want = (a.w + c.w)*0.42;
+      if (Math.abs(dx) >= want) continue;
+      const push = (want - Math.abs(dx))*0.5*f, dir = dx < 0 ? -1 : 1;
+      a.fx -= dir*push; c.fx += dir*push;
+    }
+    a.fx = clamp(a.fx, a.w*0.5 + 4, innerWidth - a.w*0.5 - 4);
+  }
+}
+
+function drawLetter(l){
+  l.cl.style.transform =
+    `translate3d(${(l.fx - l.w/2).toFixed(1)}px,${(l.fy - l.h/2).toFixed(1)}px,0) ` +
+    `rotate(${(l.rot*57.29578).toFixed(2)}deg) scale(${(1 + l.lift*0.11).toFixed(3)})`;
+}
+
+function stepFallen(dt){
+  if (!letters.some(l=>l.st !== "in")) return false;     // nothing loose, nothing to do
+  const floor = innerHeight - 26, B = cta.getBoundingClientRect();
+  for (const l of letters){
+    if (l.st === "in") continue;
+    if (l.st === "held") holdLetter(l, dt);
+    else if (l.st === "seat") seatLetter(l, dt);
+    else fallLetter(l, dt, floor, B);
+  }
+  spread(dt, floor);
+  for (const l of letters) if (l.st !== "in") drawLetter(l);
+  return true;
+}
+
+/* pick one up, carry it, and let its own slot draw it in */
+addEventListener("pointerdown", e=>{
+  if (held || FX.zoom > 0.05) return;
+  let best = null, bd = 1e9;
+  for (const l of letters){
+    if (l.st !== "fall") continue;
+    const d = Math.hypot(e.clientX - l.fx, e.clientY - l.fy);
+    if (d < Math.max(l.w, l.h)*0.66 && d < bd){ bd = d; best = l; }
+  }
+  if (!best) return;
+  held = best; best.st = "held";
+  best.gx = best.fx - e.clientX; best.gy = best.fy - e.clientY;
+  best.cl.style.zIndex = "2";
+});
+function dropLetter(){
+  if (!held) return;
+  const l = held; held = null;
+  l.cl.style.zIndex = "";
+  if (l.snap > 0.55) l.st = "seat";                  // seated only in its own slot
+  else { l.st = "fall"; l.vrot = clamp(l.vx*0.004, -7, 7); }
+  l.snap = 0;
+}
+addEventListener("pointerup", dropLetter);
+addEventListener("pointercancel", dropLetter);
 
 /* ---------------- what the zoom steers ----------------
    The zoom writes here, the renderers read it. */
@@ -399,7 +586,7 @@ function sizeGrid(){
 addEventListener("pointerdown", ()=>{ click = 1; });
 
 /* every click anywhere is a blink, and a fast run of them is a temper */
-const RAGE = { v:0, hits:[], shake:0 };
+const RAGE = { v:0, hits:[], shake:0, full:0 };
 addEventListener("pointerdown", ()=>{
   eye.blink = 1;
   if (FX.zoom > 0.05) return;                // in the corridor a click is a destination
@@ -414,6 +601,10 @@ function stepRage(dt, now){
   RAGE.v += (want - RAGE.v) * Math.min(1, dt*(want > RAGE.v ? 7 : 0.62));
   const amp = clamp((RAGE.v - 0.58)/0.42, 0, 1);
   RAGE.shake = amp*amp*13;
+  // ten straight seconds at the top of it and the wordmark gives way
+  if (RAGE.v > 0.95) RAGE.full += dt;
+  else if (RAGE.v < 0.80) RAGE.full = 0;
+  if (RAGE.full >= 10){ RAGE.full = 0; breakTitle(); }
 }
 
 function drawGrid(){
@@ -1357,6 +1548,7 @@ function measure(){
   const cs = getComputedStyle(scene);
   const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
   footY = foot.getBoundingClientRect().top;
+  sizeFallen();
   fit = clamp(Math.min((innerHeight - pad - 40)/Math.max(h,1), (innerWidth - 24)/Math.max(w,1)), 0.3, 1);
 }
 addEventListener("resize", measure);
@@ -1402,6 +1594,7 @@ function frame(now){
     const tr = sx || sy ? `translate3d(${sx.toFixed(2)}px,${sy.toFixed(2)}px,0)` : "";
     fxc.style.transform = tr;
     grid.style.transform = tr;
+    fallen.style.transform = tr;
     $("foot").style.transform = `translateX(-50%) ${tr}`;
   }
 
@@ -1424,7 +1617,16 @@ function frame(now){
   paintFx(dt, now, FX.zoom, eb, eye.tilt.v);
 
   /* title letters: nudged by the pointer, scrambled while it is over them */
+  if (held && FX.zoom > 0.05) dropLetter();
+  if (stepFallen(dt)) fallen.style.opacity = FX.planeFade.title.toFixed(3);
+
   letters.forEach(l=>{
+    if (l.st !== "in"){                      // it is on the floor, or on its way back
+      l.sx.v = l.sy.v = l.sx.vel = l.sy.vel = 0;
+      l.sc.v = 1; l.sc.vel = 0;
+      l.sx.target = l.sy.target = 0; l.sc.target = 1;
+      return;
+    }
     const b = l.node.getBoundingClientRect();
     const dx = P.x - (b.left+b.width/2), dy = P.y - (b.top+b.height/2);
     const d = Math.hypot(dx,dy), f = clamp(1 - d/230, 0, 1), ff = f*f;
