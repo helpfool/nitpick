@@ -16,6 +16,9 @@
   --blue:#0083C9;
   --green:#008D84;
   --eye:#ffffff;
+  --ok:#35C9AE;
+  --warn:#E9B765;
+  --bad:#F08A80;
   --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);
@@ -126,52 +129,53 @@ a,button{cursor:none}
   color:var(--fg-faint);pointer-events:none;
 }
 
-/* ---- wheel effect overlays ---- */
-#pupil{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0}
+/* ---- the zoom into Nit's eye ---- */
+#pupilDisc{
+  position:fixed;top:0;left:0;width:240px;height:240px;border-radius:50%;
+  z-index:3;pointer-events:none;opacity:0;will-change:transform,opacity;
+  background:radial-gradient(circle closest-side,
+    rgba(4,6,11,.975) 0%, rgba(4,6,11,.975) 76%, rgba(5,9,16,.90) 90%, rgba(6,12,22,0) 100%);
+}
+#diag{
+  position:fixed;top:0;left:0;z-index:4;pointer-events:none;opacity:0;
+  width:min(330px,78vw);will-change:transform,opacity;
+  font-family:var(--mono);font-size:11px;
+}
+#diag .head{
+  display:flex;justify-content:space-between;align-items:baseline;
+  color:var(--fg-faint);font-size:9px;letter-spacing:.24em;text-transform:uppercase;
+  padding:0 2px 9px;border-bottom:1px solid rgba(120,200,255,.14);margin-bottom:8px;
+}
+#diag .row{
+  display:grid;grid-template-columns:1fr auto 7px;align-items:center;gap:0 14px;padding:4.5px 2px;
+}
+#diag .row .k{color:var(--fg-dim);font-size:9.5px;letter-spacing:.17em;text-transform:uppercase}
+#diag .row .v{
+  color:var(--fg);font-size:11.5px;letter-spacing:.06em;font-variant-numeric:tabular-nums;
+  transition:color .7s var(--ease);
+}
+#diag .row .v.warn{color:var(--warn)}
+#diag .row .v.bad{color:var(--bad)}
+#diag .row .v.idle{color:var(--fg-faint)}
+#diag .row .s{
+  width:7px;height:7px;border-radius:50%;background:var(--ok);
+  box-shadow:0 0 9px rgba(53,201,174,.45);
+  transition:background .8s var(--ease),box-shadow .8s var(--ease);
+}
+#diag .row .s.warn{background:var(--warn);box-shadow:0 0 9px rgba(233,183,101,.40)}
+#diag .row .s.bad{background:var(--bad);box-shadow:0 0 9px rgba(240,138,128,.42)}
+#diag .row .s.idle{background:var(--fg-faint);box-shadow:none}
+#diag .mark{
+  display:flex;align-items:center;gap:9px;margin:9px 2px 3px;
+  color:var(--fg-faint);font-size:8.5px;letter-spacing:.22em;text-transform:uppercase;
+}
+#diag .mark::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.07)}
+#diag .verdict{
+  margin-top:13px;padding-top:12px;border-top:1px solid rgba(120,200,255,.14);
+  font-family:var(--sans);font-size:13px;line-height:1.5;color:var(--fg);
+  transition:opacity .34s var(--ease);
+}
 
-#sweep{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;will-change:opacity}
-#sweep .scanline{
-  position:absolute;left:0;right:0;top:0;height:2px;will-change:transform;
-  background:linear-gradient(90deg,transparent,rgba(0,131,201,.10) 12%,rgba(120,220,255,.85) 50%,rgba(0,131,201,.10) 88%,transparent);
-  box-shadow:0 0 26px 6px rgba(0,131,201,.30);
-}
-#sweep .band{
-  position:absolute;left:0;right:0;top:0;height:132px;will-change:transform;
-  background:linear-gradient(180deg,rgba(0,131,201,.14),rgba(0,131,201,0));
-}
-#sweep .readout{
-  position:absolute;right:38px;top:0;will-change:transform,opacity;
-  display:grid;grid-template-columns:auto auto;gap:5px 26px;
-  font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
-  padding:14px 22px;border-radius:12px;
-  background:rgba(8,12,18,.62);border:1px solid rgba(120,220,255,.16);
-  backdrop-filter:blur(8px);
-}
-#sweep .readout b{color:var(--fg-faint);font-weight:400}
-#sweep .readout i{color:rgba(150,225,255,.92);font-style:normal;text-align:right}
-@media (max-width:620px){ #sweep .readout{right:50%;margin-right:-104px} }
-
-/* ===== SWITCHER — one block. Delete the #fxSwitch CSS here, the #fxSwitch
-   markup in the body, and the SWITCHER block in the script. Nothing else
-   refers to it, and DEFAULT_FX keeps working on its own. ===== */
-#fxSwitch{
-  position:fixed;left:16px;bottom:14px;z-index:45;
-  display:flex;flex-direction:column;gap:2px;
-  font-family:var(--mono);font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;
-  opacity:.4;transition:opacity .4s var(--ease);
-}
-#fxSwitch:hover{opacity:1}
-#fxSwitch .cap{color:var(--fg-faint);padding:0 8px 4px}
-#fxSwitch button{
-  border:0;background:transparent;color:var(--fg-faint);
-  font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;
-  padding:5px 8px;border-radius:7px;
-  transition:color .35s var(--ease),background .35s var(--ease);
-}
-#fxSwitch button:hover{color:var(--fg-dim)}
-#fxSwitch button.on{color:var(--fg);background:rgba(255,255,255,.07)}
-#fxSwitch button:focus-visible{outline:1px solid var(--blue);outline-offset:2px}
-/* ===== end switcher CSS ===== */
 
 @media (prefers-reduced-motion: reduce){ #cursor{display:none} body{cursor:auto} }
 @media (hover: none){
@@ -221,19 +225,11 @@ a,button{cursor:none}
   </div>
 </div>
 
-<canvas id="pupil" aria-hidden="true"></canvas>
-
-<div id="sweep" aria-hidden="true">
-  <div class="band" id="sweepBand"></div>
-  <div class="scanline" id="sweepLine"></div>
-  <div class="readout" id="sweepOut"></div>
-</div>
+<div id="pupilDisc" aria-hidden="true"></div>
+<div id="diag" aria-hidden="true"></div>
 
 <div id="cursor" aria-hidden="true"></div>
 <div class="foot" id="foot"></div>
-
-<!-- ===== SWITCHER markup — delete this element with the rest of the switcher ===== -->
-<div id="fxSwitch"></div>
 
 <script src="version.js"></script>
 <script src="nit-core.js"></script>
@@ -256,9 +252,6 @@ const PRODUCT = {
   url:         "/download",
   footer:      "Free · Open source · GPL-3.0"
 };
-
-/* which wheel effect runs when the switcher is gone */
-const DEFAULT_FX = "nit";
 
 /* ---------------- setup ---------------- */
 const mq = q => (typeof matchMedia === "function" ? matchMedia(q) : {matches:false});
@@ -332,23 +325,11 @@ let titleHot = 0;
 titleEl.addEventListener("pointerenter", ()=>{ titleHot = 1; letters.forEach(l=>l.scr = 1); });
 titleEl.addEventListener("pointerleave", ()=>{ titleHot = 0; });
 
-/* ---------------- what the wheel effects steer ----------------
-   Every effect writes here, the renderers read it. Cleared each frame, so an
-   effect that stops writing simply eases out. */
-const FX = {
-  eyeOpen:0, eyePress:0, eyeScowl:0, eyeLookX:0, eyeLookY:0,
-  planeX:{}, planeY:{}, planeZ:{}, planeFade:{},
-  gridY:0, gridX:0,
-  zoom:0, rotDamp:1, tiltX:0, worldY:0
-};
+/* ---------------- what the zoom steers ----------------
+   The zoom writes here, the renderers read it. */
+const FX = { planeFade:{}, zoom:0, rotDamp:1 };
 const FXKEYS = ["eyes","title","desc","meta","cta"];
-function resetFX(){
-  FX.eyeOpen = FX.eyePress = FX.eyeScowl = FX.eyeLookX = FX.eyeLookY = 0;
-  FX.gridY = FX.gridX = FX.zoom = FX.tiltX = FX.worldY = 0;
-  FX.rotDamp = 1;
-  for (const k of FXKEYS){ FX.planeX[k]=0; FX.planeY[k]=0; FX.planeZ[k]=0; FX.planeFade[k]=1; }
-}
-resetFX();
+for (const k of FXKEYS) FX.planeFade[k] = 1;
 
 /* ---------------- Nit's eyes ---------------- */
 const EYE = { w:150, h:186, r:48, gap:76 };
@@ -394,14 +375,14 @@ function drawEyes(dt, ctaPull, focusPoint){
   // the longer you sit still, the more he looks around on his own instead of at you
   const drift = clamp((P.idle - 1.6) / 3.2, 0, 1);
 
-  eye.lookX.target = (dx*(1-drift) + eye.wx*drift) * 62 + FX.eyeLookX;
-  eye.lookY.target = (dy*(1-drift) + eye.wy*drift) * 34 + FX.eyeLookY;
+  eye.lookX.target = (dx*(1-drift) + eye.wx*drift) * 62;
+  eye.lookY.target = (dy*(1-drift) + eye.wy*drift) * 34;
   eye.tilt.target  = dx * 3.4;
 
   // he is angry to begin with, and narrows further at the download button
-  eye.press.target = 0.10 + ctaPull*0.42 + FX.eyePress;
-  eye.scowl.target = 1 - P.speed*0.30 - ctaPull*0.15 + FX.eyeScowl;
-  eye.open.target  = clamp(0.92 + P.speed*0.14 - ctaPull*0.05 + FX.eyeOpen, 0.26, 1.2);
+  eye.press.target = 0.10 + ctaPull*0.42;
+  eye.scowl.target = 1 - P.speed*0.30 - ctaPull*0.15;
+  eye.open.target  = 0.92 + P.speed*0.14 - ctaPull*0.05;
 
   eye.lookX.step(dt, 80, 13); eye.lookY.step(dt, 80, 13);
   eye.press.step(dt, 110, 15); eye.open.step(dt, 130, 16); eye.tilt.step(dt, 90, 14);
@@ -436,7 +417,7 @@ function drawEyes(dt, ctaPull, focusPoint){
   eyeR.setAttribute("d", eyePath(rx + ox*(1 + (dx>0?0.35:0)), y + oy, EYE.w, h, R));
 
   $("eyesPlane").style.setProperty("--tilt", eye.tilt.v.toFixed(2)+"deg");
-  return { lookX: eye.lookX.v, lookY: eye.lookY.v };
+  return box;
 }
 
 /* ---------------- background coordinate field ---------------- */
@@ -454,11 +435,9 @@ function drawGrid(){
   gctx.clearRect(0,0,innerWidth,innerHeight);
   const step = 74, w = innerWidth, h = innerHeight;
   const push = 46 + click*70;
-  const offX = ((FX.gridX % step) + step) % step;
-  const offY = ((FX.gridY % step) + step) % step;
   gctx.lineWidth = 1;
 
-  for (let gx = step/2 + offX - step; gx < w + step; gx += step){
+  for (let gx = step/2; gx < w; gx += step){
     gctx.beginPath();
     for (let gy = 0; gy <= h; gy += 12){
       const dx = gx-P.x, dy = gy-P.y, d = Math.hypot(dx,dy);
@@ -470,7 +449,7 @@ function drawGrid(){
     gctx.strokeStyle = `rgba(150,180,220,${0.02 + near*0.055})`;
     gctx.stroke();
   }
-  for (let gy = step/2 + offY - step; gy < h + step; gy += step){
+  for (let gy = step/2; gy < h; gy += step){
     gctx.beginPath();
     for (let gx = 0; gx <= w; gx += 12){
       const dx = gx-P.x, dy = gy-P.y, d = Math.hypot(dx,dy);
@@ -579,234 +558,212 @@ cta.addEventListener("click", ()=>{
 
 /* ======================================================================
    WHEEL
-   The page never scrolls. The wheel is captured and turned into one shared
-   reading that the effects below read from.
+   The page never scrolls. The wheel is captured and turned into one reading
+   that the zoom below is driven by.
    ====================================================================== */
-const W = { p:0, pt:0, dir:0, dirT:0, energy:0, mag:0, last:-9999, idle:9 };
-const sw = { pos:0, next:0, vis:0 };   // where the scan line has got to
+const W = { p:0, pt:0 };
 
 addEventListener("wheel", e=>{
   e.preventDefault();
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
   const d = clamp(e.deltaY * unit, -220, 220);
-  if (!d) return;
-  W.pt = clamp(W.pt + d/900, 0, 1);
-  W.dirT = d > 0 ? 1 : -1;
-  W.energy = Math.min(1, W.energy + Math.abs(d)/340);
-  W.mag += Math.abs(d)/900;
-  sw.pos += d * 1.6;                 // the scan line keeps travelling, uncapped
-  W.last = performance.now();
+  if (d) W.pt = clamp(W.pt + d/900, 0, 1);
 }, {passive:false});
 addEventListener("touchmove", e=>e.preventDefault(), {passive:false});
 
-function stepWheel(dt, now){
-  W.p   += (W.pt - W.p) * Math.min(1, dt*5.5);
-  W.dir += (W.dirT - W.dir) * Math.min(1, dt*6);
-  W.energy *= Math.exp(-dt*2.1);
-  W.idle = (now - W.last)/1000;
-  if (W.idle > 0.35) W.dirT *= Math.exp(-dt*2.2);   // the lean eases back out
-  if (W.idle > 0.5)  W.mag  *= Math.exp(-dt*1.5);
+/* ======================================================================
+   WHAT NIT IS CHECKING
+   Real numbers wherever the browser has them. The three it cannot measure
+   are marked on screen as samples, and drift off the real ones.
+   ====================================================================== */
+const CORES = navigator.hardwareConcurrency || 0;
+const NET = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+
+const D = {
+  ping:null, wobble:null, fps:60,
+  loss:0.2, cpu:40, gpu:56,
+  lossT:0.2, cpuT:40, gpuT:56,
+  rtts:[], fails:0, busy:false, nextProbe:0, nextRoll:0, nextPaint:0, said:""
+};
+
+/* 0 fine, 1 worth noticing, 2 this is your problem */
+const band = (v, good, bad) => v <= good ? 0 : v <= bad ? 1 : 2;
+
+function netLine(){
+  if (!NET) return ["Not exposed", 3];
+  const t = NET.effectiveType, dl = NET.downlink;
+  const txt = (t ? t.toUpperCase() : "Unknown") + (dl ? " · " + dl.toFixed(1) + " Mb/s" : "");
+  const g = t === "4g" ? 0 : t === "3g" ? 1 : t ? 2 : (dl >= 5 ? 0 : dl >= 1.5 ? 1 : 2);
+  return [txt, g];
 }
 
-/* ---- effect 1: Nit reacts ---- */
-const nit = { shake:0, cool:0 };
-function fxNit(dt, w, now){
-  const e = W.energy;
-  FX.eyePress += e*0.52*w;
-  FX.eyeOpen  -= e*0.36*w;
-  FX.eyeScowl += e*0.22*w;
-  FX.eyeLookY += W.dir * (12 + e*30) * w;
-  FX.eyeLookX += Math.sin(now/620) * e * 5 * w;
-
-  // scroll far enough and he has had enough
-  if (W.mag > 1.5 && now > nit.cool){ nit.shake = 1; nit.cool = now + 1500; W.mag = 0; }
-  nit.shake = Math.max(0, nit.shake - dt*1.7);
-  const sh = nit.shake * nit.shake * w;
-  if (sh > 0.001){
-    FX.planeX.eyes += Math.sin(now/1000*36) * 14 * sh;
-    FX.planeY.eyes += Math.sin(now/1000*52) * 5 * sh;
-    FX.eyeScowl += sh*0.55;
-    FX.eyeOpen  -= sh*0.20;
-    FX.eyePress += sh*0.35;
-  }
-}
-
-/* ---- effect 2: diagnostic sweep ---- */
-const SWEEP_ROWS = [
-  ["Ping",        () => (9 + Math.random()*7).toFixed(0) + " ms"],
-  ["Packet loss", () => (Math.random()*0.6).toFixed(1) + " %"],
-  ["Jitter",      () => (0.4 + Math.random()*1.8).toFixed(1) + " ms"],
-  ["CPU",         () => (38 + Math.random()*22).toFixed(0) + " %"],
-  ["GPU",         () => (61 + Math.random()*26).toFixed(0) + " %"],
-  ["Frame time",  () => (6.4 + Math.random()*3.2).toFixed(1) + " ms"]
+const ROWS = [
+  { k:"Ping",  get:()=> D.ping   == null ? ["—", 3] : [Math.round(D.ping) + " ms", band(D.ping, 45, 110)] },
+  { k:"Wobble",get:()=> D.rtts.length < 3 ? ["—", 3] : [D.wobble.toFixed(1) + " ms", band(D.wobble, 8, 22)] },
+  { k:"Frame rate", get:()=> [Math.round(D.fps) + " fps", D.fps >= 55 ? 0 : D.fps >= 38 ? 1 : 2] },
+  { k:"Connection", get:netLine },
+  { mark:"Sample values" },
+  { k:"Lost data", get:()=> [D.loss.toFixed(1) + " %", band(D.loss, 0.5, 2)] },
+  { k:CORES ? "Processor · " + CORES + " cores" : "Processor", get:()=> [Math.round(D.cpu) + " %", band(D.cpu, 70, 88)] },
+  { k:"Graphics",   get:()=> [Math.round(D.gpu) + " %", band(D.gpu, 80, 92)] }
 ];
-const sweepEl = $("sweep"), sweepLine = $("sweepLine"), sweepBand = $("sweepBand"), sweepOut = $("sweepOut");
-const sweepVals = SWEEP_ROWS.map(([label])=>{
-  const b = document.createElement("b"), i = document.createElement("i");
-  b.textContent = label; sweepOut.appendChild(b); sweepOut.appendChild(i);
-  return i;
-});
-function fxSweep(dt, w, now){
-  const want = clamp(W.energy*1.9, 0, 1) * w;
-  sw.vis += (want - sw.vis) * Math.min(1, dt*6);
-  sweepEl.style.opacity = sw.vis.toFixed(3);
-  if (sw.vis < 0.004) return;
+const GRADE = ["", "warn", "bad", "idle"];
 
-  const span = innerHeight + 200;
-  const y = ((sw.pos % span) + span) % span - 100;
-  sweepLine.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`;
-  sweepBand.style.transform = `translate3d(0,${(y - 66*(1+W.dir)).toFixed(1)}px,0)`;
-  const oy = clamp(y + 28, 18, innerHeight - 190);
-  sweepOut.style.transform  = `translate3d(0,${oy.toFixed(1)}px,0)`;
-  sweepOut.style.opacity = clamp(sw.vis*1.2, 0, 1).toFixed(3);
-
-  if (now > sw.next){
-    sw.next = now + 130;
-    for (let i=0;i<sweepVals.length;i++) sweepVals[i].textContent = SWEEP_ROWS[i][1]();
+/* build the panel once */
+const diag = $("diag");
+const cells = [];
+(function buildDiag(){
+  const head = document.createElement("div");
+  head.className = "head";
+  head.innerHTML = "<span>Nit is checking</span><span>Live</span>";
+  diag.appendChild(head);
+  for (const r of ROWS){
+    if (r.mark){
+      const m = document.createElement("div");
+      m.className = "mark"; m.textContent = r.mark;
+      diag.appendChild(m); continue;
+    }
+    const row = document.createElement("div"); row.className = "row";
+    const k = document.createElement("span"); k.className = "k"; k.textContent = r.k;
+    const v = document.createElement("span"); v.className = "v";
+    const d = document.createElement("span"); d.className = "s";
+    row.append(k, v, d); diag.appendChild(row);
+    cells.push({ r, v, d, last:"", lastG:-1 });
   }
+  const vd = document.createElement("div");
+  vd.className = "verdict"; vd.id = "verdict";
+  diag.appendChild(vd);
+})();
+const verdictEl = $("verdict");
+
+/* seeded so the panel has its real height before it is measured */
+verdictEl.textContent = verdict();
+D.said = verdictEl.textContent;
+
+/* round trip, timed off this same worker. small, and only while he is open */
+function probe(){
+  if (D.busy) return;
+  D.busy = true;
+  const t0 = performance.now();
+  fetch("version.js?p=" + t0, { cache:"no-store" })
+    .then(r => r.arrayBuffer())
+    .then(()=>{
+      const rtt = performance.now() - t0;
+      D.rtts.push(rtt);
+      if (D.rtts.length > 8) D.rtts.shift();
+      const n = D.rtts.length;
+      const mean = D.rtts.reduce((a,b)=>a+b, 0) / n;
+      const sd = Math.sqrt(D.rtts.reduce((a,b)=>a + (b-mean)*(b-mean), 0) / n);
+      D.ping   = D.ping   == null ? mean : lerp(D.ping, mean, 0.5);
+      D.wobble = D.wobble == null ? sd   : lerp(D.wobble, sd, 0.5);
+      D.fails = 0;
+    })
+    .catch(()=>{ D.fails++; })
+    .finally(()=>{ D.busy = false; });
 }
 
-/* ---- effect 3: zoom into the eye ---- */
-const pupil = $("pupil"), pctx = pupil.getContext("2d");
-const PUP = { x:0, y:0, dx:0, dy:0, nodes:[] };
-for (let i=0;i<7;i++){
-  const a = (i/7)*Math.PI*2;
-  PUP.nodes.push({ a, r:0.62 + (i%3)*0.13, ph:Math.random()*Math.PI*2 });
+/* one plain sentence, and it follows the numbers */
+function verdict(){
+  const p = D.ping, w = D.wobble, f = Math.round(D.fps);
+  if (p == null) return f < 45
+    ? "I can't reach anything from here, but this machine is already struggling at " + f + " frames a second."
+    : "I can't reach anything from here, so I can't tell you about your connection yet.";
+  const ms = Math.round(p);
+  const netBad  = p > 110 || w > 22 || D.loss > 2;
+  const netWarn = p > 45 || w > 8;
+  const rigBad  = f < 38, rigWarn = f < 55;
+  if (netBad && rigBad) return "Both, I'm afraid. " + ms + " ms out there, and only " + f + " frames a second in here.";
+  if (netBad)  return "It's your connection. " + ms + " ms is the kind of delay that loses fights.";
+  if (rigBad)  return "It's this machine, not the internet. " + f + " frames a second is too few to aim with.";
+  if (netWarn) return "Your connection is a little unsteady — " + ms + " ms, wandering by " + w.toFixed(0) + ". Playable, but you'll feel it.";
+  if (rigWarn) return "The internet is fine. It's this machine, dipping to " + f + " frames a second.";
+  return "Nothing wrong here. " + ms + " ms and a steady " + f + " — this is a good day.";
 }
-function sizePupil(){
-  pupil.width = innerWidth*gdpr; pupil.height = innerHeight*gdpr;
+let sayTimer = 0;
+function say(line){
+  if (line === D.said) return;
+  D.said = line;
+  if (!verdictEl.textContent){ verdictEl.textContent = line; return; }
+  verdictEl.style.opacity = "0";
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(()=>{ verdictEl.textContent = line; verdictEl.style.opacity = "1"; }, 340);
 }
-function fxZoom(dt, w, now){
-  const z = W.p * w;
+
+function stepDiag(dt, now, live){
+  // the three he cannot really see drift toward targets set off the real ones
+  if (now > D.nextRoll){
+    D.nextRoll = now + 1500 + Math.random()*900;
+    const w = D.wobble == null ? 4 : D.wobble;
+    const slow = 60 - clamp(D.fps, 10, 60);
+    D.lossT = clamp((w - 5)/38 + Math.random()*0.22, 0, 4.5);
+    D.cpuT  = clamp(34 + slow*0.62 + (CORES ? (8 - Math.min(CORES,16))*1.4 : 0) + (Math.random()-0.5)*9, 8, 97);
+    D.gpuT  = clamp(50 + slow*0.95 + (Math.random()-0.5)*11, 10, 99);
+  }
+  const g = Math.min(1, dt*0.85);
+  D.loss = lerp(D.loss, D.lossT, g);
+  D.cpu  = lerp(D.cpu,  D.cpuT,  g);
+  D.gpu  = lerp(D.gpu,  D.gpuT,  g);
+
+  if (!live) return;
+  if (now > D.nextProbe && D.fails < 3 && document.visibilityState === "visible"){
+    D.nextProbe = now + 1600;
+    probe();
+  }
+  if (now < D.nextPaint) return;
+  D.nextPaint = now + 110;
+  for (const c of cells){
+    const [txt, gr] = c.r.get();
+    if (txt !== c.last){ c.v.textContent = txt; c.last = txt; }
+    if (gr !== c.lastG){
+      c.v.className = "v " + GRADE[gr];
+      c.d.className = "s " + GRADE[gr];
+      c.lastG = gr;
+    }
+  }
+  say(verdict());
+}
+
+/* ---------------- the zoom into Nit's eye ---------------- */
+const disc = $("pupilDisc");
+const PUP = { x:0, y:0 };
+let diagReach = 200;                       // half the panel's diagonal, for the fit
+function fxZoom(dt, now){
+  W.p += (W.pt - W.p) * Math.min(1, dt*5.5);
+  const z = W.p;
   FX.zoom = z;
   const f = clamp(1 - z*2.3, 0, 1);
   FX.planeFade.title = f; FX.planeFade.desc = f; FX.planeFade.meta = f; FX.planeFade.cta = f;
-  FX.rotDamp = Math.min(FX.rotDamp, clamp(1 - z*1.7, 0, 1));
+  FX.rotDamp = clamp(1 - z*1.7, 0, 1);
 
   const vis = clamp((z - 0.03)/0.22, 0, 1);
-  pupil.style.opacity = vis.toFixed(3);
-  if (vis < 0.004) return;
+  const R = Math.pow(z, 1.25) * Math.hypot(innerWidth, innerHeight) * 0.775;
 
-  pctx.setTransform(gdpr,0,0,gdpr,0,0);
-  pctx.clearRect(0,0,innerWidth,innerHeight);
-  const maxR = Math.hypot(innerWidth, innerHeight)*0.62;
-  const R = Math.pow(z, 1.25) * maxR * 1.25;
-  const cx = PUP.x, cy = PUP.y;
+  const px = PUP.x.toFixed(1), py = PUP.y.toFixed(1);
 
-  // the pupil itself, opening up as the view goes in
-  const g = pctx.createRadialGradient(cx, cy, R*0.45, cx, cy, R);
-  g.addColorStop(0, "rgba(4,6,11,.97)");
-  g.addColorStop(0.82, "rgba(4,7,13,.95)");
-  g.addColorStop(1, "rgba(6,12,22,0)");
-  pctx.globalAlpha = vis;
-  pctx.fillStyle = g;
-  pctx.beginPath(); pctx.arc(cx, cy, R, 0, Math.PI*2); pctx.fill();
-
-  // the reflection inside it, resolving into a network
-  const ga = clamp((z - 0.30)/0.44, 0, 1);
-  if (ga > 0.002){
-    const gr = R*0.44;
-    pctx.globalAlpha = vis*ga;
-    pctx.lineWidth = 1.2;
-    const pts = PUP.nodes.map(n=>{
-      const wob = Math.sin(now/1000*0.8 + n.ph)*0.035;
-      return [cx + Math.cos(n.a + now/9000)*gr*(n.r+wob),
-              cy + Math.sin(n.a + now/9000)*gr*(n.r+wob)];
-    });
-    pctx.strokeStyle = "rgba(120,205,255,.34)";
-    for (let i=0;i<pts.length;i++){
-      pctx.beginPath(); pctx.moveTo(cx, cy); pctx.lineTo(pts[i][0], pts[i][1]); pctx.stroke();
-      const j = (i+2)%pts.length;
-      pctx.beginPath(); pctx.moveTo(pts[i][0], pts[i][1]); pctx.lineTo(pts[j][0], pts[j][1]); pctx.stroke();
-    }
-    // packets, easing along the spokes
-    pctx.fillStyle = "rgba(160,230,255,.9)";
-    for (let i=0;i<pts.length;i++){
-      const t = ((now/1000*0.42 + i*0.17) % 1);
-      const e = easeInOut(t);
-      pctx.beginPath();
-      pctx.arc(cx + (pts[i][0]-cx)*e, cy + (pts[i][1]-cy)*e, 2.1, 0, Math.PI*2);
-      pctx.fill();
-    }
-    pctx.fillStyle = "rgba(150,225,255,.85)";
-    for (const p of pts){ pctx.beginPath(); pctx.arc(p[0], p[1], 3.4, 0, Math.PI*2); pctx.fill(); }
-    pctx.fillStyle = "rgba(210,245,255,.95)";
-    pctx.beginPath(); pctx.arc(cx, cy, 5.2, 0, Math.PI*2); pctx.fill();
+  disc.style.opacity = vis.toFixed(3);
+  if (vis > 0.002){
+    disc.style.transform =
+      `translate3d(${px}px,${py}px,0) translate(-50%,-50%) scale(${(R/120).toFixed(4)})`;
   }
-  pctx.globalAlpha = 1;
-}
 
-/* ---- effect 4: depth parallax ---- */
-function fxParallax(dt, w){
-  const amp = Math.min(1, innerHeight/900);
-  const s = W.p * w * amp;
-  FX.gridY += s*190;
-  FX.planeY.eyes  += -s*40;  FX.planeZ.eyes  += s*105;
-  FX.planeY.title += -s*30;  FX.planeZ.title += -s*120;
-  FX.planeY.desc  += -s*18;  FX.planeZ.desc  += -s*70;
-  FX.planeY.meta  += -s*11;  FX.planeZ.meta  += -s*40;
-  FX.planeY.cta   += -s*4;   FX.planeZ.cta   += s*55;
-  FX.tiltX += s*6;
-}
-
-/* ---- the four effects, and the crossfade between them ---- */
-const EFFECTS = [
-  { id:"nit",      label:"Nit reacts", run:fxNit },
-  { id:"sweep",    label:"Diagnostic", run:fxSweep },
-  { id:"zoom",     label:"Eye zoom",   run:fxZoom },
-  { id:"parallax", label:"Parallax",   run:fxParallax }
-];
-let curFx = EFFECTS.find(e=>e.id===DEFAULT_FX) || EFFECTS[0];
-let prevFx = null, fxFade = 1;
-
-function setEffect(id){
-  const next = EFFECTS.find(e=>e.id===id);
-  if (!next || next === curFx) return;
-  prevFx = curFx; curFx = next; fxFade = 0;
-  W.pt = 0; W.mag = 0;                       // everything eases back to rest
-  try { sessionStorage.setItem("nit.fx", id); } catch(e){}
-  renderSwitcher();
-}
-
-function runEffects(dt, now){
-  fxFade = Math.min(1, fxFade + dt*2.2);
-  const e = easeInOut(fxFade);
-  if (prevFx){
-    prevFx.run(dt, 1-e, now);
-    if (e >= 1) prevFx = null;
+  // the readout grows with the pupil and only shows once it is big enough to read
+  const sc = clamp(R*0.70/diagReach, 0.4, 1);
+  const shown = clamp((sc - 0.6)/0.32, 0, 1) * vis;
+  diag.style.opacity = shown.toFixed(3);
+  if (shown > 0.002){
+    diag.style.transform =
+      `translate3d(${px}px,${py}px,0) translate(-50%,-50%) scale(${sc.toFixed(3)})`;
   }
-  curFx.run(dt, e, now);
+  if (z < 0.05) D.fails = 0;               // a closed eye forgets a bad patch
+  stepDiag(dt, now, shown > 0.02);
 }
-
-/* ===== SWITCHER — delete this block, the #fxSwitch markup and its CSS. ===== */
-function renderSwitcher(){
-  const box = $("fxSwitch"); if (!box) return;
-  box.innerHTML = "";
-  const cap = document.createElement("div");
-  cap.className = "cap"; cap.textContent = "Scroll effect";
-  box.appendChild(cap);
-  for (const fx of EFFECTS){
-    const b = document.createElement("button");
-    b.type = "button"; b.textContent = fx.label;
-    if (fx === curFx) b.className = "on";
-    b.addEventListener("click", ()=>setEffect(fx.id));
-    box.appendChild(b);
-  }
-}
-(function initSwitcher(){
-  let saved = null;
-  try { saved = sessionStorage.getItem("nit.fx"); } catch(e){}
-  const pick = EFFECTS.find(e=>e.id===saved);
-  if (pick){ curFx = pick; }
-  renderSwitcher();
-})();
-/* ===== end switcher ===== */
 
 /* ---------------- fit, so the page never overflows ---------------- */
 const world = $("world");
 let fit = 1, pupilDX = 0, pupilDY = 0;
 function measure(){
-  sizeGrid(); sizePupil();
+  sizeGrid();
+  diagReach = Math.hypot(diag.offsetWidth, diag.offsetHeight)/2 || 200;
   const h = world.offsetHeight;
   // the wordmark never wraps, so it can be wider than the column it sits in
   const w = Math.max(world.offsetWidth, $("title").scrollWidth);
@@ -828,50 +785,53 @@ const rotX = spring(0), rotY = spring(0), depth = spring(0);
 let t0 = performance.now();
 
 function frame(now){
-  const dt = Math.min((now-t0)/1000, 0.05); t0 = now;
+  const raw = now - t0;
+  const dt = Math.min(raw/1000, 0.05); t0 = now;
+  if (raw > 0) D.fps = lerp(D.fps, clamp(1000/raw, 5, 144), Math.min(1, dt*1.6));
   P.x = lerp(P.x, P.tx, Math.min(1, dt*14));
   P.y = lerp(P.y, P.ty, Math.min(1, dt*14));
   P.speed *= 0.92;
   P.idle = (now - P.lastMove)/1000;
 
-  stepWheel(dt, now);
-  resetFX();
-  runEffects(dt, now);
+  fxZoom(dt, now);
 
   const nx = (P.x/innerWidth)*2 - 1, ny = (P.y/innerHeight)*2 - 1;
   const s = updateMagnet(dt);
 
   /* spatial camera */
   rotY.target = REDUCED ? 0 : nx * 8.5 * FX.rotDamp;
-  rotX.target = (REDUCED ? 0 : -ny * 6.5 * FX.rotDamp) + FX.tiltX;
+  rotX.target = REDUCED ? 0 : -ny * 6.5 * FX.rotDamp;
   depth.target = s * 0.55;
   rotY.step(dt,70,13); rotX.step(dt,70,13); depth.step(dt,90,14);
 
-  // the zoom keeps the right eye pinned where it already is, so nothing jumps
+  // the zoom keeps the right eye pinned where it already is, so nothing jumps.
+  // depth flattens on the way in, so perspective cannot run away with the eye.
   const k = 1 + easeInOut(clamp(FX.zoom,0,1)) * 7.5;
-  const tx = pupilDX*(1-k), ty = pupilDY*(1-k);
-  PUP.x = innerWidth/2  + pupilDX*fit;
-  PUP.y = innerHeight/2 + pupilDY*fit;
+  const flat = 1 - clamp(FX.zoom*1.8, 0, 0.97);
+  // and the eye he is looking through eases into the middle of the window
+  const settle = easeInOut(clamp((FX.zoom - 0.15)/0.55, 0, 1));
+  const tx = pupilDX*(1 - settle - k), ty = pupilDY*(1 - settle - k);
   world.style.transform =
-    `scale(${fit.toFixed(4)}) translate3d(0,${FX.worldY.toFixed(1)}px,0) `+
-    `rotateX(${rotX.v.toFixed(2)}deg) rotateY(${rotY.v.toFixed(2)}deg) translateZ(${(depth.v*70).toFixed(1)}px) `+
+    `scale(${fit.toFixed(4)}) `+
+    `rotateX(${rotX.v.toFixed(2)}deg) rotateY(${rotY.v.toFixed(2)}deg) translateZ(${(depth.v*70*flat).toFixed(1)}px) `+
     `translate3d(${tx.toFixed(1)}px,${ty.toFixed(1)}px,0) scale(${k.toFixed(4)})`;
 
   planes.forEach(pl=>{
     const z = Number(pl.dataset.z), key = pl.dataset.fx;
     const isCTA = z > 180;
     const tilt = pl.style.getPropertyValue("--tilt") || "0deg";
-    const zz = z + (isCTA ? depth.v*90 : -depth.v*60) + FX.planeZ[key];
+    const zz = (z + (isCTA ? depth.v*90 : -depth.v*60)) * flat;
     pl.style.transform =
-      `translate3d(${FX.planeX[key].toFixed(1)}px,${FX.planeY[key].toFixed(1)}px,${zz.toFixed(1)}px) `+
-      `rotateZ(${pl.classList.contains("eyes") ? tilt : "0deg"})`;
+      `translateZ(${zz.toFixed(1)}px) rotateZ(${pl.classList.contains("eyes") ? tilt : "0deg"})`;
     const base = (isCTA || pl.classList.contains("eyes")) ? 1 : 1 - depth.v*0.75;
     const op = base * FX.planeFade[key];
     pl.style.opacity = op.toFixed(3);
     pl.style.pointerEvents = op < 0.06 ? "none" : "";
   });
 
-  drawEyes(dt, s, downloadFocus || (ctaHot ? ctaCentre() : null));
+  const eb = drawEyes(dt, s, downloadFocus || (ctaHot ? ctaCentre() : null));
+  PUP.x = eb.left + eb.width*0.7825;      // the right eye, inside its plane
+  PUP.y = eb.top  + eb.height*0.50;
 
   /* title letters: nudged by the pointer, scrambled while it is over them */
   letters.forEach(l=>{
@@ -923,7 +883,7 @@ if (TOUCH || REDUCED){
   addEventListener("pointerover", e=>{
     const t = e.target;
     if (t.closest("#cta")) cur.className = "big";
-    else if (t.closest(".title, .version, #fxSwitch, a")) cur.className = "small";
+    else if (t.closest(".title, .version, a")) cur.className = "small";
     else cur.className = "";
   });
   // the cursor disappears into the button when it is close enough to merge
