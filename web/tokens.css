@@ -1,10 +1,59 @@
+/* ============ 0. type ============ */
+/* Seven faces, self-hosted, latin + latin-ext, weight axis 400-700.
+   Nothing here requests an external server. */
+
+@font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url("fonts/figtree.woff2") format("woff2")}
+@font-face{font-family:"Comfortaa";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url("fonts/comfortaa.woff2") format("woff2")}
+@font-face{font-family:"Literata";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url("fonts/literata.woff2") format("woff2")}
+@font-face{font-family:"Orbitron";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url("fonts/orbitron.woff2") format("woff2")}
+@font-face{font-family:"Exo 2";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url("fonts/exo2.woff2") format("woff2")}
+@font-face{font-family:"Saira";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url("fonts/saira.woff2") format("woff2")}
+
+/* Saira Condensed has no variable version upstream, so it ships as four statics. */
+@font-face{font-family:"Saira Condensed";font-style:normal;font-weight:400;font-display:swap;
+  src:url("fonts/saira-condensed-400.woff2") format("woff2")}
+@font-face{font-family:"Saira Condensed";font-style:normal;font-weight:500;font-display:swap;
+  src:url("fonts/saira-condensed-500.woff2") format("woff2")}
+@font-face{font-family:"Saira Condensed";font-style:normal;font-weight:600;font-display:swap;
+  src:url("fonts/saira-condensed-600.woff2") format("woff2")}
+@font-face{font-family:"Saira Condensed";font-style:normal;font-weight:700;font-display:swap;
+  src:url("fonts/saira-condensed-700.woff2") format("woff2")}
+
+/* --font is the active face. --fontSize normalises x-height against Figtree,
+   --fontTrack corrects density. Both leave the type scale untouched. */
+:root{
+  --font:"Figtree",system-ui,sans-serif;
+  --fontSize:1;
+  --fontTrack:0em;
+}
+:root[data-font="figtree"]{
+  --font:"Figtree",system-ui,sans-serif;   --fontSize:1;     --fontTrack:0em}
+:root[data-font="comfortaa"]{
+  --font:"Comfortaa",system-ui,sans-serif; --fontSize:0.914; --fontTrack:-0.005em}
+:root[data-font="saira-condensed"]{
+  --font:"Saira Condensed",system-ui,sans-serif; --fontSize:0.980; --fontTrack:0.010em}
+:root[data-font="literata"]{
+  --font:"Literata",Georgia,serif;         --fontSize:0.986; --fontTrack:0em}
+:root[data-font="orbitron"]{
+  --font:"Orbitron",system-ui,sans-serif;  --fontSize:0.862; --fontTrack:-0.020em}
+:root[data-font="exo2"]{
+  --font:"Exo 2",system-ui,sans-serif;     --fontSize:1.027; --fontTrack:-0.008em}
+:root[data-font="saira"]{
+  --font:"Saira",system-ui,sans-serif;     --fontSize:0.980; --fontTrack:-0.007em}
+
 /* Colour tokens, two layers.
    1. System: Radix Slate/Jade/Amber/Red, by scale and step.
    2. Product: every token name already used in app.js, style.css and
       worker/public/index.html, resolved to a system step.
    Not imported anywhere yet. No shadow tokens live here. */
 
-/* ============ 1. system ============ */
+/* ============ 1. colour system ============ */
 
 /* dark */
 :root,[data-theme="dark"]{

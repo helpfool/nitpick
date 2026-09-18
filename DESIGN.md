@@ -25,7 +25,7 @@ msedge.exe --app=http://127.0.0.1:8787/ --user-data-dir=<appdata>\Nitpick\window
            --window-size=1500,940 --no-first-run --no-default-browser-check
 ```
 
-(`nitpick.py:2127` `find_browser`, `nitpick.py:2159` `open_dashboard`.) If no
+(`nitpick.py:2130` `find_browser`, `nitpick.py:2162` `open_dashboard`.) If no
 Chromium browser is found it falls back to the default browser. The whole thing
 is packed into a single `.exe` with PyInstaller (`packaging/`).
 
@@ -207,48 +207,92 @@ wordmark, Nit's eyes and the shape language — not a hue.
 
 ## Typography
 
-**Instrument Sans is the only typeface in the product.** One family, everywhere
-— the wordmark, the tagline, verdicts, buttons, labels, prose and every
-measured number. There is no second face and no monospace companion.
+**Figtree is the default and only official face.** Everything the product
+ships as designed — the wordmark, verdicts, buttons, labels, prose and every
+measured number — is Figtree. It is the face the type scale below was drawn
+against, and the only one the design is guaranteed in.
 
-**All measured numbers use `font-variant-numeric: tabular-nums`.** Instrument
-Sans' default figures are proportional, so a number that changes will jump
-sideways as it changes. Tabular figures lock every digit to the same advance
-width, which is what makes a column of readings sit still.
+**Six alternates are user selectable:** Comfortaa, Saira Condensed, Literata,
+Orbitron, Exo 2 and Saira. They are a preference, not a design decision. The
+system holds for all seven, but only Figtree is official.
+
+**The active face is one token.** `--font` in `web/tokens.css` holds it, and
+every text style inherits it. **No font family is declared anywhere else in
+the product.** A `data-font` attribute on the root element selects the face,
+the same way `data-theme` selects the theme; with no attribute the token
+resolves to Figtree. Adding an eighth face is a change to this file and to
+`tokens.css`, and to nothing else.
+
+All seven are self-hosted in `web/fonts/` as `woff2`, subset to latin and
+latin-ext, with the weight axis instanced to 400–700. Nothing requests an
+external server at runtime.
+
+One exception, and only one: raw console output reproduced verbatim — the
+traceroute pane — keeps the platform monospace stack, because it is a
+transcript of another program's output rather than product typography. It does
+not follow `--font`.
+
+**Weights: 400 for body, 500 for labels, 600 for section titles, 700 for
+headings.** No light weights (100–300) and nothing above 700. All four are real
+instances in every shipped face.
+
+### Correcting a face without touching the scale
+
+The seven faces do not share an x-height or a density, so the same pixel size
+reads larger in one than another. Two tokens per face absorb that, and the type
+scale never changes:
+
+- `--fontSize` — a multiplier on every size in the scale. It is Figtree's
+  x-height divided by the face's, so a 13px label looks 13px in all seven.
+- `--fontTrack` — a tracking correction in `em`, added to the role's own
+  tracking. It is a quarter of the residual width difference after the size
+  correction, capped at ±0.02em, because letter-spacing beyond that changes
+  the face rather than correcting it.
+
+| Face | `--fontSize` | `--fontTrack` | Why |
+| --- | --- | --- | --- |
+| Figtree | `1` | `0em` | the reference |
+| Comfortaa | `0.914` | `-0.005em` | tallest x-height of the seven, and slightly wide |
+| Saira Condensed | `0.980` | `0.010em` | 23% narrower than Figtree; opened a little for legibility, not widened to match |
+| Literata | `0.986` | `0em` | the closest match to Figtree of the six |
+| Orbitron | `0.862` | `-0.020em` | very large x-height and a wide geometric fit |
+| Exo 2 | `1.027` | `-0.008em` | the only face with a smaller x-height than Figtree |
+| Saira | `0.980` | `-0.007em` | same x-height as its condensed sibling, normal width |
+
+Saira Condensed is deliberately left narrow. Forcing it to Figtree's measure
+would need about `+0.11em`, which would destroy the reason to pick it.
+
+### Tabular figures
+
+**Every one of the seven has proportional digits by default**, so a number that
+refreshes will jump sideways unless it is told not to. `font-variant-numeric:
+tabular-nums` goes on the metric roles in the scale below, not on `body` — a
+blanket rule is one line cheaper but puts tabular figures on prose as well,
+which they do not want.
 
 This applies to any number that refreshes or is compared against another
 number: live readings, timers and elapsed times, percentages, byte counts,
 frame times, latencies, and any column of figures in a table. Numbers inside
-running prose do not need it — a latency quoted mid-sentence should keep the
-proportional figures that read better in text.
+running prose do not need it.
 
-The product ships a single typeface, and that is a deliberate constraint rather
-than an omission. **Adding a second face is a change to this file first** — it
-is not a decision that belongs in a stylesheet.
+**Only four of the seven can actually honour it.** The other three carry no
+`tnum` feature, so the request is silently ignored and their digits keep
+jittering:
 
-One exception, and only one: raw console output reproduced verbatim — the
-traceroute pane — keeps the platform monospace stack, because it is a
-transcript of another program's output rather than product typography.
+| Face | `tnum` | Digits hold steady |
+| --- | --- | --- |
+| Figtree | yes | yes |
+| Literata | yes | yes |
+| Exo 2 | yes | yes |
+| Saira | yes | yes |
+| Comfortaa | **no** | **no** |
+| Saira Condensed | **no** | **no** |
+| Orbitron | **no** | **no** |
 
-**Weights: 400, 500 and 600 only.** No light weights (100–300), and nothing
-above 600. Instrument Sans is a variable font with a `wght` axis of 400–700, so
-400/500/600 are all real instances, but the axis is not a licence to use 650 or
-700.
-
-### Tabular figures
-
-**Instrument Sans does include tabular figures.** Its default figures are
-proportional — the ten digit advance widths in the shipping variable font are
-666, 391, 545, 574, 600, 574, 599, 532, 582 and 610 units, so `1` is barely
-half the width of `0`. The font carries a real `tnum` feature (alongside
-`pnum`) that substitutes a `.tf` set in which every digit advances 600 units.
-
-So a number column set in Instrument Sans **must** carry
-`font-variant-numeric: tabular-nums` or it will visibly jitter on every tick.
-
-Set it on the metric roles in the scale below, not on `body`. A blanket
-`body { font-variant-numeric: tabular-nums }` is one line cheaper but puts
-tabular figures on prose as well, which the rule above says they do not want.
+Comfortaa, Saira Condensed and Orbitron **cannot hold digit widths steady.**
+Choosing one of them is choosing a dashboard whose numbers shift as they
+update. That is a real cost of the preference, and the font picker should say
+so rather than hide it.
 
 ### Type scale
 
@@ -259,18 +303,22 @@ carries negative tracking.
 
 | Role | Family | Size | Weight | Line height | Tracking |
 | --- | --- | --- | --- | --- | --- |
-| Wordmark | Instrument Sans | `clamp(40px, 13.4vw, 150px)` | 600 | 0.88 | `-0.03em` |
-| Display number | Instrument Sans | 48px | 500 | 1.0 | `-0.02em` |
-| Large metric | Instrument Sans | 30px | 500 | 1.0 | `-0.01em` |
-| Verdict | Instrument Sans | 24px | 600 | 1.25 | `0` |
-| Heading | Instrument Sans | 18px | 600 | 1.3 | `0` |
-| Subheading | Instrument Sans | 16px | 500 | 1.4 | `0` |
-| Body / tagline | Instrument Sans | 15px | 400 | 1.55 | `0` |
-| Button | Instrument Sans | 15px | 600 | 1.0 | `0` |
-| Secondary body | Instrument Sans | 13px | 400 | 1.5 | `0` |
-| Inline metric | Instrument Sans | 13px | 400 | 1.4 | `0` |
-| Label (uppercase) | Instrument Sans | 11px | 500 | 1.2 | `+0.09em` |
-| Micro label (uppercase) | Instrument Sans | 10px | 600 | 1.2 | `+0.16em` |
+| Wordmark | `--font` | `clamp(40px, 13.4vw, 150px)` | 700 | 0.88 | `-0.03em` |
+| Display number | `--font` | 48px | 500 | 1.0 | `-0.02em` |
+| Large metric | `--font` | 30px | 500 | 1.0 | `-0.01em` |
+| Verdict | `--font` | 24px | 600 | 1.25 | `0` |
+| Heading | `--font` | 18px | 700 | 1.3 | `0` |
+| Subheading | `--font` | 16px | 600 | 1.4 | `0` |
+| Body / tagline | `--font` | 15px | 400 | 1.55 | `0` |
+| Button | `--font` | 15px | 600 | 1.0 | `0` |
+| Secondary body | `--font` | 13px | 400 | 1.5 | `0` |
+| Inline metric | `--font` | 13px | 400 | 1.4 | `0` |
+| Label (uppercase) | `--font` | 11px | 500 | 1.2 | `+0.09em` |
+| Micro label (uppercase) | `--font` | 10px | 600 | 1.2 | `+0.16em` |
+
+Every size in this table is multiplied by `--fontSize` and every tracking value
+has `--fontTrack` added to it, so the scale itself never changes when the face
+does.
 
 Only the two label roles are capitalised. Nothing else uses
 `text-transform: uppercase`. The three metric roles carry
@@ -469,6 +517,25 @@ non-scaling-stroke` so the stroke stays visually 2px rather than thinning out.
 
 ---
 
+## Licensing
+
+All seven faces are under the **SIL Open Font License 1.1**. The licence
+permits bundling, subsetting and instancing, which is what the build does, on
+two conditions this product has to keep meeting.
+
+- **The licence files ship with the build.** `web/fonts/` carries one
+  `OFL-<family>.txt` per family, and they go into the packaged executable
+  alongside the `woff2` files. Dropping them to save space is not an option.
+- **A font credits list is required**, naming each family and its authors,
+  in two places: the About screen in the app, and the repository. Neither
+  exists yet.
+
+Subsetting and instancing do not change the licence or require renaming — the
+Reserved Font Name clause is only engaged if a modified font is distributed
+under the original name, and these keep their names unchanged.
+
+---
+
 ## Rejected
 
 **Fluent 2** — Microsoft's design system, the obvious default for a Windows
@@ -486,12 +553,12 @@ borrowed — the superellipse corner and a taste for restrained motion — are k
 on their own merits and are defined here from our own geometry, not imported
 wholesale.
 
-**Instrument Serif** — the companion face to Instrument Sans, and tempting for
-the wordmark. Rejected because the product is a diagnostic tool whose entire
-surface is measurements, status and short labels. A display serif on the
-download page would promise an editorial tone the app immediately contradicts,
-and it buys one moment of character at the cost of a second family to load and
-maintain.
+**A display serif for the wordmark** — tempting, and rejected. The product is
+a diagnostic tool whose entire surface is measurements, status and short
+labels. A display serif on the download page would promise an editorial tone
+the app immediately contradicts, and it buys one moment of character at the
+cost of a family that earns its size on one word. Literata is in the list as a
+reading face a user may prefer, not as a second official face.
 
 ---
 
@@ -502,18 +569,26 @@ system. Nothing here has been changed — this is the migration list.
 
 ### Fonts
 
-The app is done. `web/style.css:1-17` self-hosts Instrument Sans from
-`web/fonts/`, with the variable `wght` axis clamped to 400–600 in the files
-themselves, and `web/style.css:29` sets it as the only family with a plain
-system sans behind it. `nitpick.py` serves the two `.woff2` files and
-`build.py` inlines them as data URIs for the single-file build.
+`web/tokens.css:1-48` carries the seven faces, self-hosted from `web/fonts/`,
+and the `--font` / `--fontSize` / `--fontTrack` tokens with a block per face
+keyed off `data-font`. The font files no longer include Instrument Sans.
+
+Three things still point at the deleted face, and none of them can be fixed
+from `web/tokens.css`:
 
 | Where | Current | Should be |
 | --- | --- | --- |
+| `web/style.css:1-17` | two `@font-face` rules for Instrument Sans, pointing at `fonts/instrument-sans-*.woff2`, which no longer exist | delete; `tokens.css` owns `@font-face` now |
+| `web/style.css:29` | `font-family:"Instrument Sans",system-ui,sans-serif` on `body` | `font-family:var(--font)`, plus `letter-spacing:var(--fontTrack)`, and every size in the type scale block multiplied by `var(--fontSize)` |
+| `nitpick.py:1922-1923` | routes for the two deleted `.woff2` files | routes for the ten new ones, or a `fonts/` prefix rule — **without this the faces 404 in the running app** |
+| `build.py:53` | inlines the two deleted `.woff2` files as data URIs | inline the ten new ones |
+| `worker/public/index.html:1024` | `UI = '"Instrument Sans",…'` as a JS string | the download page is a separate surface and is not on the token yet |
+| `worker/public/index.html:931` | `RAINFONT = '"MS Gothic",…'` | decorative effect — exempt, but should be named as an exception |
 | `web/style.css:301` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
-| `worker/public/index.html:1024` | `UI = '"Instrument Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif'` | correct family, but duplicated as a JS string rather than read from the token |
-| `worker/public/index.html:931` | `RAINFONT = '"MS Gothic","Hiragino Kaku Gothic ProN","Noto Sans JP",ui-monospace,monospace'` | decorative effect — exempt, but should be named as an exception |
-| `worker/public/index.html:11` | Instrument Sans loaded as `wght@400..700` | narrow to `wght@400..600` |
+
+There is no font picker yet. `data-font` is read by CSS but nothing sets it,
+so the app is on Figtree until a control and a `localStorage` key exist, the
+same shape as `setTheme` and `nit.theme`.
 
 ### Tabular figures
 
@@ -522,18 +597,19 @@ The blanket rule is gone. `web/style.css` no longer sets
 declared once per metric role in the type scale block at the foot of the file
 and nowhere else.
 
+- Three of the seven faces carry no `tnum` feature, so the declaration does
+  nothing for them. See the table in Typography.
 - The download page sets no tabular figures anywhere. Every number it shows —
-  version string, file size, the measured counts — currently uses Instrument
-  Sans' proportional defaults.
+  version string, file size, the measured counts — uses proportional defaults.
 
 ### Font weights
 
-Allowed: **400, 500, 600**.
+Allowed: **400 body, 500 labels, 600 section titles, 700 headings.**
 
-- `web/` is clean: `web/style.css` and `web/app.js` use 400, 500 and 600 only.
-- `web/nit-say.js` still carries `font-weight="700"` on the text inside his
-  explanatory SVG diagrams. The shipped font stops at 600, so they already
-  render at 600; the attributes are stale rather than visible.
+- `web/style.css` and `web/app.js` use 400, 500 and 600 only, from the previous
+  rule that banned 700. Three roles are now a step light against this file:
+  Wordmark and Heading should be 700, Subheading 600.
+- `web/nit-say.js` is clean: 400, 500 and 600.
 - `worker/public/index.html` uses `500, 600, 650` — drift: `650` (×2, the
   wordmark and the fallen letters).
 
@@ -543,11 +619,19 @@ The app is on the scale. `web/style.css:629` to the end of the file is one
 block per role, with the selectors that carry it; nothing above it sets size,
 weight, line height or tracking.
 
+- No role yet multiplies its size by `--fontSize` or adds `--fontTrack`, so
+  picking a face other than Figtree would currently change the optical size.
 - Two things in `web/` are deliberately off the scale: `pre.trace`, named
   above, and the theme preview in Settings (`web/style.css:327-336`), which is
   a miniature drawing of the interface rather than interface text — the same
   exemption Nit has.
 - The download page is not on the scale at all.
+
+### Credits
+
+The OFL requires a font credits list naming each family and its authors, in
+the About screen and in the repository. Neither exists. `web/fonts/` carries
+the seven `OFL-*.txt` files the list has to draw from.
 
 ### Colour
 
@@ -651,7 +735,7 @@ Easing curves in use, none of which is the system curve:
 
 This system uses none. Currently:
 
-- `--lift` and `--liftHi` (`web/tokens.css:122-137`, in the block marked
+- `--lift` and `--liftHi` (`web/tokens.css:171-186`, in the block marked
   legacy) are two- and three-layer drop shadows, applied to cards, panels and
   overlays.
 - Around 20 further `box-shadow` declarations in `web/style.css`, including
