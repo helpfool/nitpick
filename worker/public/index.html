@@ -56,7 +56,7 @@ a,button{cursor:none}
 .plane[data-fx="cta"]{position:relative;top:-24px}
 
 /* ---- Nit's eyes ---- */
-.eyes{width:100%;max-width:min(800px,84vh);margin-bottom:var(--sp-8)}
+.eyes{width:100%;max-width:min(800px,84vh)}
 /* a phone is barely wider than Nit, so leave him room to look about */
 @media (pointer: coarse) and (hover: none) and (any-hover: none){ .eyes{width:80%} }
 .eyes svg{width:100%;height:auto;display:block;overflow:visible}
@@ -169,7 +169,7 @@ a,button{cursor:none}
   <div class="world" id="world">
 
     <div class="plane eyes" data-z="130" data-fx="eyes" id="eyesPlane">
-      <svg viewBox="0 0 400 210" role="img" aria-label="Nit, watching"></svg>
+      <svg viewBox="0 0 400 168" role="img" aria-label="Nit, watching"></svg>
     </div>
 
     <div class="plane" data-z="20" data-fx="title">
@@ -695,7 +695,8 @@ const mixRGB = (a, b, t) => [lerp(a[0],b[0],t), lerp(a[1],b[1],t), lerp(a[2],b[2
 const rgbStr = a => "rgb(" + (a[0]|0) + "," + (a[1]|0) + "," + (a[2]|0) + ")";
 
 /* ---------------- Nit's eyes ---------------- */
-const EYE = { w:150, h:186, r:48, gap:76 };
+// cy is the viewBox centre: the box hugs the eyes with 12 units of air
+const EYE = { w:150, h:144, r:37, gap:76, cy:84 };
 const EYES = { L:null, R:null, both:null };     // this frame's shapes, in viewBox units
 
 /* The shape is drawn by the shared rig in nit-core.js, so the page, the app and
@@ -777,7 +778,7 @@ function drawEyes(dt, ctaPull, focusPoint){
 
   const h  = EYE.h * eye.open.v * (1 - lid*0.9);
   const r  = Math.min(EYE.r, h/2.4);
-  const y  = 105 - h/2;                                    // stay vertically centred
+  const y  = EYE.cy - h/2;                                 // stay vertically centred
   const lx = 200 - EYE.gap/2 - EYE.w;
   const rx = 200 + EYE.gap/2;
 
@@ -1959,7 +1960,7 @@ function paintFx(dt, now, t, box, tiltDeg){
   const dark = easeInOut(clamp((t - 0.008)/0.175, 0, 1));
   const pan  = easeInOut(clamp(t/0.16, 0, 1));
   const k    = box.width/400;
-  const ecx  = box.left + 313*k, ecy = box.top + 105*k;
+  const ecx  = box.left + 313*k, ecy = box.top + EYE.cy*k;
   Fx = lerp(ecx, VW/2,  pan);
   Fy = lerp(ecy, VH/2, pan);
   const through = t >= T_EYE;              // the camera is past the eye plane
@@ -1978,8 +1979,8 @@ function paintFx(dt, now, t, box, tiltDeg){
     c.save();
     c.translate(Fx, Fy);
     c.scale(m*k, m*k);
-    c.translate(-313, -105);
-    c.translate(200, 105); c.rotate(tiltDeg*Math.PI/180); c.translate(-200, -105);
+    c.translate(-313, -EYE.cy);
+    c.translate(200, EYE.cy); c.rotate(tiltDeg*Math.PI/180); c.translate(-200, -EYE.cy);
     const red = clamp((RAGE.v - 0.52)/0.34, 0, 1);
     c.fillStyle = rgbStr(mixRGB(mixRGB(EYE_LIT, EYE_DARK, dark), EYE_RAGE, red));
     c.fill(EYES.both);
