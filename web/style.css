@@ -597,6 +597,14 @@ body.nitout .nithome{opacity:.5}
 .ov.info #fOk{display:inline-flex}
 
 @supports (corner-shape: squircle){
+  *,*::before,*::after{ corner-shape:squircle }
+  /* circles, not rounded corners */
+  .pill .dot,.badge i,.tdot,.mark,.spin,.sw2 .tg::after,.ri .newdot{ corner-shape:round }
+  /* pills keep their flat sides */
+  .pill,.chip,.track,.fill,.meter,.meter i,.bar2,.bar2 i,.sw2 .tg,
+  .verbar,.verbar i,.tcount,.tppill,.mbub .xn,.rel h4 em,
+  ::-webkit-scrollbar-thumb{ corner-shape:round }
+  /* the miniature is a drawing, not interface */
   .tprev,.tprev *,.tprev *::before,.tprev *::after{ corner-shape:round }
 }
 

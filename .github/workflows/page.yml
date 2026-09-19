@@ -8,6 +8,10 @@ on:
     paths:
       - "worker/**"
       - "web/nit-core.js"
+      - "web/tokens.css"          # the page's token layer is generated from it
+      - "web/fonts/figtree.woff2"
+      - "web/fonts/OFL-figtree.txt"
+      - "assets/**"
       - "VERSION"
       - ".github/workflows/page.yml"
   workflow_dispatch:
@@ -24,6 +28,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      # worker/public/tokens.css is generated from web/tokens.css, never edited
+      - name: Fail if the committed token copy is stale
+        run: python3 worker/build.py --check
 
       # A deploy replaces the whole asset list, so the executable has to come
       # along or it would disappear from the site. Wrangler sees it is
