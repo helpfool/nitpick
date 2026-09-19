@@ -43,6 +43,9 @@ jobs:
           KEY: Nitpick-${{ github.event.inputs.version }}.exe
         run: |
           w() { npx --yes wrangler@3.90.0 "$@"; }
+          # the bucket has to exist before the first object; creating it twice is fine
+          w r2 bucket create nitpick-downloads 2>&1 | tee create.log || \
+            grep -qiE "already (exists|owned)|10004" create.log
           sha256sum Nitpick.exe | cut -d' ' -f1 > sha
           echo "$KEY is $(cat sha)"
           w r2 object put "nitpick-downloads/$KEY.sha256" \

@@ -43,21 +43,30 @@ export default {
 
     if (url.pathname === "/download") {
       const base = (env.DOWNLOAD_BASE || "").replace(/\/+$/, "");
-      if (!base) return plain("The download is not set up yet.", 503);
       const { version } = await published(env, url);
       if (!version) return plain("No version is published yet.", 503);
       const key = KEY(version);
       if (!(await env.DOWNLOADS.head(key))) {
         return plain(`Nitpick ${version} is not in the bucket yet.`, 404);
       }
-      return new Response(null, {
-        status: 302,
-        headers: {
-          // Short: the object this points at changes with every release.
-          "Cache-Control": "public, max-age=60",
-          Location: `${base}/${encodeURIComponent(key)}`,
-        },
-      });
+      if (base) {
+        return new Response(null, {
+          status: 302,
+          headers: {
+            // Short: the object this points at changes with every release.
+            "Cache-Control": "public, max-age=60",
+            Location: `${base}/${encodeURIComponent(key)}`,
+          },
+        });
+      }
+      // No public domain on the bucket yet, so serve it through the worker.
+      const obj = await env.DOWNLOADS.get(key);
+      if (!obj) return plain(`Nitpick ${version} is not in the bucket yet.`, 404);
+      const dh = new Headers();
+      obj.writeHttpMetadata(dh);                 // type and filename, set at upload
+      dh.set("Content-Length", String(obj.size));
+      dh.set("Cache-Control", "public, max-age=60");
+      return new Response(obj.body, { status: 200, headers: dh });
     }
 
     // The size and hash used to be read off the exe sitting beside the page.
