@@ -1,9 +1,9 @@
-/* The reference page. Every value on it is read from the live CSS at runtime -
+/* The design system page. Every value on it is read from the live CSS at runtime -
    nothing here writes a colour, size, radius or duration down.
 
    Two ways in. Served, it parses tokens.css and style.css through
    document.styleSheets. Opened from disk, the stylesheet API is not available,
-   so tools/build_reference.py bakes the same parse in as window.BAKED. Either
+   so tools/build_design_system.py bakes the same parse in as window.BAKED. Either
    way the rendered previews still read getComputedStyle. */
 
 var root = document.documentElement;
@@ -135,7 +135,7 @@ function $(id){ return document.getElementById(id); }
 
 /* ---------- colour ---------- */
 /* The job each step does, quoted from the tables in DESIGN.md. Prose, not a
-   value - tools/check_reference.py checks it still matches. */
+   value - tools/check_design_system.py checks it still matches. */
 var JOBS = {
   "slate-1":"App background. The window behind everything.",
   "slate-2":"Subtle background. Striped rows, inset wells, the rail.",

@@ -100,39 +100,40 @@ Every exemption in the code today is one this document already records: the
 graph bar gaps, the theme preview, Nit's own timing and the ambient loop
 periods.
 
-### The reference page
+### The design system page
 
-`web/reference.html` draws the whole system from the live tokens — every
+`web/design-system.html` draws the whole system from the live tokens — every
 scale, every role, every rung, the radius ladder on both paths, the durations
 with a replay, and the shared components in each state they support. It links
 `web/tokens.css` and reads values with `getComputedStyle`, so it shows what
 the product is painting and cannot show anything the product is not. It has
 the same theme and typeface switches as the app, on the same `localStorage`
-keys. `nitpick.py` serves it at `/reference.html`; it is a repository tool and
+keys. `nitpick.py` serves it at `/design-system.html`; it is a repository tool and
 is not in the packed single file.
 
-Every preview carries its exact token name. `tools/check_reference.py` fails
+Every preview carries its exact token name. `tools/check_design_system.py` fails
 if `web/tokens.css` declares a token the page never names, and if the Colour
 section stops quoting the Job column of the tables below. It runs in
 `.github/workflows/check.yml`. The page also checks itself on load and prints
 anything it could not place.
 
-**A standalone copy lives at `reference.html` in the repository root.**
-`tools/build_reference.py` generates it from the same four sources with both
+**A standalone copy lives at `design-system.html` in the repository root.**
+`tools/build_design_system.py` generates it from the same four sources with both
 stylesheets, the script, the seven fonts and the icon inlined, so it opens by
 double clicking with no server and no network. A page opened from disk cannot
 read `document.styleSheets`, so the parse the served page does at runtime is
 baked in; every rendered preview still reads the live CSS through
 `getComputedStyle`, and both switches still work. It is generated, never
 edited: `.github/workflows/reference.yml` rebuilds and commits it whenever a
-source changes on `main`, and `tools/build_reference.py --check` fails in
+source changes on `main`, and `tools/build_design_system.py --check` fails in
 `check.yml` if the committed file is not what the sources produce. Its first
 line says which commit it was generated from.
 
-The same file is published at **`/reference`** on the worker that serves the
-download page. `worker/build.py` copies it in from the repository root at
+The same file is published at **`/design-system`** on the worker that serves
+the download page. `/reference`, the old address, is a 301 to it, so links
+already published still land. `worker/build.py` copies it in from the repository root at
 build time and fails if the staged copy is not that file byte for byte; there
-is no second copy to maintain, and `worker/public/reference.html` is not
+is no second copy to maintain, and `worker/public/design-system.html` is not
 committed. `page.yml` regenerates it before staging, so the deployed page is
 never a commit behind the tokens.
 
