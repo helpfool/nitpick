@@ -19,6 +19,16 @@
 @font-face{font-family:"Saira Condensed";font-style:normal;font-weight:400 700;font-display:swap;
   src:url("fonts/saira-condensed.woff2") format("woff2")}
 
+/* Radius ladder. Plain border-radius, chosen to sit as close to the n=4
+   superellipse in nit-core.js as a circular arc can. */
+:root{
+  --r-sm:6px;        /* chips, tags, inputs, icon buttons, up to 32px */
+  --r-md:10px;       /* buttons, tiles, cards, 32-64px */
+  --r-lg:16px;       /* panels, sheets, dialogs, above 64px */
+  --r-pill:999px;
+  --r-circle:50%;
+}
+
 /* --font is the active face. --fontSize normalises x-height against Figtree,
    --fontTrack corrects density. Both leave the type scale untouched. */
 :root{

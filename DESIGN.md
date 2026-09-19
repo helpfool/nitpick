@@ -91,7 +91,7 @@ The switch works like this today, and this system keeps the mechanism:
   `toggleTheme()` (`web/app.js:122`, `:1993`).
 - `data-theme` on the root element is available to CSS and is used for the two
   cases a token cannot express: swapping the sun/moon icon
-  (`web/style.css:86`) and a light-only offline filter (`web/style.css:244`).
+  (`web/style.css:85`) and a light-only offline filter (`web/style.css:243`).
 
 Two notes on that mechanism. The OS setting is ignored — there is no
 `prefers-color-scheme` query anywhere in the product, so the theme is the
@@ -586,7 +586,7 @@ system. Nothing here has been changed — this is the migration list.
 
 Done. `web/tokens.css:1-42` carries the seven faces, self-hosted from
 `web/fonts/`, and the `--font` / `--fontSize` / `--fontTrack` tokens with a
-block per face keyed off `data-font`. `web/style.css:11` sets
+block per face keyed off `data-font`. `web/style.css:10` sets
 `font-family:var(--font)` and `letter-spacing:var(--fontTrack)` on `body`, and
 declares no family anywhere else. `nitpick.py:1932` serves `/fonts/` by
 prefix, so a new font file needs no code change, and `build.py:53` inlines
@@ -600,7 +600,7 @@ Instrument Sans is gone from `web/` entirely.
 | --- | --- | --- |
 | `worker/public/index.html:1024` | `UI = '"Instrument Sans",…'` as a JS string | the download page is a separate surface and is not on the token yet |
 | `worker/public/index.html:931` | `RAINFONT = '"MS Gothic",…'` | decorative effect — exempt, but should be named as an exception |
-| `web/style.css:283` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
+| `web/style.css:282` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
 
 There is no font picker yet. `data-font` is read by CSS but nothing sets it,
 so the app is on Figtree until a control and a `localStorage` key exist, the
@@ -631,7 +631,7 @@ Allowed: **400 body, 500 labels, 600 section titles, 700 headings.**
 
 ### Type scale
 
-The app is on the scale. `web/style.css:611` to the end of the file is one
+The app is on the scale. `web/style.css:598` to the end of the file is one
 block per role, with the selectors that carry it; nothing above it sets size,
 weight, line height or tracking.
 
@@ -639,7 +639,7 @@ weight, line height or tracking.
   `var(--fontTrack)` to its tracking, so a switched face corrects itself and
   the scale is never edited.
 - Two things in `web/` are deliberately off the scale: `pre.trace`, named
-  above, and the theme preview in Settings (`web/style.css:309-318`), which is
+  above, and the theme preview in Settings (`web/style.css:308-317`), which is
   a miniature drawing of the interface rather than interface text — the same
   exemption Nit has.
 - The download page is not on the scale at all.
@@ -666,7 +666,7 @@ What is left in `web/`:
   system each is step 3 of the relevant scale.
 - **One theme-specific CSS hack.**
   `:root[data-theme="light"] body.offline .app{filter:grayscale(.55)
-  brightness(.96) opacity(.8)}` (`web/style.css:244`) — a filter that only
+  brightness(.96) opacity(.8)}` (`web/style.css:243`) — a filter that only
   exists because the light palette was not doing the work. The palette does it
   now, so the rule should go.
 - **Not drift:** Nit's own tokens. `--robot`, `--robotEye` and `--robotGlow`
@@ -689,18 +689,54 @@ rules out.
 
 Allowed: `6px`, `10px`, `16px`, `999px`, `50%`.
 
-- `web/style.css` uses `calc(Npx * var(--rk))` for N =
-  `5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18` — thirteen distinct values
-  where the ladder has three. Plus raw `1.5px`, `2px`, `3px`, `99px`, `100px`,
-  `50%`, and the asymmetric `3px 3px 1px 1px`, `2px 2px 0 0`, `1px 1px 0 0`,
-  `0 3px 3px 0`, `calc(13px*var(--rk)) 0 0 calc(13px*var(--rk))`.
-- `--rk` (`web/style.css:6`) is a global radius multiplier documented as
-  "1 for circular corners, more for squircles". It is a knob this system does
-  not have; the plain/squircle relationship is fixed by the table above.
+Done in the app. `web/tokens.css:22-30` holds the ladder as `--r-sm`,
+`--r-md`, `--r-lg`, `--r-pill` and `--r-circle`, and `web/style.css` resolves
+every `border-radius` to one of them — 81 declarations, no raw value left.
+`--rk` is gone, and with it the `@supports (corner-shape: squircle)` block that
+was its only consumer: the multiplier existed to open the radii out under
+`corner-shape`, and the ladder replaces it. `web/app.js` sets no radius at all.
+
+- **One `border-radius` is deliberately not a token.** `.card::after` and
+  `.panel::after` use `border-radius:inherit` so the alert-flash overlay
+  follows whatever its parent has. That is a reference, not a value.
+- **The DOM no longer draws real squircles.** Removing the `@supports` block
+  means every corner in `web/` is a circular arc. The ladder is calibrated to
+  sit as close to the n=4 curve as an arc can — see the numbers below — but
+  the long tangent run is gone. Restoring it needs a second set of tokens at
+  the squircle `R` values (11, 18, 29), not the multiplier.
+- **Three places the ladder does not fit.** Graph bar caps
+  (`.strip i`, `.hopbar i`, `.ftgraph i`, `.tpbars i`, `.tpstripe`,
+  `.heat .cells i`) were `1px`–`3px` on bars a few pixels wide. The ladder's
+  floor is `6px`, so they now round to their own width and read as capsules
+  rather than clipped bars. The theme preview in Settings has the same problem
+  for the opposite reason: it is a miniature of the interface, so its radii
+  want to scale down with it and the ladder has no rung below `6px`.
 - `worker/public/index.html` uses `18px`, `100px`, `50%`.
-- The `nit-core.js` comment says the superellipse exists "to match the CSS" —
-  but no CSS in either surface applies corner smoothing, so the canvas
-  geometry and the DOM geometry already disagree.
+- The `nit-core.js` comment says the superellipse exists "to match the CSS".
+  The CSS now matches it as closely as `border-radius` allows, which is closer
+  than the comment implies — but it is still an approximation, not the curve.
+
+**How close the ladder sits to the curve `nit-core.js` draws.** Measured by
+sampling both corner profiles, with each rung against the squircle `R` the
+table in Shape pairs it with:
+
+| Rung | Plain `r` | Squircle `R` | Deepest bite, circle | Deepest bite, squircle | Largest gap |
+| --- | --- | --- | --- | --- | --- |
+| Small | `6px` | 11 | 2.49px | 2.48px | 0.17px |
+| Medium | `10px` | 18 | 4.14px | 4.05px | 0.24px |
+| Large | `16px` | 29 | 6.63px | 6.53px | 0.41px |
+
+At the diagonal — the deepest point of the corner, and the one the eye reads
+as "how round is it" — the two agree within 0.4% at every rung. The largest
+gap anywhere on the corner is 0.41px, at the Large rung, and it is sub-pixel
+at all three.
+
+**Where they diverge most** is not the diagonal but the tangent points, where
+the squircle is still running flat along the edge while the circle has already
+begun to turn. The squircle corner occupies 5px, 8px and 13px more edge than
+its rung does. That long flat approach is the whole character of the shape,
+and no circular arc has it — which is why anything whose silhouette matters is
+drawn through `nit-core.js` instead.
 
 ### Spacing
 
@@ -737,8 +773,8 @@ Easing curves in use, none of which is the system curve:
 
 | Curve | Where |
 | --- | --- |
-| `cubic-bezier(.4,0,.2,1)` | `web/style.css:24`, `:54` |
-| `cubic-bezier(.35,0,.15,1)` | `web/style.css:132`, `:182` |
+| `cubic-bezier(.4,0,.2,1)` | `web/style.css:23`, `:53` |
+| `cubic-bezier(.35,0,.15,1)` | `web/style.css:131`, `:181` |
 | `cubic-bezier(.16,1.1,.3,1)` | `web/style.css` ×3 — a spring with overshoot |
 | `cubic-bezier(.3,.9,.3,1)` | `web/style.css` |
 | `cubic-bezier(.2,.9,.25,1)` | `web/style.css` ×3 |
@@ -753,7 +789,7 @@ Easing curves in use, none of which is the system curve:
 
 This system uses none. Currently:
 
-- `--lift` and `--liftHi` (`web/tokens.css:165-180`, in the block marked
+- `--lift` and `--liftHi` (`web/tokens.css:175-190`, in the block marked
   legacy) are two- and three-layer drop shadows, applied to cards, panels and
   overlays.
 - Around 20 further `box-shadow` declarations in `web/style.css`, including
@@ -768,7 +804,7 @@ This system uses none. Currently:
 
 ### Focus and states
 
-- The app is done. `web/style.css:18-20` is one `:focus-visible` rule —
+- The app is done. `web/style.css:17-19` is one `:focus-visible` rule —
   `2px solid` Slate 12 at `2px` offset — scoped to `button`, `input`,
   `select`, `a` and `[tabindex]`, so nothing that cannot take focus gets a
   ring. No rule in `web/` sets `outline:none` any more.
