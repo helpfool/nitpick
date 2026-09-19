@@ -284,9 +284,9 @@ function shiftStrip(e, newVals, hist, t){
   }
   for (var j=0;j<k;j++) s.appendChild(mkBar(newVals[j], t, peak, w));
   e.anim = true; e.pendingRemove = k;
-  requestAnimationFrame(function(){ s.style.transition = "transform var(--dur-state) var(--ease)"; s.style.transform = "translateX(-" + (k*(w+gap)) + "px)"; });
+  requestAnimationFrame(function(){ s.style.transition = "transform var(--dur-data) var(--ease)"; s.style.transform = "translateX(-" + (k*(w+gap)) + "px)"; });
   var done = function(){ if (e.anim) finishShift(e); s.removeEventListener("transitionend", done); };
-  s.addEventListener("transitionend", done); setTimeout(done, 200);
+  s.addEventListener("transitionend", done); setTimeout(done, 900);
 }
 function finishShift(e){
   var s = e.strip, k = e.pendingRemove || 0;
@@ -879,9 +879,9 @@ function flashEl(el, kind){
   var col = kind === "good" ? "var(--fast)" : kind === "bad" ? "var(--bad)" : "var(--mute)";
   el.style.setProperty("--fc", "color-mix(in srgb," + col + " 45%,transparent)");
   el.classList.remove("fl"); void el.offsetWidth; el.classList.add("fl");
-  setTimeout(function(){ el.classList.remove("fl"); }, 1600);
+  setTimeout(function(){ el.classList.remove("fl"); }, 900);
 }
-function popEl(el){ if (!el) return; el.classList.remove("fl"); void el.offsetWidth; el.classList.add("fl"); setTimeout(function(){ el.classList.remove("fl"); }, 1200); }
+function popEl(el){ if (!el) return; el.classList.remove("fl"); void el.offsetWidth; el.classList.add("fl"); setTimeout(function(){ el.classList.remove("fl"); }, 900); }
 function robotReact(ev, el){
   if (!rbox) return;
   if (/is down \(3 in a row\)/.test(ev.m)) { robot("lost"); }
@@ -1042,8 +1042,8 @@ function onDrop(ev){ ev.preventDefault(); }
 function onDragEnd(){
   if (dragEl){
     var c = dragEl; c.classList.remove("dragging");
-    c.style.transition = "transform var(--dur-state) var(--ease)"; c.style.transform = "scale(1.04)";
-    setTimeout(function(){ c.style.transform = ""; setTimeout(function(){ c.style.transition = ""; }, 140); }, 20);
+    c.style.transition = "transform var(--dur-data) var(--ease)"; c.style.transform = "scale(1.04)";
+    setTimeout(function(){ c.style.transform = ""; setTimeout(function(){ c.style.transition = ""; }, 860); }, 240);
   }
   dragEl = null;
 }

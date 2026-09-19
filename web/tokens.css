@@ -58,6 +58,7 @@
   --ease:cubic-bezier(0.2, 0, 0, 1);
   --dur-state:120ms;   /* changing while it stays put */
   --dur-move:240ms;    /* arriving or leaving */
+  --dur-data:839ms;    /* tracking incoming data, or catching the eye */
 }
 
 /* --font is the active face. --fontSize normalises x-height against Figtree,

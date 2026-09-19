@@ -91,7 +91,7 @@ The switch works like this today, and this system keeps the mechanism:
   `toggleTheme()` (`web/app.js:122`, `:1993`).
 - `data-theme` on the root element is available to CSS and is used for the two
   cases a token cannot express: swapping the sun/moon icon
-  (`web/style.css:87`) and a light-only offline filter (`web/style.css:244`).
+  (`web/style.css:87`) and a light-only offline filter (`web/style.css:245`).
 
 Two notes on that mechanism. The OS setting is ignored — there is no
 `prefers-color-scheme` query anywhere in the product, so the theme is the
@@ -508,24 +508,63 @@ grounds as Nit: illustration, not chrome.
 
 ## Motion
 
-**One easing curve. Two durations. Nothing else.**
+**One easing curve. Three durations. Nothing else.**
 
 ```css
 --ease: cubic-bezier(0.2, 0, 0, 1);
 --dur-state: 120ms;   /* a thing changing while it stays put */
 --dur-move:  240ms;   /* a thing arriving or leaving */
+--dur-data:  839ms;   /* a thing tracking the data, or asking to be seen */
 ```
 
 - **120ms** — state changes on an element that is already on screen and staying
-  there: hover, active, focus, selected, colour, border, fill, a value ticking
-  over.
+  there: hover, active, focus, selected, colour, border, a value changing
+  colour.
 - **240ms** — anything entering or leaving: a panel opening, a toast appearing,
   a sheet sliding in, a row being added or removed, a card dropping out.
+- **839ms** — see the rule below. Two cases only.
+
+### When 839ms applies
+
+**Two cases, and nothing else.**
+
+1. **Motion that tracks incoming data.** The element's position or extent is
+   driven by a reading the engine just sent: a sparkline scrolling one bar, a
+   bar growing to a new value, a meter or progress track filling. The motion is
+   the data arriving, so it is paced by the data, not by the interface.
+2. **Motion whose job is to catch the eye.** A card swelling because its
+   value crossed a threshold, a badge popping, an alert wash across a panel.
+   These have to outlast a glance away from the screen or they have not done
+   their job.
+
+**Everything else stays on 120ms or 240ms.** `--dur-data` is **not a general
+slow option.** It must never be used for hover, focus, active, selection, a
+disabled state, a colour change, a border change, or any other ordinary state
+change — those are 120ms whether or not the element happens to display data. A
+value changing colour is 120ms; a bar changing length is 839ms. The difference
+is whether the motion *is* the data or merely accompanies it.
+
+It is also not for entrances. A panel that opens is 240ms even if it is full of
+readings.
+
+**Why 839ms.** It is measured, not chosen. The engine samples on a 1.0s loop
+(`nitpick.py`) and the page polls on a 1000ms interval
+(`web/robot.js`), and the tightest sparkline shift observed over 45 consecutive
+samples was **976ms**. From that: subtract one frame at 60Hz for the transition
+to start after `requestAnimationFrame` (16.7ms), and subtract a settle window
+of one `--dur-state` (120ms) so the bar is demonstrably at rest before the next
+sample lands. 976 − 16.7 − 120 = **839ms**. That is 86% of the tightest gap, so
+the motion reads as a continuous glide rather than a snap followed by
+stillness, and it still finishes first.
+
+If the sample rate ever changes, this number is recomputed from it. It is not a
+taste value.
 
 Every transition and every animation uses `--ease`. There are no spring curves,
-no overshoot, no `ease-in-out`, no bespoke cubic-beziers.
+no overshoot, no `ease-in-out`, no bespoke cubic-beziers. The third duration
+buys more time, never a different curve.
 
-`prefers-reduced-motion: reduce` collapses both durations to `0ms` and disables
+`prefers-reduced-motion: reduce` collapses all three durations to `0ms` and disables
 transform-based entrances; opacity changes may remain.
 
 Nit's own expression timing is not covered by this section. Those durations
@@ -706,7 +745,7 @@ What is left in `web/`:
   system each is step 3 of the relevant scale.
 - **One theme-specific CSS hack.**
   `:root[data-theme="light"] body.offline .app{filter:grayscale(.55)
-  brightness(.96) opacity(.8)}` (`web/style.css:244`) — a filter that only
+  brightness(.96) opacity(.8)}` (`web/style.css:245`) — a filter that only
   exists because the light palette was not doing the work. The palette does it
   now, so the rule should go.
 - **Not drift:** Nit's own tokens. `--robot`, `--robotEye` and `--robotGlow`
@@ -812,33 +851,39 @@ interpolates off-grid as the window changes.
 
 ### Motion
 
-Allowed: one curve `cubic-bezier(0.2, 0, 0, 1)`, two durations `120ms` and
-`240ms`.
+Allowed: one curve `cubic-bezier(0.2, 0, 0, 1)`, three durations `120ms`,
+`240ms` and `839ms`.
 
-Done in the app. `web/tokens.css` holds `--ease`, `--dur-state` and
-`--dur-move`, and every transition and animation in `web/style.css` and
+Done in the app. `web/tokens.css` holds `--ease`, `--dur-state`, `--dur-move`
+and `--dur-data`, and every transition and animation in `web/style.css` and
 `web/app.js` uses them. Fifteen durations and seven bespoke curves — including
-the `cubic-bezier(.16,1.1,.3,1)` spring with overshoot — are gone. All eight
-`transition: all` declarations now name their properties.
+the `cubic-bezier(.16,1.1,.3,1)` spring with overshoot — are gone, and all
+eight `transition: all` declarations name their properties.
 
+- **`--dur-data` is on nine things**, all of them in one of the two cases the
+  rule allows. Tracking data: the sparkline scroll (`web/app.js`), the
+  sparkline bar heights, the latency fill, the meter fill, the bufferbloat bar
+  and the download progress bar. Catching the eye: the card swell on a value
+  change (`web/app.js`), the alert wash and the badge pop.
+- **Nothing else got it.** Every hover, focus, selection, colour and border
+  change is still `120ms`; every entrance and exit is still `240ms`.
 - **Ambient loops keep their own period.** The status dot pulse (`2.2s`), the
   down-card pulse (`1.9s`), the arrange wobble (`1.1s`), the skeleton shimmer
-  (`1.25s`) and the spinner (`0.7s`) repeat forever; they are neither a state
-  change nor an entrance, and at `120ms` they read as a strobe. Their easing is
-  on the system curve where an easing applies. **The shimmer and the spinner
-  keep `linear`**, because a rotation on an ease curve visibly stutters once
-  per revolution.
-- **Nit is exempt**, as character: his body transitions (`.robot`) and his
-  typing caret (`.mbub .caret`, `steps(1)`) are untouched. His speech bubble's
-  own entrance is interface motion and is on `--dur-move`.
-- `worker/public/index.html` still has four durations and its own
-  near-miss `--ease` of `cubic-bezier(.2,.8,.2,1)`.
+  (`1.25s`) and the spinner (`0.7s`) repeat forever; they are none of the three
+  cases, and at `120ms` they read as a strobe. Their easing is on the system
+  curve where an easing applies. **The shimmer and the spinner keep `linear`**,
+  because a rotation on an ease curve visibly stutters once per revolution.
+- **Nit is exempt**, as character: his body transitions (`web/style.css:359`)
+  and his typing caret (`steps(1)`) are untouched. His speech bubble's own
+  entrance is interface motion and is on `--dur-move`.
+- `worker/public/index.html` still has four durations and its own near-miss
+  `--ease` of `cubic-bezier(.2,.8,.2,1)`.
 
 ### Shadows
 
 This system uses none. Currently:
 
-- `--lift` and `--liftHi` (`web/tokens.css:206-221`, in the block marked
+- `--lift` and `--liftHi` (`web/tokens.css:207-222`, in the block marked
   legacy) are two- and three-layer drop shadows, applied to cards, panels and
   overlays.
 - Around 20 further `box-shadow` declarations in `web/style.css`, including

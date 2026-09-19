@@ -130,10 +130,10 @@ body.arrange .card:nth-child(3n){animation-delay:-.36s}
 .unit{color:var(--dim)}
 .trend{margin-left:auto;color:var(--dim)}
 .track{height:6px;border-radius:var(--r-pill);background:var(--ctl);margin-top:8px;overflow:hidden}
-.fill{height:100%;border-radius:var(--r-pill);width:0%;background:linear-gradient(90deg,var(--fast),var(--slow) 50%,var(--bad));transition:width var(--dur-state) var(--ease)}
+.fill{height:100%;border-radius:var(--r-pill);width:0%;background:linear-gradient(90deg,var(--fast),var(--slow) 50%,var(--bad));transition:width var(--dur-data) var(--ease)}
 .spark{flex:1;min-height:48px;margin-top:8px;overflow:hidden;position:relative}
 .strip{position:absolute;left:0;bottom:0;height:100%;display:flex;align-items:flex-end;gap:2px;will-change:transform}
-.strip i{flex:none;border-radius:var(--r-xs) var(--r-xs) 0 0;height:4%;background:var(--ctl);transition:height var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
+.strip i{flex:none;border-radius:var(--r-xs) var(--r-xs) 0 0;height:4%;background:var(--ctl);transition:height var(--dur-data) var(--ease),background var(--dur-state) var(--ease)}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;margin-top:8px}
 .stats div{display:flex;flex-direction:column;gap:4px;min-width:0}
 .stats span{color:var(--dim)}
@@ -180,7 +180,7 @@ body.compact .stats,body.compact .sub,body.compact .track{display:none}
 .mark.bad{color:var(--badInk);background:color-mix(in srgb,var(--bad) 22%,transparent)}
 .mark.idle{color:var(--dim);background:var(--ctl)}
 .meter{height:6px;border-radius:var(--r-pill);background:var(--ctl);overflow:hidden;min-width:34px}
-.meter i{display:block;height:100%;border-radius:var(--r-pill);transition:width var(--dur-state) var(--ease)}
+.meter i{display:block;height:100%;border-radius:var(--r-pill);transition:width var(--dur-data) var(--ease)}
 .meter.thin{height:4px}
 .tiles{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;flex:none}
 .tile{flex:1;min-width:70px;background:var(--line);border-radius:var(--r-md);padding:4px 8px;display:flex;flex-direction:column;gap:4px}
@@ -246,9 +246,9 @@ body.offline .app{filter:grayscale(.55) brightness(.7)}
 
 /* alert flash */
 .card::after,.panel::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:linear-gradient(180deg,var(--fc,transparent) 0%,transparent 78%)}
-.card.fl::after,.panel.fl::after{animation:wash var(--dur-move) var(--ease)}
+.card.fl::after,.panel.fl::after{animation:wash var(--dur-data) var(--ease)}
 @keyframes wash{0%{opacity:0}10%{opacity:.9}100%{opacity:0}}
-.badge.fl,.stats b.fl{animation:bpop var(--dur-move) var(--ease);display:inline-block}
+.badge.fl,.stats b.fl{animation:bpop var(--dur-data) var(--ease);display:inline-block}
 @keyframes bpop{0%{transform:scale(1)}22%{transform:scale(1.22)}100%{transform:scale(1)}}
 
 /* data-tip stays in the DOM: it is what Nit reads out. Nothing renders it. */
@@ -339,7 +339,7 @@ pre.trace{margin-top:8px;background:var(--bg);border:1px solid var(--line);borde
 .blame.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--badInk)}
 .bbrow{display:flex;gap:24px;align-items:center;margin:16px 0;flex-wrap:wrap}
 .bar2{height:9px;border-radius:var(--r-pill);background:var(--ctl);overflow:hidden;flex:1;min-width:180px}
-.bar2 i{display:block;height:100%;border-radius:var(--r-pill);background:linear-gradient(90deg,var(--fast),var(--slow),var(--bad));width:0%;transition:width var(--dur-state) var(--ease)}
+.bar2 i{display:block;height:100%;border-radius:var(--r-pill);background:linear-gradient(90deg,var(--fast),var(--slow),var(--bad));width:0%;transition:width var(--dur-data) var(--ease)}
 .heat{display:grid;gap:4px;margin-top:4px}
 .heat .lbl{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .heatrow{display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center}
@@ -468,7 +468,7 @@ body.hasnew .edgeup{transform:translate(0,-50%)}
 .verrow .btn.new:hover{filter:brightness(1.1)}
 .verbar{height:5px;border-radius:var(--r-pill);background:var(--line2);overflow:hidden;margin-top:8px;width:150px}
 .verbar i{display:block;height:100%;width:0;background:var(--new);border-radius:var(--r-pill);
-  transition:width var(--dur-state) var(--ease)}
+  transition:width var(--dur-data) var(--ease)}
 .rel{padding-bottom:4px}
 .rel h4{color:var(--txt);
   display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
