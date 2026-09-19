@@ -7,6 +7,18 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 1.2.1 — A window without a browser in it
+
+- Nitpick draws its own window using the web engine Windows already has,
+  instead of carrying one. The download is a fraction of the size.
+- Nothing about the app itself changed. Same screens, same Nit, same
+  everything.
+- Your theme, your alert choices and where you parked Nit come with you from
+  the old version.
+- If a Windows 10 PC has not got that engine, Nitpick now says so in plain
+  words and points at Microsoft's free installer, instead of opening a window
+  that never works.
+
 ## 1.2.0 — Right click anything
 
 - Nit is no longer something you switch on. He is always there and always
