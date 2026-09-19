@@ -699,6 +699,8 @@ function paint(){
 
 readSheet();
 readApp();
+/* the served copy is not generated, so it has nothing to stamp */
+if (!BAKED) $("builtNote").remove();
 root.dataset.theme = themeId;
 root.dataset.font = fontId;
 paint();

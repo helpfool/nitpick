@@ -11,6 +11,11 @@ on:
       - "web/tokens.css"          # the page's token layer is generated from it
       - "web/fonts/figtree.woff2"
       - "web/fonts/OFL-figtree.txt"
+      - "reference.html"          # served at /reference
+      - "web/reference.html"      # ... and regenerated from these
+      - "web/reference.js"
+      - "web/style.css"
+      - "tools/build_reference.py"
       - "assets/**"
       - "VERSION"
       - ".github/workflows/page.yml"
@@ -28,6 +33,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # the reference stamp needs the source history
 
       # presentation values live in web/tokens.css, never in a component
       - name: Fail on a hardcoded presentation value
@@ -36,6 +43,10 @@ jobs:
       # worker/public/tokens.css is generated from web/tokens.css, never edited
       - name: Fail if the committed token copy is stale
         run: python3 worker/build.py --check
+
+      # regenerate before staging, so /reference is never a commit behind
+      - name: Regenerate the standalone reference
+        run: python3 tools/build_reference.py
 
       # A deploy replaces the whole asset list, so the executable has to come
       # along or it would disappear from the site. Wrangler sees it is

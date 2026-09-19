@@ -42,3 +42,6 @@ worker/public/version.js
 worker/public/logo.svg
 worker/public/icon.svg
 worker/public/notes.json
+
+# copied in from the repo root at build time
+worker/public/reference.html

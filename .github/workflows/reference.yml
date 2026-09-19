@@ -30,6 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # the reference stamp needs the source history
 
       - name: Regenerate
         run: python3 tools/build_reference.py

@@ -16,6 +16,18 @@ export default {
       return new Response(exe.body, { status: 200, headers: h });
     }
 
+    // The design system reference, rendered rather than served as source.
+    // Cloudflare's asset layer answers /reference first while html_handling is
+    // on; this is what serves it if that ever changes.
+    if (url.pathname === "/reference" || url.pathname === "/reference/") {
+      const ref = await env.ASSETS.fetch(new URL("/reference.html", url).toString());
+      if (!ref.ok) return new Response("Not available", { status: 404 });
+      const h = new Headers();
+      h.set("Content-Type", "text/html; charset=utf-8");
+      h.set("Cache-Control", "public, max-age=300");
+      return new Response(ref.body, { status: 200, headers: h });
+    }
+
     return env.ASSETS.fetch(request);
   },
 };
