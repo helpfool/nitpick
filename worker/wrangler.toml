@@ -3,7 +3,18 @@ name = "nitpick"
 main = "src/index.js"
 compatibility_date = "2025-09-15"
 
-# Nitpick.exe is copied in here by the release workflow, not committed.
 [assets]
 directory = "./public"
 binding = "ASSETS"
+
+# Nitpick.exe carries its own browser engine now and is far over Cloudflare's
+# 25 MiB limit for a static asset, so it lives here instead.
+[[r2_buckets]]
+binding = "DOWNLOADS"
+bucket_name = "nitpick-downloads"
+
+[vars]
+# The bucket's custom domain, no trailing slash, e.g. "https://dl.example.com".
+# Empty until that domain is attached: /download says so plainly rather than
+# sending anyone to r2.dev, which is rate limited and not for real traffic.
+DOWNLOAD_BASE = ""
