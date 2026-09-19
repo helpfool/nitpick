@@ -2,16 +2,17 @@
 """
 Nitpick - network and PC diagnostics for gamers.
 
-Runs on macOS, Windows and Linux. One file, no installs, no dependencies
-beyond what Python already ships with.
+Runs on macOS, Windows and Linux. The Windows build is one file with nothing
+to install: it carries its own window, and everything else it needs is what
+Python already ships with.
 
     python3 nitpick.py
 
-Then open http://127.0.0.1:8787/ (it opens by itself).
+From source the window needs Qt, once:  python3 -m pip install --user PySide6
 """
 
 import hashlib, json, os, platform, random, re, shutil, signal, socket, struct, subprocess
-import sys, threading, time, webbrowser
+import sys, threading, time
 from collections import deque
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -87,7 +88,6 @@ NOFLASH = 0x08000000 if IS_WIN else 0     # CREATE_NO_WINDOW: no console flash o
 LOG = os.path.join(DATA, "nitpick-errors.log")
 WINDOWLESS = sys.stdout is None or sys.stderr is None   # started by pythonw.exe
 CHILDREN = set()                          # processes we started, stopped on the way out
-BROWSER = [None]                          # the app window, so we can close it first
 
 
 def _tidy_exe_folder():
@@ -115,6 +115,10 @@ def _tidy_exe_folder():
 
 
 _tidy_exe_folder()
+
+# Nitpick used to borrow a browser and leave it a profile folder. It draws its
+# own window now, so those are ours to clear away, not theirs.
+shutil.rmtree(os.path.join(DATA, "window"), ignore_errors=True)
 
 
 def log(msg):
@@ -1895,9 +1899,8 @@ def stop_capture():
 
 
 def shutdown(code=0):
-    """The one way out. Closes the window we opened, stops every child process
-       we started, then leaves - nothing on screen, nothing in Task Manager."""
-    end(BROWSER[0], wait=3)              # the window goes first, so it looks instant
+    """The one way out. Stops every child process we started, then leaves -
+       nothing on screen, nothing in Task Manager."""
     try:
         stop_capture()
     except Exception:
@@ -2034,8 +2037,7 @@ class Handler(BaseHTTPRequestHandler):
             body = {}
         p = urlparse(self.path).path
         if p == "/bye":
-            if LIFE.bye(body.get("id", "")) and AUTOQUIT:
-                threading.Thread(target=bye_later, daemon=True).start()
+            LIFE.bye(body.get("id", ""))
             return self.send('{"ok":true}')
         if p == "/away":
             LIFE.away(body.get("id", ""), body.get("hidden"))
@@ -2142,132 +2144,88 @@ def run_trace(host):
 
 
 # ---------------------------------------------------------------------------
-# opening the dashboard as an app window, not a browser tab
+# the window
 # ---------------------------------------------------------------------------
-def browser_candidates():
-    """Chromium-based browsers, which can open a clean window with no tabs or URL bar."""
-    if IS_MAC:
-        return [
-            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-            "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-            "/Applications/Vivaldi.app/Contents/MacOS/Vivaldi",
-            "/Applications/Chromium.app/Contents/MacOS/Chromium",
-            "/Applications/Arc.app/Contents/MacOS/Arc",
-            "/Applications/Dia.app/Contents/MacOS/Dia",
-        ]
-    if IS_WIN:
-        pf, pf86 = os.environ.get("ProgramFiles", ""), os.environ.get("ProgramFiles(x86)", "")
-        la = os.environ.get("LOCALAPPDATA", "")
-        return [
-            os.path.join(pf86, r"Microsoft\Edge\Application\msedge.exe"),
-            os.path.join(pf, r"Microsoft\Edge\Application\msedge.exe"),
-            os.path.join(pf, r"Google\Chrome\Application\chrome.exe"),
-            os.path.join(pf86, r"Google\Chrome\Application\chrome.exe"),
-            os.path.join(la, r"Google\Chrome\Application\chrome.exe"),
-        ]
-    out = []
-    for n in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"):
-        w = shutil.which(n)
-        if w:
-            out.append(w)
-    return out
+# Nitpick draws its own window. The engine that draws it - Chromium, by way of
+# Qt WebEngine - is shipped inside the app, so no browser on the machine is
+# started, borrowed, focused or closed, and nothing here can outlive us.
 
-
-def is_open(exe):
-    """Is this browser already open? macOS gives two copies of one browser a
-       single identity: one Dock icon, one entry in the app switcher, and a
-       quit aimed at their window reaches ours. Sharing is the whole problem,
-       so we would rather use a browser they are not in."""
-    if IS_WIN:
-        names = run(["tasklist", "/fo", "csv", "/nh"], timeout=6).lower()
-        return os.path.basename(exe).lower() in names
-    return exe in run(["ps", "-Ao", "comm="], timeout=6)
-
-
-def is_their_browser(exe):
-    """macOS only: does this browser open their own links? If it does they will
-       reach for it sooner or later, and then macOS hands them our window and
-       our empty profile instead of their browser."""
-    if not IS_MAC:
-        return False
-    try:
-        prefs = os.path.expanduser(
-            "~/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist")
-        handlers = json.loads(run(["plutil", "-convert", "json", "-o", "-", prefs])
-                              or "{}").get("LSHandlers", [])
-        theirs = next((h.get("LSHandlerRoleAll", "") for h in handlers
-                       if h.get("LSHandlerURLScheme") == "http"), "")
-        if not theirs:
-            return False
-        bundle = os.path.dirname(os.path.dirname(os.path.dirname(exe)))
-        plist = json.loads(run(["plutil", "-convert", "json", "-o", "-",
-                                os.path.join(bundle, "Contents", "Info.plist")]) or "{}")
-        return plist.get("CFBundleIdentifier", "").lower() == theirs.lower()
-    except Exception:
-        return False
-
-
-def find_browsers():
-    """Every browser we could borrow, best first: one they are not in, and not
-       the one their own links open in. Last resort is whatever is installed."""
-    have = [c for c in browser_candidates() if c and os.path.exists(c)]
-    free = [c for c in have if not is_open(c)]
-    best = [c for c in free if not is_their_browser(c)]
-    return best + [c for c in free if c not in best] + [c for c in have if c not in free]
-
-
-def start_window(exe, url):
-    """One attempt. Returns the process once a page has actually reached us, or
-       None if that browser opened nothing."""
-    # A profile of our own, per browser: nothing of theirs - logins, history,
-    # extensions - is ever touched, and one browser cannot inherit another's.
-    slug = re.sub(r"[^a-z0-9]+", "-", os.path.basename(exe).lower()).strip("-")
-    profile = os.path.join(DATA, "window", slug)
-    args = [exe, "--app=" + url, "--user-data-dir=" + profile,
-            "--window-size=1500,940", "--no-first-run", "--no-default-browser-check",
-            "--disable-background-mode",
-            "--disable-features=Translate,MediaRouter"]
-    try:
-        pr = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                              creationflags=NOFLASH, **NEWGROUP)
-    except Exception as e:
-        log("could not start %s: %s" % (os.path.basename(exe), e))
-        return None
-    CHILDREN.add(pr)
-    # The page asking us for data is the only proof a window opened. A browser
-    # that is broken on this machine exits without one, so we try the next.
-    deadline = time.time() + 8
-    while time.time() < deadline:
-        time.sleep(0.25)
-        if LIFE.ever:
-            return pr
-        if pr.poll() is not None:
-            time.sleep(1.5)          # a handoff exits at once but still leaves a window
-            if LIFE.ever:
-                return pr
-            CHILDREN.discard(pr)
-            log("%s opened no window" % os.path.basename(exe))
-            return None
-    return pr
-
-
-def open_dashboard(url):
-    """Launches the app window and keeps its handle, so closing it is ours to do."""
-    for exe in find_browsers():
-        pr = start_window(exe, url)
-        if pr is not None:
-            print("  window   : %s" % os.path.basename(exe))
-            BROWSER[0] = pr
-            return pr
-    log("no browser would open the window - falling back to a tab")
-    webbrowser.open(url)
+def window_icon():
+    """The same mark as the executable and the favicons."""
+    from PySide6.QtGui import QIcon
+    for name in ("nitpick.ico", "icon.svg"):
+        path = os.path.join(ASSETS, name) if ASSETS else ""
+        if path and os.path.exists(path):
+            ic = QIcon(path)
+            if not ic.isNull():
+                return ic
     return None
 
 
-IDLE_QUIT = 120                      # no page has asked for data in this long
-BYE_GRACE = 1.5                      # a reload says goodbye and comes straight back
-AUTOQUIT = True                      # off for --keep-running and --no-browser
+def run_window(url):
+    """Opens the window and does not return until it is closed. Qt owns the main
+       thread, so the engine runs behind it."""
+    from PySide6.QtCore import QEvent, Qt, QUrl
+    from PySide6.QtWidgets import QApplication, QMainWindow
+    from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
+    from PySide6.QtWebEngineWidgets import QWebEngineView
+
+    if IS_WIN:
+        # Without this Windows files our window under python's or the launcher's
+        # taskbar button instead of giving Nitpick one of its own.
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("helpfool.nitpick")
+        except Exception:
+            pass
+
+    app = QApplication.instance() or QApplication([sys.argv[0]])
+    app.setApplicationName("Nitpick")
+    app.setApplicationDisplayName("Nitpick")
+    app.setOrganizationName("Nitpick")
+    icon = window_icon()
+    if icon:
+        app.setWindowIcon(icon)
+
+    # Closing the last window ends exec() on its own, and the caller shuts the
+    # engine down after it. Tearing Qt down first is what leaves no strays.
+    win = QMainWindow()
+    win.setWindowTitle("Nitpick")
+    if icon:
+        win.setWindowIcon(icon)
+    # A named profile keeps what the page saves - your alert choices, compact
+    # mode, where you parked Nit - between launches. An unnamed one forgets
+    # everything the moment the window closes. It lives with the settings.
+    profile = QWebEngineProfile("nitpick", app)
+    profile.setPersistentStoragePath(os.path.join(DATA, "webdata"))
+    profile.setCachePath(os.path.join(DATA, "webdata", "cache"))
+
+    view = QWebEngineView(win)
+    view.setPage(QWebEnginePage(profile, view))
+    # The page draws its own menu on right click; Qt's would sit on top of it.
+    view.setContextMenuPolicy(Qt.NoContextMenu)
+    view.load(QUrl(url))
+    win.setCentralWidget(view)
+    win.resize(1500, 940)
+    win.show()
+    win.raise_()
+    win.activateWindow()
+    app.exec()
+    # Order matters: the page has to go before the profile it belongs to.
+    page = view.page()
+    view.setParent(None)
+    view.deleteLater()
+    page.deleteLater()
+    # deleteLater is only acted on by an event loop, and ours has just ended.
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def window_missing():
+    """What to say when the shipped engine is not there. Only ever happens to a
+       source checkout: the built app carries it."""
+    return ("Nitpick's window needs PySide6, which the built app carries inside it.\n"
+            "Running from source, install it once:\n\n"
+            "    python3 -m pip install --user PySide6\n")
 
 
 class Life:
@@ -2322,31 +2280,6 @@ class Life:
 LIFE = Life()
 
 
-def bye_later():
-    """Wait out a reload before believing the last page has gone."""
-    time.sleep(BYE_GRACE)
-    if LIFE.alive():
-        return
-    print("\nwindow closed - stopping.")
-    shutdown()
-
-
-def watchdog():
-    """Leaves only after a page has arrived and then stopped asking.
-       Parked entirely while a page says it is hidden: browsers throttle
-       background tabs unpredictably and a fixed timeout would kill us
-       while the window is merely minimised."""
-    while True:
-        time.sleep(2)
-        ever, hidden, quiet = LIFE.verdict()
-        if not ever or hidden:
-            continue
-        if quiet > IDLE_QUIT:
-            print("\nno dashboard for %ds - stopping." % IDLE_QUIT)
-            log("no dashboard for %ds - stopping." % IDLE_QUIT)
-            shutdown()
-
-
 class Server(ThreadingHTTPServer):
     def handle_error(self, request, client_address):
         # The default prints to stderr, which pythonw.exe does not have.
@@ -2382,29 +2315,33 @@ def main():
         srv = Server(("127.0.0.1", PORT), Handler)
     except OSError:
         print("\n  Port %d is already in use - Nitpick may already be running." % PORT)
-        print("  Open http://127.0.0.1:%d/ in your browser." % PORT)
+        print("  Look for its window.")
         log("port %d is already in use - Nitpick may already be running." % PORT)
         return
     url = "http://127.0.0.1:%d/" % PORT
     print("  dashboard: %s" % url)
-    global AUTOQUIT
-    AUTOQUIT = "--no-browser" not in sys.argv and "--keep-running" not in sys.argv
-    if "--no-browser" not in sys.argv:
-        # We do not wait on the browser process. When Chrome is already running
-        # it hands the window to the existing instance and the process we
-        # started exits at once, which used to kill the engine before the page
-        # had even loaded. The page's own heartbeat is what we listen to.
-        threading.Thread(target=lambda: (time.sleep(0.8), open_dashboard(url)), daemon=True).start()
-        if AUTOQUIT:
-            threading.Thread(target=watchdog, daemon=True).start()
-        print("  (close the window to quit, or press Ctrl+C here)\n")
-    else:
-        print("  (press Ctrl+C to stop)\n")
+    headless = "--no-window" in sys.argv
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    if headless:
+        print("  (no window asked for; press Ctrl+C to stop)\n")
+        try:
+            while True:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            print("\nstopped.")
+            shutdown()
+        return
+    print("  (close the window to quit)\n")
     try:
-        srv.serve_forever()
+        run_window(url)
+    except ImportError:
+        print(window_missing())
+        log("PySide6 is missing, so there is no window")
+        shutdown(1)
     except KeyboardInterrupt:
         print("\nstopped.")
         shutdown()
+    shutdown()
 
 
 if __name__ == "__main__":

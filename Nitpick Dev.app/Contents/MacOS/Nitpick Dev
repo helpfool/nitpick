@@ -4,6 +4,12 @@
 # There is no Terminal, so nothing printed here is ever seen. Anything that
 # goes wrong becomes a macOS alert, and everything goes to the log below.
 
+# LaunchServices sometimes starts a script-only bundle under Rosetta, which
+# would make Qt and the whole dashboard run translated. Come back native.
+if [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = "1" ]; then
+  exec arch -arm64 "$0" "$@"
+fi
+
 # The bundle lives in the repo root, so the repo is three levels up.
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 
@@ -97,6 +103,18 @@ xcode-select --install"
   exit 1
 fi
 echo "$(python3 --version 2>&1) at $(command -v python3)"
+
+# ---- the window ----
+# Nitpick draws its own window with Qt WebEngine. The built app carries it; a
+# source checkout has to have it installed once.
+if ! python3 -c "import PySide6.QtWebEngineWidgets" >/dev/null 2>&1; then
+  alert "Nitpick Dev needs Qt" "Nitpick draws its own window, and the part that draws it is not installed on this Mac yet.
+
+Open Terminal and run this once. It is a large download and takes a few minutes:
+
+python3 -m pip install --user PySide6"
+  exit 1
+fi
 
 # -u so the log fills as it goes: with no console python would buffer it all
 python3 -u nitpick.py

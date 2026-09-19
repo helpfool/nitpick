@@ -7,7 +7,8 @@
 Nitpick watches your connection, your frametimes and your PC, tells you in plain language
 which part is actually broken, and then gives you the steps to fix it yourself.
 
-One file. No installer. No dependencies. Runs on macOS, Windows and Linux.
+One file. No installer. Nothing to install alongside it: Nitpick carries its own
+window, so it never touches a browser you have. Runs on macOS, Windows and Linux.
 
 Everything in Nitpick is written for one person. [PERSONA.md](PERSONA.md) says who they
 are and what that means for anything they can see. Read it before changing wording,
@@ -57,17 +58,24 @@ ping, then grades it A+ to F and tells you what to do about it.
 
 ## Install
 
-### macOS and Linux
+### Windows
 
-Python 3 is already on your Mac. Put `nitpick.py` in a folder and run:
+Download **Nitpick.exe** and run it. There is nothing to install and nothing to set
+up: the window, the engine and everything they need are inside that one file.
+
+### macOS and Linux, from source
+
+Python 3 is already on your Mac. The window needs Qt, which the Windows build carries
+inside it but a source checkout does not, so install that once:
 
 ```bash
+python3 -m pip install --user PySide6
 python3 nitpick.py
 ```
 
-The dashboard opens in your browser at `http://127.0.0.1:8787/`.
+## Running the checked-out code
 
-## Running the checked-out code on a Mac
+### macOS
 
 Two launchers in the repo root run whatever is in the checkout, never a published build.
 Both pull first, so they always start the newest code.
@@ -82,9 +90,11 @@ leaves it there and only puts a shortcut in the Dock.
 **Nitpick (dev).command** does the same thing in a Terminal window, which is what you want
 when you need to watch the output live.
 
+Both need Qt installed once, as above. The built app carries it; a checkout does not.
+
 ### Windows
 
-Double-click **Start Nitpick.vbs**. Nothing appears on screen except the app window
+Double-click **Start Nitpick.vbs**, with Qt installed once as above. Nothing appears on screen except the app window
 itself: Windows runs a `.vbs` under `wscript.exe`, which is a windowed program and never
 gets a console, and the launcher then starts the app with `pythonw.exe`, which has no
 console either. A `.bat` cannot do this - `cmd.exe` is a console program, so Windows
@@ -94,19 +104,13 @@ If Python is missing you get a message telling you to install Python 3 from the
 Microsoft Store. Anything that goes wrong while there is no console is written to
 `nitpick-errors.log`.
 
-Nitpick never writes anything into its own folder. Settings, the error log, frametime
-captures and the app window's profile all live in the per-user application data folder:
+Nitpick never writes anything into its own folder. Settings, the error log and frametime
+captures all live in the per-user application data folder:
 `%LOCALAPPDATA%\Nitpick` on Windows, `~/Library/Application Support/Nitpick` on macOS,
 `~/.local/share/Nitpick` on Linux. A `settings.json` left beside the app by an older
 build is moved there on first run and the old copy is deleted.
 
 If your workplace blocks Windows Script Host, run `pythonw nitpick.py` instead.
-
-Or use the native PowerShell build, which needs nothing installed at all:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File nitpick.ps1
-```
 
 ## Frametimes and stutter (Windows)
 
@@ -175,20 +179,18 @@ every label, every status word. He is sarcastic about it. You can turn him off.
 
 ## Nitpick's own window
 
-The dashboard is not a tab in your browser. Nitpick borrows a browser you already
-have and opens one clean window with no tabs and no address bar, using a profile of
-its own, so none of your logins, history, extensions or open tabs are involved and
-nothing it does can touch them.
+Nitpick is an application, not a page. It has its own window, its own icon, its own
+button on the taskbar and its own entry when you switch between apps.
 
-It picks a browser you are **not** using. On a Mac, two windows of the same browser
-are one application: one Dock icon, one entry in the app switcher, and a Quit meant
-for your window closes Nitpick's as well - and if Nitpick's window is the only one
-open, clicking your browser in the Dock hands you Nitpick's empty profile instead of
-your own. Choosing a different browser is what keeps the two apart. If a browser
-opens no window - some are broken on some machines - Nitpick moves on to the next
-one rather than showing you nothing.
+It does not use your browser. It never opens one, never borrows one, never brings one
+to the front and never closes one. Nothing you have open is touched, and nothing
+Nitpick does can reach your logins, history, extensions or tabs.
 
-Closing Nitpick's window still stops the engine. That part is meant to happen.
+The window is drawn by Qt WebEngine, which is Chromium, shipped inside the app. That
+is why the download is large: the thing that draws the window is in the file rather
+than on your machine.
+
+Closing the window quits Nitpick. Nothing is left running.
 
 ## Privacy
 

@@ -28,6 +28,16 @@ licence and do not change it. Each family's full licence text is in
 `web/fonts/` as `OFL-<family>.txt`, and the same list appears in the app under
 Settings → About.
 
+## The window
+
+Nitpick's window is drawn by [Qt WebEngine](https://doc.qt.io/qt-6/qtwebengine-index.html)
+through [Qt for Python](https://doc.qt.io/qtforpython-6/) (PySide6), under the
+**LGPL-3.0**. Qt WebEngine embeds **Chromium**, under the BSD 3-clause licence.
+
+Qt is shipped unmodified inside the app and is used as a library, which is what
+the LGPL allows alongside Nitpick's own GPL-3.0. Nothing about it is patched,
+and nothing is installed on the machine.
+
 ## Colour
 
 The palette is [Radix Colors](https://www.radix-ui.com/colors) v3.0.0 — Slate,

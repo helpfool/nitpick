@@ -109,8 +109,10 @@ def main():
     if anchor not in src:
         sys.exit("build: the engine's import line moved; update this replacement")
     src = src.replace(anchor, "import base64, " + anchor[len("import "):], 1)
+    # ASSETS stays defined, empty: one file has no assets folder, and the window
+    # asks for its icon there.
     src = swap(src, "static files",
-               "UI_B64 = (\n%s\n)\n\nUI = base64.b64decode(UI_B64).decode(\"utf-8\")\n" % chunks)
+               "ASSETS = \"\"\n\nUI_B64 = (\n%s\n)\n\nUI = base64.b64decode(UI_B64).decode(\"utf-8\")\n" % chunks)
     src = swap_indented(src, "serve static",
                         'if p == "/":\n    return self.send(UI, "text/html; charset=utf-8")\n')
 
