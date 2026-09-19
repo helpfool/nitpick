@@ -1,7 +1,22 @@
-/* The reference page. Every value on it is read from web/tokens.css at
-   runtime - nothing here writes a colour, size, radius or duration down. */
+/* The reference page. Every value on it is read from the live CSS at runtime -
+   nothing here writes a colour, size, radius or duration down.
+
+   Two ways in. Served, it parses tokens.css and style.css through
+   document.styleSheets. Opened from disk, the stylesheet API is not available,
+   so tools/build_reference.py bakes the same parse in as window.BAKED. Either
+   way the rendered previews still read getComputedStyle. */
 
 var root = document.documentElement;
+var BAKED = window.BAKED || null;
+
+/* localStorage throws on a file:// page in some browsers. */
+function store(k, val){
+  try {
+    if (val === undefined) return localStorage.getItem(k);
+    localStorage.setItem(k, val);
+  } catch (e) {}
+  return null;
+}
 var claimed = {};                       /* token names a section has shown */
 function claim(n){ claimed[n] = true; return n; }
 function v(n){ return getComputedStyle(root).getPropertyValue(n).trim(); }
@@ -19,6 +34,7 @@ function tokName(n){ var e = el("span", "tok", n); e.dataset.token = n; return e
 var SHEET = { declared: {}, base: {}, fonts: [] };
 
 function readSheet(){
+  if (BAKED){ SHEET = BAKED.sheet; return; }
   var sheets = document.styleSheets;
   for (var i = 0; i < sheets.length; i++){
     var href = sheets[i].href || "";
@@ -52,6 +68,7 @@ function walk(rules, inSupports){
 /* Every rule in style.css, so a component can be asked which tokens it uses. */
 var APPRULES = [];
 function readApp(){
+  if (BAKED){ APPRULES = BAKED.rules; return; }
   var sheets = document.styleSheets;
   for (var i = 0; i < sheets.length; i++){
     if ((sheets[i].href || "").indexOf("style.css") < 0) continue;
@@ -63,31 +80,35 @@ function collect(rules){
   for (var i = 0; i < rules.length; i++){
     var r = rules[i];
     /* a style rule also exposes an (empty) cssRules, so test the selector first */
-    if (r.selectorText) { APPRULES.push(r); continue; }
+    if (r.selectorText){
+      var m = r.cssText.match(/var\(\s*(--[\w-]+)/g) || [];
+      APPRULES.push({ sel: r.selectorText,
+                      toks: m.map(function(x){ return x.replace(/var\(\s*/, ""); }) });
+      continue;
+    }
     if (r.cssRules) collect(r.cssRules);
   }
 }
 function tokensFor(classes){
   var out = {};
   APPRULES.forEach(function(r){
-    var hit = classes.some(function(c){ return r.selectorText.indexOf("." + c) >= 0; });
+    var hit = classes.some(function(c){ return r.sel.indexOf("." + c) >= 0; });
     if (!hit) return;
-    var m = r.cssText.match(/var\(\s*(--[\w-]+)/g) || [];
-    m.forEach(function(x){ out[x.replace(/var\(\s*/, "")] = true; });
+    r.toks.forEach(function(t){ out[t] = true; });
   });
   return Object.keys(out).sort();
 }
 
 /* ---------- the two switches, exactly as the app does them ---------- */
-var themeId = localStorage.getItem("nit.theme") || "dark";
-var fontId  = localStorage.getItem("nit.font")  || "figtree";
+var themeId = store("nit.theme") || "dark";
+var fontId  = store("nit.font")  || "figtree";
 
 function setTheme(id){
-  themeId = id; localStorage.setItem("nit.theme", id);
+  themeId = id; store("nit.theme", id);
   root.dataset.theme = id; paint();
 }
 function setFont(id){
-  fontId = id; localStorage.setItem("nit.font", id);
+  fontId = id; store("nit.font", id);
   root.dataset.font = id; paint();
 }
 function seg(host, items, current, pick){
@@ -671,7 +692,8 @@ function paint(){
   drawRest();
   drawUnclaimed();
   $("renderNote").textContent =
-    "Read live from web/tokens.css · " + Object.keys(SHEET.declared).length + " tokens · "
+    (BAKED ? "Standalone file, baked from web/tokens.css · " : "Read live from web/tokens.css · ")
+    + Object.keys(SHEET.declared).length + " tokens · "
     + (CSS.supports("corner-shape", "squircle") ? "squircle path" : "arc path");
 }
 
