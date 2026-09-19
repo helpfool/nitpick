@@ -86,11 +86,16 @@ export default {
       });
     }
 
-    // The design system reference, rendered rather than served as source.
-    // Cloudflare's asset layer answers /reference first while html_handling is
-    // on; this is what serves it if that ever changes.
+    // /reference was the old name. Kept so published links still land.
     if (url.pathname === "/reference" || url.pathname === "/reference/") {
-      const ref = await env.ASSETS.fetch(new URL("/reference.html", url).toString());
+      return Response.redirect(new URL("/design-system", url).toString(), 301);
+    }
+
+    // The design system, rendered rather than served as source. Cloudflare's
+    // asset layer answers /design-system first while html_handling is on; this
+    // is what serves it if that ever changes.
+    if (url.pathname === "/design-system" || url.pathname === "/design-system/") {
+      const ref = await env.ASSETS.fetch(new URL("/design-system.html", url).toString());
       if (!ref.ok) return new Response("Not available", { status: 404 });
       const h = new Headers();
       h.set("Content-Type", "text/html; charset=utf-8");
