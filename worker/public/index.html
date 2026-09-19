@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>Nitpick — Download</title>
 <meta name="description" content="Something is ruining your game. Nit finds out what." />
 <link rel="icon" href="icon.svg" />
@@ -15,7 +15,8 @@
   -webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;
   caret-color:transparent;-webkit-touch-callout:none;
 }
-html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+/* dvh so the usable height follows the mobile address bar; % is the fallback */
+html,body{height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:none}
 body{
   background:var(--bg);color:var(--txt);
   font-family:var(--font);            /* the token, never a family name */
@@ -38,7 +39,7 @@ a,button{cursor:none}
 .toast{font-size:calc(var(--t-label-size) * var(--fontSize));font-weight:var(--t-label-weight);line-height:var(--t-label-line);letter-spacing:calc(var(--t-label-track) + var(--fontTrack));text-transform:uppercase}
 .foot{font-size:calc(var(--t-label-micro-size) * var(--fontSize));font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));text-transform:uppercase}
 
-#grid{position:fixed;inset:0;z-index:0;width:100%;height:100%}
+#grid{position:fixed;inset:0;z-index:0;width:100%;height:100%;height:100dvh}
 
 .scene{
   position:fixed;inset:0;z-index:2;perspective:1200px;overflow:hidden;
@@ -81,7 +82,7 @@ a,button{cursor:none}
 /* The surface is drawn on #btnfx in screen space, at the size and angle it is
    actually seen. Anything inside the 3D world is rasterised flat and then
    rotated by the GPU, which is what put stairs on the long edges. */
-#btnfx{position:fixed;top:0;left:0;z-index:1;pointer-events:none;width:100%;height:100%}
+#btnfx{position:fixed;top:0;left:0;z-index:1;pointer-events:none;width:100%;height:100%;height:100dvh}
 .cta .ref{position:absolute;width:0;height:0;background:var(--btnFill);
   transition:background var(--dur-state) var(--ease)}
 .ctaWrap.hot .cta .ref{background:var(--slate-12)}
@@ -122,7 +123,7 @@ a,button{cursor:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
 /* ---- the wordmark once it has given way ---- */
-#fallen{position:fixed;inset:0;z-index:5;pointer-events:none;will-change:transform}
+#fallen{position:fixed;inset:0;z-index:5;pointer-events:none;will-change:transform;height:100%;height:100dvh}
 #fallen span{
   position:absolute;left:0;top:0;display:block;
   font-size:inherit;font-weight:600;letter-spacing:-.03em;line-height:.88;
@@ -131,14 +132,15 @@ a,button{cursor:none}
 }
 
 .foot{
-  position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:5;
+  position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));
+  transform:translateX(-50%);z-index:5;
   color:var(--mute);pointer-events:none;
 }
 
 /* ---- the journey into Nit's eye ---- */
 #fx{
   position:fixed;top:0;left:0;z-index:6;pointer-events:none;
-  width:100%;height:100%;
+  width:100%;height:100%;height:100dvh;
 }
 
 /* tokens.css swaps the ladder to the squircle radii; these are the shapes on
@@ -232,6 +234,17 @@ const TOUCH   = mq("(hover: none)").matches;
 
 const $ = id => document.getElementById(id);
 
+/* The viewport is measured from the canvas's own laid-out box, never from the
+   window globals: WebKit reports those as the visual viewport, so a pinch
+   sizes the canvas in one space while the HTML stays in another. */
+let VW = 1, VH = 1;
+function sizeView(){
+  const r = fxc.getBoundingClientRect();
+  VW = Math.max(1, Math.round(r.width));
+  VH = Math.max(1, Math.round(r.height));
+}
+
+
 /* Every canvas colour comes from tokens.css, resolved once. mix() derives the
    translucent ones so no value is written here. */
 const T = (()=>{
@@ -265,11 +278,11 @@ function spring(v){
 }
 
 /* pointer state */
-const P = { x:innerWidth/2, y:innerHeight/2, tx:innerWidth/2, ty:innerHeight/2,
+const P = { x:0, y:0, tx:0, ty:0, moved:0,
             vx:0, vy:0, speed:0, down:false, lastMove:performance.now(), idle:0 };
 addEventListener("pointermove", e=>{
   P.vx = e.clientX - P.tx; P.vy = e.clientY - P.ty;
-  P.tx = e.clientX; P.ty = e.clientY;
+  P.tx = e.clientX; P.ty = e.clientY; P.moved = 1;
   P.speed = Math.min(Math.hypot(P.vx,P.vy)/28, 1);
   P.lastMove = performance.now();
 }, {passive:true});
@@ -580,7 +593,7 @@ function fallLetter(l, dt, floor, B){
   const ca = Math.abs(Math.cos(l.rot)), sa = Math.abs(Math.sin(l.rot));
   const ex = (ca*l.w + sa*l.h)/2, ey = (sa*l.w + ca*l.h)/2;
   if (l.fx - ex < 4){ l.fx = 4 + ex; l.vx = Math.abs(l.vx)*0.34; }
-  if (l.fx + ex > innerWidth - 4){ l.fx = innerWidth - 4 - ex; l.vx = -Math.abs(l.vx)*0.34; }
+  if (l.fx + ex > VW - 4){ l.fx = VW - 4 - ex; l.vx = -Math.abs(l.vx)*0.34; }
   if (l.fy + ey > floor){
     l.fy = floor - ey;
     if (l.vy > 150){ l.vy = -l.vy*0.2; l.vrot += l.vx*0.004; }    // one short bounce
@@ -605,7 +618,7 @@ function spread(dt, floor){
       const push = (want - Math.abs(dx))*0.5*f, dir = dx < 0 ? -1 : 1;
       a.fx -= dir*push; c.fx += dir*push;
     }
-    a.fx = clamp(a.fx, a.w*0.5 + 4, innerWidth - a.w*0.5 - 4);
+    a.fx = clamp(a.fx, a.w*0.5 + 4, VW - a.w*0.5 - 4);
   }
 }
 
@@ -617,7 +630,7 @@ function drawLetter(l){
 
 function stepFallen(dt){
   if (!letters.some(l=>l.st !== "in")) return false;     // nothing loose, nothing to do
-  const floor = innerHeight - 26, B = cta.getBoundingClientRect();
+  const floor = VH - 26, B = cta.getBoundingClientRect();
   for (const l of letters){
     if (l.st === "in") continue;
     if (l.st === "held") holdLetter(l, dt);
@@ -711,8 +724,8 @@ function drawEyes(dt, ctaPull, focusPoint){
   // where Nit is looking: the pointer, unless something else has his attention
   const tx = focusPoint ? focusPoint.x : P.x;
   const ty = focusPoint ? focusPoint.y : P.y;
-  const dx = clamp((tx-cx)/ (innerWidth/2), -1, 1);
-  const dy = clamp((ty-cy)/ (innerHeight/2), -1, 1);
+  const dx = clamp((tx-cx)/ (VW/2), -1, 1);
+  const dy = clamp((ty-cy)/ (VH/2), -1, 1);
 
   // a slow wander underneath everything, so he is never perfectly still
   const now2 = performance.now();
@@ -776,7 +789,7 @@ const grid = $("grid"), gctx = grid.getContext("2d");
 let gdpr = 1, click = 0;
 function sizeGrid(){
   gdpr = Math.min(devicePixelRatio||1, 2);
-  grid.width = innerWidth*gdpr; grid.height = innerHeight*gdpr;
+  grid.width = VW*gdpr; grid.height = VH*gdpr;
 }
 addEventListener("pointerdown", ()=>{ click = 1; });
 
@@ -804,8 +817,8 @@ function stepRage(dt, now){
 
 function drawGrid(){
   gctx.setTransform(gdpr,0,0,gdpr,0,0);
-  gctx.clearRect(0,0,innerWidth,innerHeight);
-  const step = 74, w = innerWidth, h = innerHeight;
+  gctx.clearRect(0,0,VW,VH);
+  const step = 74, w = VW, h = VH;
   const push = 46 + click*70;
   gctx.lineWidth = 1;
 
@@ -905,7 +918,7 @@ function ctaOutline(w, h){
 const btnc = $("btnfx"), btx = btnc.getContext("2d");
 function drawCtaSurface(){
   btx.setTransform(gdpr, 0, 0, gdpr, 0, 0);
-  btx.clearRect(0, 0, innerWidth, innerHeight);
+  btx.clearRect(0, 0, VW, VH);
   const a = FX.planeFade.cta;
   if (a < 0.012 || ctaW < 2 || ctaH < 2) return;
 
@@ -985,7 +998,7 @@ function updateMagnet(dt){
      tilts, so screen room has to be converted back through that scale. */
   const k = ow > 0 ? r.width/ow : 1;
   const restBottom = r.bottom - my.v*k;                  // where it sits undrifted
-  const gap = Math.max(34, innerHeight*0.05);
+  const gap = Math.max(34, VH*0.05);
   const headroom = (footTop() - gap - restBottom)/Math.max(k, 0.05);
   const hi = Math.max(-260, Math.min(MAX_DOWN, headroom));
   my.target = clamp(dy * s * 0.42, -260, hi);
@@ -1067,7 +1080,7 @@ const W = { p:0, pt:0 };
 
 addEventListener("wheel", e=>{
   e.preventDefault();
-  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? VH : 1;
   const d = clamp(e.deltaY * unit, -220, 220);
   if (d) W.pt = clamp(W.pt + d/2600, 0, 1);
 }, {passive:false});
@@ -1225,7 +1238,7 @@ const BANDS = [
 const CELL_W = 11, STRIP_H = ROWS*CELL_W;
 let COLS = [];
 function buildCols(){
-  const n = clamp(Math.round(innerWidth*innerHeight/2800), 240, 560);
+  const n = clamp(Math.round(VW*VH/2800), 240, 560);
   COLS = [];
   for (const B of BANDS){
     const k = Math.max(6, Math.round(n*B.share));
@@ -1238,8 +1251,8 @@ function buildCols(){
 function primeRain(){ for (let i=0;i<220;i++) stepRain(1/60); }   // already falling when you arrive
 function placeCol(c){
   const far = (c.B.near + c.B.span) * c.B.spread / FOCAL;
-  c.x = (Math.random()*2 - 1) * innerWidth*0.5  * far;
-  c.y = (Math.random()*2 - 1) * innerHeight*0.5 * far;
+  c.x = (Math.random()*2 - 1) * VW*0.5  * far;
+  c.y = (Math.random()*2 - 1) * VH*0.5 * far;
   c.strip = (Math.random()*STRIPS)|0;
 }
 
@@ -1575,9 +1588,9 @@ if (document.fonts && document.fonts.ready)
 /* all three the same distance out, in one row across the view, the outer two
    turned a little toward the middle */
 function layoutCards(){
-  const wide = innerWidth*0.312;                       // each card, on screen
+  const wide = VW*0.312;                       // each card, on screen
   const R = PLW*FOCAL/wide;
-  const step = (wide + innerWidth*0.014)*R/FOCAL;
+  const step = (wide + VW*0.014)*R/FOCAL;
   CARDS.forEach((p, i)=>{
     p.x = (i - 1)*step;
     p.z = T_READ*RUN + R;
@@ -1657,7 +1670,7 @@ function drawCard(c, p, now){
   const bx = Math.min(x0, x1), bw = Math.abs(x1 - x0);
   const by = Math.min(pts[0].yt, pts[N].yt), bh = Math.max(pts[0].yb, pts[N].yb) - by;
   c.globalCompositeOperation = "source-over";
-  if (shape && bw > 8 && bh > 8 && bx < innerWidth && bx + bw > 0){
+  if (shape && bw > 8 && bh > 8 && bx < VW && bx + bw > 0){
     c.save();
     c.clip(shape);                       // the squircle itself, at any distance
     gctx2.clearRect(0, 0, gcv.width, gcv.height);
@@ -1672,7 +1685,7 @@ function drawCard(c, p, now){
   for (let jj=0; jj<N; jj++){
     const A = pts[jj], B = pts[jj+1];
     const sx = Math.round(A.x), ex = Math.round(B.x), wdt = ex - sx;
-    if (wdt < 1 || ex < -80 || sx > innerWidth + 80) continue;
+    if (wdt < 1 || ex < -80 || sx > VW + 80) continue;
     const y = (A.yt + B.yt)/2, hh = ((A.yb - A.yt) + (B.yb - B.yt))/2;
     const BW = p.buf.cv.width, BH = p.buf.cv.height;
     c.drawImage(p.buf.cv, (jj/N)*BW, 0, BW/N, BH, sx, y, wdt, hh);
@@ -1762,7 +1775,7 @@ function drawVolume(c, now, gate, calm, inside){
     const m = FOCAL/col.d;
     const w = CELL_W*(SW/CELL_A)*m, h = STRIP_H*m;
     const x = Fx + col.x*m - w/2, y = Fy + col.y*m;
-    if (x > innerWidth + w || x < -w*2 || y > innerHeight || y < -h) continue;
+    if (x > VW + w || x < -w*2 || y > VH || y < -h) continue;
     const a = clamp(1.35 - col.d/2400, 0.3, 1) * gate * front;
     const soft = clamp((col.d - 540)/1700, 0, 0.86);
     billboardCol(c, col.strip, x, y, w, h, a, soft);
@@ -1840,10 +1853,10 @@ function stepPrev(c, dt, maxW, fs, live){
 
 function drawEnd(c, now, k){
   if (k <= 0.004) return;
-  const size = clamp(innerWidth*0.038, 25, 54);
-  const cap  = clamp(innerWidth*0.0088, 10, 13);   // small, and the better for it
+  const size = clamp(VW*0.038, 25, 54);
+  const cap  = clamp(VW*0.0088, 10, 13);   // small, and the better for it
   const psz  = size*0.52;
-  const maxW = Math.min(innerWidth*0.70, 1040);
+  const maxW = Math.min(VW*0.70, 1040);
   const fnt  = (document.fonts && document.fonts.status === "loaded") ? 1 : 0;
   const line = verdict(), key = line + "|" + (maxW|0) + "|" + (size|0) + "|" + fnt;
 
@@ -1870,7 +1883,7 @@ function drawEnd(c, now, k){
 
   const n = endRuns.length;
   const total = cap*0.75 + cap*2.2 + size*1.15 + (n-1)*size*ELH + size*0.28;
-  const cx = innerWidth/2, cy = innerHeight*0.455;
+  const cx = VW/2, cy = VH*0.455;
   const yLab = cy - total/2 + cap*0.75;
   const yRule = yLab + cap*2.2;
   const yFirst = yRule + size*1.15;
@@ -1920,7 +1933,7 @@ function paintFx(dt, now, t, box, tiltDeg){
   // the gaze carries the shape outside the plane's box, so clear wider than it
   const pad = box.width*0.16 + 48;
   const nb = grow ? [box.left-pad, box.top-pad, box.width+pad*2, box.height+pad*2]
-                  : [0, 0, innerWidth, innerHeight];
+                  : [0, 0, VW, VH];
   if (!lastBox || !grow) c.clearRect(nb[0], nb[1], nb[2], nb[3]);
   lastBox = nb;
 
@@ -1928,14 +1941,14 @@ function paintFx(dt, now, t, box, tiltDeg){
   const pan  = easeInOut(clamp(t/0.16, 0, 1));
   const k    = box.width/400;
   const ecx  = box.left + 313*k, ecy = box.top + 105*k;
-  Fx = lerp(ecx, innerWidth/2,  pan);
-  Fy = lerp(ecy, innerHeight/2, pan);
+  Fx = lerp(ecx, VW/2,  pan);
+  Fy = lerp(ecy, VH/2, pan);
   const through = t >= T_EYE;              // the camera is past the eye plane
   const m = through ? 60 : Math.min(1/(1 - t/T_EYE), 60);
 
   if (dark > 0.001){
     c.fillStyle = T.mix(T.slate1, dark*99);
-    c.fillRect(0, 0, innerWidth, innerHeight);
+    c.fillRect(0, 0, VW, VH);
   }
 
   const awake = t > 0.002 && document.visibilityState === "visible";
@@ -1980,9 +1993,11 @@ function fxZoom(dt, now){
 const world = $("world"), scene = document.querySelector(".scene");
 let fit = 1;
 function measure(){
+  sizeView();
+  if (!P.moved){ P.x = P.tx = VW/2; P.y = P.ty = VH/2; }
   sizeGrid();
-  fxc.width = innerWidth*gdpr; fxc.height = innerHeight*gdpr;
-  btnc.width = innerWidth*gdpr; btnc.height = innerHeight*gdpr;
+  fxc.width = VW*gdpr; fxc.height = VH*gdpr;
+  btnc.width = VW*gdpr; btnc.height = VH*gdpr;
   lastBox = null;
   buildCols();
   layoutCards();
@@ -1995,10 +2010,25 @@ function measure(){
   footY = foot.getBoundingClientRect().top;
   sizeFallen();
   if (SLOTS[0].path){ buildGhosts(); drawGhosts(); }
-  fit = clamp(Math.min((innerHeight - pad - 40)/Math.max(h,1), (innerWidth - 24)/Math.max(w,1)), 0.3, 1);
+  fit = clamp(Math.min((VH - pad - 40)/Math.max(h,1), (VW - 24)/Math.max(w,1)), 0.3, 1);
 }
 addEventListener("resize", measure);
 addEventListener("orientationchange", measure);
+/* Re-measure only when the box really changed, so a pinch or a pan costs
+   nothing: the drawing already agrees with the HTML at any zoom. */
+function reflow(){
+  const w = VW, h = VH;
+  sizeView();
+  if (VW !== w || VH !== h) measure();
+}
+if (window.visualViewport){
+  visualViewport.addEventListener("resize", reflow);
+  visualViewport.addEventListener("scroll", reflow);
+}
+/* WebKit ignores user-scalable=no, so the gesture itself is refused */
+for (const ev of ["gesturestart","gesturechange","gestureend"])
+  addEventListener(ev, e => e.preventDefault(), { passive:false });
+addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, { passive:false });
 measure();
 addEventListener("load", measure);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
@@ -2009,7 +2039,9 @@ let shakeX = 0, shakeY = 0;
 const rotX = spring(0), rotY = spring(0), depth = spring(0);
 let t0 = performance.now();
 
+let watch = 0;
 function frame(now){
+  if ((watch = (watch + 1) % 30) === 0) reflow();   // never stay out of step
   const raw = Math.max(0, now - t0);      // a frame stamp can arrive behind the clock
   const dt = Math.min(raw/1000, 0.05); t0 = now;
   if (raw > 0) D.fps = lerp(D.fps, clamp(1000/raw, 5, 144), Math.min(1, dt*1.6));
@@ -2020,7 +2052,7 @@ function frame(now){
 
   fxZoom(dt, now);
 
-  const nx = (P.x/innerWidth)*2 - 1, ny = (P.y/innerHeight)*2 - 1;
+  const nx = (P.x/VW)*2 - 1, ny = (P.y/VH)*2 - 1;
   const s = updateMagnet(dt);
 
   /* spatial camera */
