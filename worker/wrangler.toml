@@ -15,6 +15,6 @@ bucket_name = "nitpick-downloads"
 
 [vars]
 # The bucket's custom domain, no trailing slash, e.g. "https://dl.example.com".
-# Empty until that domain is attached: /download says so plainly rather than
-# sending anyone to r2.dev, which is rate limited and not for real traffic.
+# Empty until that domain is attached: /download streams the object through the
+# worker instead. Never r2.dev, which is rate limited and not for real traffic.
 DOWNLOAD_BASE = ""

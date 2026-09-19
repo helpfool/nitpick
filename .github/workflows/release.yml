@@ -140,7 +140,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           KEY: ${{ steps.obj.outputs.key }}
         run: |
-          w() { npx --yes wrangler@3.90.0 "$@"; }
+          # 3.90.0 gets 403 on the r2 object endpoint; 4 uses the current one
+          w() { npx --yes wrangler@4 "$@"; }
           w r2 object put "nitpick-downloads/$KEY.sha256" \
             --file "out/$KEY.sha256" --content-type "text/plain; charset=utf-8"
           # the key carries the version, so this object never changes again
