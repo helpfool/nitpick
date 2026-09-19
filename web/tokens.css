@@ -230,9 +230,10 @@
   /* primary action; jade is barred from buttons and brand chrome */
   --btnFill:var(--slate-12);
 
-  /* text on a Slate 12 fill; the scale inverts with the surface */
-  --invTxt:var(--slate-1);
-  --invMute:var(--slate-3);
+  /* a Slate 12 fill is the opposite theme locally, so its text is that
+     theme's steps 12 and 11 */
+  --invTxt:#1c2024;    /* light Slate 12 */
+  --invMute:#60646c;   /* light Slate 11 */
 
   --btnTxt:var(--invTxt);
   --new:var(--slate-12);
@@ -257,6 +258,9 @@
 /* light keeps the same step jobs; only the scrim and the robot invert */
 :root[data-theme="light"],[data-theme="light"]{
   --logoInk:var(--slate-12);
+
+  --invTxt:#edeef0;    /* dark Slate 12 */
+  --invMute:#b0b4ba;   /* dark Slate 11 */
 
   --ovBg:color-mix(in srgb,var(--slate-12) 45%,transparent);
 
