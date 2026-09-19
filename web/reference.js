@@ -188,6 +188,7 @@ var PRODUCT = [
                              "--mid","--midInk","--info","--infoInk","--hot","--hotInk",
                              "--ok","--warn","--green"]],
   ["Action",                ["--btnFill","--btnTxt","--new","--blue"]],
+  ["Text on a primary fill",["--invTxt","--invMute"]],
   ["Brand",                 ["--logoInk"]],
   ["Scrim",                 ["--ovBg"]]
 ];
