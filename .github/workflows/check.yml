@@ -26,6 +26,10 @@ jobs:
       - name: Fail if the reference page is behind the tokens
         run: python3 tools/check_reference.py
 
+      # reference.html at the root is generated, never edited
+      - name: Fail if the standalone reference is stale
+        run: python3 tools/build_reference.py --check
+
       # worker/public/tokens.css is generated from web/tokens.css
       - name: Fail if the committed token copy is stale
         run: python3 worker/build.py --check

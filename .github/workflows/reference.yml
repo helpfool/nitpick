@@ -1,0 +1,47 @@
+name: Reference
+
+# reference.html at the root is generated from the design system. When anything
+# it is built from lands on main, rebuild it and commit the result. The trigger
+# paths do not include reference.html, so the commit cannot retrigger this.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/reference.html"
+      - "web/reference.js"
+      - "web/tokens.css"
+      - "web/style.css"
+      - "web/fonts/**"
+      - "assets/icon.svg"
+      - "assets/logo.svg"
+      - "tools/build_reference.py"
+      - ".github/workflows/reference.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nitpick-reference
+  cancel-in-progress: false
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Regenerate
+        run: python3 tools/build_reference.py
+
+      - name: Commit it if it moved
+        run: |
+          if git diff --quiet -- reference.html; then
+            echo "reference.html was already current"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reference.html
+          git commit -m "Regenerate the standalone design system reference"
+          git push

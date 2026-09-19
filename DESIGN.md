@@ -113,6 +113,17 @@ section stops quoting the Job column of the tables below. It runs in
 `.github/workflows/check.yml`. The page also checks itself on load and prints
 anything it could not place.
 
+**A standalone copy lives at `reference.html` in the repository root.**
+`tools/build_reference.py` generates it from the same four sources with both
+stylesheets, the script, the seven fonts and the icon inlined, so it opens by
+double clicking with no server and no network. A page opened from disk cannot
+read `document.styleSheets`, so the parse the served page does at runtime is
+baked in; every rendered preview still reads the live CSS through
+`getComputedStyle`, and both switches still work. It is generated, never
+edited: `.github/workflows/reference.yml` rebuilds and commits it whenever a
+source changes on `main`, and `tools/build_reference.py --check` fails in
+`check.yml` if the committed file is not what the sources produce.
+
 ---
 
 ## Colour
