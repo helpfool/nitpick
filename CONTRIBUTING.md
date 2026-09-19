@@ -24,6 +24,19 @@ A pull request that changes a system setting will be declined no matter how good
 - Support for another platform, or a fix for one
 - A bug fix with a clear description of what went wrong
 
+## Running it while you work on it
+
+There is no build step. From a checkout:
+
+```bash
+python3 nitpick.py
+```
+
+On a Mac you can double-click **Nitpick (dev).command** instead. It pulls the latest
+from GitHub, then starts the app from source, so what you are looking at is always the
+current code and never a published build. If the pull cannot run it says so plainly and
+carries on with the code you already have.
+
 ## Before you open a pull request
 
 1. Say what problem it solves. A screenshot helps.
