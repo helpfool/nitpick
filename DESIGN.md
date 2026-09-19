@@ -6,6 +6,9 @@ by `nitpick.py`). Fonts, colour, spacing, shape and motion are decided here
 first, then carried into the code. If a value is in the code but not in this
 file, it is drift, not design — see [Drift](#drift).
 
+Presentation values live in tokens and never in a component. See
+[Tokens](#tokens) for the sets and for the check that enforces it.
+
 The Windows app implements this document. The download page implements most of
 it. [Drift](#drift) records what is left, surface by surface.
 
@@ -36,6 +39,62 @@ already uses. The download page runs in whatever browser the visitor has.
 Both surfaces can therefore share one token layer written as CSS custom
 properties on `:root`. There is no native Windows control anywhere in the
 product, so nothing here has to survive a translation into XAML or Win32.
+
+---
+
+## Tokens
+
+**Every presentation value lives in `web/tokens.css`. A component names a
+token and never a value.** Colour, corner radius, spacing, border width,
+type and motion are all decided here and written once, in one file, that
+both surfaces read.
+
+A component may still carry a number that is not a presentation value —
+a grid template, a fixed pixel height a canvas is drawn at, a percentage in
+a gradient stop. What it may not carry is a value this document sets: a hex
+colour, a radius, a spacing step, a border width, a duration or an easing
+curve.
+
+| Set | Tokens | Where it is spelled out |
+| --- | --- | --- |
+| Colour | `--slate-*`, `--jade-*`, `--amber-*`, `--red-*`, and the product layer | [Colour](#colour) |
+| Type | `--t-<role>-size`, `-weight`, `-line`, `-track`, one row per role | [Typography](#typography) |
+| Face correction | `--font`, `--fontSize`, `--fontTrack` | [Typography](#typography) |
+| Spacing | `--sp-4` … `--sp-64`, one per rung of the grid | [Spacing](#spacing) |
+| Border width | `--bw-1`, `--bw-2` | [Spacing](#spacing) |
+| Radius | `--r-xs` … `--r-lg`, `--r-pill`, `--r-circle`, and the `-sq` set | [Shape](#shape) |
+| Motion | `--ease`, `--dur-state`, `--dur-move`, `--dur-data` | [Motion](#motion) |
+
+### The check
+
+`tools/check_tokens.py` reads every stylesheet, `<style>` block and inline
+`style="…"` in `web/` and `worker/` and fails on a raw hex colour, corner
+radius, transition duration, easing curve, spacing value or border width. It
+names the file, the line and the value, and prints the token that should have
+been used wherever it can work that out.
+
+It runs in `build.py`, in `worker/build.py`, and in
+`.github/workflows/check.yml` on every push and pull request, so a change
+carrying a hardcoded value cannot be merged.
+
+Canvas and SVG geometry is not CSS and is not scanned: `nit-core.js`,
+`robot.js`, `nit-say.js` and `catalog.js` draw pixel by pixel.
+`web/tokens.css` is the definition layer, so it is where the values live.
+
+**Exemptions are marked in the source, never listed in the checker**, so the
+two cannot drift apart:
+
+```css
+.hopbar{ … gap:1.5px … }   /* raw-ok: graph bar gap */
+
+/* raw-ok:start theme preview is illustration, not chrome */
+.tprev{ … }
+/* raw-ok:end */
+```
+
+Every exemption in the code today is one this document already records: the
+graph bar gaps, the theme preview, Nit's own timing and the ambient loop
+periods.
 
 ---
 
@@ -331,9 +390,32 @@ carries negative tracking.
 | Label (uppercase) | `--font` | 11px | 500 | 1.2 | `+0.09em` |
 | Micro label (uppercase) | `--font` | 10px | 600 | 1.2 | `+0.16em` |
 
+Every role is four tokens — `--t-<role>-size`, `-weight`, `-line` and
+`-track`:
+
+```css
+--t-body-size:15px; --t-body-weight:400; --t-body-line:1.55; --t-body-track:0em;
+```
+
+Roles are `wordmark`, `display`, `metric-lg`, `verdict`, `heading`,
+`subheading`, `body`, `button`, `body-sm`, `metric`, `label` and
+`label-micro`, in the order of the table above.
+
 Every size in this table is multiplied by `--fontSize` and every tracking value
 has `--fontTrack` added to it, so the scale itself never changes when the face
-does.
+does. **The correction is applied where the role is used, not inside the
+token**:
+
+```css
+.desc{font-size:calc(var(--t-body-size) * var(--fontSize));
+      letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
+```
+
+A custom property resolves its own `var()` references at the element it is
+declared on, so a size token that already carried the multiplication would be
+stuck with `:root`'s face. Keeping the `calc` at the use site is what lets a
+nested `[data-font]` — the font picker, setting each option's name in its own
+face — correct itself.
 
 Only the two label roles are capitalised. Nothing else uses
 `text-transform: uppercase`. The three metric roles carry
@@ -348,6 +430,15 @@ that role:
 
 ```css
 .desc,.empty p,.note{font-size:calc(15px * var(--fontSize));font-weight:400;line-height:1.55}
+```
+
+Each role's values come from tokens, so the rule holds no numbers at all:
+
+```css
+.desc,.empty p,.note{
+  font-size:calc(var(--t-body-size) * var(--fontSize));
+  font-weight:var(--t-body-weight);line-height:var(--t-body-line);
+  letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 ```
 
 Utility classes (`.t-body`, `.t-label`) were the alternative. Selector lists
@@ -399,6 +490,27 @@ value.
 The ladder is not a scale to interpolate within: `12`, `20` and `40` are not
 in it, and neither is `10`. Border widths (1px, 2px) and icon sizes are not
 spacing and are not bound by this grid.
+
+One token per rung, and the rung is the name:
+
+```css
+--sp-4  --sp-8  --sp-16  --sp-24  --sp-32  --sp-48  --sp-64
+```
+
+No padding, margin or gap anywhere is a literal pixel value.
+
+### Border widths
+
+Two, and only two:
+
+```css
+--bw-1: 1px;   /* separators, card edges, dividers */
+--bw-2: 2px;   /* focus ring, thickened selection */
+```
+
+`--bw-2` is also the focus ring's offset, which this document measures at the
+same 2px. A ring drawn as a zero-blur `box-shadow` uses these too — the spread
+is a border width by another name.
 
 Neither is the gap between the bars of a graph. A sparkline, a hop bar or a
 frametime strip divides a fixed width by however many samples it has; the gap
@@ -768,9 +880,11 @@ Allowed: **400 body, 500 labels, 600 section titles, 700 headings.**
 
 ### Type scale
 
-The app is on the scale. `web/style.css:603` to the end of the file is one
-block per role, with the selectors that carry it; nothing above it sets size,
-weight, line height or tracking.
+The app is on the scale, and the scale is on tokens. The block at the foot of
+`web/style.css` is one rule per role, with the selectors that carry it;
+nothing above it sets size, weight, line height or tracking, and no rule in it
+holds a number. Each reads `--t-<role>-size`, `-weight`, `-line` and `-track`
+from `web/tokens.css`.
 
 - Every role multiplies its size by `var(--fontSize)` and adds
   `var(--fontTrack)` to its tracking, so a switched face corrects itself and
@@ -917,10 +1031,19 @@ that difference is no longer an approximation at all.
 
 Allowed: `4, 8, 16, 24, 32, 48, 64`.
 
-Done in the app. 175 declarations in `web/style.css` and 10 in `web/app.js`
-moved to the nearest rung, ties going to the smaller one. Every `clamp()` was
-resolved at the app's own 1500×940 window and snapped, so spacing no longer
-interpolates off-grid as the window changes.
+Done in the app, and on tokens. 175 declarations in `web/style.css` and 10 in
+`web/app.js` moved to the nearest rung, ties going to the smaller one; every
+`clamp()` was resolved at the app's own 1500×940 window and snapped. Since
+then every one of them has become `var(--sp-N)`: 298 in `web/style.css`, 20
+inline in `web/app.js`, 2 inline in `web/index.html` and 12 on the download
+page. No padding, margin or gap on either surface is a literal any more, and
+`tools/check_tokens.py` fails the build if one comes back.
+
+- **Five inline values in the app were still off the grid** and only showed up
+  when they were tokenised: `10px`, `18px` and `9px` in the why-panel
+  (`web/app.js`), `12px` on a frametime row, `14px` on the MTU skeleton, plus
+  `12px` and `9px` in `web/index.html`. All seven took the nearest rung. They
+  are the only places in this change where a pixel moved.
 
 - **One layout break, fixed rather than exempted.** `.rail` reserved `92px` of
   bottom padding for Nit's parking slot. `64px` is the largest allowed value
@@ -943,8 +1066,21 @@ interpolates off-grid as the window changes.
   `--rpad:64px` (`web/style.css:3-4`): `48` and `64` are on grid, `54`, `212`
   and `84` are not. These are component dimensions rather than spacing, so the
   grid does not bind them — but they are worth a look.
-- The download page is on the grid: `0`, `16`, `24`, `32` and `64`, with no
-  `clamp()` spacing anywhere.
+- The download page is on the grid and on the tokens: `0`, `--sp-8`,
+  `--sp-16`, `--sp-24`, `--sp-32` and `--sp-64`, with no `clamp()` spacing
+  anywhere.
+
+### Border widths
+
+Allowed: `1px` and `2px`, as `--bw-1` and `--bw-2`.
+
+Done. 42 declarations in `web/style.css`, 2 inline in `web/app.js` and 2 on
+the download page read the tokens, ring-style `box-shadow` spreads included.
+
+- **One width is neither.** `.nithome` — Nit's parking slot — is
+  `1.5px dashed`. It is off the two-value set and has no token. Moving it to
+  `--bw-2` would be the right value but a visible change, so it is marked
+  `raw-ok` and left for a change that is allowed to alter appearance.
 
 ### Motion
 
@@ -965,13 +1101,15 @@ eight `transition: all` declarations name their properties.
 - **Nothing else got it.** Every hover, focus, selection, colour and border
   change is still `120ms`; every entrance and exit is still `240ms`.
 - **Ambient loops keep their own period.** The status dot pulse (`2.2s`), the
-  down-card pulse (`1.9s`), the arrange wobble (`1.1s`), the skeleton shimmer
-  (`1.25s`) and the spinner (`0.7s`) repeat forever; they are none of the three
-  cases, and at `120ms` they read as a strobe. Their easing is on the system
-  curve where an easing applies. **The shimmer and the spinner keep `linear`**,
-  because a rotation on an ease curve visibly stutters once per revolution.
-- **Nit is exempt**, as character: his body transitions (`web/style.css:358`)
-  and his typing caret (`steps(1)`) are untouched. His speech bubble's own
+  down-card pulse (`1.9s`), the arrange wobble (`1.1s`, with `-.18s` and
+  `-.36s` offsets), the skeleton shimmer (`1.25s`) and the spinner (`0.7s`)
+  repeat forever; they are none of the three cases, and at `120ms` they read
+  as a strobe. Their easing is on the system curve where an easing applies.
+  **The shimmer and the spinner keep `linear`**, because a rotation on an ease
+  curve visibly stutters once per revolution. Each is marked `raw-ok` in the
+  source so the check can see it is deliberate.
+- **Nit is exempt**, as character: his body transitions and his typing caret
+  (`steps(1)`) are untouched, and marked `raw-ok`. His speech bubble's own
   entrance is interface motion and is on `--dur-move`.
 - The download page has all three durations now, from the shared file, and is
   on the system curve:

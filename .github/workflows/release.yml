@@ -28,6 +28,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      # presentation values live in web/tokens.css, never in a component
+      - name: Fail on a hardcoded presentation value
+        shell: bash
+        run: python3 tools/check_tokens.py
+
       - name: Install PyInstaller
         run: pip install "pyinstaller==6.*"
 

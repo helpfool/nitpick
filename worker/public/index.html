@@ -30,32 +30,32 @@ a,button{cursor:none}
    this block sets size, weight, line height or tracking. Same spelling as the
    app; see Typography in DESIGN.md. */
 .title,#fallen{
-  font-size:clamp(40px,13.4vw,150px);font-weight:700;line-height:.88;letter-spacing:-.03em}
-.desc{font-size:15px;font-weight:400;line-height:1.55}
-.meta{font-size:13px;font-weight:400;line-height:1.5}
-.cta .label{font-size:15px;font-weight:600;line-height:1}
-.cta .size{font-size:13px;font-weight:400;line-height:1.4;font-variant-numeric:tabular-nums}
-.toast{font-size:11px;font-weight:500;line-height:1.2;letter-spacing:.09em;text-transform:uppercase}
-.foot{font-size:10px;font-weight:600;line-height:1.2;letter-spacing:.16em;text-transform:uppercase}
+  font-size:calc(var(--t-wordmark-size) * var(--fontSize));font-weight:var(--t-wordmark-weight);line-height:var(--t-wordmark-line);letter-spacing:calc(var(--t-wordmark-track) + var(--fontTrack))}
+.desc{font-size:calc(var(--t-body-size) * var(--fontSize));font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
+.meta{font-size:calc(var(--t-body-sm-size) * var(--fontSize));font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
+.cta .label{font-size:calc(var(--t-button-size) * var(--fontSize));font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
+.cta .size{font-size:calc(var(--t-metric-size) * var(--fontSize));font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));font-variant-numeric:tabular-nums}
+.toast{font-size:calc(var(--t-label-size) * var(--fontSize));font-weight:var(--t-label-weight);line-height:var(--t-label-line);letter-spacing:calc(var(--t-label-track) + var(--fontTrack));text-transform:uppercase}
+.foot{font-size:calc(var(--t-label-micro-size) * var(--fontSize));font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));text-transform:uppercase}
 
 #grid{position:fixed;inset:0;z-index:0;width:100%;height:100%}
 
 .scene{
   position:fixed;inset:0;z-index:2;perspective:1200px;overflow:hidden;
   display:flex;align-items:center;justify-content:center;
-  padding:16px 16px 64px;                 /* clears the fixed footer line */
+  padding:var(--sp-16) var(--sp-16) var(--sp-64);                 /* clears the fixed footer line */
 }
 .world{
   position:relative;transform-style:preserve-3d;
   width:min(820px,90vw);
   display:flex;flex-direction:column;align-items:center;
-  gap:24px;will-change:transform;
+  gap:var(--sp-24);will-change:transform;
 }
 .plane{transform-style:preserve-3d;will-change:transform;display:flex;justify-content:center}
 .plane[data-fx="cta"]{position:relative;top:-24px}
 
 /* ---- Nit's eyes ---- */
-.eyes{width:100%;max-width:min(800px,84vh);margin-bottom:8px}
+.eyes{width:100%;max-width:min(800px,84vh);margin-bottom:var(--sp-8)}
 .eyes svg{width:100%;height:auto;display:block;overflow:visible}
 .eyes path{fill:var(--eye)}
 
@@ -66,7 +66,7 @@ a,button{cursor:none}
 .title span.gone{color:transparent}
 #ghost{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .desc{max-width:36ch;text-align:center;color:var(--mute)}
-.meta{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;color:var(--mute)}
+.meta{display:flex;gap:var(--sp-16);flex-wrap:wrap;justify-content:center;color:var(--mute)}
 .version{color:inherit}
 
 /* ---- download ---- */
@@ -74,7 +74,7 @@ a,button{cursor:none}
 .cta{
   position:relative;border:0;
   display:flex;align-items:baseline;justify-content:center;
-  padding:16px 32px;
+  padding:var(--sp-16) var(--sp-32);
   background:transparent;color:var(--btnTxt);
   transition:transform var(--dur-state) var(--ease);
 }
@@ -87,7 +87,7 @@ a,button{cursor:none}
 .ctaWrap.hot .cta .ref{background:var(--slate-12)}
 .ctaWrap.hot .cta{transform:translate3d(0,-4px,0)}
 /* an outline would be cut off the button, so the focus ring sits on the wrap */
-.ctaWrap:has(.cta:focus-visible){outline:2px solid var(--txt);outline-offset:2px}
+.ctaWrap:has(.cta:focus-visible){outline:var(--bw-2) solid var(--txt);outline-offset:2px}
 .cta .label{position:relative;z-index:2;white-space:nowrap}
 .cta .size{
   position:relative;z-index:2;overflow:hidden;white-space:nowrap;
@@ -96,13 +96,13 @@ a,button{cursor:none}
   transition:max-width var(--dur-move) var(--ease),opacity var(--dur-move) var(--ease),
              margin-left var(--dur-move) var(--ease);
 }
-.ctaWrap.hot .cta .size{max-width:9em;opacity:1;margin-left:8px}
+.ctaWrap.hot .cta .size{max-width:9em;opacity:1;margin-left:var(--sp-8)}
 
 /* ---- cursor ---- */
 #cursor{
   position:fixed;top:0;left:0;z-index:50;pointer-events:none;
   width:24px;height:24px;border-radius:var(--r-circle);
-  border:1px solid var(--slate-8);background:transparent;
+  border:var(--bw-1) solid var(--slate-8);background:transparent;
   transform:translate(-50%,-50%);will-change:transform;
   transition:width var(--dur-state) var(--ease),height var(--dur-state) var(--ease),
              background var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease),
@@ -115,8 +115,8 @@ a,button{cursor:none}
 .toast{
   position:fixed;left:50%;bottom:48px;transform:translate(-50%,16px);z-index:40;
   color:var(--txt);background:var(--panel);
-  border:1px solid var(--line);border-radius:var(--r-pill);
-  padding:16px 24px;opacity:0;
+  border:var(--bw-1) solid var(--line);border-radius:var(--r-pill);
+  padding:var(--sp-16) var(--sp-24);opacity:0;
   transition:opacity var(--dur-move) var(--ease),transform var(--dur-move) var(--ease);
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}

@@ -1,0 +1,27 @@
+name: Check
+
+# The design system, enforced on every change. page.yml only fires for the
+# download page and release.yml only for a tag, so neither would see a
+# hardcoded value landing in web/style.css.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tokens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # presentation values live in web/tokens.css, never in a component
+      - name: Fail on a hardcoded presentation value
+        run: python3 tools/check_tokens.py
+
+      # worker/public/tokens.css is generated from web/tokens.css
+      - name: Fail if the committed token copy is stale
+        run: python3 worker/build.py --check

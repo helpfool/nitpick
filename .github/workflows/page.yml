@@ -29,6 +29,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # presentation values live in web/tokens.css, never in a component
+      - name: Fail on a hardcoded presentation value
+        run: python3 tools/check_tokens.py
+
       # worker/public/tokens.css is generated from web/tokens.css, never edited
       - name: Fail if the committed token copy is stale
         run: python3 worker/build.py --check

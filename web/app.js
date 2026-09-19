@@ -634,7 +634,7 @@ function renderTab(d){
       var norm = function(x){ return (x || "").split(/\s*,\s*/).sort().join(","); };
       var agree = {}; rows.forEach(function(r){ if (r.ok) agree[norm(r.ips)] = (agree[norm(r.ips)] || 0) + 1; });
       var top = ""; Object.keys(agree).forEach(function(k){ if (!top || agree[k] > agree[top]) top = k; });
-      html += '<div class="scap" style="text-align:left;margin:8px 0 4px">FIVE ADDRESS BOOKS, RACED</div><div class="rows c-dns">';
+      html += '<div class="scap" style="text-align:left;margin:var(--sp-8) 0 var(--sp-4)">FIVE ADDRESS BOOKS, RACED</div><div class="rows c-dns">';
       rows.forEach(function(r){
         var odd = r.ok && top && norm(r.ips) !== top;
         var lvl = !r.ok ? "bad" : odd ? "warn" : "ok";
@@ -708,7 +708,7 @@ function renderTab(d){
     var worstP = 20;
     d.targets.forEach(function(t){ if (t.p99 > worstP) worstP = t.p99; });
     html = thead(GLYPH.spike, "What you actually feel", "P95, P99 and the spikes the average hides");
-    html += '<div class="srow" style="grid-template-columns:16px minmax(80px,1.1fr) minmax(34px,1fr) 44px 44px 46px 48px;border-bottom:1px solid var(--line2)">' +
+    html += '<div class="srow" style="grid-template-columns:16px minmax(80px,1.1fr) minmax(34px,1fr) 44px 44px 46px 48px;border-bottom:var(--bw-1) solid var(--line2)">' +
       '<span></span><span class="scap" style="text-align:left">WHAT</span><span class="scap" style="text-align:left">ITS WORST, AGAINST THE WORST OF ALL</span>' +
       '<span class="scap">95% UNDER</span><span class="scap">99% UNDER</span><span class="scap">SPIKES</span><span class="scap">LOST 1h</span></div>';
     html += '<div class="rows c-spike">';
@@ -791,7 +791,7 @@ function renderPath(p, compactMode){
   if (!p.hops || !p.hops.length) return '<div class="note">No hops yet.</div>';
   var worst = null;
   p.hops.forEach(function(h){ if (h.ip !== "*" && h.sent > 4 && h.loss >= 5 && !worst) worst = h; });
-  var html = '<div class="srow" style="grid-template-columns:22px minmax(80px,1fr) 46px 48px 42px minmax(58px,1.2fr);border-bottom:1px solid var(--line2)">' +
+  var html = '<div class="srow" style="grid-template-columns:22px minmax(80px,1fr) 46px 48px 42px minmax(58px,1.2fr);border-bottom:var(--bw-1) solid var(--line2)">' +
     '<span class="scap" style="text-align:left">STEP</span><span class="scap" style="text-align:left">WHICH ROUTER</span>' +
     '<span class="scap">LAST</span><span class="scap">AVG</span><span class="scap">LOSS</span>' +
     '<span class="scap" style="text-align:left">&nbsp;LAST 40 SECONDS</span></div><div class="rows c-hop">';
@@ -837,14 +837,14 @@ function openRig(idx){
   var steps = (k.fix || []).map(function(line){
     if (!line) return '<div style="height:10px"></div>';
     if (/^(OPTION|Important|Keep one|On a laptop|Aim to|Then let|You will have|If the PC)/.test(line))
-      return '<div style="margin:8px 0 4px;font-weight:600;color:var(--txt)">' + esc(line) + '</div>';
-    return '<div style="margin:4px 0;color:var(--mute);line-height:1.6">' + esc(line) + '</div>';
+      return '<div style="margin:var(--sp-8) 0 var(--sp-4);font-weight:600;color:var(--txt)">' + esc(line) + '</div>';
+    return '<div style="margin:var(--sp-4) 0;color:var(--mute);line-height:1.6">' + esc(line) + '</div>';
   }).join("");
   openTool(k.name,
     '<div class="bigstats"><div><span>STATUS</span><b style="color:' + col + '">' + esc(k.value) + '</b></div></div>' +
-    '<div class="note" style="margin-top:10px">' + esc(k.why) + '</div>' +
-    (steps ? '<div class="sechead" style="margin-top:18px">WHAT TO DO</div>' + steps : '') +
-    '<div class="note" style="margin-top:16px;color:var(--dim)">This app has not changed anything on your PC and never will. Every step above is yours to do or skip.</div>');
+    '<div class="note" style="margin-top:var(--sp-8)">' + esc(k.why) + '</div>' +
+    (steps ? '<div class="sechead" style="margin-top:var(--sp-16)">WHAT TO DO</div>' + steps : '') +
+    '<div class="note" style="margin-top:var(--sp-16);color:var(--dim)">This app has not changed anything on your PC and never will. Every step above is yours to do or skip.</div>');
 }
 function rescanRelays(btn){ btn.innerHTML = '<div class="spin" style="display:inline-block;vertical-align:-2px"></div> scanning'; api("/relayscan", {}); }
 function addRelay(code, ip){
@@ -882,7 +882,7 @@ function addEventRow(item){
   li.className = "fresh";
   li.innerHTML = '<div class="head"><time>' + esc(ev.t) + '</time><span class="msg ' + ev.k + '">' + esc(ev.m) + '</span><span class="chev">&#9654;</span></div>' +
     '<div class="body"><div class="inner">' + esc(explainEvent(ev.m)) +
-    (key ? '<div style="margin-top:9px"><button class="minibtn" data-open="' + esc(key) + '">Open ' + esc(cfg[key].name) + '</button></div>' : '') + '</div></div>';
+    (key ? '<div style="margin-top:var(--sp-8)"><button class="minibtn" data-open="' + esc(key) + '">Open ' + esc(cfg[key].name) + '</button></div>' : '') + '</div></div>';
   li.querySelector(".head").addEventListener("click", function(){ li.classList.toggle("open"); });
   var ob = li.querySelector("[data-open]");
   if (ob) ob.addEventListener("click", function(e){ e.stopPropagation(); openDetail(ob.dataset.open); });
@@ -1471,7 +1471,7 @@ function renderFrames(f){
   /* idle - offer to start */
   if (f.state === "idle" || f.state === "error"){
     var games = f.games || [];
-    head = '<div class="row" style="margin:0 0 8px">' +
+    head = '<div class="row" style="margin:0 0 var(--sp-8)">' +
       '<button class="minibtn" onclick="askFrames()">Measure frametimes</button>' +
       '<span style="color:var(--dim);font-weight:600">' +
       (games.length ? esc(games[0].name) + " is running" : "No game detected - it will watch whatever starts") +
@@ -1495,7 +1495,7 @@ function renderFrames(f){
 
   /* live or finished */
   var live = f.state === "live";
-  head = '<div class="row" style="margin:0 0 8px">' +
+  head = '<div class="row" style="margin:0 0 var(--sp-8)">' +
     '<b>' + esc(f.game || f.exe || "Capturing") + '</b>' +
     '<span class="tag pr">' + (live ? "LIVE" : "FINISHED") + '</span>' +
     '<span style="color:var(--dim);font-weight:600">' + f.seconds + 's, ' + f.total + ' frames</span>' +
@@ -1570,7 +1570,7 @@ function openReport(){
     var st = rp.stats;
     $("rpTitle").textContent = rp.game ? rp.game + " - session report" : "Session report";
     $("rpBody").innerHTML =
-      '<div class="ftrow" style="margin-bottom:12px">' +
+      '<div class="ftrow" style="margin-bottom:var(--sp-8)">' +
         '<div class="ftstat"><span>PLAYED</span><b>' + (rp.seconds >= 90 ? Math.round(rp.seconds / 60) : rp.seconds) + '</b><i>' + (rp.seconds >= 90 ? "minutes" : "seconds") + '</i></div>' +
         '<div class="ftstat"><span>AVERAGE</span><b>' + st.fps + '</b><i>fps</i></div>' +
         '<div class="ftstat"><span>1% LOW</span><b>' + st.low1 + '</b><i>fps</i></div>' +
@@ -1718,14 +1718,14 @@ function closeTool(){
 function openPath(){
   var t = cfg[detailKey]; if (!t) return;
   var host = t.host;
-  openTool("Live path", '<div class="row" style="margin:0 0 8px;color:var(--mute);font-weight:600"><div class="spin"></div>Finding the routers between you and ' + esc(host) + '</div>' + skTable(6, 4));
+  openTool("Live path", '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600"><div class="spin"></div>Finding the routers between you and ' + esc(host) + '</div>' + skTable(6, 4));
   api("/path", {host:host});
 }
 function pathPoll(){
   if (toolMode !== "Live path") return;
   fetch("/path.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(p){
     if (toolMode !== "Live path") return;
-    if (p.status === "discovering") $("tBody").innerHTML = '<div class="row" style="margin:0 0 8px;color:var(--mute);font-weight:600"><div class="spin"></div>Finding the routers to ' + esc(p.host) + '... ' + (p.hops ? p.hops.length : 0) + ' found</div>' + skTable(6, 4);
+    if (p.status === "discovering") $("tBody").innerHTML = '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600"><div class="spin"></div>Finding the routers to ' + esc(p.host) + '... ' + (p.hops ? p.hops.length : 0) + ' found</div>' + skTable(6, 4);
     else $("tBody").innerHTML = renderPath(p, false);
   }).catch(function(){});
 }
@@ -1734,9 +1734,9 @@ function openMtu(){
   if (!t) return;
   var host = t.host;
   openTool("Path MTU",
-    '<div class="row" style="margin:0 0 16px;color:var(--mute);font-weight:600"><div class="spin"></div>Testing packet sizes to ' + esc(host) + '</div>' +
-    '<div class="bigstats"><div><span>PATH MTU</span><div class="sk" style="width:110px;height:34px;margin-top:4px"></div></div></div>' +
-    '<div class="skline" style="margin-top:14px"><div class="sk" style="width:88%"></div></div><div class="skline"><div class="sk" style="width:64%"></div></div>');
+    '<div class="row" style="margin:0 0 var(--sp-16);color:var(--mute);font-weight:600"><div class="spin"></div>Testing packet sizes to ' + esc(host) + '</div>' +
+    '<div class="bigstats"><div><span>PATH MTU</span><div class="sk" style="width:110px;height:34px;margin-top:var(--sp-4)"></div></div></div>' +
+    '<div class="skline" style="margin-top:var(--sp-16)"><div class="sk" style="width:88%"></div></div><div class="skline"><div class="sk" style="width:64%"></div></div>');
   api("/mtu", {host:host});
   var poll = setInterval(function(){
     if (toolMode !== "Path MTU"){ clearInterval(poll); return; }
@@ -1753,7 +1753,7 @@ var connFilter = "games";       /* games and game services, or everything */
 
 function openConns(){
   openTool("What your games are talking to",
-    '<div class="row" style="margin:0 0 8px;color:var(--mute);font-weight:600"><div class="spin"></div>Looking at what is connected right now</div>' + skTable(5, 4));
+    '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600"><div class="spin"></div>Looking at what is connected right now</div>' + skTable(5, 4));
   if (lastData && lastData.conns) lastData.conns.updated = "";
   api("/conns", {});
 }
@@ -1820,10 +1820,10 @@ function openHeat(){
   var sk = '<div class="heat">';
   for (var r = 0; r < 8; r++) sk += '<div class="heatrow"><div class="sk" style="height:11px"></div><div class="sk" style="height:15px"></div></div>';
   sk += '</div>';
-  openTool("24-hour heatmap", '<div class="row" style="margin:0 0 8px;color:var(--mute);font-weight:600"><div class="spin"></div>Building the last 24 hours</div>' + sk);
+  openTool("24-hour heatmap", '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600"><div class="spin"></div>Building the last 24 hours</div>' + sk);
   fetch("/heatmap.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(h){
     if (toolMode !== "24-hour heatmap") return;
-    var html = '<div class="row" style="margin:0 0 8px"><div class="note">fast &rarr; slow &rarr; lost, in this theme\'s colours &middot; dark = no data yet</div></div><div class="heat">';
+    var html = '<div class="row" style="margin:0 0 var(--sp-8)"><div class="note">fast &rarr; slow &rarr; lost, in this theme\'s colours &middot; dark = no data yet</div></div><div class="heat">';
     h.rows.forEach(function(r){
       html += '<div class="heatrow"><div class="lbl">' + esc(r.name) + '</div><div class="cells">';
       for (var i=0;i<24;i++){
