@@ -340,6 +340,27 @@ Only the two label roles are capitalised. Nothing else uses
 `font-variant-numeric: tabular-nums`; every other role uses the default
 proportional figures.
 
+### How the scale is spelled in CSS
+
+**A role is applied by naming the elements that carry it, not by adding a class
+to the markup.** Each role is one rule whose selector lists every element in
+that role:
+
+```css
+.desc,.empty p,.note{font-size:calc(15px * var(--fontSize));font-weight:400;line-height:1.55}
+```
+
+Utility classes (`.t-body`, `.t-label`) were the alternative. Selector lists
+win here for three reasons. The markup stays about the content, so a role can
+be changed in one place without touching HTML. There is one list per role, so
+reading the foot of the stylesheet tells you everything that is, say, a label.
+And nothing can silently drift off the scale by simply not being given a class
+— an element either appears in a role's list or it has no role, which is easy
+to see.
+
+Both surfaces are spelled this way. The rules live in one block at the foot of
+each stylesheet, one rule per role, in the same order as the table above.
+
 ### Hierarchy is typographic, not chromatic
 
 **Text hierarchy is carried by size, weight, case and tracking — never by a
@@ -715,9 +736,12 @@ The download page is done too. `worker/public/index.html:21` sets
 and `:1299` reads the same token into the canvas rather than repeating a family
 string. No surface names a typeface any more.
 
-There is no font picker yet. `data-font` is read by CSS but nothing sets it,
-so the app is on Figtree until a control and a `localStorage` key exist, the
-same shape as `setTheme` and `nit.theme`.
+There is a picker now. Settings carries a Typeface block built from
+`FONTLIST` in `web/app.js`, the same shape as the theme picker: `setFont`
+writes `data-font` on the root element and `nit.font` to `localStorage`, boot
+restores it, and Figtree is the default. Each option is set in its own face,
+and the two that cannot hold digit widths steady say so in words under the
+name rather than in a footnote.
 
 ### Tabular figures
 
@@ -755,9 +779,10 @@ weight, line height or tracking.
   above, and the theme preview in Settings (`web/style.css:309-318`), which is
   a miniature drawing of the interface rather than interface text — the same
   exemption Nit has.
-- The download page is on it, as eight utility classes at
-  `worker/public/index.html:29-36` rather than the app's selector lists. Same
-  roles, same values; a second spelling of one idea.
+- The download page is on it too, and on the same spelling: selector lists,
+  one rule per role, at `worker/public/index.html:29-36`. The eight `.t-*`
+  utility classes are gone and the markup no longer carries a type class.
+  Typography records the decision and the reasons.
 
 ### One token file
 
@@ -783,16 +808,16 @@ would not have deployed the page.
 - The page keeps its own `corner-shape` opt-outs (`#cursor`, `.toast`), as the
   app keeps its own. `tokens.css` carries the token swap; which elements are
   squircled is each surface's business.
-- Its type scale is still eight utility classes (`worker/public/index.html:29-36`)
-  where the app uses selector lists. Same roles and values, two spellings; the
-  system should eventually say which it means.
+- Its type scale is spelled the same way as the app's now — selector lists,
+  one rule per role. The system says which it means, in Typography.
 
 ### Credits
 
-The OFL requires a font credits list naming each family and its authors, in
-the About screen and in the repository. Neither exists. `web/fonts/` carries
-the six `OFL-*.txt` files the list has to draw from. Saira is credited once,
-for both the normal and the condensed face.
+Done. `CREDITS.md` at the repository root and the About block in Settings both
+name every bundled family and point at the `OFL-*.txt` files in `web/fonts/`.
+Saira is credited once and the entry says it covers both cuts, because the
+condensed face is the same source file with its width axis pinned. Radix
+Colors is credited alongside.
 
 ### Colour
 
@@ -802,16 +827,28 @@ gone from `web/app.js`: `setTheme` only sets `data-theme` on the root element,
 so no colour is written inline at runtime any more. `web/style.css` holds no
 colour values, only the non-colour knobs at `:1-6`.
 
-What is left in `web/`:
+Two things that were open here are closed:
 
-- **Status backgrounds are mixed, not a step.** Around twenty rules build a
-  tint with `color-mix(in srgb, <status> 14–22%, transparent)`. Under this
-  system each is step 3 of the relevant scale.
-- **One theme-specific CSS hack.**
-  `:root[data-theme="light"] body.offline .app{filter:grayscale(.55)
-  brightness(.96) opacity(.8)}` (`web/style.css:244`) — a filter that only
-  exists because the light palette was not doing the work. The palette does it
-  now, so the rule should go.
+- **Status backgrounds are on the steps.** The seventeen `color-mix` tints
+  are gone; each is now step 3 of its scale. Two could not take step 3: the
+  degraded and critical card washes, where step 3 is the badge and pill fill
+  and floods the whole card. They take step 2, which the Amber and Red tables
+  already call the subtle degraded and critical background — the right job,
+  one step down.
+- **The light-only filter hack is gone.** Offline is now a token remap on
+  `body.offline .app`: every status token drops to Slate 9, its ink to Slate
+  11, and the step 2 and 3 washes to the matching Slate steps. One rule, both
+  themes, no `filter` — verified by cutting the engine off in each theme and
+  reading the computed tokens.
+- **The status badge follows.** `kindBg` in `web/app.js` was the last status
+  background built by mixing; it returns step 3 of the scale now, which is
+  that step's stated job.
+- **Not drift:** three `color-mix` calls that are not status backgrounds. Two
+  in `web/style.css` tint `--txt` for a toggle track and Nit's parking slot;
+  one in `web/app.js` builds the alert flash overlay, which is a fading
+  animation rather than a surface. `--ovBg` and `--robotEdge` in
+  `web/tokens.css` are the modal scrim and Nit's edge, both named as
+  deliberate in Colour.
 - **Not drift:** Nit's own tokens. `--robot`, `--robotEye` and `--robotGlow`
   keep him a charcoal device with a softer glow on a pale background.
   Character, not interface.
@@ -852,9 +889,8 @@ gone. `web/app.js` sets no radius at all.
   to.
 - **The theme preview is exempt**, as illustration. Recorded in Shape.
 - The download page is on the ladder and, since it took the shared token file,
-  on the squircle set too — both surfaces now draw the same curve. One raw
-  `50%` remains, on the cursor (`worker/public/index.html:101`), where
-  `var(--r-circle)` would do.
+  on the squircle set too — both surfaces now draw the same curve. The cursor
+  took `var(--r-circle)`; no raw radius is left on either surface.
 - The `nit-core.js` comment says the superellipse exists "to match the CSS".
   On a browser with `corner-shape` that is now literally true — the DOM draws
   the same n=4 curve at the same radii. On one without, it is the arc

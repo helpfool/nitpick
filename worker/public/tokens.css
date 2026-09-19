@@ -45,14 +45,28 @@
 }
 
 /* --font is the active face. --fontSize normalises x-height against Figtree,
-   --fontTrack corrects density. Both leave the type scale untouched. */
+   --fontTrack corrects density. Both leave the type scale untouched.
+   The blocks also match a nested [data-font], so the picker can set one
+   option's name in its own face. */
 :root{
   --font:"Figtree",system-ui,sans-serif;
   --fontSize:1;
   --fontTrack:0em;
 }
-:root[data-font="figtree"]{
+:root[data-font="figtree"],[data-font="figtree"]{
   --font:"Figtree",system-ui,sans-serif;   --fontSize:1;     --fontTrack:0em}
+:root[data-font="comfortaa"],[data-font="comfortaa"]{
+  --font:"Comfortaa",system-ui,sans-serif; --fontSize:0.914; --fontTrack:-0.005em}
+:root[data-font="saira-condensed"],[data-font="saira-condensed"]{
+  --font:"Saira Condensed",system-ui,sans-serif; --fontSize:0.980; --fontTrack:0.010em}
+:root[data-font="literata"],[data-font="literata"]{
+  --font:"Literata",Georgia,serif;         --fontSize:0.986; --fontTrack:0em}
+:root[data-font="orbitron"],[data-font="orbitron"]{
+  --font:"Orbitron",system-ui,sans-serif;  --fontSize:0.862; --fontTrack:-0.020em}
+:root[data-font="exo2"],[data-font="exo2"]{
+  --font:"Exo 2",system-ui,sans-serif;     --fontSize:1.027; --fontTrack:-0.008em}
+:root[data-font="saira"],[data-font="saira"]{
+  --font:"Saira",system-ui,sans-serif;     --fontSize:0.980; --fontTrack:-0.007em}
 
 /* Colour tokens, two layers.
    1. System: Radix Slate/Jade/Amber/Red, by scale and step.

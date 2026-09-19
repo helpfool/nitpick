@@ -63,6 +63,7 @@ var alertPrefs = loadAlertPrefs();
 var pinned = localStorage.getItem("nit.pin") === "1";
 var motion = localStorage.getItem("nit.motion") !== "0";
 var themeId = localStorage.getItem("nit.theme") || "dark";
+var fontId = localStorage.getItem("nit.font") || "figtree";
 var downId = localStorage.getItem("nit.down") || "tilt";
 var editingKey = null, detailKey = null, detailMins = 10, traceTimer = null, audio = null;
 var tab = localStorage.getItem("nit.tab") || "dns", toolMode = null, bloat = null;
@@ -84,7 +85,7 @@ function statusKind(s){ return (s==="DOWN"||s==="TIMEOUT") ? "bad" : (s==="HIGH"
 /* ink reads as text, fill paints dots, bars, stripes and backgrounds */
 function kindColor(k){ return k==="bad" ? "var(--badInk)" : k==="warn" ? "var(--slowInk)" : "var(--fastInk)"; }
 function kindFill(k){ return k==="bad" ? "var(--bad)" : k==="warn" ? "var(--slow)" : "var(--fast)"; }
-function kindBg(k){ return "color-mix(in srgb," + kindFill(k) + " 15%,transparent)"; }
+function kindBg(k){ return k==="bad" ? "var(--red-3)" : k==="warn" ? "var(--amber-3)" : "var(--jade-3)"; }
 function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 function colorFor(v, t){
   if (v < 0) return "var(--bad)";
@@ -104,6 +105,27 @@ function skTable(rows, cols){
     h += '</div>';
   }
   return h;
+}
+/* ============ faces ============ */
+/* Names only, as with THEMELIST. Every value lives in web/tokens.css.
+   steady:false means the face has no tabular-figure feature, so live
+   numbers change width as they tick. */
+var FONTLIST = [
+  {id:"figtree",         name:"Figtree",         note:"The default. Plain and quiet.",        steady:true},
+  {id:"comfortaa",       name:"Comfortaa",       note:"Rounded and friendly.",                steady:false},
+  {id:"saira-condensed", name:"Saira Condensed", note:"Narrow. Fits more on a line.",         steady:true},
+  {id:"literata",        name:"Literata",        note:"A reading serif.",                     steady:true},
+  {id:"orbitron",        name:"Orbitron",        note:"Wide and technical.",                  steady:false},
+  {id:"exo2",            name:"Exo 2",           note:"Squared off, slightly athletic.",      steady:true},
+  {id:"saira",           name:"Saira",           note:"The condensed one at normal width.",   steady:true}
+];
+function setFont(id){
+  var f = null; FONTLIST.forEach(function(x){ if (x.id === id) f = x; });
+  fontId = f ? f.id : "figtree";
+  localStorage.setItem("nit.font", fontId);
+  document.documentElement.dataset.font = fontId;
+  document.querySelectorAll(".font").forEach(function(b){ b.className = "font" + (b.dataset.id === fontId ? " on" : ""); });
+  Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
 }
 function setTheme(id){
   themeId = (id === "light") ? "light" : "dark";
@@ -1953,6 +1975,16 @@ function buildSettings(){
     b.addEventListener("click", function(){ setTheme(t.id); });
     tl.appendChild(b);
   });
+  var fl = $("fontList"); fl.innerHTML = "";
+  FONTLIST.forEach(function(f){
+    var b = document.createElement("button");
+    b.className = "font" + (f.id === fontId ? " on" : ""); b.dataset.id = f.id;
+    b.innerHTML = '<span class="fname" data-font="' + f.id + '">' + esc(f.name) + '</span>' +
+      '<small>' + esc(f.note) + '</small>' +
+      (f.steady ? '' : '<em class="fwarn">Numbers jump about as they change</em>');
+    b.addEventListener("click", function(){ setFont(f.id); });
+    fl.appendChild(b);
+  });
   var dl = $("downList"); dl.innerHTML = "";
   DOWNSTYLES.forEach(function(o){
     var b = document.createElement("button");
@@ -2092,7 +2124,7 @@ document.addEventListener("keydown", function(ev){
 });
 window.addEventListener("resize", function(){ Object.keys(els).forEach(function(k){ els[k].lastSample = -1; }); if (riveOk && riveInst){ try{ riveInst.resizeDrawingSurfaceToCanvas(); }catch(e){} } });
 
-setTheme(themeId); setDown(downId);
+setTheme(themeId); setFont(fontId); setDown(downId);
 document.body.classList.toggle("compact", compact);
 document.body.classList.toggle("pinned", pinned);
 document.body.classList.toggle("nomotion", !motion);
