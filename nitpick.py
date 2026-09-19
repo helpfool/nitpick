@@ -1919,6 +1919,9 @@ STATIC = {
     "/index.html":  ("index.html", "text/html; charset=utf-8"),
     "/tokens.css":  ("tokens.css", "text/css; charset=utf-8"),
     "/style.css":   ("style.css",  "text/css; charset=utf-8"),
+    # the design system reference; repo only, not in the packed single file
+    "/reference.html": ("reference.html", "text/html; charset=utf-8"),
+    "/reference.js":   ("reference.js",   "application/javascript; charset=utf-8"),
     "/app.js":      ("app.js",     "application/javascript; charset=utf-8"),
     "/robot.js":    ("robot.js",   "application/javascript; charset=utf-8"),
     "/nit-say.js":  ("nit-say.js", "application/javascript; charset=utf-8"),

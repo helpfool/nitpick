@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-font="figtree">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nitpick — design system reference</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+<style>
+/* The page's own chrome. Values come from tokens; nothing is invented here. */
+html,body{height:auto}
+body{overflow:auto;padding:var(--sp-32) var(--sp-32) var(--sp-64)}
+.ref{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:var(--sp-48)}
+
+.refhead{display:flex;align-items:flex-end;gap:var(--sp-16);flex-wrap:wrap;
+  position:sticky;top:calc(var(--sp-32) * -1);z-index:5;background:var(--bg);
+  padding:var(--sp-16) 0;border-bottom:var(--bw-1) solid var(--line)}
+.refhead .grow{margin-left:auto;display:flex;gap:var(--sp-16);flex-wrap:wrap}
+.switch{display:flex;flex-direction:column;gap:var(--sp-4)}
+.switch .seg{flex-wrap:wrap}
+
+section{display:flex;flex-direction:column;gap:var(--sp-16)}
+section > h2{color:var(--txt)}
+.lede{color:var(--mute);max-width:70ch}
+.grid{display:grid;gap:var(--sp-8)}
+.row{display:flex;align-items:center;gap:var(--sp-16);flex-wrap:wrap}
+
+/* every preview carries its token name in the same shape */
+.tok{font-family:ui-monospace,Consolas,monospace;color:var(--txt);word-break:break-all;display:inline-block}
+table.ref td > div > .tok{display:block}
+.samplecell{max-width:420px}
+.samplecell > div{overflow:hidden}
+.val{font-family:ui-monospace,Consolas,monospace;color:var(--mute);word-break:break-all}
+.job{color:var(--dim)}
+
+.sw{width:100%;height:var(--sp-48);border-radius:var(--r-sm);border:var(--bw-1) solid var(--line)}
+.swrow{display:grid;grid-template-columns:var(--sp-64) 1fr;gap:var(--sp-8);align-items:center}
+.scale{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:var(--sp-8)}
+.cell{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8);
+  border-radius:var(--r-md);background:var(--panel);border:var(--bw-1) solid var(--line)}
+
+.tblwrap{overflow-x:auto}
+table.ref{border-collapse:collapse;width:100%}
+table.ref th,table.ref td{text-align:left;padding:var(--sp-8);border-bottom:var(--bw-1) solid var(--line);vertical-align:top}
+table.ref th{color:var(--dim)}
+
+.spblock{background:var(--txt);border-radius:var(--r-xs);height:var(--sp-16)}
+.shape{background:var(--ctl);border:var(--bw-1) solid var(--line2);width:var(--sp-64);height:var(--sp-64)}
+.bwbox{background:var(--panel);width:var(--sp-64);height:var(--sp-48);border-style:solid;border-color:var(--txt);border-radius:var(--r-sm)}
+
+.track{position:relative;height:var(--sp-24);background:var(--panel);border-radius:var(--r-pill);
+  border:var(--bw-1) solid var(--line);flex:1;min-width:220px;overflow:hidden}
+.track i{position:absolute;top:50%;left:var(--sp-4);width:var(--sp-16);height:var(--sp-16);margin-top:calc(var(--sp-8) * -1);
+  border-radius:var(--r-circle);background:var(--txt);transform:translateX(0)}
+.track i{transition:transform var(--dur-state) var(--ease)}
+
+.comp{display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-16);
+  border-radius:var(--r-lg);background:var(--panel);border:var(--bw-1) solid var(--line)}
+.states{display:flex;gap:var(--sp-16);flex-wrap:wrap;align-items:flex-end}
+.state{display:flex;flex-direction:column;gap:var(--sp-4);align-items:flex-start}
+/* the system ring, on a sample that is not really focused. Tokens, not values. */
+.force-focus{outline:var(--bw-2) solid var(--txt);outline-offset:var(--bw-2)}
+.toklist{display:flex;flex-wrap:wrap;gap:var(--sp-8);padding-top:var(--sp-8);
+  border-top:var(--bw-1) solid var(--line)}
+.toklist .local{color:var(--dim)}   /* declared in style.css, not tokens.css */
+
+.warnbox{padding:var(--sp-16);border-radius:var(--r-md);background:var(--red-3);color:var(--badInk)}
+.okbox{padding:var(--sp-16);border-radius:var(--r-md);background:var(--jade-3);color:var(--fastInk)}
+.scrimbox{position:relative;height:var(--sp-64);border-radius:var(--r-md);overflow:hidden;
+  background:var(--panel);border:var(--bw-1) solid var(--line)}
+.scrimbox i{position:absolute;inset:0;background:var(--ovBg)}
+</style>
+</head>
+<body class="ref-page">
+<div class="ref">
+
+  <header class="refhead">
+    <div>
+      <div class="brand">Nitpick design system</div>
+      <div class="note" id="renderNote"></div>
+    </div>
+    <div class="grow">
+      <div class="switch">
+        <div class="sechead">Theme</div>
+        <div class="seg" id="themeSeg"></div>
+      </div>
+      <div class="switch">
+        <div class="sechead">Typeface</div>
+        <div class="seg" id="fontSeg"></div>
+      </div>
+    </div>
+  </header>
+
+  <section id="s-colour">
+    <h2 class="brand">Colour</h2>
+    <p class="lede">Every scale, every step. The value is read from the live token,
+      so this is what the product is painting right now.</p>
+    <div id="scales" class="grid"></div>
+    <h3 class="sechead">Product layer</h3>
+    <p class="lede">Names the product uses. Each resolves to a system step; the
+      step shown is worked out by matching the resolved value, not written down.</p>
+    <div id="product" class="grid"></div>
+  </section>
+
+  <section id="s-type">
+    <h2 class="brand">Typography</h2>
+    <p class="lede">One row per role. The numbers are read back off the rendered
+      sample, so they already include the correction for the face in use.</p>
+    <div id="faceTokens" class="grid"></div>
+    <div id="roles" class="grid"></div>
+  </section>
+
+  <section id="s-space">
+    <h2 class="brand">Spacing</h2>
+    <p class="lede">The 8px grid. Nothing between these, nothing above 64.</p>
+    <div id="spacing" class="grid"></div>
+  </section>
+
+  <section id="s-border">
+    <h2 class="brand">Border and radius</h2>
+    <div id="borders" class="grid"></div>
+    <h3 class="sechead">Radius ladder</h3>
+    <p class="lede" id="shapeNote"></p>
+    <div id="radii" class="grid"></div>
+  </section>
+
+  <section id="s-motion">
+    <h2 class="brand">Motion</h2>
+    <p class="lede">One curve, three durations. Press replay to watch one again.</p>
+    <div id="motion" class="grid"></div>
+    <div id="easing" class="grid"></div>
+  </section>
+
+  <section id="s-comp">
+    <h2 class="brand">Components</h2>
+    <p class="lede">The shared pieces, from the product's own stylesheet, in every
+      state each one supports.</p>
+    <div id="components" class="grid"></div>
+  </section>
+
+  <section id="s-rest">
+    <h2 class="brand">Everything else</h2>
+    <p class="lede">Token sets the sections above do not cover.</p>
+    <div id="rest" class="grid"></div>
+  </section>
+
+  <section id="s-unclaimed">
+    <h2 class="brand">Unclaimed tokens</h2>
+    <div id="unclaimed"></div>
+  </section>
+
+</div>
+<script src="reference.js"></script>
+</body>
+</html>

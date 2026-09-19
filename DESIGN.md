@@ -96,6 +96,23 @@ Every exemption in the code today is one this document already records: the
 graph bar gaps, the theme preview, Nit's own timing and the ambient loop
 periods.
 
+### The reference page
+
+`web/reference.html` draws the whole system from the live tokens — every
+scale, every role, every rung, the radius ladder on both paths, the durations
+with a replay, and the shared components in each state they support. It links
+`web/tokens.css` and reads values with `getComputedStyle`, so it shows what
+the product is painting and cannot show anything the product is not. It has
+the same theme and typeface switches as the app, on the same `localStorage`
+keys. `nitpick.py` serves it at `/reference.html`; it is a repository tool and
+is not in the packed single file.
+
+Every preview carries its exact token name. `tools/check_reference.py` fails
+if `web/tokens.css` declares a token the page never names, and if the Colour
+section stops quoting the Job column of the tables below. It runs in
+`.github/workflows/check.yml`. The page also checks itself on load and prints
+anything it could not place.
+
 ---
 
 ## Colour

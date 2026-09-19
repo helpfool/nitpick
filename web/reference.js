@@ -1,0 +1,682 @@
+/* The reference page. Every value on it is read from web/tokens.css at
+   runtime - nothing here writes a colour, size, radius or duration down. */
+
+var root = document.documentElement;
+var claimed = {};                       /* token names a section has shown */
+function claim(n){ claimed[n] = true; return n; }
+function v(n){ return getComputedStyle(root).getPropertyValue(n).trim(); }
+function el(tag, cls, txt){
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt != null) e.textContent = txt;
+  return e;
+}
+function tokName(n){ var e = el("span", "tok", n); e.dataset.token = n; return e; }
+
+/* ---------- read tokens.css itself ---------- */
+/* declared: every token name. base: the plain :root values, so the arc radii
+   are still readable on a browser where @supports has swapped them. */
+var SHEET = { declared: {}, base: {}, fonts: [] };
+
+function readSheet(){
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++){
+    var href = sheets[i].href || "";
+    if (href.indexOf("tokens.css") < 0) continue;
+    var rules;
+    try { rules = sheets[i].cssRules; } catch (e) { continue; }
+    walk(rules, false);
+  }
+}
+function walk(rules, inSupports){
+  for (var i = 0; i < rules.length; i++){
+    var r = rules[i];
+    if (!r.selectorText){
+      if (r.cssRules) walk(r.cssRules, true);
+      continue;
+    }
+    if (!r.style) continue;
+    var m = /\[data-font="([^"]+)"\]/.exec(r.selectorText);
+    for (var j = 0; j < r.style.length; j++){
+      var name = r.style[j];
+      if (name.slice(0, 2) !== "--") continue;
+      SHEET.declared[name] = true;
+      if (!inSupports && /(^|,)\s*:root\s*(,|$)/.test(r.selectorText))
+        SHEET.base[name] = r.style.getPropertyValue(name).trim();
+    }
+    if (m && SHEET.fonts.indexOf(m[1]) < 0 && r.style.getPropertyValue("--font"))
+      SHEET.fonts.push(m[1]);
+  }
+}
+
+/* Every rule in style.css, so a component can be asked which tokens it uses. */
+var APPRULES = [];
+function readApp(){
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++){
+    if ((sheets[i].href || "").indexOf("style.css") < 0) continue;
+    var rules; try { rules = sheets[i].cssRules; } catch (e) { continue; }
+    collect(rules);
+  }
+}
+function collect(rules){
+  for (var i = 0; i < rules.length; i++){
+    var r = rules[i];
+    /* a style rule also exposes an (empty) cssRules, so test the selector first */
+    if (r.selectorText) { APPRULES.push(r); continue; }
+    if (r.cssRules) collect(r.cssRules);
+  }
+}
+function tokensFor(classes){
+  var out = {};
+  APPRULES.forEach(function(r){
+    var hit = classes.some(function(c){ return r.selectorText.indexOf("." + c) >= 0; });
+    if (!hit) return;
+    var m = r.cssText.match(/var\(\s*(--[\w-]+)/g) || [];
+    m.forEach(function(x){ out[x.replace(/var\(\s*/, "")] = true; });
+  });
+  return Object.keys(out).sort();
+}
+
+/* ---------- the two switches, exactly as the app does them ---------- */
+var themeId = localStorage.getItem("nit.theme") || "dark";
+var fontId  = localStorage.getItem("nit.font")  || "figtree";
+
+function setTheme(id){
+  themeId = id; localStorage.setItem("nit.theme", id);
+  root.dataset.theme = id; paint();
+}
+function setFont(id){
+  fontId = id; localStorage.setItem("nit.font", id);
+  root.dataset.font = id; paint();
+}
+function seg(host, items, current, pick){
+  host.innerHTML = "";
+  items.forEach(function(it){
+    var b = el("button", it.id === current ? "on" : "", it.label);
+    b.onclick = function(){ pick(it.id); };
+    host.appendChild(b);
+  });
+}
+function familyOf(id){
+  var probe = el("span"); probe.dataset.font = id; probe.style.position = "fixed";
+  probe.style.visibility = "hidden"; document.body.appendChild(probe);
+  var f = getComputedStyle(probe).getPropertyValue("--font").trim();
+  probe.remove();
+  return f.split(",")[0].replace(/"/g, "");
+}
+function buildSwitches(){
+  seg($("themeSeg"), [{id:"dark",label:"Dark"},{id:"light",label:"Light"}], themeId, setTheme);
+  seg($("fontSeg"), SHEET.fonts.map(function(id){ return {id:id, label:familyOf(id)}; }),
+      fontId, setFont);
+}
+function $(id){ return document.getElementById(id); }
+
+/* ---------- colour ---------- */
+/* The job each step does, quoted from the tables in DESIGN.md. Prose, not a
+   value - tools/check_reference.py checks it still matches. */
+var JOBS = {
+  "slate-1":"App background. The window behind everything.",
+  "slate-2":"Subtle background. Striped rows, inset wells, the rail.",
+  "slate-3":"Component background. Buttons, inputs, cards, tiles at rest.",
+  "slate-6":"Subtle border. Every 1px separator, card edge and divider.",
+  "slate-9":"Solid fill. Disabled text, placeholder text, inactive icons.",
+  "slate-11":"Low-contrast text. Secondary copy, labels, captions, units.",
+  "slate-12":"High-contrast text. Primary copy, headings, and the fill of primary buttons.",
+  "jade-1":"Background tint behind a full-width all-clear region.",
+  "jade-2":"Subtle all-clear background.",
+  "jade-3":"All-clear badge and pill background.",
+  "jade-6":"All-clear border.",
+  "jade-9":"All-clear solid fill: status dots, bars, the stripe on a healthy card.",
+  "jade-11":"All-clear text on the app background.",
+  "jade-12":"All-clear text on a Jade 3 badge.",
+  "amber-1":"Background tint behind a full-width degraded region.",
+  "amber-2":"Subtle degraded background.",
+  "amber-3":"Degraded badge and pill background.",
+  "amber-6":"Degraded border.",
+  "amber-9":"Degraded solid fill: dots, bars, card stripe.",
+  "amber-11":"Degraded text on the app background.",
+  "amber-12":"Degraded text on an Amber 3 badge.",
+  "red-1":"Background tint behind a full-width critical region.",
+  "red-2":"Subtle critical background.",
+  "red-3":"Critical badge and pill background.",
+  "red-6":"Critical border.",
+  "red-9":"Critical solid fill: dots, bars, card stripe, down badge.",
+  "red-11":"Critical text on the app background.",
+  "red-12":"Critical text on a Red 3 badge."
+};
+/* Steps with no row of their own in DESIGN.md; the product layer is the job. */
+var VIA = {
+  "slate-4":"No row in DESIGN.md. Reached through --elev, the raised surface.",
+  "slate-5":"No row in DESIGN.md. Reached through --ctl, the control surface.",
+  "slate-7":"No row in DESIGN.md. Reached through --line2, the stronger hairline.",
+  "slate-8":"No row in DESIGN.md, and nothing in the product uses it.",
+  "slate-10":"No row in DESIGN.md, and nothing in the product uses it."
+};
+var SCALES = [
+  ["slate", "Slate", "neutral",  [1,2,3,4,5,6,7,8,9,10,11,12]],
+  ["jade",  "Jade",  "all clear",[1,2,3,6,9,11,12]],
+  ["amber", "Amber", "degraded", [1,2,3,6,9,11,12]],
+  ["red",   "Red",   "critical", [1,2,3,6,9,11,12]]
+];
+var PRODUCT = [
+  ["Surfaces, low to high", ["--bg","--rail","--panel","--elev","--ctl"]],
+  ["Hairlines",             ["--line","--line2"]],
+  ["Text",                  ["--txt","--mute","--dim","--fg","--fg-dim","--fg-faint"]],
+  ["Status ramp",           ["--fast","--fastInk","--slow","--slowInk","--bad","--badInk",
+                             "--mid","--midInk","--info","--infoInk","--hot","--hotInk",
+                             "--ok","--warn","--green"]],
+  ["Action",                ["--btnFill","--btnTxt","--new","--blue"]],
+  ["Brand",                 ["--logoInk"]],
+  ["Scrim",                 ["--ovBg"]]
+];
+
+function stepIndex(){
+  var by = {};
+  SCALES.forEach(function(s){
+    s[3].forEach(function(n){
+      var t = "--" + s[0] + "-" + n;
+      var val = v(t);
+      if (val) (by[val] = by[val] || []).push(t);
+    });
+  });
+  return by;
+}
+
+function drawScales(){
+  var host = $("scales"); host.innerHTML = "";
+  SCALES.forEach(function(s){
+    var wrap = el("div");
+    wrap.appendChild(el("h3", "sechead", s[1] + " — " + s[2]));
+    var g = el("div", "scale");
+    s[3].forEach(function(n){
+      var t = claim("--" + s[0] + "-" + n);
+      var key = s[0] + "-" + n;
+      var c = el("div", "cell");
+      var sw = el("div", "sw"); sw.style.background = "var(" + t + ")";
+      c.appendChild(sw);
+      c.appendChild(tokName(t));
+      c.appendChild(el("span", "val", v(t)));
+      c.appendChild(el("span", "job", JOBS[key] || VIA[key] || ""));
+      g.appendChild(c);
+    });
+    wrap.appendChild(g);
+    host.appendChild(wrap);
+  });
+}
+
+function drawProduct(){
+  var host = $("product"); host.innerHTML = "";
+  var index = stepIndex();
+  PRODUCT.forEach(function(group){
+    var wrap = el("div");
+    wrap.appendChild(el("h3", "sechead", group[0]));
+    var tbl = el("table", "ref");
+    var head = el("tr");
+    ["", "Token", "Resolves to", "Value"].forEach(function(h){ head.appendChild(el("th", null, h)); });
+    tbl.appendChild(head);
+    group[1].forEach(function(t){
+      claim(t);
+      var val = v(t);
+      var tr = el("tr");
+      var td0 = el("td");
+      var sw = el("div", "sw"); sw.style.background = "var(" + t + ")";
+      sw.style.width = "var(--sp-48)"; sw.style.height = "var(--sp-24)";
+      td0.appendChild(sw); tr.appendChild(td0);
+      var td1 = el("td"); td1.appendChild(tokName(t)); tr.appendChild(td1);
+      var hit = index[val];
+      tr.appendChild(el("td", "val", hit ? hit.join(" / ") : "—"));
+      tr.appendChild(el("td", "val", val));
+      tbl.appendChild(tr);
+    });
+    var w = el("div", "tblwrap"); w.appendChild(tbl);
+    wrap.appendChild(w);
+    host.appendChild(wrap);
+  });
+}
+
+/* ---------- typography ---------- */
+/* Each role is sampled twice: once with the tokens applied, which is what the
+   numbers are read off, and once against a class the product actually uses,
+   which is where tabular figures come from. */
+var ROLES = [
+  ["wordmark",    "Wordmark",       "Nit",                      null],
+  ["display",     "Display number", "0.42",                     ".bbgrade"],
+  ["metric-lg",   "Large metric",   "148",                      ".now"],
+  ["verdict",     "Verdict",        "Your router is the problem", ".mbub .lead"],
+  ["heading",     "Heading",        "Steam CM #1",              ".nm"],
+  ["subheading",  "Subheading",     "Live path",                ".an"],
+  ["body",        "Body / tagline", "Something is ruining your game. Nit finds out what.", ".diag"],
+  ["button",      "Button",         "Check again",              ".btn"],
+  ["body-sm",     "Secondary body", "steady · no loss in the last hour", ".note"],
+  ["metric",      "Inline metric",  "24ms",                     ".unit"],
+  ["label",       "Label",          "Live events",              ".sechead"],
+  ["label-micro", "Micro label",    "Spikes / 10m",             ".tcount"]
+];
+function roleStyle(slug){
+  return "font-size:calc(var(--t-" + slug + "-size) * var(--fontSize));" +
+         "font-weight:var(--t-" + slug + "-weight);" +
+         "line-height:var(--t-" + slug + "-line);" +
+         "letter-spacing:calc(var(--t-" + slug + "-track) + var(--fontTrack))";
+}
+function probeFigures(sel){
+  if (!sel) return "";
+  var parts = sel.split(" ");
+  var outer = el("div"), node = outer;
+  parts.forEach(function(p){
+    var n = el("div", p.replace(".", ""));
+    node.appendChild(n); node = n;
+  });
+  outer.style.position = "fixed"; outer.style.visibility = "hidden";
+  document.body.appendChild(outer);
+  var fv = getComputedStyle(node).fontVariantNumeric;
+  outer.remove();
+  return fv;
+}
+function drawFaceTokens(){
+  var host = $("faceTokens"); host.innerHTML = "";
+  var tbl = el("table", "ref");
+  var head = el("tr");
+  ["Token", "Value", "Job"].forEach(function(h){ head.appendChild(el("th", null, h)); });
+  tbl.appendChild(head);
+  [["--font", "The active face."],
+   ["--fontSize", "x-height correction against Figtree."],
+   ["--fontTrack", "Tracking correction for the same face."]].forEach(function(r){
+    claim(r[0]);
+    var tr = el("tr");
+    var td = el("td"); td.appendChild(tokName(r[0])); tr.appendChild(td);
+    tr.appendChild(el("td", "val", v(r[0])));
+    tr.appendChild(el("td", "job", r[1]));
+    tbl.appendChild(tr);
+  });
+  var w = el("div", "tblwrap"); w.appendChild(tbl); host.appendChild(w);
+}
+function drawRoles(){
+  var host = $("roles"); host.innerHTML = "";
+  var tbl = el("table", "ref");
+  var head = el("tr");
+  ["Role", "Sample", "Declared size \u00b7 tracking", "Rendered", "Weight", "Line height", "Tracking", "Figures"]
+    .forEach(function(h){ head.appendChild(el("th", null, h)); });
+  tbl.appendChild(head);
+  var pending = [];
+  ROLES.forEach(function(r){
+    var slug = r[0];
+    var tr = el("tr");
+    var tdName = el("td");
+    tdName.appendChild(el("div", null, r[1]));
+    ["size", "weight", "line", "track"].forEach(function(p){
+      var t = claim("--t-" + slug + "-" + p);
+      var line = el("div");
+      line.appendChild(tokName(t));
+      tdName.appendChild(line);
+    });
+    tr.appendChild(tdName);
+    var tdS = el("td", "samplecell");
+    var sample = el("div", null, r[2]);
+    sample.setAttribute("style", roleStyle(slug));
+    tdS.appendChild(sample);
+    tr.appendChild(tdS);
+    tr.appendChild(el("td", "val",
+      v("--t-" + slug + "-size") + " \u00b7 " + v("--t-" + slug + "-track")));
+    var cells = [el("td", "val"), el("td", "val"), el("td", "val"), el("td", "val")];
+    cells.forEach(function(c){ tr.appendChild(c); });
+    var fig = probeFigures(r[3]);
+    tr.appendChild(el("td", "job",
+      fig.indexOf("tabular-nums") >= 0 ? "tabular" : (r[3] ? "proportional" : "\u2014")));
+    tbl.appendChild(tr);
+    pending.push([sample, cells]);
+  });
+  var w = el("div", "tblwrap"); w.appendChild(tbl); host.appendChild(w);
+  /* computed style only reads once the row is in the document */
+  pending.forEach(function(p){
+    var cs = getComputedStyle(p[0]);
+    p[1][0].textContent = cs.fontSize;
+    p[1][1].textContent = cs.fontWeight;
+    p[1][2].textContent = cs.lineHeight;
+    p[1][3].textContent = cs.letterSpacing;
+  });
+}
+
+/* ---------- spacing ---------- */
+function drawSpacing(){
+  var host = $("spacing"); host.innerHTML = "";
+  var names = Object.keys(SHEET.declared).filter(function(n){ return /^--sp-\d+$/.test(n); })
+    .sort(function(a, b){ return parseInt(a.slice(5), 10) - parseInt(b.slice(5), 10); });
+  names.forEach(function(t){
+    claim(t);
+    var r = el("div", "swrow");
+    var left = el("div");
+    left.appendChild(tokName(t));
+    left.appendChild(el("div", "val", v(t)));
+    r.appendChild(left);
+    var block = el("div", "spblock");
+    block.style.width = "var(" + t + ")";
+    r.appendChild(block);
+    host.appendChild(r);
+  });
+}
+
+/* ---------- border and radius ---------- */
+function drawBorders(){
+  var host = $("borders"); host.innerHTML = "";
+  var names = Object.keys(SHEET.declared).filter(function(n){ return /^--bw-\d+$/.test(n); }).sort();
+  var row = el("div", "row");
+  names.forEach(function(t){
+    claim(t);
+    var s = el("div", "state");
+    var box = el("div", "bwbox");
+    box.style.borderWidth = "var(" + t + ")";
+    s.appendChild(box);
+    s.appendChild(tokName(t));
+    s.appendChild(el("span", "val", v(t)));
+    row.appendChild(s);
+  });
+  var ring = el("div", "state");
+  var rb = el("div", "bwbox force-focus");
+  rb.style.borderWidth = "var(--bw-1)";
+  ring.appendChild(rb);
+  ring.appendChild(el("span", "job", "--bw-2 again, as the focus ring and its offset"));
+  row.appendChild(ring);
+  host.appendChild(row);
+}
+function drawRadii(){
+  var host = $("radii"); host.innerHTML = "";
+  var squircle = CSS.supports("corner-shape", "squircle");
+  $("shapeNote").textContent = squircle
+    ? "This browser draws the real superellipse, so the ladder resolves to the squircle set. "
+      + "The arc column is the value a browser without corner-shape falls back to."
+    : "This browser has no corner-shape, so the ladder resolves to the arc set. "
+      + "The squircle column is the curve each rung stands in for.";
+  var rungs = [["--r-xs", "--r-xs-sq"], ["--r-sm", "--r-sm-sq"],
+               ["--r-md", "--r-md-sq"], ["--r-lg", "--r-lg-sq"],
+               ["--r-pill", null], ["--r-circle", null]];
+  var tbl = el("table", "ref");
+  var head = el("tr");
+  ["Arc", "Squircle", "Token", "Arc value", "Squircle token", "Squircle value", "Rendering"]
+    .forEach(function(h){ head.appendChild(el("th", null, h)); });
+  tbl.appendChild(head);
+  rungs.forEach(function(p){
+    var t = claim(p[0]), sq = p[1] ? claim(p[1]) : null;
+    var tr = el("tr");
+    var arcVal = SHEET.base[t] || v(t);
+    var a = el("td"); var ab = el("div", "shape");
+    ab.style.borderRadius = arcVal; ab.style.setProperty("corner-shape", "round");
+    a.appendChild(ab); tr.appendChild(a);
+    var b = el("td");
+    if (sq){
+      var bb = el("div", "shape");
+      bb.style.borderRadius = "var(" + sq + ")";
+      bb.style.setProperty("corner-shape", "squircle");
+      b.appendChild(bb);
+    } else { b.appendChild(el("span", "job", "—")); }
+    tr.appendChild(b);
+    var tdT = el("td"); tdT.appendChild(tokName(t)); tr.appendChild(tdT);
+    tr.appendChild(el("td", "val", arcVal));
+    var tdQ = el("td"); if (sq) tdQ.appendChild(tokName(sq)); else tdQ.textContent = "—";
+    tr.appendChild(tdQ);
+    tr.appendChild(el("td", "val", sq ? v(sq) : "—"));
+    tr.appendChild(el("td", "val", v(t)));
+    tbl.appendChild(tr);
+  });
+  var w = el("div", "tblwrap"); w.appendChild(tbl); host.appendChild(w);
+}
+
+/* ---------- motion ---------- */
+function drawMotion(){
+  var host = $("motion"); host.innerHTML = "";
+  var durs = Object.keys(SHEET.declared).filter(function(n){ return /^--dur-/.test(n); });
+  durs.forEach(function(t){
+    claim(t);
+    var r = el("div", "row");
+    var left = el("div", "state");
+    left.appendChild(tokName(t));
+    left.appendChild(el("span", "val", v(t) + " · var(--ease)"));
+    r.appendChild(left);
+    var track = el("div", "track");
+    var dot = el("i");
+    dot.style.transition = "transform var(" + t + ") var(--ease)";
+    track.appendChild(dot);
+    r.appendChild(track);
+    var b = el("button", "minibtn", "Replay");
+    b.onclick = function(){
+      var run = track.clientWidth - dot.offsetWidth - dot.offsetLeft * 2;
+      dot.style.transition = "none"; dot.style.transform = "translateX(0)";
+      void dot.offsetWidth;
+      dot.style.transition = "transform var(" + t + ") var(--ease)";
+      dot.style.transform = "translateX(" + run + "px)";
+    };
+    r.appendChild(b);
+    host.appendChild(r);
+  });
+}
+function drawEasing(){
+  var host = $("easing"); host.innerHTML = "";
+  claim("--ease");
+  var raw = v("--ease");
+  var nums = (raw.match(/-?\d*\.?\d+/g) || []).map(Number);
+  var wrap = el("div", "row");
+  var left = el("div", "state");
+  left.appendChild(tokName("--ease"));
+  left.appendChild(el("span", "val", raw));
+  wrap.appendChild(left);
+  if (nums.length === 4){
+    var S = 160, P = 16, N = 60, d = "";
+    for (var i = 0; i <= N; i++){
+      var tt = i / N;
+      var u = 1 - tt;
+      var x = 3 * u * u * tt * nums[0] + 3 * u * tt * tt * nums[2] + tt * tt * tt;
+      var y = 3 * u * u * tt * nums[1] + 3 * u * tt * tt * nums[3] + tt * tt * tt;
+      d += (i ? "L" : "M") + (P + x * S).toFixed(2) + "," + (P + (1 - y) * S).toFixed(2);
+    }
+    var ns = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("width", S + P * 2); svg.setAttribute("height", S + P * 2);
+    var box = document.createElementNS(ns, "rect");
+    box.setAttribute("x", P); box.setAttribute("y", P);
+    box.setAttribute("width", S); box.setAttribute("height", S);
+    box.setAttribute("fill", "var(--panel)");
+    box.setAttribute("stroke", "var(--line)");
+    svg.appendChild(box);
+    var path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "var(--txt)");
+    path.setAttribute("stroke-width", "var(--bw-2)");
+    svg.appendChild(path);
+    wrap.appendChild(svg);
+  }
+  host.appendChild(wrap);
+}
+
+/* ---------- components ---------- */
+/* Each entry is html per state. Hover has to be hovered; the label says so. */
+var COMPONENTS = [
+  ["Button", ["btn"], [
+    ["default",  '<button class="btn">Check again</button>'],
+    ["hover",    '<button class="btn">Hover me</button>'],
+    ["focus",    '<button class="btn force-focus">Focus ring</button>'],
+    ["primary",  '<button class="btn primary">Download</button>'],
+    ["danger",   '<button class="btn danger">Clear everything</button>']
+  ]],
+  ["Small button", ["minibtn"], [
+    ["default",  '<button class="minibtn">Open</button>'],
+    ["hover",    '<button class="minibtn">Hover me</button>'],
+    ["focus",    '<button class="minibtn force-focus">Focus ring</button>']
+  ]],
+  ["Tool button", ["tb"], [
+    ["default",  '<button class="tb">Run it</button>'],
+    ["hover",    '<button class="tb">Hover me</button>'],
+    ["focus",    '<button class="tb force-focus">Focus ring</button>'],
+    ["disabled", '<button class="tb" disabled>Not now</button>']
+  ]],
+  ["Segmented", ["seg"], [
+    ["default",  '<div class="seg"><button>One</button><button class="on">Two</button><button>Three</button></div>'],
+    ["selected", '<div class="seg"><button class="on">Selected</button><button>Other</button></div>']
+  ]],
+  ["Tabs", ["tabs"], [
+    ["default",  '<div class="tabs"><button class="on">DNS</button><button>Path</button><button>Spikes</button></div>']
+  ]],
+  ["Pill", ["pill"], [
+    ["all clear", '<div class="pill ok"><span class="dot"></span>Online</div>'],
+    ["degraded",  '<div class="pill warn"><span class="dot"></span>Unstable</div>'],
+    ["critical",  '<div class="pill bad"><span class="dot"></span>Outage</div>'],
+    ["neutral",   '<div class="pill info"><span class="dot"></span>Checking</div>']
+  ]],
+  ["Badge", ["badge"], [
+    ["all clear", '<div class="badge" style="color:var(--fastInk);background:var(--jade-3)"><i></i><span>UP</span></div>'],
+    ["degraded",  '<div class="badge" style="color:var(--slowInk);background:var(--amber-3)"><i></i><span>HIGH</span></div>'],
+    ["critical",  '<div class="badge" style="color:var(--badInk);background:var(--red-3)"><i></i><span>DOWN</span></div>']
+  ]],
+  ["Chip", ["chip"], [
+    ["default",   '<span class="chip">162.254.193.6</span>'],
+    ["all clear", '<span class="chip ok">resolved</span>'],
+    ["critical",  '<span class="chip bad">no answer</span>']
+  ]],
+  ["Input", ["form"], [
+    ["default",  '<div class="form" style="grid-template-columns:1fr;margin:0"><label><span>Host</span><input value="1.1.1.1"></label></div>'],
+    ["focus",    '<div class="form" style="grid-template-columns:1fr;margin:0"><label><span>Host</span><input class="force-focus" value="focused"></label></div>'],
+    ["disabled", '<div class="form" style="grid-template-columns:1fr;margin:0"><label class="off"><span>Host</span><input value="off" disabled></label></div>']
+  ]],
+  ["Toggle", ["sw2"], [
+    ["off", '<div class="sw2"><div class="tg"></div><div>Nit\'s sounds</div></div>'],
+    ["on",  '<div class="sw2 on"><div class="tg"></div><div>Nit\'s sounds</div></div>']
+  ]],
+  ["Option card", ["opt"], [
+    ["default",  '<button class="opt">Falls over<small>The card tips backwards.</small></button>'],
+    ["selected", '<button class="opt on">Falls over<small>The card tips backwards.</small></button>']
+  ]],
+  ["Card", ["card"], [
+    ["all clear", '<div class="card" style="padding:var(--sp-8) var(--sp-16);width:240px"><div class="top"><div class="nm">Steam web</div></div><div class="sub">api.steampowered.com</div></div>'],
+    ["degraded",  '<div class="card s-high" style="padding:var(--sp-8) var(--sp-16);width:240px"><div class="top"><div class="nm">Gateway</div></div><div class="sub">192.168.0.1</div></div>'],
+    ["critical",  '<div class="card s-down" style="padding:var(--sp-8) var(--sp-16);width:240px"><div class="top"><div class="nm">Cloudflare</div></div><div class="sub">1.1.1.1</div></div>']
+  ]],
+  ["Panel", ["panel"], [
+    ["default", '<div class="panel" style="width:280px"><h3>Live events<small>7</small></h3><div class="note">Nothing yet.</div></div>']
+  ]],
+  ["Tile", ["tile"], [
+    ["default", '<div class="tile"><span>P95</span><b>22ms</b><i>last hour</i></div>']
+  ]],
+  ["Loading", ["sk", "spin"], [
+    ["skeleton", '<div class="sk" style="width:180px"></div>'],
+    ["spinner",  '<div class="spin"></div>']
+  ]]
+];
+function drawComponents(){
+  var host = $("components"); host.innerHTML = "";
+  COMPONENTS.forEach(function(c){
+    var box = el("div", "comp");
+    box.appendChild(el("h3", "sechead", c[0]));
+    var row = el("div", "states");
+    c[2].forEach(function(st){
+      var s = el("div", "state");
+      var holder = el("div");
+      holder.innerHTML = st[1];
+      s.appendChild(holder);
+      s.appendChild(el("span", "job", st[0]));
+      row.appendChild(s);
+    });
+    box.appendChild(row);
+    var used = tokensFor(c[1]);
+    var tl = el("div", "toklist");
+    tl.appendChild(el("span", "job", "tokens"));
+    used.forEach(function(t){
+      var n = tokName(t);
+      if (!SHEET.declared[t]){ n.className = "tok local"; n.title = "declared in style.css, not tokens.css"; }
+      tl.appendChild(n);
+    });
+    box.appendChild(tl);
+    host.appendChild(box);
+  });
+}
+
+/* ---------- everything else ---------- */
+var REST = [
+  ["Selection", ["--ctl", "--txt"],
+   "::selection paints --ctl behind --txt. Select this line to see it."],
+  ["Scrim", ["--ovBg"], "The only overlay backdrop in the product."],
+  ["Nit", ["--robot", "--robotEdge", "--robotEye", "--eye",
+           "--robotGlowIn", "--robotGlowOut", "--robotGlow", "--shadow"],
+   "Nit's own tokens. He is a dark object in both themes, and --shadow is the "
+   + "one shadow in the product: robot.js paints it on his canvas."]
+];
+function drawRest(){
+  var host = $("rest"); host.innerHTML = "";
+  REST.forEach(function(r){
+    var box = el("div", "comp");
+    box.appendChild(el("h3", "sechead", r[0]));
+    box.appendChild(el("p", "lede", r[2]));
+    if (r[0] === "Scrim"){
+      var sb = el("div", "scrimbox");
+      sb.appendChild(el("div", null, "Behind the scrim"));
+      sb.appendChild(el("i"));
+      box.appendChild(sb);
+    }
+    var tbl = el("table", "ref");
+    var head = el("tr");
+    ["", "Token", "Value"].forEach(function(h){ head.appendChild(el("th", null, h)); });
+    tbl.appendChild(head);
+    r[1].forEach(function(t){
+      claim(t);
+      var val = v(t);
+      var tr = el("tr");
+      var td0 = el("td");
+      if (/^(#|rgb|color-mix)/.test(val)){
+        var sw = el("div", "sw");
+        sw.style.background = "var(" + t + ")";
+        sw.style.width = "var(--sp-48)"; sw.style.height = "var(--sp-24)";
+        td0.appendChild(sw);
+      }
+      tr.appendChild(td0);
+      var td1 = el("td"); td1.appendChild(tokName(t)); tr.appendChild(td1);
+      tr.appendChild(el("td", "val", val));
+      tbl.appendChild(tr);
+    });
+    var w = el("div", "tblwrap"); w.appendChild(tbl);
+    box.appendChild(w);
+    host.appendChild(box);
+  });
+}
+
+/* ---------- anything the sections above missed ---------- */
+function drawUnclaimed(){
+  var host = $("unclaimed"); host.innerHTML = "";
+  var left = Object.keys(SHEET.declared).filter(function(n){ return !claimed[n]; }).sort();
+  if (!left.length){
+    host.appendChild(el("div", "okbox",
+      Object.keys(SHEET.declared).length + " tokens in web/tokens.css, all of them shown above."));
+    return;
+  }
+  var box = el("div", "warnbox");
+  box.appendChild(el("div", null,
+    left.length + " token(s) in web/tokens.css are not shown above. Add them to a section."));
+  left.forEach(function(t){
+    var r = el("div");
+    r.appendChild(tokName(t));
+    r.appendChild(el("span", "val", " " + v(t)));
+    box.appendChild(r);
+  });
+  host.appendChild(box);
+}
+
+/* ---------- paint ---------- */
+function paint(){
+  claimed = {};
+  buildSwitches();
+  drawScales(); drawProduct();
+  drawFaceTokens(); drawRoles();
+  drawSpacing();
+  drawBorders(); drawRadii();
+  drawMotion(); drawEasing();
+  drawComponents();
+  drawRest();
+  drawUnclaimed();
+  $("renderNote").textContent =
+    "Read live from web/tokens.css · " + Object.keys(SHEET.declared).length + " tokens · "
+    + (CSS.supports("corner-shape", "squircle") ? "squircle path" : "arc path");
+}
+
+readSheet();
+readApp();
+root.dataset.theme = themeId;
+root.dataset.font = fontId;
+paint();
