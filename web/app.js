@@ -284,9 +284,9 @@ function shiftStrip(e, newVals, hist, t){
   }
   for (var j=0;j<k;j++) s.appendChild(mkBar(newVals[j], t, peak, w));
   e.anim = true; e.pendingRemove = k;
-  requestAnimationFrame(function(){ s.style.transition = "transform .6s linear"; s.style.transform = "translateX(-" + (k*(w+gap)) + "px)"; });
+  requestAnimationFrame(function(){ s.style.transition = "transform var(--dur-state) var(--ease)"; s.style.transform = "translateX(-" + (k*(w+gap)) + "px)"; });
   var done = function(){ if (e.anim) finishShift(e); s.removeEventListener("transitionend", done); };
-  s.addEventListener("transitionend", done); setTimeout(done, 700);
+  s.addEventListener("transitionend", done); setTimeout(done, 200);
 }
 function finishShift(e){
   var s = e.strip, k = e.pendingRemove || 0;
@@ -612,7 +612,7 @@ function renderTab(d){
       var norm = function(x){ return (x || "").split(/\s*,\s*/).sort().join(","); };
       var agree = {}; rows.forEach(function(r){ if (r.ok) agree[norm(r.ips)] = (agree[norm(r.ips)] || 0) + 1; });
       var top = ""; Object.keys(agree).forEach(function(k){ if (!top || agree[k] > agree[top]) top = k; });
-      html += '<div class="scap" style="text-align:left;margin:9px 0 2px">FIVE ADDRESS BOOKS, RACED</div><div class="rows c-dns">';
+      html += '<div class="scap" style="text-align:left;margin:8px 0 4px">FIVE ADDRESS BOOKS, RACED</div><div class="rows c-dns">';
       rows.forEach(function(r){
         var odd = r.ok && top && norm(r.ips) !== top;
         var lvl = !r.ok ? "bad" : odd ? "warn" : "ok";
@@ -815,8 +815,8 @@ function openRig(idx){
   var steps = (k.fix || []).map(function(line){
     if (!line) return '<div style="height:10px"></div>';
     if (/^(OPTION|Important|Keep one|On a laptop|Aim to|Then let|You will have|If the PC)/.test(line))
-      return '<div style="margin:10px 0 4px;font-weight:600;color:var(--txt)">' + esc(line) + '</div>';
-    return '<div style="margin:3px 0;color:var(--mute);line-height:1.6">' + esc(line) + '</div>';
+      return '<div style="margin:8px 0 4px;font-weight:600;color:var(--txt)">' + esc(line) + '</div>';
+    return '<div style="margin:4px 0;color:var(--mute);line-height:1.6">' + esc(line) + '</div>';
   }).join("");
   openTool(k.name,
     '<div class="bigstats"><div><span>STATUS</span><b style="color:' + col + '">' + esc(k.value) + '</b></div></div>' +
@@ -1018,8 +1018,8 @@ function playMove(before){
     c.classList.add("moving"); c.style.transition = "none";
     c.style.transform = "translate(" + dx + "px," + dy + "px)";
     requestAnimationFrame(function(){
-      c.style.transition = "transform .34s cubic-bezier(.2,.9,.25,1)"; c.style.transform = "";
-      setTimeout(function(){ c.style.transition = ""; c.classList.remove("moving"); }, 360);
+      c.style.transition = "transform var(--dur-move) var(--ease)"; c.style.transform = "";
+      setTimeout(function(){ c.style.transition = ""; c.classList.remove("moving"); }, 260);
     });
   });
 }
@@ -1042,8 +1042,8 @@ function onDrop(ev){ ev.preventDefault(); }
 function onDragEnd(){
   if (dragEl){
     var c = dragEl; c.classList.remove("dragging");
-    c.style.transition = "transform .3s cubic-bezier(.2,.9,.25,1)"; c.style.transform = "scale(1.04)";
-    setTimeout(function(){ c.style.transform = ""; setTimeout(function(){ c.style.transition = ""; }, 320); }, 20);
+    c.style.transition = "transform var(--dur-state) var(--ease)"; c.style.transform = "scale(1.04)";
+    setTimeout(function(){ c.style.transform = ""; setTimeout(function(){ c.style.transition = ""; }, 140); }, 20);
   }
   dragEl = null;
 }
@@ -1449,7 +1449,7 @@ function renderFrames(f){
   /* idle - offer to start */
   if (f.state === "idle" || f.state === "error"){
     var games = f.games || [];
-    head = '<div class="row" style="margin:0 0 10px">' +
+    head = '<div class="row" style="margin:0 0 8px">' +
       '<button class="minibtn" onclick="askFrames()">Measure frametimes</button>' +
       '<span style="color:var(--dim);font-weight:600">' +
       (games.length ? esc(games[0].name) + " is running" : "No game detected - it will watch whatever starts") +
@@ -1473,7 +1473,7 @@ function renderFrames(f){
 
   /* live or finished */
   var live = f.state === "live";
-  head = '<div class="row" style="margin:0 0 9px">' +
+  head = '<div class="row" style="margin:0 0 8px">' +
     '<b>' + esc(f.game || f.exe || "Capturing") + '</b>' +
     '<span class="tag pr">' + (live ? "LIVE" : "FINISHED") + '</span>' +
     '<span style="color:var(--dim);font-weight:600">' + f.seconds + 's, ' + f.total + ' frames</span>' +
@@ -1696,14 +1696,14 @@ function closeTool(){
 function openPath(){
   var t = cfg[detailKey]; if (!t) return;
   var host = t.host;
-  openTool("Live path", '<div class="row" style="margin:0 0 12px;color:var(--mute);font-weight:600"><div class="spin"></div>Finding the routers between you and ' + esc(host) + '</div>' + skTable(6, 4));
+  openTool("Live path", '<div class="row" style="margin:0 0 8px;color:var(--mute);font-weight:600"><div class="spin"></div>Finding the routers between you and ' + esc(host) + '</div>' + skTable(6, 4));
   api("/path", {host:host});
 }
 function pathPoll(){
   if (toolMode !== "Live path") return;
   fetch("/path.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(p){
     if (toolMode !== "Live path") return;
-    if (p.status === "discovering") $("tBody").innerHTML = '<div class="row" style="margin:0 0 12px;color:var(--mute);font-weight:600"><div class="spin"></div>Finding the routers to ' + esc(p.host) + '... ' + (p.hops ? p.hops.length : 0) + ' found</div>' + skTable(6, 4);
+    if (p.status === "discovering") $("tBody").innerHTML = '<div class="row" style="margin:0 0 8px;color:var(--mute);font-weight:600"><div class="spin"></div>Finding the routers to ' + esc(p.host) + '... ' + (p.hops ? p.hops.length : 0) + ' found</div>' + skTable(6, 4);
     else $("tBody").innerHTML = renderPath(p, false);
   }).catch(function(){});
 }
@@ -1712,7 +1712,7 @@ function openMtu(){
   if (!t) return;
   var host = t.host;
   openTool("Path MTU",
-    '<div class="row" style="margin:0 0 14px;color:var(--mute);font-weight:600"><div class="spin"></div>Testing packet sizes to ' + esc(host) + '</div>' +
+    '<div class="row" style="margin:0 0 16px;color:var(--mute);font-weight:600"><div class="spin"></div>Testing packet sizes to ' + esc(host) + '</div>' +
     '<div class="bigstats"><div><span>PATH MTU</span><div class="sk" style="width:110px;height:34px;margin-top:4px"></div></div></div>' +
     '<div class="skline" style="margin-top:14px"><div class="sk" style="width:88%"></div></div><div class="skline"><div class="sk" style="width:64%"></div></div>');
   api("/mtu", {host:host});
@@ -1731,7 +1731,7 @@ var connFilter = "games";       /* games and game services, or everything */
 
 function openConns(){
   openTool("What your games are talking to",
-    '<div class="row" style="margin:0 0 12px;color:var(--mute);font-weight:600"><div class="spin"></div>Looking at what is connected right now</div>' + skTable(5, 4));
+    '<div class="row" style="margin:0 0 8px;color:var(--mute);font-weight:600"><div class="spin"></div>Looking at what is connected right now</div>' + skTable(5, 4));
   if (lastData && lastData.conns) lastData.conns.updated = "";
   api("/conns", {});
 }
@@ -1798,7 +1798,7 @@ function openHeat(){
   var sk = '<div class="heat">';
   for (var r = 0; r < 8; r++) sk += '<div class="heatrow"><div class="sk" style="height:11px"></div><div class="sk" style="height:15px"></div></div>';
   sk += '</div>';
-  openTool("24-hour heatmap", '<div class="row" style="margin:0 0 10px;color:var(--mute);font-weight:600"><div class="spin"></div>Building the last 24 hours</div>' + sk);
+  openTool("24-hour heatmap", '<div class="row" style="margin:0 0 8px;color:var(--mute);font-weight:600"><div class="spin"></div>Building the last 24 hours</div>' + sk);
   fetch("/heatmap.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(h){
     if (toolMode !== "24-hour heatmap") return;
     var html = '<div class="row" style="margin:0 0 8px"><div class="note">fast &rarr; slow &rarr; lost, in this theme\'s colours &middot; dark = no data yet</div></div><div class="heat">';

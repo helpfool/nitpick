@@ -53,6 +53,13 @@
   ::-webkit-scrollbar-thumb{ corner-shape:round }
 }
 
+/* One curve, two durations. Nit's own timing lives in nit-core.js. */
+:root{
+  --ease:cubic-bezier(0.2, 0, 0, 1);
+  --dur-state:120ms;   /* changing while it stays put */
+  --dur-move:240ms;    /* arriving or leaving */
+}
+
 /* --font is the active face. --fontSize normalises x-height against Figtree,
    --fontTrack corrects density. Both leave the type scale untouched. */
 :root{

@@ -91,7 +91,7 @@ The switch works like this today, and this system keeps the mechanism:
   `toggleTheme()` (`web/app.js:122`, `:1993`).
 - `data-theme` on the root element is available to CSS and is used for the two
   cases a token cannot express: swapping the sun/moon icon
-  (`web/style.css:85`) and a light-only offline filter (`web/style.css:243`).
+  (`web/style.css:87`) and a light-only offline filter (`web/style.css:244`).
 
 Two notes on that mechanism. The OS setting is ignored — there is no
 `prefers-color-scheme` query anywhere in the product, so the theme is the
@@ -376,6 +376,13 @@ The ladder is not a scale to interpolate within: `12`, `20` and `40` are not
 in it, and neither is `10`. Border widths (1px, 2px) and icon sizes are not
 spacing and are not bound by this grid.
 
+Neither is the gap between the bars of a graph. A sparkline, a hop bar or a
+frametime strip divides a fixed width by however many samples it has; the gap
+falls out of that arithmetic and cannot be chosen from a ladder without
+changing how much data the graph shows. Those gaps are measured, like a border
+width. Everything that positions one element against another is spacing and is
+bound.
+
 ---
 
 ## Shape
@@ -633,7 +640,7 @@ Instrument Sans is gone from `web/` entirely.
 | --- | --- | --- |
 | `worker/public/index.html:1024` | `UI = '"Instrument Sans",…'` as a JS string | the download page is a separate surface and is not on the token yet |
 | `worker/public/index.html:931` | `RAINFONT = '"MS Gothic",…'` | decorative effect — exempt, but should be named as an exception |
-| `web/style.css:282` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
+| `web/style.css:284` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
 
 There is no font picker yet. `data-font` is read by CSS but nothing sets it,
 so the app is on Figtree until a control and a `localStorage` key exist, the
@@ -664,7 +671,7 @@ Allowed: **400 body, 500 labels, 600 section titles, 700 headings.**
 
 ### Type scale
 
-The app is on the scale. `web/style.css:602` to the end of the file is one
+The app is on the scale. `web/style.css:604` to the end of the file is one
 block per role, with the selectors that carry it; nothing above it sets size,
 weight, line height or tracking.
 
@@ -672,7 +679,7 @@ weight, line height or tracking.
   `var(--fontTrack)` to its tracking, so a switched face corrects itself and
   the scale is never edited.
 - Two things in `web/` are deliberately off the scale: `pre.trace`, named
-  above, and the theme preview in Settings (`web/style.css:308-317`), which is
+  above, and the theme preview in Settings (`web/style.css:310-319`), which is
   a miniature drawing of the interface rather than interface text — the same
   exemption Nit has.
 - The download page is not on the scale at all.
@@ -699,7 +706,7 @@ What is left in `web/`:
   system each is step 3 of the relevant scale.
 - **One theme-specific CSS hack.**
   `:root[data-theme="light"] body.offline .app{filter:grayscale(.55)
-  brightness(.96) opacity(.8)}` (`web/style.css:243`) — a filter that only
+  brightness(.96) opacity(.8)}` (`web/style.css:244`) — a filter that only
   exists because the light palette was not doing the work. The palette does it
   now, so the rule should go.
 - **Not drift:** Nit's own tokens. `--robot`, `--robotEye` and `--robotGlow`
@@ -775,54 +782,63 @@ that difference is no longer an approximation at all.
 
 Allowed: `4, 8, 16, 24, 32, 48, 64`.
 
-- `web/style.css` gaps: `1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
-  16, 18, 26` px.
-- `web/style.css` paddings, distinct values across shorthands: `0, 1, 2, 3, 4,
-  5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 46` px.
-- On-grid today: only `4`, `8`, `16` and `24`. Everything else is drift —
-  notably the very common `11px 13px` card padding, `9px` control padding,
-  `7px` and `9px` gaps.
-- Fluid spacing via `clamp()` — `clamp(8px,1.2vh,15px)`,
-  `clamp(10px,.95vw,16px)`, `clamp(9px,1.4vh,18px)`, `clamp(7px,1vh,13px)`,
-  `clamp(5px,.75vw,15px)`, and on the download page
-  `clamp(13px,2.0vh,19px) clamp(30px,3.8vw,50px)`, `clamp(96px,13vh,144px)`,
-  `clamp(8px,2vh,24px)`, `clamp(12px,1.6vw,20px)` — resolves to off-grid values
-  at almost every viewport size.
+Done in the app. 175 declarations in `web/style.css` and 10 in `web/app.js`
+moved to the nearest rung, ties going to the smaller one. Every `clamp()` was
+resolved at the app's own 1500×940 window and snapped, so spacing no longer
+interpolates off-grid as the window changes.
+
+- **One layout break, fixed rather than exempted.** `.rail` reserved `92px` of
+  bottom padding for Nit's parking slot. `64px` is the largest allowed value
+  and there is no rung above it, so snapping put the last rail item 2px inside
+  the slot. Fixed with `margin-bottom:16px` on `.rail .ri:last-child` —
+  on-grid, and it restores 14px of clearance.
+- **Three gaps could not go on the grid**, and they are graph geometry rather
+  than layout: `.strip` (`2px`, 60 sparkline bars), `.hopbar` (`1.5px`, one bar
+  per traceroute hop) and `.ftgraph` (`1px`, one bar per frame sample). At the
+  `4px` floor the gaps alone would exceed the container: 60 bars need 236px of
+  gap in a ~250px card, leaving 0.2px per bar. `.heat .cells` did move to `4px`
+  — 24 columns in a ~600px row still leaves 21px cells.
+
+  These sit with border widths and icon sizes: measured out of the data, not
+  chosen from the ladder. Reducing the bar counts to fit the grid is a product
+  decision, not a spacing one.
+- **The theme preview keeps its own spacing**, as illustration, on the same
+  grounds it keeps its own radii and type.
 - `--railw:54px`, `--railOpen:212px`, `--rsize:48px`, `--rfree:84px`,
   `--rpad:64px` (`web/style.css:3-4`): `48` and `64` are on grid, `54`, `212`
-  and `84` are not.
+  and `84` are not. These are component dimensions rather than spacing, so the
+  grid does not bind them — but they are worth a look.
+- The download page is not on the grid at all.
 
 ### Motion
 
 Allowed: one curve `cubic-bezier(0.2, 0, 0, 1)`, two durations `120ms` and
 `240ms`.
 
-Durations in `web/`: `.15s .16s .18s .2s .22s .25s .26s .28s .3s .34s .35s
-.4s .42s .55s .9s` — fifteen values.
+Done in the app. `web/tokens.css` holds `--ease`, `--dur-state` and
+`--dur-move`, and every transition and animation in `web/style.css` and
+`web/app.js` uses them. Fifteen durations and seven bespoke curves — including
+the `cubic-bezier(.16,1.1,.3,1)` spring with overshoot — are gone. All eight
+`transition: all` declarations now name their properties.
 
-Durations on the download page: `.2s .28s .5s .55s` — four values.
-
-Easing curves in use, none of which is the system curve:
-
-| Curve | Where |
-| --- | --- |
-| `cubic-bezier(.4,0,.2,1)` | `web/style.css:23`, `:53` |
-| `cubic-bezier(.35,0,.15,1)` | `web/style.css:131`, `:181` |
-| `cubic-bezier(.16,1.1,.3,1)` | `web/style.css` ×3 — a spring with overshoot |
-| `cubic-bezier(.3,.9,.3,1)` | `web/style.css` |
-| `cubic-bezier(.2,.9,.25,1)` | `web/style.css` ×3 |
-| `cubic-bezier(.3,0,.2,1)` | `web/style.css` |
-| `ease` / default | `web/style.css` ×several |
-| `cubic-bezier(.2,.8,.2,1)` | `worker/public/index.html:26` — `--ease`, close to the system curve but not it |
-
-`transition: all` appears 8 times in `web/style.css` (`all .15s` ×4,
-`all .18s` ×3, `all .25s` ×1); transitions should name their properties.
+- **Ambient loops keep their own period.** The status dot pulse (`2.2s`), the
+  down-card pulse (`1.9s`), the arrange wobble (`1.1s`), the skeleton shimmer
+  (`1.25s`) and the spinner (`0.7s`) repeat forever; they are neither a state
+  change nor an entrance, and at `120ms` they read as a strobe. Their easing is
+  on the system curve where an easing applies. **The shimmer and the spinner
+  keep `linear`**, because a rotation on an ease curve visibly stutters once
+  per revolution.
+- **Nit is exempt**, as character: his body transitions (`.robot`) and his
+  typing caret (`.mbub .caret`, `steps(1)`) are untouched. His speech bubble's
+  own entrance is interface motion and is on `--dur-move`.
+- `worker/public/index.html` still has four durations and its own
+  near-miss `--ease` of `cubic-bezier(.2,.8,.2,1)`.
 
 ### Shadows
 
 This system uses none. Currently:
 
-- `--lift` and `--liftHi` (`web/tokens.css:199-214`, in the block marked
+- `--lift` and `--liftHi` (`web/tokens.css:206-221`, in the block marked
   legacy) are two- and three-layer drop shadows, applied to cards, panels and
   overlays.
 - Around 20 further `box-shadow` declarations in `web/style.css`, including
