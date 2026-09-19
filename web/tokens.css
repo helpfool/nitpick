@@ -7,7 +7,7 @@
 /* ============ 1. system ============ */
 
 /* dark */
-:root{
+:root,[data-theme="dark"]{
   --slate-1:#111113;  --slate-2:#18191b;  --slate-3:#212225;
   --slate-4:#272a2d;  --slate-5:#2e3135;  --slate-6:#363a3f;
   --slate-7:#43484e;  --slate-8:#5a6169;  --slate-9:#696e77;
@@ -27,7 +27,7 @@
 }
 
 /* light */
-:root[data-theme="light"]{
+:root[data-theme="light"],[data-theme="light"]{
   --slate-1:#fcfcfd;  --slate-2:#f9f9fb;  --slate-3:#f0f0f3;
   --slate-4:#e8e8ec;  --slate-5:#e0e1e6;  --slate-6:#d9d9e0;
   --slate-7:#cdced6;  --slate-8:#b9bbc6;  --slate-9:#8b8d98;
@@ -49,7 +49,7 @@
 /* ============ 2. product ============ */
 
 /* Step jobs are identical in both themes; only the scale values flip. */
-:root{
+:root,[data-theme]{
   /* surfaces, low to high */
   --bg:var(--slate-1);
   --rail:var(--slate-2);
@@ -101,10 +101,13 @@
   --robotEdge:color-mix(in srgb,var(--slate-12) 9%,transparent);
   --robotEye:var(--slate-12);
   --eye:var(--slate-12);
+  --robotGlowIn:205,236,255;
+  --robotGlowOut:150,210,255;
+  --robotGlow:1;
 }
 
 /* light keeps the same step jobs; only the scrim and the robot invert */
-:root[data-theme="light"]{
+:root[data-theme="light"],[data-theme="light"]{
   --logoInk:var(--slate-12);
 
   --ovBg:color-mix(in srgb,var(--slate-12) 45%,transparent);
@@ -113,4 +116,22 @@
   --robotEdge:color-mix(in srgb,var(--slate-1) 14%,transparent);
   --robotEye:var(--slate-1);
   --eye:var(--slate-1);
+  --robotGlow:0.6;
+}
+
+/* ============ legacy ============ */
+/* Temporary. This system uses no shadows; these go when the shadows do. */
+
+:root,[data-theme="dark"]{
+  --shadow:rgba(0,0,0,.9);
+  --shadowSoft:rgba(0,0,0,.6);
+  --lift:0 1px 2px rgba(0,0,0,.55), 0 10px 26px -12px rgba(0,0,0,.85);
+  --liftHi:0 2px 5px rgba(0,0,0,.6), 0 34px 64px -26px rgba(0,0,0,.95);
+}
+
+:root[data-theme="light"],[data-theme="light"]{
+  --shadow:rgba(20,35,60,.26);
+  --shadowSoft:rgba(20,35,60,.14);
+  --lift:0 1px 2px rgba(23,42,77,.055), 0 4px 10px -4px rgba(23,42,77,.075), 0 18px 34px -20px rgba(23,42,77,.20);
+  --liftHi:0 2px 5px rgba(23,42,77,.08), 0 10px 22px -8px rgba(23,42,77,.13), 0 40px 70px -30px rgba(23,42,77,.30);
 }

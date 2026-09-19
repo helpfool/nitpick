@@ -1,28 +1,9 @@
-/* setTheme() writes these at runtime. The Dark values are repeated here so the
-   page is never unstyled. Colours live only here and in THEMES - nowhere else. */
+/* Colours and shadows come from tokens.css. Only the non-colour knobs live here. */
 :root{
-  /* elevation ladder: background, rail, panel, elevated surface, control */
-  --bg:#0B0D11; --rail:#0E1117; --panel:#14181F; --elev:#1B2029; --ctl:#232936;
-  --line:rgba(150,178,212,.10); --line2:rgba(150,178,212,.19);
-  --txt:#E4E9F1; --mute:#A5B0C0; --dim:#6B7686;
-  /* green good, blue accent, yellow degraded, red critical */
-  --fast:#21CABE; --mid:#3EAEEA; --slow:#E9B320; --bad:#DA6C82;
-  /* ink = the same meaning, dark enough to read as text on a light background */
-  --fastInk:#21CABE; --midInk:#3EAEEA; --slowInk:#E9B320; --badInk:#DA6C82;
-  --btnFill:#3EAEEA; --btnTxt:#0B0D11; --new:#9A7BF0;
-  --shadow:rgba(0,0,0,.9); --shadowSoft:rgba(0,0,0,.6); --ovBg:rgba(0,0,0,.68);
-  --lift:0 1px 2px rgba(0,0,0,.55), 0 10px 26px -12px rgba(0,0,0,.85);
-  --liftHi:0 2px 5px rgba(0,0,0,.6), 0 34px 64px -26px rgba(0,0,0,.95);
-  --robot:#14161B; --robotEdge:rgba(255,255,255,.09); --robotEye:#FFFFFF;
-  --robotGlowIn:205,236,255; --robotGlowOut:150,210,255; --robotGlow:1;
-  /* derived, never authored: orange is yellow blended toward red */
-  --hot:color-mix(in srgb,var(--slow) 55%,var(--bad));
-  --hotInk:color-mix(in srgb,var(--slowInk) 55%,var(--badInk));
-  --info:var(--mid); --infoInk:var(--midInk);
   --railw:54px; --railOpen:212px;
-  --rsize:48px; --rfree:84px; --rpad:64px;
+  --rsize:48px; --rfree:84px; --rpad:64px;   /* rpad: canvas overhang, so the glow never meets an edge */
   --logo:url("logo.svg");
-  --rk:1;          /* radius multiplier: 1 for circular corners, more for squircles */   /* rpad: canvas overhang, so the glow never meets an edge */
+  --rk:1;          /* radius multiplier: 1 for circular corners, more for squircles */
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -52,8 +33,8 @@ svg{display:block;flex:none}
 /* the mark: one file, masked so it takes the ink of wherever it sits */
 .logo{display:inline-block;flex:none;width:22px;height:11.6px;background:currentColor;
   -webkit-mask:var(--logo) no-repeat center/contain;mask:var(--logo) no-repeat center/contain}
-.rail .brandmini .logo{color:var(--fastInk)}
-.brand .logo{width:26px;height:13.7px;margin-right:9px;vertical-align:-1px;color:var(--fastInk)}
+.rail .brandmini .logo{color:var(--logoInk)}
+.brand .logo{width:26px;height:13.7px;margin-right:9px;vertical-align:-1px;color:var(--logoInk)}
 .rail .brandmini{display:flex;align-items:center;gap:11px;padding:4px 5px 10px 9px;color:var(--txt);font-weight:800;font-size:13px;white-space:nowrap}
 .rail .brandmini span{opacity:0;transition:opacity .16s}
 .rail:hover .brandmini span,body.pinned .brandmini span{opacity:1}
@@ -472,7 +453,7 @@ pre.trace{margin-top:9px;background:var(--bg);border:1px solid var(--line);borde
 .edgeup{position:fixed;right:0;top:50%;transform:translate(110%,-50%);z-index:118;
   display:flex;align-items:center;gap:9px;padding:11px 15px 11px 13px;
   border-radius:calc(13px * var(--rk)) 0 0 calc(13px * var(--rk));
-  background:var(--new);color:#fff;font-size:12px;font-weight:800;letter-spacing:-.1px;
+  background:var(--new);color:var(--btnTxt);font-size:12px;font-weight:800;letter-spacing:-.1px;
   white-space:nowrap;box-shadow:0 14px 34px -12px var(--new);
   transition:transform .42s cubic-bezier(.16,1.1,.3,1),filter .16s}
 body.hasnew .edgeup{transform:translate(0,-50%)}
@@ -488,7 +469,7 @@ body.hasnew .edgeup{transform:translate(0,-50%)}
 .verrow .vnums b{font-weight:700;color:var(--txt);font-variant-numeric:tabular-nums}
 .verrow .vnums b.up{color:var(--new)}
 .verrow .vsay{color:var(--mute);font-weight:600;font-size:12.5px}
-.verrow .btn.new{background:var(--new);color:#fff;border-color:transparent}
+.verrow .btn.new{background:var(--new);color:var(--btnTxt);border-color:transparent}
 .verrow .btn.new:hover{filter:brightness(1.1)}
 .verbar{height:5px;border-radius:99px;background:var(--line2);overflow:hidden;margin-top:7px;width:150px}
 .verbar i{display:block;height:100%;width:0;background:var(--new);border-radius:99px;
@@ -498,7 +479,7 @@ body.hasnew .edgeup{transform:translate(0,-50%)}
   display:flex;align-items:baseline;gap:10px;margin-bottom:3px}
 .rel h4 em{font-style:normal;font-size:10px;font-weight:800;letter-spacing:1.2px;color:var(--btnTxt);
   background:var(--mute);padding:2px 7px;border-radius:99px}
-.rel h4.now em{background:var(--new);color:#fff}
+.rel h4.now em{background:var(--new);color:var(--btnTxt)}
 .rel h4 i{font-style:normal;font-weight:650;font-size:12.5px;color:var(--dim);letter-spacing:0}
 .rel ul{margin:9px 0 20px;padding-left:17px;color:var(--mute);font-size:13px;line-height:1.66}
 .rel li{margin-bottom:5px}
