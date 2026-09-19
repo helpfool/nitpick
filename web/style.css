@@ -27,7 +27,7 @@ a:focus-visible,[tabindex]:focus-visible{
 .rail .ri span{opacity:0;transition:opacity .16s}
 .rail:hover .ri span,body.pinned .ri span{opacity:1}
 .rail .ri.on{color:var(--txt)}
-.rail .ri.on::before{content:"";position:absolute;left:0;width:3px;height:20px;border-radius:0 var(--r-sm) var(--r-sm) 0;background:var(--txt)}
+.rail .ri.on::before{content:"";position:absolute;left:0;width:3px;height:20px;border-radius:0 var(--r-xs) var(--r-xs) 0;background:var(--txt)}
 .rail .ri{position:relative}
 .rail .ri.warn{color:var(--slowInk)} .rail .ri.warn::before{background:var(--slow)}
 .rail .ri.danger:hover{color:var(--badInk)}
@@ -131,7 +131,7 @@ body.arrange .card:nth-child(3n){animation-delay:-.36s}
 .fill{height:100%;border-radius:var(--r-pill);width:0%;background:linear-gradient(90deg,var(--fast),var(--slow) 50%,var(--bad));transition:width .55s cubic-bezier(.35,0,.15,1)}
 .spark{flex:1;min-height:clamp(22px,4.6vh,66px);margin-top:clamp(5px,.9vh,11px);overflow:hidden;position:relative}
 .strip{position:absolute;left:0;bottom:0;height:100%;display:flex;align-items:flex-end;gap:2px;will-change:transform}
-.strip i{flex:none;border-radius:var(--r-sm);height:4%;background:var(--ctl);transition:height .35s ease,background .35s}
+.strip i{flex:none;border-radius:var(--r-xs) var(--r-xs) 0 0;height:4%;background:var(--ctl);transition:height .35s ease,background .35s}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;margin-top:clamp(4px,.85vh,10px)}
 .stats div{display:flex;flex-direction:column;gap:2px;min-width:0}
 .stats span{color:var(--dim)}
@@ -304,17 +304,17 @@ pre.trace{margin-top:9px;background:var(--bg);border:1px solid var(--line);borde
 .theme .tname{margin:9px 2px 1px;color:var(--txt);display:flex;align-items:center;gap:7px}
 .theme .tname em{font-style:normal;color:var(--dim);margin-left:auto}
 /* a miniature of the real interface, drawn in the theme it is offering.
-   A drawing, not app text, so it keeps its own sizes. */
-.tprev{border-radius:var(--r-md);padding:9px;display:flex;flex-direction:column;gap:7px;pointer-events:none}
-.tpcard{border-radius:var(--r-md);border:1px solid;padding:8px 9px;display:flex;flex-direction:column;gap:5px}
+   A drawing, not interface, so it keeps its own sizes and radii. */
+.tprev{border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:7px;pointer-events:none}
+.tpcard{border-radius:9px;border:1px solid;padding:8px 9px;display:flex;flex-direction:column;gap:5px}
 .tprow{display:flex;align-items:center;gap:6px}
-.tpstripe{width:3px;align-self:stretch;border-radius:var(--r-sm);min-height:14px}
+.tpstripe{width:3px;align-self:stretch;border-radius:2px;min-height:14px}
 .tppill{margin-left:auto;padding:2px 6px;border-radius:var(--r-pill);font-size:7.5px;font-weight:600;letter-spacing:.9px}
 .tpnum{font-size:23px;font-weight:600;letter-spacing:-1px;line-height:1;display:flex;align-items:baseline;gap:3px}
 .tpnum em{font-style:normal;font-size:9px;font-weight:600}
 .tptxt{font-size:8.5px;font-weight:600;line-height:1.35}
 .tpbars{display:flex;align-items:flex-end;gap:1.5px;height:20px}
-.tpbars i{flex:1;border-radius:var(--r-sm)}
+.tpbars i{flex:1;border-radius:1.5px}
 .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 .opt{border:1px solid var(--line2);border-radius:var(--r-md);padding:11px 13px;text-align:left;color:var(--mute);transition:all .18s}
 .opt:hover{color:var(--txt)} .opt.on{border-color:var(--txt);color:var(--txt);box-shadow:0 0 0 1px var(--txt)}
@@ -330,7 +330,7 @@ pre.trace{margin-top:9px;background:var(--bg);border:1px solid var(--line);borde
 .alertlist.off{opacity:.4;pointer-events:none}
 .alertlist .sw2{padding:8px 0}
 
-.hopbar i{flex:1;border-radius:var(--r-sm) var(--r-sm) 0 0;background:var(--ctl);min-height:2px}
+.hopbar i{flex:1;border-radius:var(--r-xs) var(--r-xs) 0 0;background:var(--ctl);min-height:2px}
 .blame{margin-top:12px;padding:11px 13px;border-radius:var(--r-md)}
 .blame.ok{background:color-mix(in srgb,var(--fast) 14%,transparent);color:var(--fastInk)}
 .blame.warn{background:color-mix(in srgb,var(--slow) 14%,transparent);color:var(--slowInk)}
@@ -342,7 +342,7 @@ pre.trace{margin-top:9px;background:var(--bg);border:1px solid var(--line);borde
 .heat .lbl{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .heatrow{display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center}
 .heat .cells{display:grid;grid-template-columns:repeat(24,1fr);gap:2px}
-.heat .cells i{height:15px;border-radius:var(--r-sm);background:var(--ctl)}
+.heat .cells i{height:15px;border-radius:var(--r-xs);background:var(--ctl)}
 .heatax{display:grid;grid-template-columns:110px 1fr;gap:8px;margin-top:5px}
 .heatax .cells{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;color:var(--dim);text-align:center}
 .sk{background:linear-gradient(90deg,var(--line) 25%,var(--line2) 50%,var(--line) 75%);background-size:220% 100%;animation:shimmer 1.25s linear infinite;border-radius:var(--r-sm);height:13px}
@@ -484,7 +484,7 @@ body.hasnew .edgeup{transform:translate(0,-50%)}
   opacity:0;transform-origin:50% 50%;transition:opacity .3s,border-color .2s,background .2s}
 /* a faint ghost of his two eyes, so it reads as his slot, not an empty box */
 .nithome::before,.nithome::after{content:"";position:absolute;top:36%;height:28%;width:16%;
-  border-radius:var(--r-sm);background:var(--mute);opacity:.3}
+  border-radius:var(--r-xs);background:var(--mute);opacity:.3}
 .nithome::before{left:28%} .nithome::after{right:28%}
 body.nitout .nithome{opacity:.5}
 .nithome.near{border-color:var(--txt);background:color-mix(in srgb,var(--txt) 12%,transparent);opacity:1}
@@ -566,7 +566,7 @@ body.nitout .nithome{opacity:.5}
 .ftnow em{font-style:normal;color:var(--dim);margin-left:auto}
 .ftgraph{position:relative;display:flex;align-items:flex-end;gap:1px;height:104px;padding:0 34px 0 0;
   background:var(--line);border-radius:var(--r-md);overflow:hidden;margin-bottom:11px}
-.ftgraph i{flex:1;min-width:1px;border-radius:var(--r-sm) var(--r-sm) 0 0;opacity:.9}
+.ftgraph i{flex:1;min-width:1px;border-radius:var(--r-xs) var(--r-xs) 0 0;opacity:.9}
 .ftgraph u{position:absolute;left:0;right:34px;height:1px;background:var(--line2);text-decoration:none}
 .ftgraph em{position:absolute;right:6px;font-style:normal;color:var(--dim)}
 .ftgraph .ftmax{top:5px} .ftgraph .ftmin{bottom:4px}
@@ -594,6 +594,10 @@ body.nitout .nithome{opacity:.5}
 .ov #fOk{display:none}
 .ov.info #fGo,.ov.info #fNo{display:none}
 .ov.info #fOk{display:inline-flex}
+
+@supports (corner-shape: squircle){
+  .tprev,.tprev *,.tprev *::before,.tprev *::after{ corner-shape:round }
+}
 
 /* ---------------- type scale ----------------
    DESIGN.md sets type by role. Each block below is one role; the selectors

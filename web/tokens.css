@@ -20,13 +20,37 @@
   src:url("fonts/saira-condensed.woff2") format("woff2")}
 
 /* Radius ladder. Plain border-radius, chosen to sit as close to the n=4
-   superellipse in nit-core.js as a circular arc can. */
+   superellipse in nit-core.js as a circular arc can. --r-*-sq is the
+   superellipse radius each rung stands in for. */
 :root{
+  --r-xs:4px;        /* graph bars, stripes, cells, under 12px */
   --r-sm:6px;        /* chips, tags, inputs, icon buttons, up to 32px */
   --r-md:10px;       /* buttons, tiles, cards, 32-64px */
   --r-lg:16px;       /* panels, sheets, dialogs, above 64px */
   --r-pill:999px;
   --r-circle:50%;
+
+  --r-xs-sq:7px;
+  --r-sm-sq:11px;
+  --r-md-sq:18px;
+  --r-lg-sq:29px;
+}
+
+/* Where the real curve is available, take it, at the radius it was drawn for. */
+@supports (corner-shape: squircle){
+  :root{
+    --r-xs:var(--r-xs-sq);
+    --r-sm:var(--r-sm-sq);
+    --r-md:var(--r-md-sq);
+    --r-lg:var(--r-lg-sq);
+  }
+  *,*::before,*::after{ corner-shape:squircle }
+  /* circles, not rounded corners */
+  .pill .dot,.badge i,.tdot,.mark,.spin,.sw2 .tg::after,.ri .newdot{ corner-shape:round }
+  /* pills keep their flat sides */
+  .pill,.chip,.track,.fill,.meter,.meter i,.bar2,.bar2 i,.sw2 .tg,
+  .verbar,.verbar i,.tcount,.tppill,.mbub .xn,.rel h4 em,
+  ::-webkit-scrollbar-thumb{ corner-shape:round }
 }
 
 /* --font is the active face. --fontSize normalises x-height against Figtree,

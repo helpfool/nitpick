@@ -451,6 +451,7 @@ Take **`r ≈ 0.55 · R`**, or inversely **`R ≈ 1.8 · r`**.
 
 | Size | Use | Plain `border-radius` | Squircle `R` it approximates |
 | --- | --- | --- | --- |
+| Extra small | Graph bars, stripes, heat cells — anything under 12px | `4px` | 7 |
 | Small | Chips, tags, inputs, icon buttons — elements up to 32px tall | `6px` | 11 |
 | Medium | Buttons, tiles, cards — 32px to 64px | `10px` | 18 |
 | Large | Panels, sheets, dialogs — above 64px | `16px` | 29 |
@@ -459,10 +460,42 @@ Take **`r ≈ 0.55 · R`**, or inversely **`R ≈ 1.8 · r`**.
 
 These are radii, not spacing, and are deliberately not on the 8px grid.
 
-No circular arc reproduces the superellipse — the plain ladder gives up the
-long tangent run that makes the squircle read the way it does. That is the
-accepted cost of using `border-radius`. Anything where the silhouette actually
-matters is drawn through `nit-core.js` instead.
+The extra small rung was fitted, not chosen. Sampling both corner profiles and
+searching for the circular `r` that minimises the largest gap from the n=4
+curve gives `r = 0.571 · R` at every radius tested — which is where the three
+original rungs come from, rounded down to whole pixels (6.28 → 6, 10.28 → 10,
+16.56 → 16). Continuing the `R` ladder down by its own ratio of about 1.62
+gives `R = 7`, and the best-fit circle for `R = 7` is `4.00px` exactly, so the
+rung needs no rounding at all.
+
+### Both paths
+
+`corner-shape: squircle` draws the real curve, and it is not universally
+available, so the ladder ships as two sets of tokens:
+
+- `--r-xs` / `--r-sm` / `--r-md` / `--r-lg` are the circular fallback:
+  `4px` / `6px` / `10px` / `16px`.
+- `--r-xs-sq` / `--r-sm-sq` / `--r-md-sq` / `--r-lg-sq` are the radii the
+  curve was drawn for: `7px` / `11px` / `18px` / `29px`.
+
+An `@supports (corner-shape: squircle)` block in `web/tokens.css` points the
+first set at the second and turns corner smoothing on. Browsers without
+support never enter the block and keep the arc values, unchanged. Two things
+opt out inside it: real circles stay `corner-shape: round`, and so do pills,
+whose flat sides a squircle would bow.
+
+No circular arc reproduces the superellipse — the fallback gives up the long
+tangent run that makes the squircle read the way it does. That is the accepted
+cost of `border-radius` on browsers that cannot draw the curve. Anything where
+the silhouette actually matters is drawn through `nit-core.js` instead.
+
+### The theme preview is exempt
+
+The theme preview in Settings is a miniature drawing of the interface, not
+interface. Its radii scale with the drawing — `10px`, `9px`, `2px`, `1.5px` —
+and it stays `corner-shape: round` inside the `@supports` block. Putting it on
+the ladder would make a 3px stripe rounder than the panel it depicts. Same
+grounds as Nit: illustration, not chrome.
 
 ---
 
@@ -631,7 +664,7 @@ Allowed: **400 body, 500 labels, 600 section titles, 700 headings.**
 
 ### Type scale
 
-The app is on the scale. `web/style.css:598` to the end of the file is one
+The app is on the scale. `web/style.css:602` to the end of the file is one
 block per role, with the selectors that carry it; nothing above it sets size,
 weight, line height or tracking.
 
@@ -687,56 +720,56 @@ rules out.
 
 ### Corner radius
 
-Allowed: `6px`, `10px`, `16px`, `999px`, `50%`.
+Allowed: `4px`, `6px`, `10px`, `16px`, `999px`, `50%`, and their squircle
+counterparts `7px`, `11px`, `18px`, `29px`.
 
-Done in the app. `web/tokens.css:22-30` holds the ladder as `--r-sm`,
-`--r-md`, `--r-lg`, `--r-pill` and `--r-circle`, and `web/style.css` resolves
-every `border-radius` to one of them — 81 declarations, no raw value left.
-`--rk` is gone, and with it the `@supports (corner-shape: squircle)` block that
-was its only consumer: the multiplier existed to open the radii out under
-`corner-shape`, and the ladder replaces it. `web/app.js` sets no radius at all.
+Done in the app. `web/tokens.css:22-54` holds both sets and the
+`@supports (corner-shape: squircle)` block that swaps between them, and
+`web/style.css` resolves every `border-radius` to a ladder token. `--rk` is
+gone. `web/app.js` sets no radius at all.
 
+- **Which path the app renders in.** The window is Chromium, `corner-shape`
+  shipped in Chrome 139, so the app draws real squircles: rungs resolve to
+  `7 / 11 / 18 / 29` and `corner-shape` computes to `squircle`. The download
+  page renders in whatever the visitor has, and falls back to the arc there.
+  Verified by removing the `@supports` group at runtime — the exact cascade a
+  browser without support sees — and re-reading: rungs fall back to
+  `4 / 6 / 10 / 16` with `corner-shape: round`, matching the previous branch
+  value for value.
+- **Two opt-outs inside the block.** Real circles (`.pill .dot`, `.badge i`,
+  `.tdot`, `.mark`, `.spin`, the toggle knob, `.newdot`) and pills (tracks,
+  meters, chips, bars, count badges) keep `corner-shape: round`. A squircle
+  bows the flat sides of a pill and flattens a circle.
 - **One `border-radius` is deliberately not a token.** `.card::after` and
   `.panel::after` use `border-radius:inherit` so the alert-flash overlay
-  follows whatever its parent has. That is a reference, not a value.
-- **The DOM no longer draws real squircles.** Removing the `@supports` block
-  means every corner in `web/` is a circular arc. The ladder is calibrated to
-  sit as close to the n=4 curve as an arc can — see the numbers below — but
-  the long tangent run is gone. Restoring it needs a second set of tokens at
-  the squircle `R` values (11, 18, 29), not the multiplier.
-- **Three places the ladder does not fit.** Graph bar caps
-  (`.strip i`, `.hopbar i`, `.ftgraph i`, `.tpbars i`, `.tpstripe`,
-  `.heat .cells i`) were `1px`–`3px` on bars a few pixels wide. The ladder's
-  floor is `6px`, so they now round to their own width and read as capsules
-  rather than clipped bars. The theme preview in Settings has the same problem
-  for the opposite reason: it is a miniature of the interface, so its radii
-  want to scale down with it and the ladder has no rung below `6px`.
+  follows its parent. That is a reference, not a value.
+- **The asymmetric bar shape is back.** `.strip i`, `.hopbar i` and
+  `.ftgraph i` are `var(--r-xs) var(--r-xs) 0 0` — rounded on top, square at
+  the base — rather than the uniform rung the previous branch flattened them
+  to.
+- **The theme preview is exempt**, as illustration. Recorded in Shape.
 - `worker/public/index.html` uses `18px`, `100px`, `50%`.
 - The `nit-core.js` comment says the superellipse exists "to match the CSS".
-  The CSS now matches it as closely as `border-radius` allows, which is closer
-  than the comment implies — but it is still an approximation, not the curve.
+  On a browser with `corner-shape` that is now literally true — the DOM draws
+  the same n=4 curve at the same radii. On one without, it is the arc
+  approximation, sub-pixel across every rung.
 
-**How close the ladder sits to the curve `nit-core.js` draws.** Measured by
-sampling both corner profiles, with each rung against the squircle `R` the
-table in Shape pairs it with:
+**How close the fallback sits to the curve.** Measured by sampling both corner
+profiles:
 
 | Rung | Plain `r` | Squircle `R` | Deepest bite, circle | Deepest bite, squircle | Largest gap |
 | --- | --- | --- | --- | --- | --- |
+| Extra small | `4px` | 7 | 1.66px | 1.57px | 0.08px |
 | Small | `6px` | 11 | 2.49px | 2.48px | 0.17px |
 | Medium | `10px` | 18 | 4.14px | 4.05px | 0.24px |
 | Large | `16px` | 29 | 6.63px | 6.53px | 0.41px |
 
-At the diagonal — the deepest point of the corner, and the one the eye reads
-as "how round is it" — the two agree within 0.4% at every rung. The largest
-gap anywhere on the corner is 0.41px, at the Large rung, and it is sub-pixel
-at all three.
-
-**Where they diverge most** is not the diagonal but the tangent points, where
-the squircle is still running flat along the edge while the circle has already
-begun to turn. The squircle corner occupies 5px, 8px and 13px more edge than
-its rung does. That long flat approach is the whole character of the shape,
-and no circular arc has it — which is why anything whose silhouette matters is
-drawn through `nit-core.js` instead.
+At the diagonal the two agree within 0.4% at every rung, and the largest gap
+anywhere is 0.41px. **Where they diverge most** is not the diagonal but the
+tangent points, where the squircle is still running flat along the edge while
+the circle has already begun to turn: the squircle corner occupies 3px, 5px,
+8px and 13px more edge than its rung does. On a browser with `corner-shape`
+that difference is no longer an approximation at all.
 
 ### Spacing
 
@@ -789,7 +822,7 @@ Easing curves in use, none of which is the system curve:
 
 This system uses none. Currently:
 
-- `--lift` and `--liftHi` (`web/tokens.css:175-190`, in the block marked
+- `--lift` and `--liftHi` (`web/tokens.css:199-214`, in the block marked
   legacy) are two- and three-layer drop shadows, applied to cards, panels and
   overlays.
 - Around 20 further `box-shadow` declarations in `web/style.css`, including
