@@ -50,9 +50,14 @@ def bundle():
         if html.count(tag) != 1:
             sys.exit("build: web/index.html must contain exactly one %r" % tag)
     css = read(WEB, "style.css").replace('url("logo.svg")', 'url("%s")' % data_uri("logo.svg"))
-    for f in ("instrument-sans-latin.woff2", "instrument-sans-latin-ext.woff2"):
-        css = css.replace('url("fonts/%s")' % f, 'url("%s")' % font_uri(f))
-    html = html.replace(TOKENS_TAG, "<style>\n" + read(WEB, "tokens.css") + "</style>\n")
+    # the faces live in tokens.css; inline whatever is in web/fonts, by name
+    tokens = read(WEB, "tokens.css")
+    for f in sorted(os.listdir(os.path.join(WEB, "fonts"))):
+        if f.endswith(".woff2"):
+            tokens = tokens.replace('url("fonts/%s")' % f, 'url("%s")' % font_uri(f))
+    if 'url("fonts/' in tokens:
+        sys.exit("build: a font in tokens.css is missing from web/fonts")
+    html = html.replace(TOKENS_TAG, "<style>\n" + tokens + "</style>\n")
     html = html.replace(CSS_TAG, "<style>\n" + css + "</style>\n")
     html = html.replace('href="icon.svg"', 'href="%s"' % data_uri("icon.svg"))
     # one script tag each, not one big one: concatenating them hoists every

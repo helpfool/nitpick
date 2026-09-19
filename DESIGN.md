@@ -25,7 +25,7 @@ msedge.exe --app=http://127.0.0.1:8787/ --user-data-dir=<appdata>\Nitpick\window
            --window-size=1500,940 --no-first-run --no-default-browser-check
 ```
 
-(`nitpick.py:2130` `find_browser`, `nitpick.py:2162` `open_dashboard`.) If no
+(`nitpick.py:2144` `find_browser`, `nitpick.py:2176` `open_dashboard`.) If no
 Chromium browser is found it falls back to the default browser. The whole thing
 is packed into a single `.exe` with PyInstaller (`packaging/`).
 
@@ -91,7 +91,7 @@ The switch works like this today, and this system keeps the mechanism:
   `toggleTheme()` (`web/app.js:122`, `:1993`).
 - `data-theme` on the root element is available to CSS and is used for the two
   cases a token cannot express: swapping the sun/moon icon
-  (`web/style.css:104`) and a light-only offline filter (`web/style.css:262`).
+  (`web/style.css:86`) and a light-only offline filter (`web/style.css:244`).
 
 Two notes on that mechanism. The OS setting is ignored — there is no
 `prefers-color-scheme` query anywhere in the product, so the theme is the
@@ -569,22 +569,23 @@ system. Nothing here has been changed — this is the migration list.
 
 ### Fonts
 
-`web/tokens.css:1-48` carries the seven faces, self-hosted from `web/fonts/`,
-and the `--font` / `--fontSize` / `--fontTrack` tokens with a block per face
-keyed off `data-font`. The font files no longer include Instrument Sans.
+Done. `web/tokens.css:1-48` carries the seven faces, self-hosted from
+`web/fonts/`, and the `--font` / `--fontSize` / `--fontTrack` tokens with a
+block per face keyed off `data-font`. `web/style.css:11` sets
+`font-family:var(--font)` and `letter-spacing:var(--fontTrack)` on `body`, and
+declares no family anywhere else. `nitpick.py:1932` serves `/fonts/` by
+prefix, so a new font file needs no code change, and `build.py:53` inlines
+every `.woff2` in `web/fonts/` as a data URI for the single-file build.
+Nothing requests an external server: verified by loading the app and watching
+the network through all seven faces.
 
-Three things still point at the deleted face, and none of them can be fixed
-from `web/tokens.css`:
+Instrument Sans is gone from `web/` entirely.
 
 | Where | Current | Should be |
 | --- | --- | --- |
-| `web/style.css:1-17` | two `@font-face` rules for Instrument Sans, pointing at `fonts/instrument-sans-*.woff2`, which no longer exist | delete; `tokens.css` owns `@font-face` now |
-| `web/style.css:29` | `font-family:"Instrument Sans",system-ui,sans-serif` on `body` | `font-family:var(--font)`, plus `letter-spacing:var(--fontTrack)`, and every size in the type scale block multiplied by `var(--fontSize)` |
-| `nitpick.py:1922-1923` | routes for the two deleted `.woff2` files | routes for the ten new ones, or a `fonts/` prefix rule — **without this the faces 404 in the running app** |
-| `build.py:53` | inlines the two deleted `.woff2` files as data URIs | inline the ten new ones |
 | `worker/public/index.html:1024` | `UI = '"Instrument Sans",…'` as a JS string | the download page is a separate surface and is not on the token yet |
 | `worker/public/index.html:931` | `RAINFONT = '"MS Gothic",…'` | decorative effect — exempt, but should be named as an exception |
-| `web/style.css:301` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
+| `web/style.css:283` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
 
 There is no font picker yet. `data-font` is read by CSS but nothing sets it,
 so the app is on Figtree until a control and a `localStorage` key exist, the
@@ -606,23 +607,24 @@ and nowhere else.
 
 Allowed: **400 body, 500 labels, 600 section titles, 700 headings.**
 
-- `web/style.css` and `web/app.js` use 400, 500 and 600 only, from the previous
-  rule that banned 700. Three roles are now a step light against this file:
-  Wordmark and Heading should be 700, Subheading 600.
+- `web/style.css` and `web/app.js` match: Heading is 700 and Subheading 600.
+  The app has no Wordmark role of its own — the header wordmark takes Heading,
+  so it is 700 too; the download page owns the display wordmark.
 - `web/nit-say.js` is clean: 400, 500 and 600.
 - `worker/public/index.html` uses `500, 600, 650` — drift: `650` (×2, the
   wordmark and the fallen letters).
 
 ### Type scale
 
-The app is on the scale. `web/style.css:629` to the end of the file is one
+The app is on the scale. `web/style.css:611` to the end of the file is one
 block per role, with the selectors that carry it; nothing above it sets size,
 weight, line height or tracking.
 
-- No role yet multiplies its size by `--fontSize` or adds `--fontTrack`, so
-  picking a face other than Figtree would currently change the optical size.
+- Every role multiplies its size by `var(--fontSize)` and adds
+  `var(--fontTrack)` to its tracking, so a switched face corrects itself and
+  the scale is never edited.
 - Two things in `web/` are deliberately off the scale: `pre.trace`, named
-  above, and the theme preview in Settings (`web/style.css:327-336`), which is
+  above, and the theme preview in Settings (`web/style.css:309-318`), which is
   a miniature drawing of the interface rather than interface text — the same
   exemption Nit has.
 - The download page is not on the scale at all.
@@ -648,7 +650,7 @@ What is left in `web/`:
   system each is step 3 of the relevant scale.
 - **One theme-specific CSS hack.**
   `:root[data-theme="light"] body.offline .app{filter:grayscale(.55)
-  brightness(.96) opacity(.8)}` (`web/style.css:262`) — a filter that only
+  brightness(.96) opacity(.8)}` (`web/style.css:244`) — a filter that only
   exists because the light palette was not doing the work. The palette does it
   now, so the rule should go.
 - **Not drift:** Nit's own tokens. `--robot`, `--robotEye` and `--robotGlow`
@@ -676,7 +678,7 @@ Allowed: `6px`, `10px`, `16px`, `999px`, `50%`.
   where the ladder has three. Plus raw `1.5px`, `2px`, `3px`, `99px`, `100px`,
   `50%`, and the asymmetric `3px 3px 1px 1px`, `2px 2px 0 0`, `1px 1px 0 0`,
   `0 3px 3px 0`, `calc(13px*var(--rk)) 0 0 calc(13px*var(--rk))`.
-- `--rk` (`web/style.css:24`) is a global radius multiplier documented as
+- `--rk` (`web/style.css:6`) is a global radius multiplier documented as
   "1 for circular corners, more for squircles". It is a knob this system does
   not have; the plain/squircle relationship is fixed by the table above.
 - `worker/public/index.html` uses `18px`, `100px`, `50%`.
@@ -702,7 +704,7 @@ Allowed: `4, 8, 16, 24, 32, 48, 64`.
   `clamp(8px,2vh,24px)`, `clamp(12px,1.6vw,20px)` — resolves to off-grid values
   at almost every viewport size.
 - `--railw:54px`, `--railOpen:212px`, `--rsize:48px`, `--rfree:84px`,
-  `--rpad:64px` (`web/style.css:21-22`): `48` and `64` are on grid, `54`, `212`
+  `--rpad:64px` (`web/style.css:3-4`): `48` and `64` are on grid, `54`, `212`
   and `84` are not.
 
 ### Motion
@@ -719,8 +721,8 @@ Easing curves in use, none of which is the system curve:
 
 | Curve | Where |
 | --- | --- |
-| `cubic-bezier(.4,0,.2,1)` | `web/style.css:42`, `:72` |
-| `cubic-bezier(.35,0,.15,1)` | `web/style.css:150`, `:200` |
+| `cubic-bezier(.4,0,.2,1)` | `web/style.css:24`, `:54` |
+| `cubic-bezier(.35,0,.15,1)` | `web/style.css:132`, `:182` |
 | `cubic-bezier(.16,1.1,.3,1)` | `web/style.css` ×3 — a spring with overshoot |
 | `cubic-bezier(.3,.9,.3,1)` | `web/style.css` |
 | `cubic-bezier(.2,.9,.25,1)` | `web/style.css` ×3 |
@@ -750,7 +752,7 @@ This system uses none. Currently:
 
 ### Focus and states
 
-- The app is done. `web/style.css:36-38` is one `:focus-visible` rule —
+- The app is done. `web/style.css:18-20` is one `:focus-visible` rule —
   `2px solid` Slate 12 at `2px` offset — scoped to `button`, `input`,
   `select`, `a` and `[tabindex]`, so nothing that cannot take focus gets a
   ring. No rule in `web/` sets `outline:none` any more.
