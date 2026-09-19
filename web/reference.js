@@ -183,7 +183,8 @@ var SCALES = [
 var PRODUCT = [
   ["Surfaces, low to high", ["--bg","--rail","--panel","--elev","--ctl"]],
   ["Hairlines",             ["--line","--line2"]],
-  ["Text",                  ["--txt","--mute","--dim","--fg","--fg-dim","--fg-faint"]],
+  ["Text",                  ["--txt","--mute","--dim","--fg","--fg-dim","--fg-faint",
+                             "--muteInk"]],
   ["Status ramp",           ["--fast","--fastInk","--slow","--slowInk","--bad","--badInk",
                              "--mid","--midInk","--info","--infoInk","--hot","--hotInk",
                              "--ok","--warn","--green"]],
