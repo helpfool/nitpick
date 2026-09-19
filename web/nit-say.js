@@ -13,14 +13,14 @@ ART.ping = '<svg viewBox="0 0 320 44" class="nart" aria-hidden="true">' +
   '<rect x="61" y="4" width="88" height="11" rx="3" fill="var(--mid)"/>' +
   '<rect x="152" y="4" width="96" height="11" rx="3" fill="var(--slow)"/>' +
   '<rect x="251" y="4" width="69" height="11" rx="3" fill="var(--bad)"/>' +
-  '<g fill="var(--dim)" font-size="9" font-weight="700">' +
+  '<g fill="var(--dim)" font-size="9" font-weight="600">' +
   '<text x="0" y="27">0</text><text x="55" y="27">60</text><text x="146" y="27">150</text><text x="245" y="27">250+</text></g>' +
-  '<g fill="var(--mute)" font-size="10" font-weight="700">' +
+  '<g fill="var(--mute)" font-size="10" font-weight="600">' +
   '<text x="0" y="40">great</text><text x="61" y="40">fine</text><text x="152" y="40">you feel it</text>' +
   '<text x="320" y="40" text-anchor="end">you lose fights</text></g></svg>';
 
 ART.states = '<svg viewBox="0 0 300 76" class="nart" aria-hidden="true">' +
-  '<g font-size="10.5" font-weight="700">' +
+  '<g font-size="10.5" font-weight="600">' +
   '<circle cx="6" cy="8" r="5" fill="var(--fast)"/><text x="18" y="12" fill="var(--txt)">ONLINE</text>' +
   '<text x="86" y="12" fill="var(--dim)">answering normally</text>' +
   '<circle cx="6" cy="27" r="5" fill="var(--slow)"/><text x="18" y="31" fill="var(--txt)">HIGH</text>' +
@@ -39,7 +39,7 @@ ART.spark = (function(){
          (bad ? 58 : v) + '" rx="2" fill="' + (bad ? "var(--bad)" : tall ? "var(--slow)" : "var(--mid)") + '"/>';
   }
   return '<svg viewBox="0 0 288 98" class="nart" aria-hidden="true">' + s +
-    '<g font-size="10" font-weight="700">' +
+    '<g font-size="10" font-weight="600">' +
     '<text x="0" y="80" fill="var(--dim)">a minute ago</text>' +
     '<text x="288" y="80" fill="var(--dim)" text-anchor="end">now</text>' +
     '<text x="0" y="96" fill="var(--badInk)">a full red bar = nothing came back that second</text>' +
@@ -54,17 +54,17 @@ ART.loss = (function(){
          (gone[i] ? "var(--bad)" : "var(--line2)") + '"/>';
   }
   return '<svg viewBox="0 0 284 86" class="nart" aria-hidden="true">' + s +
-    '<text x="0" y="82" font-size="10" font-weight="700" fill="var(--mute)">' +
+    '<text x="0" y="82" font-size="10" font-weight="600" fill="var(--mute)">' +
     '100 tests, 3 of them never came back = 3%</text></svg>';
 })();
 
 ART.jitter = '<svg viewBox="0 0 284 84" class="nart" aria-hidden="true">' +
   '<polyline points="0,16 28,18 56,15 84,17 112,16 140,18 168,15 196,17 224,16 252,17 280,16" ' +
   'fill="none" stroke="var(--fast)" stroke-width="2.4" stroke-linejoin="round"/>' +
-  '<text x="0" y="35" font-size="10" font-weight="700" fill="var(--mute)">steady - games are happy</text>' +
+  '<text x="0" y="35" font-size="10" font-weight="600" fill="var(--mute)">steady - games are happy</text>' +
   '<polyline points="0,64 28,48 56,70 84,50 112,68 140,46 168,72 196,52 224,66 252,48 280,68" ' +
   'fill="none" stroke="var(--slow)" stroke-width="2.4" stroke-linejoin="round"/>' +
-  '<text x="0" y="79" font-size="10" font-weight="700" fill="var(--mute)">jumpy - same average, plays badly</text></svg>';
+  '<text x="0" y="79" font-size="10" font-weight="600" fill="var(--mute)">jumpy - same average, plays badly</text></svg>';
 
 ART.chain = (function(){
   var stops = ["you", "your router", "your provider", "the internet", "the game"], s = "";
@@ -72,19 +72,19 @@ ART.chain = (function(){
     var x = 36 + i * 76;
     if (i) s += '<line x1="' + (x - 62) + '" y1="14" x2="' + (x - 14) + '" y2="14" stroke="var(--line2)" stroke-width="2"/>';
     s += '<circle cx="' + x + '" cy="14" r="7" fill="' + (i === 0 || i === 4 ? "var(--mid)" : "var(--mute)") + '"/>' +
-         '<text x="' + x + '" y="38" font-size="9.5" font-weight="700" fill="var(--mute)" text-anchor="middle">' + stops[i] + '</text>';
+         '<text x="' + x + '" y="38" font-size="9.5" font-weight="600" fill="var(--mute)" text-anchor="middle">' + stops[i] + '</text>';
   }
   return '<svg viewBox="0 0 376 44" class="nart" aria-hidden="true">' + s + '</svg>';
 })();
 
 ART.dns = '<svg viewBox="0 0 296 64" class="nart" aria-hidden="true">' +
   '<rect x="0" y="6" width="122" height="26" rx="6" fill="var(--ctl)"/>' +
-  '<text x="61" y="23" font-size="11" font-weight="700" fill="var(--txt)" text-anchor="middle">steampowered.com</text>' +
+  '<text x="61" y="23" font-size="11" font-weight="600" fill="var(--txt)" text-anchor="middle">steampowered.com</text>' +
   '<path d="M132 19h28M154 14l6 5-6 5" fill="none" stroke="var(--mid)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
   '<rect x="170" y="6" width="122" height="26" rx="6" fill="var(--ctl)"/>' +
-  '<text x="231" y="23" font-size="11" font-weight="700" fill="var(--txt)" text-anchor="middle">23.55.147.9</text>' +
-  '<text x="0" y="47" font-size="10" font-weight="700" fill="var(--dim)">a name you can read, turned into</text>' +
-  '<text x="0" y="60" font-size="10" font-weight="700" fill="var(--dim)">a number your PC can actually reach</text></svg>';
+  '<text x="231" y="23" font-size="11" font-weight="600" fill="var(--txt)" text-anchor="middle">23.55.147.9</text>' +
+  '<text x="0" y="47" font-size="10" font-weight="600" fill="var(--dim)">a name you can read, turned into</text>' +
+  '<text x="0" y="60" font-size="10" font-weight="600" fill="var(--dim)">a number your PC can actually reach</text></svg>';
 
 ART.tail = (function(){
   var s = "";
@@ -92,7 +92,7 @@ ART.tail = (function(){
     s += '<rect x="' + (i * 2.8) + '" y="' + (i > 94 ? 2 : 8) + '" width="1.8" height="' +
          (i > 94 ? 22 : 16) + '" fill="' + (i > 94 ? "var(--bad)" : "var(--line2)") + '"/>';
   return '<svg viewBox="0 0 284 60" class="nart" aria-hidden="true">' + s +
-    '<g font-size="10" font-weight="700" fill="var(--mute)">' +
+    '<g font-size="10" font-weight="600" fill="var(--mute)">' +
     '<text x="0" y="44">100 pings, slowest on the right.</text>' +
     '<text x="0" y="57">The red five are the ones you feel.</text></g></svg>';
 })();
@@ -101,11 +101,11 @@ ART.wifi = '<svg viewBox="0 0 330 60" class="nart" aria-hidden="true">' +
   '<g fill="none" stroke="var(--slow)" stroke-width="2.4" stroke-linecap="round">' +
   '<path d="M18 26a20 20 0 0 1 28 0M25 33a10 10 0 0 1 14 0"/></g>' +
   '<circle cx="32" cy="40" r="2.6" fill="var(--slow)"/>' +
-  '<text x="0" y="57" font-size="10" font-weight="700" fill="var(--mute)">Wi-Fi: the usual suspect</text>' +
+  '<text x="0" y="57" font-size="10" font-weight="600" fill="var(--mute)">Wi-Fi: the usual suspect</text>' +
   '<rect x="200" y="26" width="90" height="7" rx="3.5" fill="var(--fast)"/>' +
   '<rect x="194" y="22" width="10" height="15" rx="3" fill="var(--fast)"/>' +
   '<rect x="286" y="22" width="10" height="15" rx="3" fill="var(--fast)"/>' +
-  '<text x="330" y="57" font-size="10" font-weight="700" fill="var(--mute)" text-anchor="end">Cable: boring, and better</text></svg>';
+  '<text x="330" y="57" font-size="10" font-weight="600" fill="var(--mute)" text-anchor="end">Cable: boring, and better</text></svg>';
 
 /* ---- the words ----
    Ordered from the most specific selector to the least. The deepest element

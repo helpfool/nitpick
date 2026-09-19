@@ -93,7 +93,7 @@ function colorFor(v, t){
   if (v >= hi * 1.35) return "var(--hot)";
   if (v >= hi) return "var(--slow)";
   if (v <= base * 1.4) return "var(--fast)";
-  if (v <= base * 2.2) return "var(--mid)";
+  if (v <= base * 2.2) return "var(--slow)";
   return "var(--slow)";
 }
 function skTable(rows, cols){
@@ -529,8 +529,8 @@ function meter(pct, fill, thin){
   return '<div class="meter' + (thin ? " thin" : "") + '"><i style="width:' +
          Math.max(2, Math.min(100, pct)).toFixed(1) + '%;background:' + fill + '"></i></div>';
 }
-function msFill(ms){ return ms < 0 ? "var(--bad)" : ms < 60 ? "var(--fast)" : ms < 150 ? "var(--mid)" : ms < 260 ? "var(--slow)" : "var(--hot)"; }
-function msInk(ms){ return ms < 0 ? "var(--badInk)" : ms < 60 ? "var(--fastInk)" : ms < 150 ? "var(--midInk)" : ms < 260 ? "var(--slowInk)" : "var(--hotInk)"; }
+function msFill(ms){ return ms < 0 ? "var(--bad)" : ms < 60 ? "var(--fast)" : ms < 260 ? "var(--slow)" : "var(--bad)"; }
+function msInk(ms){ return ms < 0 ? "var(--badInk)" : ms < 60 ? "var(--fastInk)" : ms < 260 ? "var(--slowInk)" : "var(--badInk)"; }
 function verdict(level, text){ return '<div class="tverd ' + level + '">' + ico(level === "ok" ? GLYPH.check : level === "bad" ? GLYPH.cross : level === "warn" ? GLYPH.bang : GLYPH.dots, 13) + '<div>' + text + '</div></div>'; }
 function thead(glyph, title, sub, right){
   return '<div class="thead">' + ico(glyph, 15) + '<b>' + title + '</b>' +
@@ -876,7 +876,7 @@ function findCardFor(msg){
 }
 function flashEl(el, kind){
   if (!el) return;
-  var col = kind === "good" ? "var(--fast)" : kind === "bad" ? "var(--bad)" : "var(--info)";
+  var col = kind === "good" ? "var(--fast)" : kind === "bad" ? "var(--bad)" : "var(--mute)";
   el.style.setProperty("--fc", "color-mix(in srgb," + col + " 45%,transparent)");
   el.classList.remove("fl"); void el.offsetWidth; el.classList.add("fl");
   setTimeout(function(){ el.classList.remove("fl"); }, 1600);
@@ -1485,8 +1485,8 @@ function renderFrames(f){
 
   var lowCol = st.low1 < st.fps * 0.5 ? "var(--badInk)" : st.low1 < st.fps * 0.7 ? "var(--slowInk)" : "var(--fastInk)";
   var boundTxt = f.bound === "cpu" ? "CPU bound" : f.bound === "gpu" ? "GPU bound" : "Shared";
-  var boundCol = f.bound === "cpu" ? "var(--slowInk)" : f.bound === "gpu" ? "var(--fastInk)" : "var(--midInk)";
-  var boundBar = f.bound === "cpu" ? "var(--slow)" : f.bound === "gpu" ? "var(--fast)" : "var(--mid)";
+  var boundCol = f.bound === "cpu" ? "var(--slowInk)" : f.bound === "gpu" ? "var(--fastInk)" : "var(--mute)";
+  var boundBar = f.bound === "cpu" ? "var(--slow)" : f.bound === "gpu" ? "var(--fast)" : "var(--ctl)";
 
   return head +
     '<div class="ftnow"><b>' + st.ft.toFixed(1) + '</b><span>ms this frame</span>' +
@@ -1871,7 +1871,7 @@ function bloatFinish(){
   var base = med(bloat.idle), dn = med(bloat.down), up = med(bloat.up);
   var riseD = Math.max(0, dn - base), riseU = Math.max(0, up - base), rise = Math.max(riseD, riseU);
   var grade = rise < 5 ? "A+" : rise < 30 ? "A" : rise < 60 ? "B" : rise < 200 ? "C" : rise < 400 ? "D" : "F";
-  var col = rise < 30 ? "var(--fastInk)" : rise < 60 ? "var(--midInk)" : rise < 200 ? "var(--slowInk)" : "var(--badInk)";
+  var col = rise < 30 ? "var(--fastInk)" : rise < 200 ? "var(--slowInk)" : "var(--badInk)";
   var msg = rise < 30 ? "Your connection holds its latency under load. Background downloads will not wreck your game."
     : rise < 60 ? "Mild bufferbloat. You would notice it only if something big is downloading."
     : rise < 200 ? "Real bufferbloat. A download or upload while you play will cause visible lag. Turn on QoS / Smart Queue in your router and cap it slightly below your real speed."
