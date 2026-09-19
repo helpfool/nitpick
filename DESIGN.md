@@ -91,7 +91,7 @@ The switch works like this today, and this system keeps the mechanism:
   `toggleTheme()` (`web/app.js:122`, `:1993`).
 - `data-theme` on the root element is available to CSS and is used for the two
   cases a token cannot express: swapping the sun/moon icon
-  (`web/style.css:87`) and a light-only offline filter (`web/style.css:245`).
+  (`web/style.css:87`) and a light-only offline filter (`web/style.css:244`).
 
 Two notes on that mechanism. The OS setting is ignored — there is no
 `prefers-color-scheme` query anywhere in the product, so the theme is the
@@ -597,9 +597,19 @@ compounds when elements nest and drags the background through.
 
 **Shadows.** None. There are no drop shadows, no inset highlights and no glows
 anywhere in the interface. Elevation is carried entirely by the Slate surface
-ladder — 1 behind 2 behind 3 — plus a 1px Slate 6 border. The only light in the
-product is Nit's eye glow, which is drawn in canvas by `nit-core.js` and is
-part of the character, not the interface.
+ladder — 1 behind 2 behind 3 — plus a 1px Slate 6 border. A surface that lifts
+moves **up a step**, it does not grow a shadow: a card picked up goes Slate 3 →
+Slate 4.
+
+A `box-shadow` with **no blur and no offset** is not a shadow. `0 0 0 1px` is a
+border drawn outside the box, and `inset 0 0 0 1px` is one drawn inside it;
+both are legitimate where a real `border` would change the element's size or
+cannot be applied. The test is the blur radius: if it is anything but `0`, it
+is a shadow and it does not belong here.
+
+The only light in the product is Nit's eye glow and the shadow he casts, both
+drawn in canvas by `nit-core.js` and `robot.js`, and both part of the
+character rather than the interface. `--shadow` exists for him alone.
 
 **Icons.** Every icon is a 2px stroke on a 24×24 grid with round caps and round
 joins, no fills, no two-tone; at other sizes use `vector-effect:
@@ -679,7 +689,7 @@ Instrument Sans is gone from `web/` entirely.
 | --- | --- | --- |
 | `worker/public/index.html:1024` | `UI = '"Instrument Sans",…'` as a JS string | the download page is a separate surface and is not on the token yet |
 | `worker/public/index.html:931` | `RAINFONT = '"MS Gothic",…'` | decorative effect — exempt, but should be named as an exception |
-| `web/style.css:284` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
+| `web/style.css:283` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
 
 There is no font picker yet. `data-font` is read by CSS but nothing sets it,
 so the app is on Figtree until a control and a `localStorage` key exist, the
@@ -710,7 +720,7 @@ Allowed: **400 body, 500 labels, 600 section titles, 700 headings.**
 
 ### Type scale
 
-The app is on the scale. `web/style.css:604` to the end of the file is one
+The app is on the scale. `web/style.css:603` to the end of the file is one
 block per role, with the selectors that carry it; nothing above it sets size,
 weight, line height or tracking.
 
@@ -718,7 +728,7 @@ weight, line height or tracking.
   `var(--fontTrack)` to its tracking, so a switched face corrects itself and
   the scale is never edited.
 - Two things in `web/` are deliberately off the scale: `pre.trace`, named
-  above, and the theme preview in Settings (`web/style.css:310-319`), which is
+  above, and the theme preview in Settings (`web/style.css:309-318`), which is
   a miniature drawing of the interface rather than interface text — the same
   exemption Nit has.
 - The download page is not on the scale at all.
@@ -745,7 +755,7 @@ What is left in `web/`:
   system each is step 3 of the relevant scale.
 - **One theme-specific CSS hack.**
   `:root[data-theme="light"] body.offline .app{filter:grayscale(.55)
-  brightness(.96) opacity(.8)}` (`web/style.css:245`) — a filter that only
+  brightness(.96) opacity(.8)}` (`web/style.css:244`) — a filter that only
   exists because the light palette was not doing the work. The palette does it
   now, so the rule should go.
 - **Not drift:** Nit's own tokens. `--robot`, `--robotEye` and `--robotGlow`
@@ -873,7 +883,7 @@ eight `transition: all` declarations name their properties.
   cases, and at `120ms` they read as a strobe. Their easing is on the system
   curve where an easing applies. **The shimmer and the spinner keep `linear`**,
   because a rotation on an ease curve visibly stutters once per revolution.
-- **Nit is exempt**, as character: his body transitions (`web/style.css:359`)
+- **Nit is exempt**, as character: his body transitions (`web/style.css:358`)
   and his typing caret (`steps(1)`) are untouched. His speech bubble's own
   entrance is interface motion and is on `--dur-move`.
 - `worker/public/index.html` still has four durations and its own near-miss
@@ -881,20 +891,40 @@ eight `transition: all` declarations name their properties.
 
 ### Shadows
 
-This system uses none. Currently:
+Done in the app. `web/style.css` has no drop shadow, no inset depth and no
+glow. Elevation is the surface ladder plus a hairline, and a card that is
+picked up steps from Slate 3 to Slate 4 rather than growing a shadow.
 
-- `--lift` and `--liftHi` (`web/tokens.css:207-222`, in the block marked
-  legacy) are two- and three-layer drop shadows, applied to cards, panels and
-  overlays.
-- Around 20 further `box-shadow` declarations in `web/style.css`, including
-  coloured glows: `0 14px 40px -12px var(--bad)`,
-  `0 10px 30px -16px color-mix(in srgb,var(--slow) 70%,transparent)`,
-  `0 14px 34px -12px var(--new)`, `0 0 20px -6px var(--mid)`.
-- `--shadow` and `--shadowSoft` back all of the above. `--ovBg` does not — it
-  is the modal scrim, a colour, and it stays.
+Removed: the `--lift` on `.card` and `.panel`, the `--liftHi` on a grabbed
+card, the drop shadow under a tilted down-card, the modal's shadow, the
+shadows under Nit's hint and his speech bubble, the inset well inside his
+quoted sample, the coloured glows on `.card.s-high` and `.card.s-down`, the
+red glow in the `downpulse` keyframe, the glow on his primary button, the glow
+on the new-version dot, and the shadow under the new-version edge tab. His two
+CSS halos (`.robot.hot`, `.robot.held`) went with them — his eye glow is drawn
+in canvas and is untouched.
+
+**`--lift`, `--liftHi` and `--shadowSoft` are deleted**; nothing referenced
+them. **`--shadow` stays** (`web/tokens.css:207-217`): `nit-core.js:28` reads
+it through `rTheme()` and `robot.js:76` paints it as `rctx.shadowColor` so Nit
+sits on a surface rather than floating. It is his, and the block is named for
+him now rather than "legacy".
+
+**Kept, because they are not depth:**
+
+| Where | What it is | Why it stays |
+| --- | --- | --- |
+| `@keyframes pulse` | `0 0 0 8px` ring expanding from the live dot | zero blur — a ring, not a glow. It is the heartbeat that says the engine is running. |
+| `.theme.on`, `.opt.on` | `0 0 0 1px` in Slate 12 | a border thickened to mark selection. A real 2px border would reflow the card by 1px on every click. |
+| `.mbub .qpane` | `inset 0 0 0 1px` in Slate 6 | a hairline inside a clipped pane whose child is transform-scaled; a real border would be scaled with it. |
+| `.mbub .asks button` | `inset 0 0 0 1px` in Slate 7 | same, and it lets the ring colour transition on hover without the button resizing. |
+
+Every one of those has a blur radius of `0`. None of them casts.
+
 - Download page: two inset highlights on the CTA —
   `0 1px 0 rgba(255,255,255,.55) inset` and `…,.7) inset`
-  (`worker/public/index.html:94`, `:100`).
+  (`worker/public/index.html:94`, `:100`). Those **are** highlights, with an
+  offset, and are still drift.
 
 ### Focus and states
 

@@ -204,19 +204,14 @@
   --robotGlow:0.6;
 }
 
-/* ============ legacy ============ */
-/* Temporary. This system uses no shadows; these go when the shadows do. */
+/* ============ nit ============ */
+/* The interface has no shadows. This one is Nit's: robot.js reads it through
+   rTheme() and paints it on his canvas, so he sits on a surface. */
 
 :root,[data-theme="dark"]{
   --shadow:rgba(0,0,0,.9);
-  --shadowSoft:rgba(0,0,0,.6);
-  --lift:0 1px 2px rgba(0,0,0,.55), 0 10px 26px -12px rgba(0,0,0,.85);
-  --liftHi:0 2px 5px rgba(0,0,0,.6), 0 34px 64px -26px rgba(0,0,0,.95);
 }
 
 :root[data-theme="light"],[data-theme="light"]{
   --shadow:rgba(20,35,60,.26);
-  --shadowSoft:rgba(20,35,60,.14);
-  --lift:0 1px 2px rgba(23,42,77,.055), 0 4px 10px -4px rgba(23,42,77,.075), 0 18px 34px -20px rgba(23,42,77,.20);
-  --liftHi:0 2px 5px rgba(23,42,77,.08), 0 10px 22px -8px rgba(23,42,77,.13), 0 40px 70px -30px rgba(23,42,77,.30);
 }
