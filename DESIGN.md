@@ -122,7 +122,15 @@ baked in; every rendered preview still reads the live CSS through
 `getComputedStyle`, and both switches still work. It is generated, never
 edited: `.github/workflows/reference.yml` rebuilds and commits it whenever a
 source changes on `main`, and `tools/build_reference.py --check` fails in
-`check.yml` if the committed file is not what the sources produce.
+`check.yml` if the committed file is not what the sources produce. Its first
+line says which commit it was generated from.
+
+The same file is published at **`/reference`** on the worker that serves the
+download page. `worker/build.py` copies it in from the repository root at
+build time and fails if the staged copy is not that file byte for byte; there
+is no second copy to maintain, and `worker/public/reference.html` is not
+committed. `page.yml` regenerates it before staging, so the deployed page is
+never a commit behind the tokens.
 
 ---
 

@@ -118,6 +118,8 @@ def check():
                 rel = os.path.relpath(full, ROOT)
                 if rel.replace(os.sep, "/") in ("web/tokens.css", "worker/public/tokens.css"):
                     continue          # the definition layer is where values live
+                if rel.replace(os.sep, "/") == "worker/public/reference.html":
+                    continue          # generated: it inlines the definition layer
                 with open(full, encoding="utf-8") as f:
                     lines = f.read().split("\n")
                 skip = False
