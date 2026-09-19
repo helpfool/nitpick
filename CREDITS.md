@@ -30,13 +30,16 @@ Settings → About.
 
 ## The window
 
-Nitpick's window is drawn by [Qt WebEngine](https://doc.qt.io/qt-6/qtwebengine-index.html)
-through [Qt for Python](https://doc.qt.io/qtforpython-6/) (PySide6), under the
-**LGPL-3.0**. Qt WebEngine embeds **Chromium**, under the BSD 3-clause licence.
+Nitpick's window is drawn by the web engine the machine already has, reached
+through [pywebview](https://pywebview.flowrl.com/) under the **BSD 3-clause**
+licence. On Windows that engine is the
+[Microsoft Edge WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/),
+which is part of Windows 11 and a free Microsoft download for Windows 10. On
+macOS it is WebKit, and on Linux WebKitGTK.
 
-Qt is shipped unmodified inside the app and is used as a library, which is what
-the LGPL allows alongside Nitpick's own GPL-3.0. Nothing about it is patched,
-and nothing is installed on the machine.
+No engine is shipped inside Nitpick and nothing is installed on the machine.
+pywebview is used unmodified, as a library, which is what its licence allows
+alongside Nitpick's own GPL-3.0.
 
 ## Colour
 

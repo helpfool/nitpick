@@ -48,18 +48,21 @@ jobs:
       - name: Regenerate the standalone design system
         run: python3 tools/build_design_system.py
 
-      # A deploy replaces the whole asset list, so the version the site
-      # advertises has to come along or a page deploy would move it. The
-      # executable does not: it lives in the R2 bucket now, untouched by this.
-      - name: Carry the published version across
+      # A deploy replaces the whole asset list, so anything this workflow does
+      # not stage disappears from the site. The executable is a static asset
+      # like any other, so it has to come along or the download breaks.
+      - name: Carry the published build across
         env:
           SITE: https://nitpick.helpfool.workers.dev
         run: |
-          rm -f worker/public/Nitpick.exe
-          if curl -fsSL --retry 3 --retry-delay 2 -o /tmp/version.js "$SITE/version.js"; then
-            # only the version line: the size and hash come off the object in
-            # the bucket at request time, and baked in here they would go stale
-            grep '^var NIT_VERSION' /tmp/version.js > worker/public/version.js
+          if curl -fsSL --retry 3 --retry-delay 2 -o worker/public/Nitpick.exe "$SITE/Nitpick.exe"; then
+            echo "kept Nitpick.exe, $(stat -c%s worker/public/Nitpick.exe) bytes"
+          else
+            rm -f worker/public/Nitpick.exe
+            echo "::warning::no Nitpick.exe published yet - deploying the page without it"
+          fi
+          # and the version it advertises, so a page deploy cannot move it
+          if curl -fsSL --retry 3 --retry-delay 2 -o worker/public/version.js "$SITE/version.js"; then
             cat worker/public/version.js
           else
             echo "::warning::no version.js published yet"
@@ -73,7 +76,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # the action's default 3.90.0 cannot see the R2 bucket and fails 10085
+          # the action's default 3.90.0 is out of date and warns on every run
           wranglerVersion: "4"
           workingDirectory: worker
           command: deploy

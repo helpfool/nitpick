@@ -61,15 +61,20 @@ ping, then grades it A+ to F and tells you what to do about it.
 ### Windows
 
 Download **Nitpick.exe** and run it. There is nothing to install and nothing to set
-up: the window, the engine and everything they need are inside that one file.
+up. Nitpick draws its own window using the web engine Windows already has, so it
+carries no browser of its own and never opens one of yours.
+
+Windows 11 has that engine already. A Windows 10 PC might not, and if it does not,
+Nitpick says so in plain words and points you at Microsoft's free one-minute
+installer rather than failing silently.
 
 ### macOS and Linux, from source
 
-Python 3 is already on your Mac. The window needs Qt, which the Windows build carries
-inside it but a source checkout does not, so install that once:
+Python 3 is already on your Mac. The window needs pywebview, which is a thin layer
+over the engine your machine already has, so install that once:
 
 ```bash
-python3 -m pip install --user PySide6
+python3 -m pip install --user pywebview
 python3 nitpick.py
 ```
 
@@ -90,7 +95,7 @@ leaves it there and only puts a shortcut in the Dock.
 **Nitpick (dev).command** does the same thing in a Terminal window, which is what you want
 when you need to watch the output live.
 
-Both need Qt installed once, as above. The built app carries it; a checkout does not.
+Both need pywebview installed once, as above. The built app carries it; a checkout does not.
 
 ### Windows
 
@@ -186,9 +191,11 @@ It does not use your browser. It never opens one, never borrows one, never bring
 to the front and never closes one. Nothing you have open is touched, and nothing
 Nitpick does can reach your logins, history, extensions or tabs.
 
-The window is drawn by Qt WebEngine, which is Chromium, shipped inside the app. That
-is why the download is large: the thing that draws the window is in the file rather
-than on your machine.
+The window is drawn by the web engine Windows already has - the Edge WebView2
+runtime, which is Chromium and is part of Windows 11. Nitpick carries no engine of
+its own, which is what keeps the download small. If a Windows 10 PC has not got it,
+Nitpick says so in plain words and links to Microsoft's free installer rather than
+opening a window that never works.
 
 Closing the window quits Nitpick. Nothing is left running.
 
@@ -240,10 +247,10 @@ notes with it. The app caches the list, so it still reads offline.
 `VERSION` is the single source of truth for the version number. Two workflows read it.
 
 `worker/build.py --release` is the only thing that moves the version the site
-advertises, and the release workflow only runs it once the freshly built
-executable is already in the bucket. A page-only deploy carries the live
-version number across untouched, so the site can never advertise a version
-that was never built.
+advertises, and it refuses to run without the freshly built executable staged
+beside the page. A page-only deploy carries the published executable and the
+version it advertises across untouched, so the site can never advertise a
+version that was never built, and a page change can never delete the download.
 
 **The app** is built by `.github/workflows/release.yml`, only when a version tag is pushed.
 Windows runners cost double, so this never runs on an ordinary push. The tag has to match
@@ -255,15 +262,13 @@ never built.
 
 **The download page** is built by `.github/workflows/page.yml`, which runs on any push to
 main that touches `worker/`, `web/nit-core.js` or `VERSION`. It runs on Linux and builds no
-executable. It carries the published version number across so a page deploy cannot move it.
+executable. A deploy replaces the whole asset list, so it downloads the published
+`Nitpick.exe` and `version.js` from the live site first and stages them again, which is what
+stops a page change from taking the download with it.
 
-**The download itself** does not live beside the page. `Nitpick.exe` carries its own browser
-engine and is far over Cloudflare's 25 MiB limit for a static asset, so the release workflow
-uploads it to the R2 bucket `nitpick-downloads` as `Nitpick-<version>.exe`, with its SHA-256
-beside it as `Nitpick-<version>.exe.sha256`. The worker points `/download` at the object and
-reads the size and hash off it, so nothing about the download is written down in the repo.
-`.github/workflows/seed.yml` is the one-off, run-by-hand way to put an already-published
-build in the bucket.
+**The download itself** is a static asset beside the page. Cloudflare will not serve a
+single asset over 25 MiB, so the release workflow checks the size before staging it and
+fails the build rather than deploying something the site cannot serve.
 
 `python3 worker/build.py` assembles `worker/public` for both: it copies Nit's rig in from
 `web/nit-core.js` so the page and the dashboard cannot drift apart, and writes the version

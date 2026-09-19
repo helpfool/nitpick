@@ -33,10 +33,10 @@ jobs:
         shell: bash
         run: python3 tools/check_tokens.py
 
-      # PySide6 carries Qt WebEngine, which is the Chromium that draws Nitpick's
-      # window. It ships inside the exe, so the user installs nothing.
-      - name: Install PyInstaller and Qt
-        run: pip install "pyinstaller==6.*" "PySide6==6.*"
+      # pywebview is the layer between Python and the web engine Windows
+      # already has. It carries no engine of its own, which is the point.
+      - name: Install PyInstaller and pywebview
+        run: pip install "pyinstaller==6.*" "pywebview==6.*"
 
       # VERSION is the single source of truth. The tag only starts the build,
       # and has to agree with it, or the page would advertise the wrong number.
@@ -66,17 +66,11 @@ jobs:
             --add-data "VERSION;." \
             --add-data "assets;assets" \
             --add-data "tools/presentmon;tools/presentmon" \
-            --hidden-import PySide6.QtWebEngineWidgets \
+            --hidden-import webview.platforms.winforms \
+            --hidden-import webview.platforms.edgechromium \
+            --hidden-import clr \
             --distpath out --workpath build \
             --clean --noconfirm nitpick.py
-          # Qt WebEngine is most of the file. Anywhere near the old ~20 MiB and
-          # the hook did not pick it up, which only shows as a dead window later.
-          bytes=$(stat -c%s out/Nitpick.exe)
-          echo "Nitpick.exe is $bytes bytes ($((bytes / 1048576)) MiB)"
-          if [ "$bytes" -lt 62914560 ]; then
-            echo "::error::Nitpick.exe is under 60 MiB, so Qt WebEngine was not bundled. The window would not open."
-            exit 1
-          fi
 
       # Run the packed exe and prove it finds the web folder and PresentMon
       # inside its own archive. On Windows frames.hasTool is a real check.
@@ -102,6 +96,14 @@ jobs:
           Start-Sleep -Seconds 3
           if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
 
+      # The window never opens during a build, so this is what proves it would:
+      # pywebview bundled, the WebView2 backend reachable, the runtime present.
+      - name: Check the window would open
+        shell: pwsh
+        run: |
+          & out\Nitpick.exe --engine-check | Tee-Object -Variable out
+          if ($LASTEXITCODE -ne 0) { throw "the packed app could not open a window" }
+
       # The one file the user downloads. Kept whatever happens below, so a build
       # is never lost to a publishing problem.
       - name: Keep the built app
@@ -111,45 +113,18 @@ jobs:
           path: out/Nitpick.exe
           if-no-files-found: error
 
-      # The exe carries its own Chromium, so it is far over Cloudflare's 25 MiB
-      # limit for a static asset and goes to the R2 bucket instead. One upload
-      # holds 300 MiB; past that it would have to be split, which wrangler will
-      # not do for us.
-      - name: Name it and hash it
-        id: obj
+      # 25 MiB is Cloudflare's hard limit for one static asset, and the page
+      # serves the exe as one. Over it, the deploy would be rejected.
+      - name: Stage it beside the page, under Cloudflare's limit
         shell: bash
         run: |
           bytes=$(stat -c%s out/Nitpick.exe)
-          echo "Nitpick.exe is $bytes bytes ($((bytes / 1048576)) MiB); one upload holds 300 MiB"
-          if [ "$bytes" -gt 314572800 ]; then
-            echo "::error::Nitpick.exe is over 300 MiB, which is more than a single R2 upload takes. The exe is on this run as an artifact."
+          echo "Nitpick.exe is $bytes bytes ($((bytes / 1048576)) MiB); the limit is 25 MiB"
+          if [ "$bytes" -gt 26214400 ]; then
+            echo "::error::Nitpick.exe is over Cloudflare's 25 MiB limit for a static asset, so the page cannot serve it. The exe is on this run as an artifact."
             exit 1
           fi
-          key="Nitpick-${{ steps.v.outputs.num }}.exe"
-          sha256sum out/Nitpick.exe | cut -d' ' -f1 > "out/$key.sha256"
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-          echo "$key is $(cat "out/$key.sha256")"
-
-      # The bucket first, the page after: the site only ever advertises a
-      # version once the file behind it is already there to download.
-      # The hash lands before the exe, so the exe is never there without it.
-      - name: Put the build in the bucket
-        shell: bash
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          KEY: ${{ steps.obj.outputs.key }}
-        run: |
-          # 3.90.0 gets 403 on the r2 object endpoint; 4 uses the current one
-          w() { npx --yes wrangler@4 "$@"; }
-          w r2 object put "nitpick-downloads/$KEY.sha256" \
-            --file "out/$KEY.sha256" --content-type "text/plain; charset=utf-8"
-          # the key carries the version, so this object never changes again
-          w r2 object put "nitpick-downloads/$KEY" \
-            --file "out/Nitpick.exe" \
-            --content-type "application/octet-stream" \
-            --content-disposition 'attachment; filename="Nitpick.exe"' \
-            --cache-control "public, max-age=31536000, immutable"
+          cp out/Nitpick.exe worker/public/Nitpick.exe
 
       - name: Publish the version the page advertises
         shell: bash
@@ -160,7 +135,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # the action's default 3.90.0 cannot see the R2 bucket and fails 10085
+          # the action's default 3.90.0 is out of date and warns on every run
           wranglerVersion: "4"
           workingDirectory: worker
           command: deploy

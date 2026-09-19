@@ -3,12 +3,12 @@
 Nitpick - network and PC diagnostics for gamers.
 
 Runs on macOS, Windows and Linux. The Windows build is one file with nothing
-to install: it carries its own window, and everything else it needs is what
-Python already ships with.
+to install. Its window is drawn by the web engine Windows already has - the
+Edge WebView2 runtime - so nothing is bundled and no browser is borrowed.
 
     python3 nitpick.py
 
-From source the window needs Qt, once:  python3 -m pip install --user PySide6
+From source the window needs pywebview, once:  python3 -m pip install --user pywebview
 """
 
 import hashlib, json, os, platform, random, re, shutil, signal, socket, struct, subprocess
@@ -116,9 +116,32 @@ def _tidy_exe_folder():
 
 _tidy_exe_folder()
 
-# Nitpick used to borrow a browser and leave it a profile folder. It draws its
-# own window now, so those are ours to clear away, not theirs.
-shutil.rmtree(os.path.join(DATA, "window"), ignore_errors=True)
+def _carry_window_data():
+    """Older builds borrowed a browser and kept what the page saves - the
+    theme, the alert choices, where Nit is parked - in a profile folder of
+    ours. The window is our own now, so that comes with us rather than being
+    thrown away. Same Chromium layout on Windows, one folder deeper."""
+    old = os.path.join(DATA, "window")
+    if not os.path.isdir(old):
+        return
+    try:
+        if IS_WIN:
+            dest = os.path.join(DATA, "webdata", "EBWebView", "Default", "Local Storage")
+            if not os.path.exists(dest):
+                best = None
+                for name in os.listdir(old):
+                    src = os.path.join(old, name, "Default", "Local Storage")
+                    if os.path.isdir(src):
+                        age = os.path.getmtime(src)
+                        if not best or age > best[0]:
+                            best = (age, src)
+                if best:
+                    os.makedirs(os.path.dirname(dest), exist_ok=True)
+                    shutil.copytree(best[1], dest)
+                    log("carried your saved settings over from the old window")
+        shutil.rmtree(old, ignore_errors=True)
+    except OSError as e:
+        log("could not carry the old window data over: %s" % e)
 
 
 def log(msg):
@@ -137,6 +160,9 @@ def log(msg):
             sys.stderr.write(line)
         except Exception:
             pass
+
+
+_carry_window_data()
 
 
 NEWGROUP = {} if IS_WIN else {"start_new_session": True}
@@ -2150,29 +2176,88 @@ def run_trace(host):
 # ---------------------------------------------------------------------------
 # the window
 # ---------------------------------------------------------------------------
-# Nitpick draws its own window. The engine that draws it - Chromium, by way of
-# Qt WebEngine - is shipped inside the app, so no browser on the machine is
-# started, borrowed, focused or closed, and nothing here can outlive us.
+# Nitpick draws its own window, but it does not carry an engine to draw it
+# with: it uses the one Windows already has, the Edge WebView2 runtime, which
+# is Chromium. Nothing is bundled and no browser is started, borrowed, focused
+# or closed. pywebview is the thin layer between that and Python.
+
+APPBG = "#0d1117"          # the dark theme's page colour, so there is no white flash
+WEBVIEW2_GET = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+
 
 def window_icon():
     """The same mark as the executable and the favicons."""
-    from PySide6.QtGui import QIcon
     for name in ("nitpick.ico", "icon.svg"):
         path = os.path.join(ASSETS, name) if ASSETS else ""
         if path and os.path.exists(path):
-            ic = QIcon(path)
-            if not ic.isNull():
-                return ic
+            return path
     return None
 
 
+def engine_build():
+    """The Edge WebView2 runtime's version, or "" if this PC has not got it.
+       The keys Microsoft documents for exactly this question."""
+    if not IS_WIN:
+        return "n/a"
+    import winreg
+    clients = ("{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",     # the runtime
+               "{2CD8A007-E189-409D-A2C8-9AF4EF3C72AA}",     # beta
+               "{0D50BFEC-CD6A-4F9A-964C-C7416E3ACB10}",     # dev
+               "{65C35B14-6C1D-4122-AC46-7148CC9D6497}")     # canary
+    wide = platform.machine().lower() not in ("x86", "i386", "i686")
+    for guid in clients:
+        for root, wow in ((winreg.HKEY_CURRENT_USER, ""),
+                          (winreg.HKEY_LOCAL_MACHINE, "WOW6432Node\\" if wide else "")):
+            path = "SOFTWARE\\%sMicrosoft\\EdgeUpdate\\Clients\\%s" % (wow, guid)
+            try:
+                with winreg.OpenKey(root, path) as key:
+                    build = str(winreg.QueryValueEx(key, "pv")[0] or "")
+                    if build and build != "0.0.0.0":
+                        return build
+            except OSError:
+                pass
+            except Exception as e:
+                log("checking for the web engine: %s" % e)
+    return ""
+
+
+def engine_missing_text():
+    """Said to someone who has never heard of a web engine and does not need to."""
+    return ("Nitpick needs one free thing from Microsoft to draw its window, and\n"
+            "this PC has not got it yet. It is called Microsoft Edge WebView2.\n"
+            "\n"
+            "Windows 11 comes with it. Some Windows 10 PCs do not.\n"
+            "\n"
+            "Install it from here, then start Nitpick again:\n"
+            "\n"
+            "    " + WEBVIEW2_GET + "\n"
+            "\n"
+            "It is made by Microsoft, it takes about a minute, and nothing else\n"
+            "on your PC changes. You will not be asked again.")
+
+
+def say_engine_missing():
+    """There is no console on Windows, so this has to be a window of its own."""
+    text = engine_missing_text()
+    log("Edge WebView2 is not installed, so there is no window")
+    if IS_WIN:
+        try:
+            import ctypes
+            answer = ctypes.windll.user32.MessageBoxW(
+                None, text + "\n\nOpen that page now?", "Nitpick", 0x4 | 0x40)
+            if answer == 6:                      # yes
+                import webbrowser
+                webbrowser.open(WEBVIEW2_GET)
+            return
+        except Exception as e:
+            log("could not show the message box: %s" % e)
+    print("\n" + text + "\n")
+
+
 def run_window(url):
-    """Opens the window and does not return until it is closed. Qt owns the main
-       thread, so the engine runs behind it."""
-    from PySide6.QtCore import QEvent, Qt, QUrl
-    from PySide6.QtWidgets import QApplication, QMainWindow
-    from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
-    from PySide6.QtWebEngineWidgets import QWebEngineView
+    """Opens the window and does not return until it is closed. The engine owns
+       the main thread, so ours runs behind it."""
+    import webview
 
     if IS_WIN:
         # Without this Windows files our window under python's or the launcher's
@@ -2183,53 +2268,56 @@ def run_window(url):
         except Exception:
             pass
 
-    app = QApplication.instance() or QApplication([sys.argv[0]])
-    app.setApplicationName("Nitpick")
-    app.setApplicationDisplayName("Nitpick")
-    app.setOrganizationName("Nitpick")
-    icon = window_icon()
-    if icon:
-        app.setWindowIcon(icon)
+    win = webview.create_window(
+        "Nitpick", url,
+        width=1500, height=940, min_size=(1000, 640),
+        background_color=APPBG,
+        # pywebview's defaults inject CSS and listeners of their own. These
+        # three turn all of that off, so what loads is exactly our page.
+        text_select=True, zoomable=True, draggable=True,
+    )
+    # start() returning is the normal way out. This is the other way: whatever
+    # took the window away, the engine goes with it and nothing is left behind.
+    win.events.closed += lambda: shutdown()
+    # private_mode would forget the theme, the alert choices and where Nit is
+    # parked the moment the window closed. The store lives with the settings.
+    webview.start(icon=window_icon(), private_mode=False,
+                  storage_path=os.path.join(DATA, "webdata"))
 
-    # Closing the last window ends exec() on its own, and the caller shuts the
-    # engine down after it. Tearing Qt down first is what leaves no strays.
-    win = QMainWindow()
-    win.setWindowTitle("Nitpick")
-    if icon:
-        win.setWindowIcon(icon)
-    # A named profile keeps what the page saves - your alert choices, compact
-    # mode, where you parked Nit - between launches. An unnamed one forgets
-    # everything the moment the window closes. It lives with the settings.
-    profile = QWebEngineProfile("nitpick", app)
-    profile.setPersistentStoragePath(os.path.join(DATA, "webdata"))
-    profile.setCachePath(os.path.join(DATA, "webdata", "cache"))
 
-    view = QWebEngineView(win)
-    view.setPage(QWebEnginePage(profile, view))
-    # The page draws its own menu on right click; Qt's would sit on top of it.
-    view.setContextMenuPolicy(Qt.NoContextMenu)
-    view.load(QUrl(url))
-    win.setCentralWidget(view)
-    win.resize(1500, 940)
-    win.show()
-    win.raise_()
-    win.activateWindow()
-    app.exec()
-    # Order matters: the page has to go before the profile it belongs to.
-    page = view.page()
-    view.setParent(None)
-    view.deleteLater()
-    page.deleteLater()
-    # deleteLater is only acted on by an event loop, and ours has just ended.
-    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+def engine_check():
+    """--engine-check: prove the window would open, without opening one. The
+       release build runs this so a missing piece is a failed build rather than
+       a dead window on someone's PC."""
+    ok = True
+    try:
+        import webview
+        print("pywebview  : present")
+    except Exception as e:
+        print("pywebview  : MISSING (%s)" % e); ok = False
+    if IS_WIN:
+        try:
+            import webview.platforms.winforms as wf
+            print("backend    : %s" % getattr(wf, "renderer", "?"))
+            if getattr(wf, "renderer", "") != "edgechromium":
+                print("             not WebView2 - the page would be drawn wrong"); ok = False
+        except Exception as e:
+            print("backend    : MISSING (%s)" % e); ok = False
+        build = engine_build()
+        print("WebView2   : %s" % (build or "NOT INSTALLED"))
+        if not build:
+            ok = False
+    # not fatal: with no icon file Windows takes the exe's own, which is ours
+    print("icon       : %s" % (window_icon() or "none bundled, the exe's own will be used"))
+    return ok
 
 
 def window_missing():
-    """What to say when the shipped engine is not there. Only ever happens to a
-       source checkout: the built app carries it."""
-    return ("Nitpick's window needs PySide6, which the built app carries inside it.\n"
+    """What to say when pywebview is not there. Only ever happens to a source
+       checkout: the built app carries it."""
+    return ("Nitpick's window needs pywebview, which the built app carries inside it.\n"
             "Running from source, install it once:\n\n"
-            "    python3 -m pip install --user PySide6\n")
+            "    python3 -m pip install --user pywebview\n")
 
 
 class Life:
@@ -2299,12 +2387,16 @@ def _log_crash(exc_type, exc, tb):
 
 def main():
     sys.excepthook = _log_crash
+    if "--engine-check" in sys.argv:
+        sys.exit(0 if engine_check() else 1)
     threading.excepthook = lambda a: _log_crash(a.exc_type, a.exc_value, a.exc_traceback)
     print("Nitpick")
     print("  platform : %s" % platform.platform())
     print("  app      : %s" % HERE)
     print("  settings : %s" % DATA)
     print("  version  : %s" % VERSION)
+    if IS_WIN:
+        print("  engine   : WebView2 %s" % (engine_build() or "NOT INSTALLED"))
     print("  targets  : %d" % len(S.targets))
     if "--replay" in sys.argv:
         i = sys.argv.index("--replay")
@@ -2335,12 +2427,17 @@ def main():
             print("\nstopped.")
             shutdown()
         return
+    # asked before the window, so a PC without the engine gets a sentence
+    # rather than a window that never appears or one drawn by Internet Explorer
+    if IS_WIN and not engine_build():
+        say_engine_missing()
+        shutdown(1)
     print("  (close the window to quit)\n")
     try:
         run_window(url)
     except ImportError:
         print(window_missing())
-        log("PySide6 is missing, so there is no window")
+        log("pywebview is missing, so there is no window")
         shutdown(1)
     except KeyboardInterrupt:
         print("\nstopped.")
