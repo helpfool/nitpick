@@ -60,9 +60,9 @@ header{display:flex;align-items:center;gap:16px;min-height:0;min-width:0}
 .pill{display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:var(--r-pill);white-space:nowrap;transition:color var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
 .pill .dot{width:8px;height:8px;border-radius:var(--r-circle);background:currentColor;animation:pulse 2.2s var(--ease) infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 currentColor;opacity:1}70%{box-shadow:0 0 0 8px transparent;opacity:.75}100%{box-shadow:0 0 0 0 transparent;opacity:1}}
-.pill.ok{color:var(--fastInk);background:color-mix(in srgb,var(--fast) 14%,transparent)}
-.pill.warn{color:var(--slowInk);background:color-mix(in srgb,var(--slow) 14%,transparent)}
-.pill.bad{color:var(--badInk);background:color-mix(in srgb,var(--bad) 15%,transparent)}
+.pill.ok{color:var(--fastInk);background:var(--jade-3)}
+.pill.warn{color:var(--slowInk);background:var(--amber-3)}
+.pill.bad{color:var(--badInk);background:var(--red-3)}
 .pill.info{color:var(--mute);background:var(--ctl)}
 .diag{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;display:flex;align-items:center}
 .diag.ok{color:var(--fastInk)} .diag.warn{color:var(--slowInk)} .diag.bad{color:var(--badInk)}
@@ -75,7 +75,7 @@ header{display:flex;align-items:center;gap:16px;min-height:0;min-width:0}
 .hicon:hover{background:var(--ctl);color:var(--txt)}
 .hicon:active{background:var(--line2)}
 .hicon.on{color:var(--txt);background:var(--ctl)}
-.hicon.warn{color:var(--slowInk);background:color-mix(in srgb,var(--slow) 14%,transparent)}
+.hicon.warn{color:var(--slowInk);background:var(--amber-3)}
 .hicon[disabled]{opacity:.4;cursor:default}
 .hicon[disabled]:hover{background:none;color:var(--mute)}
 .hicon.off{color:var(--dim)}
@@ -96,8 +96,8 @@ header{display:flex;align-items:center;gap:16px;min-height:0;min-width:0}
 .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--fast);transition:background var(--dur-state) var(--ease),width var(--dur-state) var(--ease)}
 .card.s-high::before,.card.s-unstable::before{background:var(--slow)}
 .card.s-down::before,.card.s-timeout::before{background:var(--bad)}
-.card.s-high,.card.s-unstable{background:linear-gradient(180deg,color-mix(in srgb,var(--slow) 7%,transparent),transparent 55%),var(--panel)}
-.card.s-down,.card.s-timeout{background:linear-gradient(180deg,color-mix(in srgb,var(--bad) 9%,transparent),transparent 55%),var(--panel)}
+.card.s-high,.card.s-unstable{background:linear-gradient(180deg,var(--amber-2),transparent 55%),var(--panel)}
+.card.s-down,.card.s-timeout{background:linear-gradient(180deg,var(--red-2),transparent 55%),var(--panel)}
 .card.grabbed,.card.dragging{z-index:40;background:var(--elev);cursor:grabbing}
 body.nomotion .card{will-change:auto}
 
@@ -152,8 +152,8 @@ body.compact .stats,body.compact .sub,body.compact .track{display:none}
 .tdot{width:6px;height:6px;border-radius:var(--r-circle);background:var(--dim);flex:none;transition:background var(--dur-state) var(--ease)}
 .tdot.ok{background:var(--fast)} .tdot.warn{background:var(--slow)} .tdot.bad{background:var(--bad)}
 .tcount{font-style:normal;padding:4px 4px;border-radius:var(--r-pill);flex:none;
-  background:color-mix(in srgb,var(--bad) 22%,transparent);color:var(--badInk)}
-.tcount.warn{background:color-mix(in srgb,var(--slow) 24%,transparent);color:var(--slowInk)}
+  background:var(--red-3);color:var(--badInk)}
+.tcount.warn{background:var(--amber-3);color:var(--slowInk)}
 .tabbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
 
 /* ---------------- one visual vocabulary for every tab ---------------- */
@@ -174,9 +174,9 @@ body.compact .stats,body.compact .sub,body.compact .track{display:none}
 .smute{color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .scap{color:var(--dim);text-align:right}
 .mark{width:16px;height:16px;border-radius:var(--r-circle);display:flex;align-items:center;justify-content:center;flex:none}
-.mark.ok{color:var(--fastInk);background:color-mix(in srgb,var(--fast) 18%,transparent)}
-.mark.warn{color:var(--slowInk);background:color-mix(in srgb,var(--slow) 22%,transparent)}
-.mark.bad{color:var(--badInk);background:color-mix(in srgb,var(--bad) 22%,transparent)}
+.mark.ok{color:var(--fastInk);background:var(--jade-3)}
+.mark.warn{color:var(--slowInk);background:var(--amber-3)}
+.mark.bad{color:var(--badInk);background:var(--red-3)}
 .mark.idle{color:var(--dim);background:var(--ctl)}
 .meter{height:6px;border-radius:var(--r-pill);background:var(--ctl);overflow:hidden;min-width:34px}
 .meter i{display:block;height:100%;border-radius:var(--r-pill);transition:width var(--dur-data) var(--ease)}
@@ -201,8 +201,8 @@ body.compact .stats,body.compact .sub,body.compact .track{display:none}
 .kv span{color:var(--dim);min-width:70px;flex:none}
 .chips{display:flex;flex-wrap:wrap;gap:4px}
 .chip{padding:4px 8px;border-radius:var(--r-pill);background:var(--ctl);color:var(--mute)}
-.chip.ok{background:color-mix(in srgb,var(--fast) 16%,transparent);color:var(--fastInk)}
-.chip.bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--badInk)}
+.chip.ok{background:var(--jade-3);color:var(--fastInk)}
+.chip.bad{background:var(--red-3);color:var(--badInk)}
 table.t{width:100%;border-collapse:collapse}
 table.t td,table.t th{padding:4px 8px 4px 0;text-align:left}
 table.t th{color:var(--dim)}
@@ -240,8 +240,16 @@ table.t.conns .act{width:1%;white-space:nowrap;padding-right:0}   /* no dead spa
 @keyframes evin{from{opacity:0;transform:translateY(-9px)}to{opacity:1;transform:none}}
 .empty{color:var(--dim);padding:4px 8px}
 .waiting{grid-column:1/-1;grid-row:1/-1;display:flex;align-items:center;justify-content:center;color:var(--dim)}
-body.offline .app{filter:grayscale(.55) brightness(.7)}
-:root[data-theme="light"] body.offline .app{filter:grayscale(.55) brightness(.96) opacity(.8)}
+/* offline: nothing is being measured, so nothing reports. Status goes to
+   Slate and text drops a step, in both themes, with no filter. */
+body.offline .app{
+  --fast:var(--slate-9); --slow:var(--slate-9); --bad:var(--slate-9); --hot:var(--slate-9);
+  --mid:var(--slate-9); --info:var(--slate-9); --new:var(--slate-9);
+  --fastInk:var(--slate-11); --slowInk:var(--slate-11); --badInk:var(--slate-11);
+  --hotInk:var(--slate-11); --midInk:var(--slate-11); --infoInk:var(--slate-11);
+  --jade-3:var(--slate-3); --amber-3:var(--slate-3); --red-3:var(--slate-3);
+  --amber-2:var(--slate-2); --red-2:var(--slate-2);
+  --txt:var(--slate-11); --mute:var(--slate-9)}
 
 /* alert flash */
 .card::after,.panel::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:linear-gradient(180deg,var(--fc,transparent) 0%,transparent 78%)}
@@ -292,7 +300,7 @@ pre.trace{margin-top:8px;background:var(--bg);border:1px solid var(--line);borde
 .form label.off{opacity:.4}
 .actions{display:flex;gap:8px;margin-top:16px}
 .btn{padding:8px 16px;border-radius:var(--r-md);background:var(--ctl);color:var(--txt)}
-.btn.primary{background:var(--btnFill);color:var(--btnTxt)} .btn.danger{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--badInk)}
+.btn.primary{background:var(--btnFill);color:var(--btnTxt)} .btn.danger{background:var(--red-3);color:var(--badInk)}
 .btn:hover{filter:brightness(1.12)}
 
 /* ---------------- settings ---------------- */
@@ -326,6 +334,24 @@ pre.trace{margin-top:8px;background:var(--bg);border:1px solid var(--line);borde
 .sw2.on .tg{background:color-mix(in srgb,var(--txt) 45%,transparent)}
 .sw2.on .tg::after{transform:translateX(18px);background:var(--txt)}
 .sw2 small{color:var(--dim);display:block;margin-top:4px}
+/* ---- the typeface picker: each name set in its own face ---- */
+.fonts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.font{border:1px solid var(--line2);border-radius:var(--r-md);padding:8px 16px;text-align:left;
+  color:var(--mute);transition:color var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease),box-shadow var(--dur-state) var(--ease)}
+.font:hover{color:var(--txt)}
+.font.on{border-color:var(--txt);color:var(--txt);box-shadow:0 0 0 1px var(--txt)}
+/* data-font on the span makes tokens.css resolve --font to that face */
+.font .fname{display:block;font-family:var(--font);color:var(--txt)}
+.font small{display:block;color:var(--dim);margin-top:4px}
+.font .fwarn{display:block;font-style:normal;color:var(--txt);margin-top:4px}  /* primary step, not a status colour */
+
+/* ---- about ---- */
+.about p{margin-bottom:8px}
+.about .credits{list-style:none;margin:8px 0;display:flex;flex-direction:column;gap:4px}
+.about .credits b{color:var(--txt)}
+.about .credits em{font-style:normal;color:var(--dim)}
+.about code{font:inherit;color:var(--txt)}
+
 /* the per-type alerts live under their master switch */
 .alertlist{margin-left:24px;padding-left:16px;border-left:1px solid var(--line2);transition:opacity var(--dur-state) var(--ease)}
 .alertlist.off{opacity:.4;pointer-events:none}
@@ -333,9 +359,9 @@ pre.trace{margin-top:8px;background:var(--bg);border:1px solid var(--line);borde
 
 .hopbar i{flex:1;border-radius:var(--r-xs) var(--r-xs) 0 0;background:var(--ctl);min-height:2px}
 .blame{margin-top:8px;padding:8px 16px;border-radius:var(--r-md)}
-.blame.ok{background:color-mix(in srgb,var(--fast) 14%,transparent);color:var(--fastInk)}
-.blame.warn{background:color-mix(in srgb,var(--slow) 14%,transparent);color:var(--slowInk)}
-.blame.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--badInk)}
+.blame.ok{background:var(--jade-3);color:var(--fastInk)}
+.blame.warn{background:var(--amber-3);color:var(--slowInk)}
+.blame.bad{background:var(--red-3);color:var(--badInk)}
 .bbrow{display:flex;gap:24px;align-items:center;margin:16px 0;flex-wrap:wrap}
 .bar2{height:9px;border-radius:var(--r-pill);background:var(--ctl);overflow:hidden;flex:1;min-width:180px}
 .bar2 i{display:block;height:100%;border-radius:var(--r-pill);background:linear-gradient(90deg,var(--fast),var(--slow),var(--bad));width:0%;transition:width var(--dur-data) var(--ease)}
@@ -618,7 +644,7 @@ body.nitout .nithome{opacity:.5}
   font-size:calc(18px * var(--fontSize));font-weight:700;line-height:1.3;letter-spacing:var(--fontTrack)}
 
 /* Subheading */
-.rail .brandmini,.thead b,.rel h4,.loctitle,.ftcardh,.an,.theme .tname{
+.rail .brandmini,.thead b,.rel h4,.loctitle,.ftcardh,.an,.theme .tname,.font .fname{
   font-size:calc(16px * var(--fontSize));font-weight:600;line-height:1.4;letter-spacing:var(--fontTrack)}
 
 /* Verdict */
@@ -626,7 +652,7 @@ body.nitout .nithome{opacity:.5}
   font-size:calc(24px * var(--fontSize));font-weight:600;line-height:1.25;letter-spacing:var(--fontTrack)}
 
 /* Body / tagline */
-body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select{
+body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select,.about p{
   font-size:calc(15px * var(--fontSize));font-weight:400;line-height:1.55;letter-spacing:var(--fontTrack)}
 
 /* Button */
@@ -641,7 +667,8 @@ body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select{
 .ahint,.aempty,.empty,.waiting,.note,.anote,.locsub,.locrow,.loccta,.lnote.dim,
 .fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.rel h4 i,.rel ul,.edit,
 .robot .hint,.whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
-.heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td{
+.heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td,.about .credits li,.about .fine,
+.font small,.font .fwarn{
   font-size:calc(13px * var(--fontSize));font-weight:400;line-height:1.5;letter-spacing:var(--fontTrack)}
 
 /* Inline metric */

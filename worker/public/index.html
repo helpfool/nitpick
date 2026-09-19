@@ -25,15 +25,18 @@ body.native-cursor,body.native-cursor *{cursor:auto}
 body.native-cursor button{cursor:pointer}
 a,button{cursor:none}
 
-/* ---- the type scale, by role ---- */
-.t-wordmark{font-size:clamp(40px,13.4vw,150px);font-weight:700;line-height:.88;letter-spacing:-.03em}
-.t-verdict{font-size:24px;font-weight:600;line-height:1.25}
-.t-body{font-size:15px;font-weight:400;line-height:1.55}
-.t-body2{font-size:13px;font-weight:400;line-height:1.5}
-.t-button{font-size:15px;font-weight:600;line-height:1}
-.t-inline{font-size:13px;font-weight:400;line-height:1.4;font-variant-numeric:tabular-nums}
-.t-label{font-size:11px;font-weight:500;line-height:1.2;letter-spacing:.09em;text-transform:uppercase}
-.t-micro{font-size:10px;font-weight:600;line-height:1.2;letter-spacing:.16em;text-transform:uppercase}
+/* ---- the type scale ----
+   One block, one rule per role, selectors listed against it. Nothing outside
+   this block sets size, weight, line height or tracking. Same spelling as the
+   app; see Typography in DESIGN.md. */
+.title,#fallen{
+  font-size:clamp(40px,13.4vw,150px);font-weight:700;line-height:.88;letter-spacing:-.03em}
+.desc{font-size:15px;font-weight:400;line-height:1.55}
+.meta{font-size:13px;font-weight:400;line-height:1.5}
+.cta .label{font-size:15px;font-weight:600;line-height:1}
+.cta .size{font-size:13px;font-weight:400;line-height:1.4;font-variant-numeric:tabular-nums}
+.toast{font-size:11px;font-weight:500;line-height:1.2;letter-spacing:.09em;text-transform:uppercase}
+.foot{font-size:10px;font-weight:600;line-height:1.2;letter-spacing:.16em;text-transform:uppercase}
 
 #grid{position:fixed;inset:0;z-index:0;width:100%;height:100%}
 
@@ -98,7 +101,7 @@ a,button{cursor:none}
 /* ---- cursor ---- */
 #cursor{
   position:fixed;top:0;left:0;z-index:50;pointer-events:none;
-  width:24px;height:24px;border-radius:50%;
+  width:24px;height:24px;border-radius:var(--r-circle);
   border:1px solid var(--slate-8);background:transparent;
   transform:translate(-50%,-50%);will-change:transform;
   transition:width var(--dur-state) var(--ease),height var(--dur-state) var(--ease),
@@ -166,15 +169,15 @@ a,button{cursor:none}
     </div>
 
     <div class="plane" data-z="20" data-fx="title">
-      <h1 class="title t-wordmark" id="title"><canvas id="ghost" aria-hidden="true"></canvas></h1>
+      <h1 class="title" id="title"><canvas id="ghost" aria-hidden="true"></canvas></h1>
     </div>
 
     <div class="plane" data-z="60" data-fx="desc">
-      <p class="desc t-body" id="desc"></p>
+      <p class="desc" id="desc"></p>
     </div>
 
     <div class="plane" data-z="90" data-fx="meta">
-      <div class="meta t-body2">
+      <div class="meta">
         <span class="version" id="ver"></span>
         <span id="platform"></span>
         <span id="size"></span>
@@ -185,8 +188,8 @@ a,button{cursor:none}
       <span class="ctaWrap" id="ctaWrap">
         <button class="cta" id="cta" type="button">
           <i class="ref" aria-hidden="true"></i>
-          <span class="label t-button" id="ctaLabel"></span>
-          <span class="size t-inline" id="ctaSize"></span>
+          <span class="label" id="ctaLabel"></span>
+          <span class="size" id="ctaSize"></span>
         </button>
       </span>
     </div>
@@ -197,8 +200,8 @@ a,button{cursor:none}
 <canvas id="fx" aria-hidden="true"></canvas>
 
 <div id="cursor" aria-hidden="true"></div>
-<div class="foot t-micro" id="foot"></div>
-<div id="fallen" class="t-wordmark" aria-hidden="true"></div>
+<div class="foot" id="foot"></div>
+<div id="fallen" aria-hidden="true"></div>
 
 <script src="version.js"></script>
 <script src="nit-core.js"></script>
@@ -1020,7 +1023,7 @@ function saveFile(){
 
 function showToast(msg){
   const t = document.createElement("div");
-  t.className = "toast t-label"; t.textContent = msg;
+  t.className = "toast"; t.textContent = msg;
   document.body.appendChild(t);
   requestAnimationFrame(()=>t.classList.add("on"));
   setTimeout(()=>{ t.classList.remove("on"); setTimeout(()=>t.remove(), 700); }, 4500);
