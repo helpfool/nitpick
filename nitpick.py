@@ -2144,58 +2144,125 @@ def run_trace(host):
 # ---------------------------------------------------------------------------
 # opening the dashboard as an app window, not a browser tab
 # ---------------------------------------------------------------------------
-def find_browser():
-    """A Chromium-based browser, which can open a clean window with no tabs or URL bar."""
+def browser_candidates():
+    """Chromium-based browsers, which can open a clean window with no tabs or URL bar."""
     if IS_MAC:
-        cands = [
+        return [
             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
             "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
             "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
             "/Applications/Vivaldi.app/Contents/MacOS/Vivaldi",
             "/Applications/Chromium.app/Contents/MacOS/Chromium",
+            "/Applications/Arc.app/Contents/MacOS/Arc",
+            "/Applications/Dia.app/Contents/MacOS/Dia",
         ]
-    elif IS_WIN:
+    if IS_WIN:
         pf, pf86 = os.environ.get("ProgramFiles", ""), os.environ.get("ProgramFiles(x86)", "")
         la = os.environ.get("LOCALAPPDATA", "")
-        cands = [
+        return [
             os.path.join(pf86, r"Microsoft\Edge\Application\msedge.exe"),
             os.path.join(pf, r"Microsoft\Edge\Application\msedge.exe"),
             os.path.join(pf, r"Google\Chrome\Application\chrome.exe"),
             os.path.join(pf86, r"Google\Chrome\Application\chrome.exe"),
             os.path.join(la, r"Google\Chrome\Application\chrome.exe"),
         ]
-    else:
-        cands = []
-        for n in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"):
-            p = shutil.which(n)
-            if p:
-                cands.append(p)
-    for c in cands:
-        if c and os.path.exists(c):
-            return c
-    return None
+    out = []
+    for n in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"):
+        w = shutil.which(n)
+        if w:
+            out.append(w)
+    return out
+
+
+def is_open(exe):
+    """Is this browser already open? macOS gives two copies of one browser a
+       single identity: one Dock icon, one entry in the app switcher, and a
+       quit aimed at their window reaches ours. Sharing is the whole problem,
+       so we would rather use a browser they are not in."""
+    if IS_WIN:
+        names = run(["tasklist", "/fo", "csv", "/nh"], timeout=6).lower()
+        return os.path.basename(exe).lower() in names
+    return exe in run(["ps", "-Ao", "comm="], timeout=6)
+
+
+def is_their_browser(exe):
+    """macOS only: does this browser open their own links? If it does they will
+       reach for it sooner or later, and then macOS hands them our window and
+       our empty profile instead of their browser."""
+    if not IS_MAC:
+        return False
+    try:
+        prefs = os.path.expanduser(
+            "~/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist")
+        handlers = json.loads(run(["plutil", "-convert", "json", "-o", "-", prefs])
+                              or "{}").get("LSHandlers", [])
+        theirs = next((h.get("LSHandlerRoleAll", "") for h in handlers
+                       if h.get("LSHandlerURLScheme") == "http"), "")
+        if not theirs:
+            return False
+        bundle = os.path.dirname(os.path.dirname(os.path.dirname(exe)))
+        plist = json.loads(run(["plutil", "-convert", "json", "-o", "-",
+                                os.path.join(bundle, "Contents", "Info.plist")]) or "{}")
+        return plist.get("CFBundleIdentifier", "").lower() == theirs.lower()
+    except Exception:
+        return False
+
+
+def find_browsers():
+    """Every browser we could borrow, best first: one they are not in, and not
+       the one their own links open in. Last resort is whatever is installed."""
+    have = [c for c in browser_candidates() if c and os.path.exists(c)]
+    free = [c for c in have if not is_open(c)]
+    best = [c for c in free if not is_their_browser(c)]
+    return best + [c for c in free if c not in best] + [c for c in have if c not in free]
+
+
+def start_window(exe, url):
+    """One attempt. Returns the process once a page has actually reached us, or
+       None if that browser opened nothing."""
+    # A profile of our own, per browser: nothing of theirs - logins, history,
+    # extensions - is ever touched, and one browser cannot inherit another's.
+    slug = re.sub(r"[^a-z0-9]+", "-", os.path.basename(exe).lower()).strip("-")
+    profile = os.path.join(DATA, "window", slug)
+    args = [exe, "--app=" + url, "--user-data-dir=" + profile,
+            "--window-size=1500,940", "--no-first-run", "--no-default-browser-check",
+            "--disable-background-mode",
+            "--disable-features=Translate,MediaRouter"]
+    try:
+        pr = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              creationflags=NOFLASH, **NEWGROUP)
+    except Exception as e:
+        log("could not start %s: %s" % (os.path.basename(exe), e))
+        return None
+    CHILDREN.add(pr)
+    # The page asking us for data is the only proof a window opened. A browser
+    # that is broken on this machine exits without one, so we try the next.
+    deadline = time.time() + 8
+    while time.time() < deadline:
+        time.sleep(0.25)
+        if LIFE.ever:
+            return pr
+        if pr.poll() is not None:
+            time.sleep(1.5)          # a handoff exits at once but still leaves a window
+            if LIFE.ever:
+                return pr
+            CHILDREN.discard(pr)
+            log("%s opened no window" % os.path.basename(exe))
+            return None
+    return pr
 
 
 def open_dashboard(url):
     """Launches the app window and keeps its handle, so closing it is ours to do."""
-    exe = find_browser()
-    if not exe:
-        webbrowser.open(url)
-        return None
-    profile = os.path.join(DATA, "window")
-    try:
-        args = [exe, "--app=" + url, "--user-data-dir=" + profile,
-                "--window-size=1500,940", "--no-first-run", "--no-default-browser-check",
-                "--disable-features=Translate,MediaRouter"]
-        pr = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                              creationflags=NOFLASH, **NEWGROUP)
-        CHILDREN.add(pr)
-        BROWSER[0] = pr
-        return pr
-    except Exception as e:
-        log("could not open the app window: %s" % e)
-        webbrowser.open(url)
-        return None
+    for exe in find_browsers():
+        pr = start_window(exe, url)
+        if pr is not None:
+            print("  window   : %s" % os.path.basename(exe))
+            BROWSER[0] = pr
+            return pr
+    log("no browser would open the window - falling back to a tab")
+    webbrowser.open(url)
+    return None
 
 
 IDLE_QUIT = 120                      # no page has asked for data in this long

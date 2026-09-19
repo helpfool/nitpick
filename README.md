@@ -173,6 +173,23 @@ Nit is a small robot in the bottom-left corner. He watches your cursor. Click hi
 comes off the wall and follows you around, explaining anything you point at — every number,
 every label, every status word. He is sarcastic about it. You can turn him off.
 
+## Nitpick's own window
+
+The dashboard is not a tab in your browser. Nitpick borrows a browser you already
+have and opens one clean window with no tabs and no address bar, using a profile of
+its own, so none of your logins, history, extensions or open tabs are involved and
+nothing it does can touch them.
+
+It picks a browser you are **not** using. On a Mac, two windows of the same browser
+are one application: one Dock icon, one entry in the app switcher, and a Quit meant
+for your window closes Nitpick's as well - and if Nitpick's window is the only one
+open, clicking your browser in the Dock hands you Nitpick's empty profile instead of
+your own. Choosing a different browser is what keeps the two apart. If a browser
+opens no window - some are broken on some machines - Nitpick moves on to the next
+one rather than showing you nothing.
+
+Closing Nitpick's window still stops the engine. That part is meant to happen.
+
 ## Privacy
 
 Everything runs on your own machine. The dashboard is served to `127.0.0.1` and is not

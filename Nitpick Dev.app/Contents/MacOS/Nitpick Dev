@@ -98,7 +98,8 @@ xcode-select --install"
 fi
 echo "$(python3 --version 2>&1) at $(command -v python3)"
 
-python3 nitpick.py
+# -u so the log fills as it goes: with no console python would buffer it all
+python3 -u nitpick.py
 code=$?
 echo "nitpick exited with $code"
 if [ "$code" -ne 0 ]; then
