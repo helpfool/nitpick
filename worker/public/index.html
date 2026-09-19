@@ -807,11 +807,12 @@ function sizeGrid(){
 }
 addEventListener("pointerdown", ()=>{ click = 1; });
 
-/* every click anywhere is a blink, and a fast run of them is a temper */
+/* a click on the page is a blink, and a fast run of them is a temper */
 const RAGE = { v:0, hits:[], shake:0, full:0 };
 addEventListener("pointerdown", e=>{
+  // the download button is a download and nothing else, label and size included
+  if (e.target.closest && e.target.closest("#cta")) return;
   eye.blink = 1;
-  if (TOUCH && e.target.closest && e.target.closest("#cta")) return;   // a download is not a temper
   if (FX.zoom > 0.05) return;                // in the corridor a click is a destination
   const now = performance.now();
   RAGE.hits.push(now);
