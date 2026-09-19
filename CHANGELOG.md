@@ -41,7 +41,8 @@ bullets. Anything above the first heading is ignored.
 ## 1.0.0 — First release
 
 - Watches any address once a second and tells you in plain language which part
-  of the chain is at fault: your router, the internet, Steam, or the long path out.
+  of the chain is at fault: your router, the internet, Steam, or the long path
+  out.
 - DNS, Steam relays, Steam access, per-hop path, spikes, frametimes, your PC's
   own stutter causes, and what your link actually negotiated.
 - Frametime capture on Windows through Intel PresentMon, with a session report.

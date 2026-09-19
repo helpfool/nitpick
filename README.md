@@ -32,7 +32,7 @@ Nitpick takes the opposite position:
 ## What it actually tells you
 
 **Where the fault is.** It watches your router, well-known internet landmarks, Steam's
-servers, and a server close to you — all at once, every second. Comparing them
+servers, and a second path out to somewhere distant — all at once, every second. Comparing them
 is what lets it say "this is your Wi-Fi" instead of "something is wrong".
 
 **What you feel, not what averages hide.** Average ping looks fine while a game stutters.
