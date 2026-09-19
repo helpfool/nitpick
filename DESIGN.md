@@ -156,6 +156,25 @@ Step 9 is the one step that is deliberately the same value in both themes —
 `#29a383`, `#ffc53d` and `#e5484d` are Radix's pure hues and are tuned to hold
 their meaning on either background. Everything else moves.
 
+### The ramp has three tiers
+
+**Jade for good, Amber for warn, Red for bad.** There is no fourth tier and no
+blue scale in this product, in either theme. The old middle tier folds into
+warn: `--mid` is Amber 9, `--midInk` is Amber 11, and `--info` / `--infoInk`
+follow them.
+
+### Two text steps
+
+**Only steps 11 and 12 carry text.** Step 11 is low-contrast text, step 12 is
+high-contrast text. Step 9 is a solid fill, not a text colour, so no text token
+resolves to it.
+
+### The logo has its own token
+
+`--logoInk` is Slate 12 in both themes. The logo gets its own name so it can
+never resolve to a status colour, which is what put Jade in the brand chrome in
+the first place.
+
 ### Jade is reserved
 
 **Jade means one thing: all clear.** It is a status colour and only a status
@@ -258,6 +277,27 @@ Only the two label roles are capitalised. Nothing else uses
 `text-transform: uppercase`. The three metric roles carry
 `font-variant-numeric: tabular-nums`; every other role uses the default
 proportional figures.
+
+### Hierarchy is typographic, not chromatic
+
+**Text hierarchy is carried by size, weight, case and tracking — never by a
+third colour.** The product has exactly two text colours: **Slate 12 for
+primary text, Slate 11 for everything secondary.** There is no third text
+step. Anything that currently leans on a third text colour must be separated
+typographically instead, by taking a role from the scale above.
+
+| Element | Type scale role |
+| --- | --- |
+| Section heading | Label (uppercase) |
+| Table column header | Micro label (uppercase) |
+| Unit and trend | Inline metric |
+| Caption and sublabel | Secondary body |
+| Form label | Label (uppercase) |
+| Help text | Secondary body |
+| Timestamp | Inline metric |
+| Empty and waiting state | Secondary body |
+| Note and footnote | Secondary body |
+| Icon at rest | Secondary body |
 
 ---
 
@@ -535,9 +575,13 @@ decision:
 - **The two extra hues carry over.** `--mid` `#0083C9` as an informational
   status and `--new` `#6B46C1` for new items, neither of which the system has.
 - **Shadows are defined per theme.** `--shadow` `rgba(20,35,60,.26)`,
-  `--shadowSoft` `rgba(20,35,60,.14)`, `--ovBg` `rgba(22,32,46,.42)`, plus
-  three-layer `--lift` and `--liftHi` stacks in `rgba(23,42,77,…)`. This system
-  uses no shadows in either theme, so all five tokens go.
+  `--shadowSoft` `rgba(20,35,60,.14)`, plus three-layer `--lift` and `--liftHi`
+  stacks in `rgba(23,42,77,…)`. This system uses no shadows in either theme, so
+  all four tokens go.
+- **`--ovBg` is not a shadow and is kept.** `rgba(22,32,46,.42)`
+  (`web/app.js:41`) is the modal scrim: a colour, and the only overlay backdrop
+  in the product. Under this system it is mixed from Slate per theme rather
+  than hand-authored. What changes is the value, not whether the token exists.
 - **One theme-specific CSS hack.**
   `:root[data-theme="light"] body.offline .app{filter:grayscale(.55)
   brightness(.96) opacity(.8)}` (`web/style.css:264`) — a filter that only
@@ -651,7 +695,8 @@ This system uses none. Currently:
   coloured glows: `0 14px 40px -12px var(--bad)`,
   `0 10px 30px -16px color-mix(in srgb,var(--slow) 70%,transparent)`,
   `0 14px 34px -12px var(--new)`, `0 0 20px -6px var(--mid)`.
-- `--shadow`, `--shadowSoft`, `--ovBg` tokens back all of the above.
+- `--shadow` and `--shadowSoft` back all of the above. `--ovBg` does not — it
+  is the modal scrim, a colour, and it stays.
 - Download page: two inset highlights on the CTA —
   `0 1px 0 rgba(255,255,255,.55) inset` and `…,.7) inset`
   (`worker/public/index.html:94`, `:100`).

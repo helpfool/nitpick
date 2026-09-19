@@ -1,0 +1,116 @@
+/* Colour tokens, two layers.
+   1. System: Radix Slate/Jade/Amber/Red, by scale and step.
+   2. Product: every token name already used in app.js, style.css and
+      worker/public/index.html, resolved to a system step.
+   Not imported anywhere yet. No shadow tokens live here. */
+
+/* ============ 1. system ============ */
+
+/* dark */
+:root{
+  --slate-1:#111113;  --slate-2:#18191b;  --slate-3:#212225;
+  --slate-4:#272a2d;  --slate-5:#2e3135;  --slate-6:#363a3f;
+  --slate-7:#43484e;  --slate-8:#5a6169;  --slate-9:#696e77;
+  --slate-10:#777b84; --slate-11:#b0b4ba; --slate-12:#edeef0;
+
+  --jade-1:#0d1512;  --jade-2:#121c18;  --jade-3:#0f2e22;
+  --jade-6:#1b5745;  --jade-9:#29a383;  --jade-11:#1fd8a4;
+  --jade-12:#adf0d4;
+
+  --amber-1:#16120c;  --amber-2:#1d180f;  --amber-3:#302008;
+  --amber-6:#5c3d05;  --amber-9:#ffc53d;  --amber-11:#ffca16;
+  --amber-12:#ffe7b3;
+
+  --red-1:#191111;  --red-2:#201314;  --red-3:#3b1219;
+  --red-6:#72232d;  --red-9:#e5484d;  --red-11:#ff9592;
+  --red-12:#ffd1d9;
+}
+
+/* light */
+:root[data-theme="light"]{
+  --slate-1:#fcfcfd;  --slate-2:#f9f9fb;  --slate-3:#f0f0f3;
+  --slate-4:#e8e8ec;  --slate-5:#e0e1e6;  --slate-6:#d9d9e0;
+  --slate-7:#cdced6;  --slate-8:#b9bbc6;  --slate-9:#8b8d98;
+  --slate-10:#80838d; --slate-11:#60646c; --slate-12:#1c2024;
+
+  --jade-1:#fbfefd;  --jade-2:#f4fbf7;  --jade-3:#e6f7ed;
+  --jade-6:#acdec8;  --jade-9:#29a383;  --jade-11:#208368;
+  --jade-12:#1d3b31;
+
+  --amber-1:#fefdfb;  --amber-2:#fefbe9;  --amber-3:#fff7c2;
+  --amber-6:#f3d673;  --amber-9:#ffc53d;  --amber-11:#ab6400;
+  --amber-12:#4f3422;
+
+  --red-1:#fffcfc;  --red-2:#fff7f7;  --red-3:#feebec;
+  --red-6:#fdbdbe;  --red-9:#e5484d;  --red-11:#ce2c31;
+  --red-12:#641723;
+}
+
+/* ============ 2. product ============ */
+
+/* Step jobs are identical in both themes; only the scale values flip. */
+:root{
+  /* surfaces, low to high */
+  --bg:var(--slate-1);
+  --rail:var(--slate-2);
+  --panel:var(--slate-3);
+  --elev:var(--slate-4);
+  --ctl:var(--slate-5);
+
+  /* hairlines */
+  --line:var(--slate-6);
+  --line2:var(--slate-7);
+
+  /* text: only 11 and 12 are text steps */
+  --txt:var(--slate-12);
+  --mute:var(--slate-11);
+  --dim:var(--slate-11);
+  --fg:var(--slate-12);
+  --fg-dim:var(--slate-11);
+  --fg-faint:var(--slate-11);
+
+  /* status ramp, three tiers: 9 fills, 11 reads as text */
+  --fast:var(--jade-9);    --fastInk:var(--jade-11);
+  --slow:var(--amber-9);   --slowInk:var(--amber-11);
+  --bad:var(--red-9);      --badInk:var(--red-11);
+  --ok:var(--jade-11);
+  --warn:var(--amber-11);
+  --green:var(--jade-9);
+
+  /* former middle tier folds into warn; there is no fourth tier */
+  --mid:var(--amber-9);    --midInk:var(--amber-11);
+  --info:var(--mid);       --infoInk:var(--midInk);
+
+  /* hot is the bad tier, not a tier of its own */
+  --hot:var(--red-9);      --hotInk:var(--red-11);
+
+  /* primary action; jade is barred from buttons and brand chrome */
+  --btnFill:var(--slate-12);
+  --btnTxt:var(--slate-1);
+  --new:var(--slate-12);
+  --blue:var(--slate-12);
+
+  /* logo has its own token so it never resolves to a status colour */
+  --logoInk:var(--slate-12);
+
+  /* scrim */
+  --ovBg:color-mix(in srgb,var(--slate-1) 68%,transparent);
+
+  /* robot: a dark object in both themes */
+  --robot:var(--slate-1);
+  --robotEdge:color-mix(in srgb,var(--slate-12) 9%,transparent);
+  --robotEye:var(--slate-12);
+  --eye:var(--slate-12);
+}
+
+/* light keeps the same step jobs; only the scrim and the robot invert */
+:root[data-theme="light"]{
+  --logoInk:var(--slate-12);
+
+  --ovBg:color-mix(in srgb,var(--slate-12) 45%,transparent);
+
+  --robot:var(--slate-12);
+  --robotEdge:color-mix(in srgb,var(--slate-1) 14%,transparent);
+  --robotEye:var(--slate-1);
+  --eye:var(--slate-1);
+}
