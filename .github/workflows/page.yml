@@ -48,22 +48,22 @@ jobs:
       - name: Regenerate the standalone reference
         run: python3 tools/build_reference.py
 
-      # A deploy replaces the whole asset list, so the executable has to come
-      # along or it would disappear from the site. Wrangler sees it is
-      # unchanged and does not re-upload it.
-      - name: Carry the published build across
+      # A deploy replaces the whole asset list, so the version the site
+      # advertises has to come along or a page deploy would move it. The
+      # executable does not: it lives in the R2 bucket now, untouched by this.
+      - name: Carry the published version across
         env:
           SITE: https://nitpick.helpfool.workers.dev
         run: |
-          if curl -fsSL --retry 3 --retry-delay 2 -o worker/public/Nitpick.exe "$SITE/Nitpick.exe"; then
-            echo "kept Nitpick.exe, $(stat -c%s worker/public/Nitpick.exe) bytes"
+          rm -f worker/public/Nitpick.exe
+          if curl -fsSL --retry 3 --retry-delay 2 -o /tmp/version.js "$SITE/version.js"; then
+            # only the version line: the size and hash come off the object in
+            # the bucket at request time, and baked in here they would go stale
+            grep '^var NIT_VERSION' /tmp/version.js > worker/public/version.js
+            cat worker/public/version.js
           else
-            rm -f worker/public/Nitpick.exe
-            echo "::warning::no Nitpick.exe published yet - deploying the page without it"
+            echo "::warning::no version.js published yet"
           fi
-          # and the version it advertises, so a page deploy cannot move it
-          curl -fsSL --retry 3 --retry-delay 2 -o worker/public/version.js "$SITE/version.js" \
-            && cat worker/public/version.js || echo "::warning::no version.js published yet"
 
       - name: Build worker/public
         run: python3 worker/build.py

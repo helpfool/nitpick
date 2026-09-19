@@ -240,10 +240,10 @@ notes with it. The app caches the list, so it still reads offline.
 `VERSION` is the single source of truth for the version number. Two workflows read it.
 
 `worker/build.py --release` is the only thing that moves the version the site
-advertises, and the release workflow only runs it with a freshly built
-executable already staged. A page-only deploy carries the live `version.js`
-across untouched, so the site can never advertise a version that was never
-built.
+advertises, and the release workflow only runs it once the freshly built
+executable is already in the bucket. A page-only deploy carries the live
+version number across untouched, so the site can never advertise a version
+that was never built.
 
 **The app** is built by `.github/workflows/release.yml`, only when a version tag is pushed.
 Windows runners cost double, so this never runs on an ordinary push. The tag has to match
@@ -254,9 +254,16 @@ never built.
     git tag v1.0.1 && git push origin v1.0.1
 
 **The download page** is built by `.github/workflows/page.yml`, which runs on any push to
-main that touches `worker/`, `web/nit-core.js` or `VERSION`. It runs on Linux, builds no
-executable, and fetches the currently published `Nitpick.exe` so a page deploy leaves the
-download exactly where it was.
+main that touches `worker/`, `web/nit-core.js` or `VERSION`. It runs on Linux and builds no
+executable. It carries the published version number across so a page deploy cannot move it.
+
+**The download itself** does not live beside the page. `Nitpick.exe` carries its own browser
+engine and is far over Cloudflare's 25 MiB limit for a static asset, so the release workflow
+uploads it to the R2 bucket `nitpick-downloads` as `Nitpick-<version>.exe`, with its SHA-256
+beside it as `Nitpick-<version>.exe.sha256`. The worker points `/download` at the object and
+reads the size and hash off it, so nothing about the download is written down in the repo.
+`.github/workflows/seed.yml` is the one-off, run-by-hand way to put an already-published
+build in the bucket.
 
 `python3 worker/build.py` assembles `worker/public` for both: it copies Nit's rig in from
 `web/nit-core.js` so the page and the dashboard cannot drift apart, and writes the version

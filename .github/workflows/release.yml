@@ -111,21 +111,48 @@ jobs:
           path: out/Nitpick.exe
           if-no-files-found: error
 
-      - name: Stage the site
+      # The exe carries its own Chromium, so it is far over Cloudflare's 25 MiB
+      # limit for a static asset and goes to the R2 bucket instead. One upload
+      # holds 300 MiB; past that it would have to be split, which wrangler will
+      # not do for us.
+      - name: Name it and hash it
+        id: obj
         shell: bash
         run: |
-          cp out/Nitpick.exe worker/public/Nitpick.exe
-          python worker/build.py --release
-
-      - name: Check it fits Cloudflare's per-asset limit
-        shell: bash
-        run: |
-          bytes=$(stat -c%s worker/public/Nitpick.exe)
-          echo "Nitpick.exe is $bytes bytes ($((bytes / 1048576)) MiB); the limit is 25 MiB"
-          if [ "$bytes" -gt 26214400 ]; then
-            echo "::error::Nitpick.exe no longer fits Cloudflare's 25 MiB per-asset limit - it carries its own Chromium now. The exe is on this run as an artifact. The download has to move to R2 or a GitHub release, and worker/src/index.js has to serve /download from there, before a release can be published."
+          bytes=$(stat -c%s out/Nitpick.exe)
+          echo "Nitpick.exe is $bytes bytes ($((bytes / 1048576)) MiB); one upload holds 300 MiB"
+          if [ "$bytes" -gt 314572800 ]; then
+            echo "::error::Nitpick.exe is over 300 MiB, which is more than a single R2 upload takes. The exe is on this run as an artifact."
             exit 1
           fi
+          key="Nitpick-${{ steps.v.outputs.num }}.exe"
+          sha256sum out/Nitpick.exe | cut -d' ' -f1 > "out/$key.sha256"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "$key is $(cat "out/$key.sha256")"
+
+      # The bucket first, the page after: the site only ever advertises a
+      # version once the file behind it is already there to download.
+      # The hash lands before the exe, so the exe is never there without it.
+      - name: Put the build in the bucket
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KEY: ${{ steps.obj.outputs.key }}
+        run: |
+          w() { npx --yes wrangler@3.90.0 "$@"; }
+          w r2 object put "nitpick-downloads/$KEY.sha256" \
+            --file "out/$KEY.sha256" --content-type "text/plain; charset=utf-8"
+          # the key carries the version, so this object never changes again
+          w r2 object put "nitpick-downloads/$KEY" \
+            --file "out/Nitpick.exe" \
+            --content-type "application/octet-stream" \
+            --content-disposition 'attachment; filename="Nitpick.exe"' \
+            --cache-control "public, max-age=31536000, immutable"
+
+      - name: Publish the version the page advertises
+        shell: bash
+        run: python worker/build.py --release
 
       - name: Deploy to Cloudflare
         uses: cloudflare/wrangler-action@v3

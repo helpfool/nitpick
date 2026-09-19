@@ -35,6 +35,8 @@ out/
 build/
 Nitpick.spec
 version.txt
+
+# the download lives in the R2 bucket now; this only catches a stray copy
 worker/public/Nitpick.exe
 
 worker/public/nit-core.js
