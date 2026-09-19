@@ -156,14 +156,14 @@ var KNOWN = {
   "api.steampowered.com":"Steam's web API - the part of Steam your browser and the store talk to. Tested over TCP 443, the same HTTPS your browser uses.",
   "162.254.195.44":"A Steam Connection Manager. These are the servers your Steam client logs into and stays connected to the whole time you are online. When they are unreachable Steam goes offline, your friends list dies, and online games will not start.",
   "162.254.193.6":"A second Steam Connection Manager. Two of them, so one server being busy does not look like an outage.",
-  "9.9.9.9":"Quad9's DNS server, on its own network. This is the domestic landmark: if it is fine while everything distant is broken, the fault is the long path out, not your line.",
-  "208.67.222.222":"A distant server, used as a second path to somewhere distant to compare against the Steam path."
+  "9.9.9.9":"Quad9's free public DNS service. A third landmark, on a different network again, so no single operator having a bad day can fool you.",
+  "208.67.222.222":"OpenDNS, run by Cisco. Kept as a second path to somewhere distant: if it holds up while the others do not, the fault is on one route rather than on your line."
 };
 var GROUPWHAT = {
   LOCAL:"Something inside your home network. If this fails, the fault is on your side of the line.",
   INTERNET:"A well-connected landmark out on the wider internet, used to prove whether the internet itself is reachable.",
   STEAM:"A Steam server. If these fail while the internet landmarks are fine, the problem is between you and Steam specifically.",
-  DOMESTIC:"A server close to you. Compare it against the distant ones to tell a local fault from one further down the line.",
+  DOMESTIC:"A server close to you. Compare it against the distant ones to tell a fault near you from one further down the line.",
   ROUTE:"An alternative path to somewhere distant, kept for comparison against the main one.",
   OTHER:"A target you added yourself."
 };

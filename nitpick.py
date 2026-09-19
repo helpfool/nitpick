@@ -56,8 +56,8 @@ DEFAULT_TARGETS = [
     {"name": "Steam web",   "host": "api.steampowered.com", "group": "INTERNET", "highMs": 400, "probe": "tcp",  "port": 443},
     {"name": "Steam CM #1", "host": "162.254.195.44",       "group": "STEAM",    "highMs": 400, "probe": "icmp", "port": 0},
     {"name": "Steam CM #2", "host": "162.254.193.6",        "group": "STEAM",    "highMs": 400, "probe": "icmp", "port": 0},
-    {"name": "Quad9",  "host": "9.9.9.9",       "group": "DOMESTIC", "highMs": 120, "probe": "icmp", "port": 0},
-    {"name": "OpenDNS","host": "208.67.222.222",          "group": "ROUTE",    "highMs": 300, "probe": "icmp", "port": 0},
+    {"name": "Quad9",       "host": "9.9.9.9",              "group": "INTERNET", "highMs": 250, "probe": "icmp", "port": 0},
+    {"name": "OpenDNS",     "host": "208.67.222.222",       "group": "ROUTE",    "highMs": 300, "probe": "icmp", "port": 0},
 ]
 
 SITE = "https://nitpick.helpfool.workers.dev"   # where the download page lives
@@ -268,10 +268,10 @@ def dns_query(host, server, timeout=2.0):
 
 RESOLVERS = [
     ("System",     None),
-    ("Quad9",     "9.9.9.9"),
-    ("OpenDNS",    "208.67.222.222"),
-    ("Google",     "8.8.8.8"),
     ("Cloudflare", "1.1.1.1"),
+    ("Google",     "8.8.8.8"),
+    ("Quad9",      "9.9.9.9"),
+    ("OpenDNS",    "208.67.222.222"),
 ]
 
 
@@ -1380,8 +1380,12 @@ def diagnose():
         return {"text": "Nothing outside your house is reachable. The line itself is down.", "level": "bad"}
     if bad("STEAM") and not bad("INTERNET"):
         return {"text": "The internet is fine but Steam is unreachable - the fault is between you and Steam.", "level": "bad"}
-    if bad("INTERNET") and not bad("DOMESTIC"):
-        return {"text": "Servers near you answer but distant ones do not. That is the long path out.", "level": "bad"}
+    if bad("INTERNET") and by_group.get("DOMESTIC") and not bad("DOMESTIC"):
+        return {"text": "Servers near you answer but distant ones do not. That is the long path out, not your line.", "level": "bad"}
+    # nothing above catches a dead internet on its own, and the board no longer
+    # ships a nearby server to contrast it against
+    if bad("INTERNET"):
+        return {"text": "The landmarks out on the internet have stopped answering. Whatever is wrong is past your router.", "level": "bad"}
     if shaky("INTERNET") or shaky("STEAM"):
         return {"text": "Internet is unstable - packet loss or high latency on the way out.", "level": "warn"}
     return {"text": "Everything is answering normally.", "level": "ok"}
