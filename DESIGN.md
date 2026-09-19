@@ -269,13 +269,32 @@ typographic question, answered in
 
 ### Text on a primary fill
 
-**A Slate 12 surface carries Slate 1 primary text and Slate 3 secondary text.**
-That is the whole pair: `--invTxt` is Slate 1, `--invMute` is Slate 3.
+**A Slate 12 fill is an inverted surface: it is the opposite theme locally.** In
+dark theme a Slate 12 fill is `#edeef0` — a light background. In light theme it
+is `#1c2024` — a dark one. The inversion stops at the edge of the fill; the page
+around it is unaffected.
 
-**Slate 11 and Slate 9 are never used on an inverted surface.** The scale
-inverts with the surface, so the secondary step has to invert with it: Slate 3
-is to Slate 1 what Slate 11 is to Slate 12. Read against Slate 12, Slate 11 and
-Slate 9 are nearly the surface itself.
+**Text on an inverted surface therefore takes the opposite theme's text steps.**
+Primary text is the opposite theme's step 12; secondary text is its step 11.
+[Two text steps](#two-text-steps) is untouched — only which theme they are read
+from changes.
+
+| Theme | Fill | Primary text | Secondary text |
+| --- | --- | --- | --- |
+| Dark | Slate 12 dark, `#edeef0` | Slate 12 light, `#1c2024` | Slate 11 light, `#60646c` |
+| Light | Slate 12 light, `#1c2024` | Slate 12 dark, `#edeef0` | Slate 11 dark, `#b0b4ba` |
+
+`--invTxt` and `--invMute` carry the pair, defined in both theme blocks of
+`web/tokens.css`. This is the one rule in this file that has to name values
+rather than steps, because a step token always resolves to the theme in force
+and here the point is to read the other one.
+
+**The earlier version of this rule, naming Slate 1 and Slate 3, was wrong.** It
+assumed the scale inverts along with the surface, so that Slate 3 would sit
+under Slate 1 the way Slate 11 sits under Slate 12. The scale does not invert.
+Slate 1 and Slate 3 are two adjacent background steps, not a text pair, and
+Slate 3 is not a text step at all. On a Slate 1 label it leaves almost no
+separation: 1.19:1 in dark, against 2.76:1 for the pair that replaces it.
 
 ### The logo has its own token
 
