@@ -48,6 +48,25 @@
   }
 }
 
+/* Spacing. The 8px grid, one token per rung; the rung is the name.
+   4 is the half-step for tight inline pairs. Nothing between, nothing above. */
+:root{
+  --sp-4:4px;
+  --sp-8:8px;
+  --sp-16:16px;
+  --sp-24:24px;
+  --sp-32:32px;
+  --sp-48:48px;
+  --sp-64:64px;
+}
+
+/* Border widths. Not spacing, and not on the grid. --bw-2 is also the focus
+   ring offset, which DESIGN.md measures at the same 2px. */
+:root{
+  --bw-1:1px;   /* separators, card edges, dividers */
+  --bw-2:2px;   /* focus ring, thickened selection */
+}
+
 /* One curve, two durations. Nit's own timing lives in nit-core.js. */
 :root{
   --ease:cubic-bezier(0.2, 0, 0, 1);
@@ -79,6 +98,48 @@
   --font:"Exo 2",system-ui,sans-serif;     --fontSize:1.027; --fontTrack:-0.008em}
 :root[data-font="saira"],[data-font="saira"]{
   --font:"Saira",system-ui,sans-serif;     --fontSize:0.980; --fontTrack:-0.007em}
+
+/* Type scale. One row per role in DESIGN.md: size, weight, line height and
+   tracking. Sizes are the uncorrected value — a component multiplies by
+   --fontSize and adds --fontTrack, so the correction resolves on the element
+   and a nested [data-font] still works. */
+:root{
+  --t-wordmark-size:clamp(40px, 13.4vw, 150px);
+  --t-wordmark-weight:700; --t-wordmark-line:.88; --t-wordmark-track:-.03em;
+
+  --t-display-size:48px;
+  --t-display-weight:500; --t-display-line:1;    --t-display-track:-.02em;
+
+  --t-metric-lg-size:30px;
+  --t-metric-lg-weight:500; --t-metric-lg-line:1;  --t-metric-lg-track:-.01em;
+
+  --t-verdict-size:24px;
+  --t-verdict-weight:600; --t-verdict-line:1.25; --t-verdict-track:0em;
+
+  --t-heading-size:18px;
+  --t-heading-weight:700; --t-heading-line:1.3;  --t-heading-track:0em;
+
+  --t-subheading-size:16px;
+  --t-subheading-weight:600; --t-subheading-line:1.4; --t-subheading-track:0em;
+
+  --t-body-size:15px;
+  --t-body-weight:400; --t-body-line:1.55; --t-body-track:0em;
+
+  --t-button-size:15px;
+  --t-button-weight:600; --t-button-line:1; --t-button-track:0em;
+
+  --t-body-sm-size:13px;
+  --t-body-sm-weight:400; --t-body-sm-line:1.5; --t-body-sm-track:0em;
+
+  --t-metric-size:13px;
+  --t-metric-weight:400; --t-metric-line:1.4; --t-metric-track:0em;
+
+  --t-label-size:11px;
+  --t-label-weight:500; --t-label-line:1.2; --t-label-track:.09em;
+
+  --t-label-micro-size:10px;
+  --t-label-micro-weight:600; --t-label-micro-line:1.2; --t-label-micro-track:.16em;
+}
 
 /* Colour tokens, two layers.
    1. System: Radix Slate/Jade/Amber/Red, by scale and step.

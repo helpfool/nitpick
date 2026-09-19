@@ -84,7 +84,16 @@ def swap_indented(src, name, replacement):
     return pat.sub(lambda mm: textwrap.indent(replacement, mm.group(1)), src, count=1)
 
 
+def check_tokens():
+    """No presentation value may be written into a component."""
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(HERE, "tools", "check_tokens.py")])
+    if r.returncode:
+        sys.exit("build: hardcoded presentation values, see above")
+
+
 def main():
+    check_tokens()
     ui = bundle()
     b64 = base64.b64encode(ui.encode("utf-8")).decode("ascii")
     chunks = "\n".join('    "%s"' % b64[i:i + 100] for i in range(0, len(b64), 100))

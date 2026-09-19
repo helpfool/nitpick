@@ -112,9 +112,18 @@ def published_version():
         return ""
 
 
+def check_tokens():
+    """No presentation value may be written into a component."""
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "check_tokens.py")])
+    if r.returncode:
+        sys.exit("hardcoded presentation values, see above")
+
+
 def main():
     release = "--release" in sys.argv
     check = "--check" in sys.argv
+    check_tokens()
     with open(os.path.join(ROOT, "VERSION")) as f:
         version = f.read().strip()
     if not version:
