@@ -139,3 +139,33 @@ jobs:
           wranglerVersion: "4"
           workingDirectory: worker
           command: deploy
+
+      # Deploying is not the same as being downloadable. This asks the live
+      # site for the download the way a person does, and fails if what comes
+      # back is not the build that was just made.
+      - name: Check the download actually works
+        shell: bash
+        env:
+          SITE: https://nitpick.helpfool.workers.dev
+        run: |
+          want=$(stat -c%s out/Nitpick.exe)
+          for try in 1 2 3 4 5; do
+            code=$(curl -sSL -o live.exe -w '%{http_code}' "$SITE/download" || echo 000)
+            got=$(stat -c%s live.exe 2>/dev/null || echo 0)
+            [ "$code" = "200" ] && [ "$got" = "$want" ] && break
+            echo "try $try: http $code, $got bytes, wanted $want - waiting for the edge"
+            sleep 10
+          done
+          if [ "$code" != "200" ] || [ "$got" != "$want" ]; then
+            echo "::error::/download returned http $code and $got bytes; the build is $want bytes. The site is not serving this release."
+            exit 1
+          fi
+          # a Windows executable starts with MZ, so this is the file and not an error page
+          head -c2 live.exe | grep -q "^MZ" || { echo "::error::/download did not return a Windows program."; exit 1; }
+          if cmp -s live.exe out/Nitpick.exe; then
+            echo "the live download is byte for byte the build from this run, $got bytes"
+          else
+            echo "::error::/download is $got bytes but not the same file as this build."
+            exit 1
+          fi
+          curl -fsSL "$SITE/version.js" | grep NIT_VERSION
