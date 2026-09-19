@@ -57,6 +57,8 @@ a,button{cursor:none}
 
 /* ---- Nit's eyes ---- */
 .eyes{width:100%;max-width:min(800px,84vh);margin-bottom:var(--sp-8)}
+/* a phone is barely wider than Nit, so leave him room to look about */
+@media (pointer: coarse) and (hover: none) and (any-hover: none){ .eyes{width:80%} }
 .eyes svg{width:100%;height:auto;display:block;overflow:visible}
 .eyes path{fill:var(--eye)}
 
@@ -230,7 +232,9 @@ const PRODUCT = {
 /* ---------------- setup ---------------- */
 const mq = q => (typeof matchMedia === "function" ? matchMedia(q) : {matches:false});
 const REDUCED = mq("(prefers-reduced-motion: reduce)").matches;
-const TOUCH   = mq("(hover: none)").matches;
+/* the primary input, not the screen size. any-hover rules out a desktop that
+   merely has a touchscreen: its mouse can still hover, so it keeps the journey. */
+const TOUCH   = mq("(pointer: coarse) and (hover: none) and (any-hover: none)").matches;
 
 const $ = id => document.getElementById(id);
 
@@ -286,7 +290,7 @@ addEventListener("pointermove", e=>{
   P.speed = Math.min(Math.hypot(P.vx,P.vy)/28, 1);
   P.lastMove = performance.now();
 }, {passive:true});
-addEventListener("pointerdown", ()=>{ P.down = true;  });
+addEventListener("pointerdown", e=>{ P.down = true; P.tx = e.clientX; P.ty = e.clientY; P.moved = 1; });
 addEventListener("pointerup",   ()=>{ P.down = false; });
 /* the page never scrolls; selection never starts */
 addEventListener("selectstart", e=>e.preventDefault());
@@ -642,20 +646,24 @@ function stepFallen(dt){
   return true;
 }
 
-/* pick one up, carry it, and let its own slot draw it in */
-addEventListener("pointerdown", e=>{
+/* pick one up, carry it, and let its own slot draw it in. A press that starts
+   on a letter takes it; a press that later moves onto one takes it then, so a
+   short tap stays a tap and a drag stays a drag. */
+function grabLetter(x, y){
   if (held || FX.zoom > 0.05) return;
   let best = null, bd = 1e9;
   for (const l of letters){
     if (l.st !== "fall") continue;
-    const d = Math.hypot(e.clientX - l.fx, e.clientY - l.fy);
+    const d = Math.hypot(x - l.fx, y - l.fy);
     if (d < Math.max(l.w, l.h)*0.66 && d < bd){ bd = d; best = l; }
   }
   if (!best) return;
   held = best; best.st = "held";
-  best.gx = best.fx - e.clientX; best.gy = best.fy - e.clientY;
+  best.gx = best.fx - x; best.gy = best.fy - y;
   best.cl.style.zIndex = "2";
-});
+}
+addEventListener("pointerdown", e=> grabLetter(e.clientX, e.clientY));
+addEventListener("pointermove", e=>{ if (TOUCH && P.down) grabLetter(e.clientX, e.clientY); }, {passive:true});
 function dropLetter(){
   if (!held) return;
   const l = held; held = null;
@@ -717,6 +725,7 @@ const eye = {
   wx: 0, wy: 0, wtx: 0, wty: 0, nextWander: 0
 };
 
+let tDrift = 1;                       // 0 while a finger is down, 1 when it is not
 function drawEyes(dt, ctaPull, focusPoint){
   const box = $("eyesPlane").getBoundingClientRect();
   const cx = box.left + box.width/2, cy = box.top + box.height/2;
@@ -736,10 +745,15 @@ function drawEyes(dt, ctaPull, focusPoint){
   }
   eye.wx += (eye.wtx - eye.wx) * Math.min(1, dt*1.1);
   eye.wy += (eye.wty - eye.wy) * Math.min(1, dt*1.1);
-  // the longer you sit still, the more he looks around on his own instead of at you
-  const drift = clamp((P.idle - 1.6) / 3.2, 0, 1);
+  // desktop: the longer you sit still. touch: the moment the finger lifts.
+  if (TOUCH) tDrift += ((P.down ? 0 : 1) - tDrift) * Math.min(1, dt*1.8);
+  const drift = TOUCH ? tDrift : clamp((P.idle - 1.6) / 3.2, 0, 1);
 
-  eye.lookX.target = (dx*(1-drift) + eye.wx*drift) * 62;
+  // 12 and 388 are the eye's own edges in the viewBox; keep them on screen
+  const kk = box.width/400 || 1;
+  const room = Math.min(box.left + 12*kk, VW - (box.left + 388*kk))/kk;
+  const ampX = Math.max(10, Math.min(62, room/1.42));
+  eye.lookX.target = (dx*(1-drift) + eye.wx*drift) * ampX;
   eye.lookY.target = (dy*(1-drift) + eye.wy*drift) * 34;
   eye.tilt.target  = dx * 3.4;
 
@@ -795,8 +809,9 @@ addEventListener("pointerdown", ()=>{ click = 1; });
 
 /* every click anywhere is a blink, and a fast run of them is a temper */
 const RAGE = { v:0, hits:[], shake:0, full:0 };
-addEventListener("pointerdown", ()=>{
+addEventListener("pointerdown", e=>{
   eye.blink = 1;
+  if (TOUCH && e.target.closest && e.target.closest("#cta")) return;   // a download is not a temper
   if (FX.zoom > 0.05) return;                // in the corridor a click is a destination
   const now = performance.now();
   RAGE.hits.push(now);
@@ -1078,7 +1093,7 @@ cta.addEventListener("click", ()=>{
    ====================================================================== */
 const W = { p:0, pt:0 };
 
-addEventListener("wheel", e=>{
+if (!TOUCH) addEventListener("wheel", e=>{
   e.preventDefault();
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? VH : 1;
   const d = clamp(e.deltaY * unit, -220, 220);
@@ -1223,8 +1238,11 @@ const AW = STRIPS*SW, AH = ROWS*CELL_A;
 const acv = document.createElement("canvas"), actx = acv.getContext("2d");
 const bcv = document.createElement("canvas"), bctx = bcv.getContext("2d");
 const tcv = document.createElement("canvas"), tctx = tcv.getContext("2d");
-acv.width = bcv.width = AW; acv.height = bcv.height = AH;
-tcv.width = Math.round(AW/3.5); tcv.height = Math.round(AH/3.5);
+/* the rain only exists inside the journey, which a phone never takes */
+if (!TOUCH){
+  acv.width = bcv.width = AW; acv.height = bcv.height = AH;
+  tcv.width = Math.round(AW/3.5); tcv.height = Math.round(AH/3.5);
+}
 const STRIP = [];
 for (let i=0;i<STRIPS;i++) STRIP.push({ row:(Math.random()*ROWS)|0, t:0, iv:0.055 + Math.random()*0.085, last:"0" });
 
@@ -1564,7 +1582,7 @@ const CARDS = [
       ], M, 488, CW);
     } }
 ];
-for (const p of CARDS){
+if (!TOUCH) for (const p of CARDS){
   const cv = document.createElement("canvas");
   cv.width = PW; cv.height = PH;
   p.buf = { cv, ctx:cv.getContext("2d"), next:0, w:0, hv:0 };
@@ -1583,7 +1601,7 @@ function fitBuf(p, sw){
   p.buf.ctx.setTransform(k, 0, 0, k, 0, 0);   // keep the 900x560 design space
   p.buf.next = 0;
 }
-if (document.fonts && document.fonts.ready)
+if (!TOUCH && document.fonts && document.fonts.ready)
   document.fonts.ready.then(()=>{ for (const p of CARDS) p.buf.next = 0; });
 /* all three the same distance out, in one row across the view, the outer two
    turned a little toward the middle */
@@ -1951,7 +1969,7 @@ function paintFx(dt, now, t, box, tiltDeg){
     c.fillRect(0, 0, VW, VH);
   }
 
-  const awake = t > 0.002 && document.visibilityState === "visible";
+  const awake = t > 0.002 && document.visibilityState === "visible" && !TOUCH;
   const calm = easeInOut(clamp((t - 0.60)/0.15, 0, 1));    // the arrival
   if (awake) stepRain(dt*(1 - 0.72*calm));                 // the rain quietens with it
 
@@ -1964,7 +1982,7 @@ function paintFx(dt, now, t, box, tiltDeg){
     const red = clamp((RAGE.v - 0.52)/0.34, 0, 1);
     c.fillStyle = rgbStr(mixRGB(mixRGB(EYE_LIT, EYE_DARK, dark), EYE_RAGE, red));
     c.fill(EYES.both);
-    if (awake){
+    if (awake && !TOUCH){
       c.clip(EYES.both);
       c.setTransform(gdpr, 0, 0, gdpr, 0, 0);
       drawVolume(c, now, dark, 0, false);
@@ -1986,7 +2004,7 @@ function fxZoom(dt, now){
   FX.rotDamp = clamp(1 - t*5, 0, 1);
   camZ = t*RUN;
   if (t < 0.02) D.fails = 0;                 // a closed eye forgets a bad patch
-  stepDiag(dt, now, t > 0.02 && document.visibilityState === "visible");
+  if (!TOUCH) stepDiag(dt, now, t > 0.02 && document.visibilityState === "visible");
 }
 
 /* ---------------- fit, so the page never overflows ---------------- */
@@ -1999,9 +2017,7 @@ function measure(){
   fxc.width = VW*gdpr; fxc.height = VH*gdpr;
   btnc.width = VW*gdpr; btnc.height = VH*gdpr;
   lastBox = null;
-  buildCols();
-  layoutCards();
-  primeRain();
+  if (!TOUCH){ buildCols(); layoutCards(); primeRain(); }
   const h = world.offsetHeight;
   // the wordmark never wraps, so it can be wider than the column it sits in
   const w = Math.max(world.offsetWidth, $("title").scrollWidth);
