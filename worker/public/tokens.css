@@ -200,6 +200,9 @@
   --fg-dim:var(--slate-11);
   --fg-faint:var(--slate-11);
 
+  /* knocked out of a --mute chip; Slate 11 is not an inverted surface */
+  --muteInk:var(--slate-1);
+
   /* status ramp, three tiers: 9 fills, 11 reads as text */
   --fast:var(--jade-9);    --fastInk:var(--jade-11);
   --slow:var(--amber-9);   --slowInk:var(--amber-11);

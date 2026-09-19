@@ -499,7 +499,7 @@ body.hasnew .edgeup{transform:translate(0,-50%)}
 .rel{padding-bottom:var(--sp-4)}
 .rel h4{color:var(--txt);
   display:flex;align-items:baseline;gap:var(--sp-8);margin-bottom:var(--sp-4)}
-.rel h4 em{font-style:normal;color:var(--btnTxt);
+.rel h4 em{font-style:normal;color:var(--muteInk);
   background:var(--mute);padding:var(--sp-4) var(--sp-8);border-radius:var(--r-pill)}
 .rel h4.now em{background:var(--new);color:var(--btnTxt)}
 .rel h4 i{font-style:normal;color:var(--dim)}
