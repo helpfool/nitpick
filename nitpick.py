@@ -1917,7 +1917,10 @@ ASSETS = os.path.join(BUNDLE, "assets")     # the logo, shared with the download
 STATIC = {
     "/":            ("index.html", "text/html; charset=utf-8"),
     "/index.html":  ("index.html", "text/html; charset=utf-8"),
+    "/tokens.css":  ("tokens.css", "text/css; charset=utf-8"),
     "/style.css":   ("style.css",  "text/css; charset=utf-8"),
+    "/fonts/instrument-sans-latin.woff2":     ("fonts/instrument-sans-latin.woff2",     "font/woff2"),
+    "/fonts/instrument-sans-latin-ext.woff2": ("fonts/instrument-sans-latin-ext.woff2", "font/woff2"),
     "/app.js":      ("app.js",     "application/javascript; charset=utf-8"),
     "/robot.js":    ("robot.js",   "application/javascript; charset=utf-8"),
     "/nit-say.js":  ("nit-say.js", "application/javascript; charset=utf-8"),

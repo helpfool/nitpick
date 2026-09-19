@@ -782,7 +782,7 @@ function renderPath(p, compactMode){
       return '<i style="height:' + Math.max(8, (v/mx2)*100) + '%;background:' + msFill(v) + '"></i>';
     }).join("");
     html += '<div class="srow"><span class="sval" style="color:' + (worst && worst.ttl === h.ttl ? "var(--badInk)" : "var(--dim)") + ';text-align:left">' + h.ttl + '</span>' +
-      '<div class="sname" style="font-weight:' + (dead ? 600 : 700) + ';color:' + (dead ? "var(--dim)" : "inherit") + '">' +
+      '<div class="sname" style="font-weight:' + (dead ? 500 : 600) + ';color:' + (dead ? "var(--dim)" : "inherit") + '">' +
         esc(hopName(h, p.hops)) + (dead ? '' : '<em>' + esc(h.ip) + '</em>') + '</div>' +
       '<div class="sval" style="color:' + (h.last >= 0 ? msInk(h.last) : "var(--dim)") + '">' + msTxt(h.last) + '</div>' +
       '<div class="sval smute">' + (h.avg ? h.avg + "ms" : "-") + '</div>' +
@@ -815,12 +815,12 @@ function openRig(idx){
   var steps = (k.fix || []).map(function(line){
     if (!line) return '<div style="height:10px"></div>';
     if (/^(OPTION|Important|Keep one|On a laptop|Aim to|Then let|You will have|If the PC)/.test(line))
-      return '<div style="margin:10px 0 4px;font-weight:700;color:var(--txt)">' + esc(line) + '</div>';
+      return '<div style="margin:10px 0 4px;font-weight:600;color:var(--txt)">' + esc(line) + '</div>';
     return '<div style="margin:3px 0;color:var(--mute);line-height:1.6">' + esc(line) + '</div>';
   }).join("");
   openTool(k.name,
     '<div class="bigstats"><div><span>STATUS</span><b style="color:' + col + '">' + esc(k.value) + '</b></div></div>' +
-    '<div class="note" style="font-size:13px;margin-top:10px">' + esc(k.why) + '</div>' +
+    '<div class="note" style="margin-top:10px">' + esc(k.why) + '</div>' +
     (steps ? '<div class="sechead" style="margin-top:18px">WHAT TO DO</div>' + steps : '') +
     '<div class="note" style="margin-top:16px;color:var(--dim)">This app has not changed anything on your PC and never will. Every step above is yours to do or skip.</div>');
 }
@@ -1474,7 +1474,7 @@ function renderFrames(f){
   /* live or finished */
   var live = f.state === "live";
   head = '<div class="row" style="margin:0 0 9px">' +
-    '<b style="font-size:13px">' + esc(f.game || f.exe || "Capturing") + '</b>' +
+    '<b>' + esc(f.game || f.exe || "Capturing") + '</b>' +
     '<span class="tag pr">' + (live ? "LIVE" : "FINISHED") + '</span>' +
     '<span style="color:var(--dim);font-weight:600">' + f.seconds + 's, ' + f.total + ' frames</span>' +
     (live ? '<button class="minibtn" style="margin-left:auto" onclick="stopFrames()">Stop</button>'
@@ -1722,8 +1722,8 @@ function openMtu(){
       if (toolMode !== "Path MTU" || m.status !== "done") return;
       clearInterval(poll);
       var col = m.value >= 1500 ? "var(--fastInk)" : m.value > 0 ? "var(--slowInk)" : "var(--badInk)";
-      $("tBody").innerHTML = '<div class="bigstats"><div><span>PATH MTU</span><b style="font-size:36px;color:' + col + '">' + (m.value || "--") + '</b></div>' +
-        '<div><span>TESTED AGAINST</span><b>' + esc(m.host) + '</b></div></div><div class="note" style="font-size:13px">' + esc(m.text) + '</div>';
+      $("tBody").innerHTML = '<div class="bigstats"><div><span>PATH MTU</span><b class="big" style="color:' + col + '">' + (m.value || "--") + '</b></div>' +
+        '<div><span>TESTED AGAINST</span><b>' + esc(m.host) + '</b></div></div><div class="note">' + esc(m.text) + '</div>';
     }).catch(function(){});
   }, 700);
 }
@@ -1801,7 +1801,7 @@ function openHeat(){
   openTool("24-hour heatmap", '<div class="row" style="margin:0 0 10px;color:var(--mute);font-weight:600"><div class="spin"></div>Building the last 24 hours</div>' + sk);
   fetch("/heatmap.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(h){
     if (toolMode !== "24-hour heatmap") return;
-    var html = '<div class="row" style="margin:0 0 8px"><div style="color:var(--dim);font-size:12px;font-weight:600">fast &rarr; slow &rarr; lost, in this theme\'s colours &middot; dark = no data yet</div></div><div class="heat">';
+    var html = '<div class="row" style="margin:0 0 8px"><div class="note">fast &rarr; slow &rarr; lost, in this theme\'s colours &middot; dark = no data yet</div></div><div class="heat">';
     h.rows.forEach(function(r){
       html += '<div class="heatrow"><div class="lbl">' + esc(r.name) + '</div><div class="cells">';
       for (var i=0;i<24;i++){
@@ -1825,7 +1825,7 @@ function openHeat(){
 }
 function openBloat(){
   openTool("Bufferbloat test",
-    '<div class="note" style="font-size:13px">This fills your connection for about 20 seconds while watching what happens to your ping. If latency climbs a lot under load, that is bufferbloat - exactly what happens when something downloads while you play.</div>' +
+    '<div class="note">This fills your connection for about 20 seconds while watching what happens to your ping. If latency climbs a lot under load, that is bufferbloat - exactly what happens when something downloads while you play.</div>' +
     '<div class="row"><button class="btn primary" id="bbStart">Start test</button><div id="bbPhase" style="color:var(--mute);font-weight:600"></div></div>' +
     '<div class="row"><div class="bar2"><i id="bbBar"></i></div></div><div id="bbOut"></div>');
   $("bbStart").addEventListener("click", startBloat);
@@ -1881,7 +1881,7 @@ function bloatFinish(){
     '<div class="bigstats"><div><span>IDLE PING</span><b>' + base + 'ms</b></div>' +
     '<div><span>WHILE DOWNLOADING</span><b style="color:' + (riseD > 60 ? "var(--badInk)" : "var(--fastInk)") + '">' + dn + 'ms (+' + riseD + ')</b></div>' +
     '<div><span>WHILE UPLOADING</span><b style="color:' + (riseU > 60 ? "var(--badInk)" : "var(--fastInk)") + '">' + up + 'ms (+' + riseU + ')</b></div></div></div>' +
-    '<div class="note" style="font-size:13px">' + msg + '</div>';
+    '<div class="note">' + msg + '</div>';
   $("bbStart").disabled = false; $("bbStart").textContent = "Run again";
 }
 
@@ -1936,7 +1936,7 @@ function themePreview(t){
   return '<div class="tprev" data-theme="' + t.id + '" style="background:var(--bg)">' +
     '<div class="tpcard" style="background:var(--panel);border-color:var(--line2)">' +
       '<div class="tprow"><div class="tpstripe" style="background:var(--fast)"></div>' +
-        '<div class="tptxt" style="color:var(--txt);font-size:9.5px;font-weight:800">Steam CM #1</div>' +
+        '<div class="tptxt" style="color:var(--txt);font-size:9.5px;font-weight:600">Steam CM #1</div>' +
         '<div class="tppill" style="color:var(--fastInk);background:color-mix(in srgb,var(--fast) 16%,transparent)">ONLINE</div></div>' +
       '<div class="tpnum" style="color:var(--txt)">24<em style="color:var(--dim)">ms</em></div>' +
       '<div class="tptxt" style="color:var(--mute)">steady &middot; no loss in the last hour</div>' +
