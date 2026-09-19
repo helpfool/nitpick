@@ -2,29 +2,23 @@
 """Assemble worker/public before a deploy.
 
     python3 worker/build.py              # page only: leaves the advertised version alone
-    python3 worker/build.py --release    # the build is in the bucket: publish its version
+    python3 worker/build.py --release    # a real build is staged here: publish its version
     python3 worker/build.py --check      # fail if worker/public is stale, change nothing
 
 Copies Nit's rig, the logo and the token layer in from the rest of the repo so
 the page cannot drift from the app, and turns CHANGELOG.md into the release notes the app reads.
 
 The advertised version is only ever written by --release, which the release
-workflow runs once the freshly built Nitpick.exe is in the R2 bucket. A
-page-only deploy carries the live version.js across untouched, so the site can
-never advertise a version that was never built.
-
-The exe is no longer staged here: it carries its own browser engine and is far
-over Cloudflare's 25 MiB limit for a static asset. The worker redirects
-/download to the object in the bucket, and reads the size and hash off that
-object, so this file writes the version number and nothing else.
+workflow runs with a freshly built Nitpick.exe already in place. A page-only
+deploy carries the live version.js across untouched, so the site can never
+advertise a version that was never built.
 """
+import hashlib
 import json
 import os
 import re
 import shutil
 import sys
-import urllib.error
-import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUBLIC = os.path.join(ROOT, "worker", "public")
@@ -114,35 +108,12 @@ def human(n):
     return "%.1f MB" % (n / 1048576.0) if n >= 1048576 else "%d KB" % round(n / 1024.0)
 
 
-WRANGLER = os.path.join(ROOT, "worker", "wrangler.toml")
-
-
-def download_base():
-    """The bucket's public address, from wrangler.toml, so it is written once."""
-    with open(WRANGLER, encoding="utf-8") as f:
-        m = re.search(r'^\s*DOWNLOAD_BASE\s*=\s*"([^"]*)"', f.read(), re.M)
-    return (m.group(1) if m else "").rstrip("/")
-
-
-def in_bucket(version):
-    """Is this version actually downloadable? Stands in for the old check that
-       the exe was staged here, and keeps the page from advertising a version
-       nobody can get."""
-    base = download_base()
-    if not base:
-        sys.exit("DOWNLOAD_BASE is empty in worker/wrangler.toml.\n"
-                 "Attach the bucket's custom domain and put it there first.")
-    url = "%s/Nitpick-%s.exe" % (base, version)
-    req = urllib.request.Request(url, method="HEAD")
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return r.status == 200
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return False
-        sys.exit("could not ask the bucket about %s: HTTP %d" % (url, e.code))
-    except Exception as e:
-        sys.exit("could not reach the bucket at %s: %s" % (url, e))
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def vkey(v):
@@ -222,13 +193,16 @@ def main():
     if check:
         return
 
+    exe = os.path.join(PUBLIC, "Nitpick.exe")
+    have = os.path.isfile(exe)
     if release:
-        if not in_bucket(version):
-            sys.exit("Nitpick-%s.exe is not in the bucket.\n"
-                     "Upload it before publishing the version that advertises it." % version)
-        # Size and hash are added by the worker, from the object itself.
+        if not have:
+            sys.exit("--release needs the built Nitpick.exe staged in worker/public")
         with open(os.path.join(PUBLIC, "version.js"), "w", encoding="utf-8") as f:
             f.write('var NIT_VERSION = "%s";\n' % version.replace('"', ""))
+            f.write('var NIT_SIZE = "%s";\n' % human(os.path.getsize(exe)))
+            f.write('var NIT_BYTES = %d;\n' % os.path.getsize(exe))
+            f.write('var NIT_SHA256 = "%s";\n' % sha256(exe))
         shown = version
     else:
         shown = published_version()
