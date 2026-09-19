@@ -3,9 +3,10 @@
 
     python3 worker/build.py              # page only: leaves the advertised version alone
     python3 worker/build.py --release    # a real build is staged here: publish its version
+    python3 worker/build.py --check      # fail if worker/public is stale, change nothing
 
-Copies Nit's rig and the logo in from the rest of the repo so the page cannot
-drift from the app, and turns CHANGELOG.md into the release notes the app reads.
+Copies Nit's rig, the logo and the token layer in from the rest of the repo so
+the page cannot drift from the app, and turns CHANGELOG.md into the release notes the app reads.
 
 The advertised version is only ever written by --release, which the release
 workflow runs with a freshly built Nitpick.exe already in place. A page-only
@@ -22,11 +23,51 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUBLIC = os.path.join(ROOT, "worker", "public")
 COPY = [("web", "nit-core.js"), ("assets", "logo.svg"), ("assets", "icon.svg"),
-        ("web", "tokens.css"), ("web/fonts", "figtree.woff2"),
-        ("web/fonts", "OFL-figtree.txt")]
-# tokens.css keeps its own fonts/ next to it, and the page never offers the
-# alternate faces, so only the official one is carried across.
+        ("web/fonts", "figtree.woff2"), ("web/fonts", "OFL-figtree.txt")]
 SUBDIR = {"figtree.woff2": "fonts", "OFL-figtree.txt": "fonts"}
+
+TOKENS_SRC = os.path.join(ROOT, "web", "tokens.css")
+TOKENS_DST = os.path.join(PUBLIC, "tokens.css")
+
+
+def tokens_for_page():
+    """web/tokens.css with the faces this page does not ship taken out.
+
+    One file is edited, web/tokens.css. The page carries only Figtree, so the
+    @font-face rules and data-font blocks for the alternates would promise six
+    faces that are not in worker/public/fonts. Which ones survive is decided by
+    what is actually there, not by a list kept in step by hand.
+    """
+    with open(TOKENS_SRC, encoding="utf-8") as f:
+        css = f.read()
+    have = set()
+    fonts = os.path.join(PUBLIC, "fonts")
+    if os.path.isdir(fonts):
+        have = {n for n in os.listdir(fonts) if n.endswith(".woff2")}
+
+    dropped = set()
+
+    def keep_face(m):
+        block = m.group(0)
+        f = re.search(r'url\("fonts/([^"]+)"\)', block)
+        if f and f.group(1) not in have:
+            fam = re.search(r'font-family:"([^"]+)"', block)
+            if fam:
+                dropped.add(fam.group(1))
+            return ""
+        return block
+
+    css = re.sub(r"@font-face\{[^{}]*\}\n?", keep_face, css)
+
+    # a face with no file has no business being offered by data-font either.
+    # match on the family the block names, not on the slug: "Exo 2" is "exo2".
+    def keep_pick(m):
+        fam = re.search(r'--font:"([^"]+)"', m.group(0))
+        return "" if fam and fam.group(1) in dropped else m.group(0)
+
+    css = re.sub(r':root\[data-font="[^"]+"\]\{[^{}]*\}\n?', keep_pick, css)
+    css = re.sub(r"\n{3,}", "\n\n", css)
+    return css, sorted(dropped)
 
 
 def human(n):
@@ -73,6 +114,7 @@ def published_version():
 
 def main():
     release = "--release" in sys.argv
+    check = "--check" in sys.argv
     with open(os.path.join(ROOT, "VERSION")) as f:
         version = f.read().strip()
     if not version:
@@ -86,6 +128,25 @@ def main():
         dst = os.path.join(PUBLIC, SUBDIR.get(name, ""), name)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copyfile(src, dst)
+
+    css, dropped = tokens_for_page()
+    if check:
+        try:
+            with open(TOKENS_DST, encoding="utf-8") as f:
+                on_disk = f.read()
+        except OSError:
+            on_disk = None
+        if on_disk != css:
+            sys.exit("worker/public/tokens.css is not what web/tokens.css generates.\n"
+                     "Edit web/tokens.css, then run: python3 worker/build.py")
+        print("tokens.css matches web/tokens.css")
+    else:
+        with open(TOKENS_DST, "w", encoding="utf-8", newline="\n") as f:
+            f.write(css)
+        print("tokens.css from web/tokens.css, without %s"
+              % (", ".join(dropped) if dropped else "nothing"))
+    if check:
+        return
 
     exe = os.path.join(PUBLIC, "Nitpick.exe")
     have = os.path.isfile(exe)

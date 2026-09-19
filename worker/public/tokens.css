@@ -4,26 +4,45 @@
 
 @font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;
   src:url("fonts/figtree.woff2") format("woff2")}
-@font-face{font-family:"Comfortaa";font-style:normal;font-weight:400 700;font-display:swap;
-  src:url("fonts/comfortaa.woff2") format("woff2")}
-@font-face{font-family:"Literata";font-style:normal;font-weight:400 700;font-display:swap;
-  src:url("fonts/literata.woff2") format("woff2")}
-@font-face{font-family:"Orbitron";font-style:normal;font-weight:400 700;font-display:swap;
-  src:url("fonts/orbitron.woff2") format("woff2")}
-@font-face{font-family:"Exo 2";font-style:normal;font-weight:400 700;font-display:swap;
-  src:url("fonts/exo2.woff2") format("woff2")}
-@font-face{font-family:"Saira";font-style:normal;font-weight:400 700;font-display:swap;
-  src:url("fonts/saira.woff2") format("woff2")}
 
-/* Saira Condensed has no variable version upstream, so it ships as four statics. */
-@font-face{font-family:"Saira Condensed";font-style:normal;font-weight:400;font-display:swap;
-  src:url("fonts/saira-condensed-400.woff2") format("woff2")}
-@font-face{font-family:"Saira Condensed";font-style:normal;font-weight:500;font-display:swap;
-  src:url("fonts/saira-condensed-500.woff2") format("woff2")}
-@font-face{font-family:"Saira Condensed";font-style:normal;font-weight:600;font-display:swap;
-  src:url("fonts/saira-condensed-600.woff2") format("woff2")}
-@font-face{font-family:"Saira Condensed";font-style:normal;font-weight:700;font-display:swap;
-  src:url("fonts/saira-condensed-700.woff2") format("woff2")}
+/* Saira Condensed is Saira with its width axis pinned to 75, not the separate family. */
+
+/* Radius ladder. Plain border-radius, chosen to sit as close to the n=4
+   superellipse in nit-core.js as a circular arc can. --r-*-sq is the
+   superellipse radius each rung stands in for. */
+:root{
+  --r-xs:4px;        /* graph bars, stripes, cells, under 12px */
+  --r-sm:6px;        /* chips, tags, inputs, icon buttons, up to 32px */
+  --r-md:10px;       /* buttons, tiles, cards, 32-64px */
+  --r-lg:16px;       /* panels, sheets, dialogs, above 64px */
+  --r-pill:999px;
+  --r-circle:50%;
+
+  --r-xs-sq:7px;
+  --r-sm-sq:11px;
+  --r-md-sq:18px;
+  --r-lg-sq:29px;
+}
+
+/* Where the real curve is available, take it, at the radius it was drawn for.
+   Which elements get it, and which circles and pills opt out, is each
+   surface's own business — see web/style.css and worker/public/index.html. */
+@supports (corner-shape: squircle){
+  :root{
+    --r-xs:var(--r-xs-sq);
+    --r-sm:var(--r-sm-sq);
+    --r-md:var(--r-md-sq);
+    --r-lg:var(--r-lg-sq);
+  }
+}
+
+/* One curve, two durations. Nit's own timing lives in nit-core.js. */
+:root{
+  --ease:cubic-bezier(0.2, 0, 0, 1);
+  --dur-state:120ms;   /* changing while it stays put */
+  --dur-move:240ms;    /* arriving or leaving */
+  --dur-data:839ms;    /* tracking incoming data, or catching the eye */
+}
 
 /* --font is the active face. --fontSize normalises x-height against Figtree,
    --fontTrack corrects density. Both leave the type scale untouched. */
@@ -34,18 +53,6 @@
 }
 :root[data-font="figtree"]{
   --font:"Figtree",system-ui,sans-serif;   --fontSize:1;     --fontTrack:0em}
-:root[data-font="comfortaa"]{
-  --font:"Comfortaa",system-ui,sans-serif; --fontSize:0.914; --fontTrack:-0.005em}
-:root[data-font="saira-condensed"]{
-  --font:"Saira Condensed",system-ui,sans-serif; --fontSize:0.980; --fontTrack:0.010em}
-:root[data-font="literata"]{
-  --font:"Literata",Georgia,serif;         --fontSize:0.986; --fontTrack:0em}
-:root[data-font="orbitron"]{
-  --font:"Orbitron",system-ui,sans-serif;  --fontSize:0.862; --fontTrack:-0.020em}
-:root[data-font="exo2"]{
-  --font:"Exo 2",system-ui,sans-serif;     --fontSize:1.027; --fontTrack:-0.008em}
-:root[data-font="saira"]{
-  --font:"Saira",system-ui,sans-serif;     --fontSize:0.980; --fontTrack:-0.007em}
 
 /* Colour tokens, two layers.
    1. System: Radix Slate/Jade/Amber/Red, by scale and step.
@@ -168,19 +175,18 @@
   --robotGlow:0.6;
 }
 
-/* ============ legacy ============ */
-/* Temporary. This system uses no shadows; these go when the shadows do. */
+/* ============ selection ============ */
+
+::selection{ background:var(--ctl); color:var(--txt) }
+
+/* ============ nit ============ */
+/* The interface has no shadows. This one is Nit's: robot.js reads it through
+   rTheme() and paints it on his canvas, so he sits on a surface. */
 
 :root,[data-theme="dark"]{
   --shadow:rgba(0,0,0,.9);
-  --shadowSoft:rgba(0,0,0,.6);
-  --lift:0 1px 2px rgba(0,0,0,.55), 0 10px 26px -12px rgba(0,0,0,.85);
-  --liftHi:0 2px 5px rgba(0,0,0,.6), 0 34px 64px -26px rgba(0,0,0,.95);
 }
 
 :root[data-theme="light"],[data-theme="light"]{
   --shadow:rgba(20,35,60,.26);
-  --shadowSoft:rgba(20,35,60,.14);
-  --lift:0 1px 2px rgba(23,42,77,.055), 0 4px 10px -4px rgba(23,42,77,.075), 0 18px 34px -20px rgba(23,42,77,.20);
-  --liftHi:0 2px 5px rgba(23,42,77,.08), 0 10px 22px -8px rgba(23,42,77,.13), 0 40px 70px -30px rgba(23,42,77,.30);
 }

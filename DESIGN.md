@@ -434,13 +434,13 @@ Current consumers of this geometry:
 - Nit's eyes, download page: `EYE = { w:150, h:186, r:48, gap:76 }`, radii fed
   in as a fraction `rr = r / (min(EYE.w, h) / 2)` and then scaled per corner —
   `rr*0.56`, `rr*0.04`, `rr*0.52`, `rr*0.52`
-  (`worker/public/index.html:677`, `:760`).
+  (`worker/public/index.html:674`, `:757`).
 - Download button outline: `r = min(h * 0.46, w * 0.28)`, corners re-fitted as
   real cubics so the browser can re-cut the edge at any size
-  (`ctaSquircle`, `worker/public/index.html:964`).
+  (`ctaSquircle`, `worker/public/index.html:961`).
 - Corridor cards: `CARD_R = 46` design units, with the silhouette inset
   computed as `CARD_R * (1 − (1 − t^SEN)^(1/SEN))`
-  (`worker/public/index.html:1301`, `:1348`).
+  (`worker/public/index.html:1298`, `:1345`).
 
 ### Plain border radius
 
@@ -592,6 +592,23 @@ radius following the element's own radius. Focus rings are never removed, only
 replaced — `outline: none` without a replacement ring is a bug. The ring is
 Slate 12, never Jade.
 
+**Focus on a clipped control.** An `outline` is painted outside the border box
+and is cut off by `overflow:hidden`, a `clip-path` or a `corner-shape` that
+trims the corner. When the control itself cannot show the ring, put the ring on
+a wrapper and let `:has()` drive it:
+
+```css
+.ctaWrap:has(.cta:focus-visible){ outline:2px solid var(--txt); outline-offset:2px }
+```
+
+Same ring, same offset, a box that can actually show it. This is the approved
+pattern, not a workaround — the download page's button needs it and the app
+will the first time it clips a control.
+
+**Selection.** Selected text takes a Slate 3 background and Slate 12 text,
+declared once in `tokens.css` so both surfaces get it. Left to the browser it
+is a colour from outside this system, on a surface the system chose.
+
 **Disabled.** A disabled element takes a Slate 2 (`#18191b`) fill, Slate 9
 (`#696e77`) text and icons, a Slate 6 (`#363a3f`) border, and
 `cursor: default`. It does not respond to hover and carries no transition.
@@ -691,11 +708,11 @@ Instrument Sans is gone from `web/` entirely.
 | Where | Current | Should be |
 | --- | --- | --- |
 | `web/style.css:283` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
-| `worker/public/index.html:1207` | `RAINFONT = '"MS Gothic",…'` | **not drift** — the code rain is a decorative homage, named as an exception at `:1203` |
+| `worker/public/index.html:1204` | `RAINFONT = '"MS Gothic",…'` | **not drift** — the code rain is a decorative homage, named as an exception at `:1200` |
 
-The download page is done too. `worker/public/index.html:30` sets
+The download page is done too. `worker/public/index.html:21` sets
 `font-family:var(--font)` with the comment "the token, never a family name",
-and `:1302` reads the same token into the canvas rather than repeating a family
+and `:1299` reads the same token into the canvas rather than repeating a family
 string. No surface names a typeface any more.
 
 There is no font picker yet. `data-font` is read by CSS but nothing sets it,
@@ -712,7 +729,7 @@ and nowhere else.
 - Three of the seven faces carry no `tnum` feature, so the declaration does
   nothing for them. See the table in Typography.
 - The download page carries it on its inline-metric role
-  (`worker/public/index.html:43`), which is what its file size is set in.
+  (`worker/public/index.html:34`), which is what its file size is set in.
 
 ### Font weights
 
@@ -722,9 +739,8 @@ Allowed: **400 body, 500 labels, 600 section titles, 700 headings.**
   The app has no Wordmark role of its own — the header wordmark takes Heading,
   so it is 700 too; the download page owns the display wordmark.
 - `web/nit-say.js` is clean: 400, 500 and 600.
-- `worker/public/index.html` uses `400, 500, 600` only. Its wordmark is `600`
-  where the scale now says `700` for a heading — one step light, and the only
-  weight left off the table anywhere.
+- `worker/public/index.html` uses `400, 500, 600, 700`, its wordmark included.
+  No weight anywhere in the product is off the table.
 
 ### Type scale
 
@@ -740,59 +756,36 @@ weight, line height or tracking.
   a miniature drawing of the interface rather than interface text — the same
   exemption Nit has.
 - The download page is on it, as eight utility classes at
-  `worker/public/index.html:38-45` rather than the app's selector lists. Same
+  `worker/public/index.html:29-36` rather than the app's selector lists. Same
   roles, same values; a second spelling of one idea.
 
-### The two token files have diverged
+### One token file
 
-`web/tokens.css` and `worker/public/tokens.css` are separate copies of the same
-layer. All 78 token names they share hold identical values, and both ship the
-same `figtree.woff2` (same checksum), so nothing is visibly wrong. What has
-drifted is the set of names:
+There is one now. `web/tokens.css` is the source; `worker/public/tokens.css` is
+generated from it by `worker/build.py` and is never edited by hand. The page
+has no `:root` block of its own any more, so both surfaces read the same
+ladder, the same curve, the same durations and the same selection colour.
 
-| Token | App | Download page |
-| --- | --- | --- |
-| `--r-xs`, `--r-xs-sq`, `--r-sm-sq`, `--r-md-sq`, `--r-lg-sq` | yes | **missing** |
-| `--r-circle` | yes | **missing** — a raw `50%` is used instead |
-| `--dur-data` | yes | **missing** — nothing on that page needs one |
-| `--lift`, `--liftHi`, `--shadowSoft` | deleted | **still present, unused** |
+**What the generator strips, and why.** The page ships one font file, so the
+`@font-face` rules and `data-font` blocks for Comfortaa, Literata, Orbitron,
+Exo 2, Saira and Saira Condensed are taken out — otherwise the file would
+promise six faces that are not in `worker/public/fonts`. Which ones survive is
+decided by reading that directory, not by a list kept in step by hand: drop a
+`.woff2` in and its face comes back. Nothing else is stripped; all 92 tokens
+cross intact.
 
-The page is therefore on the pre-squircle ladder: no `--r-*-sq` set and no
-`@supports (corner-shape: squircle)` block, so it draws circular arcs where the
-app draws the n=4 curve. Its `--shadow` is also dead — the app keeps that token
-for Nit's canvas shadow, and the download page draws no shadow at all.
+**The two cannot drift silently.** `python3 worker/build.py --check` fails if
+the committed copy is not what the source would generate, and
+`.github/workflows/page.yml` runs it before anything else. `web/tokens.css` is
+also in that workflow's trigger paths now — it was not, so editing the source
+would not have deployed the page.
 
-**`worker/public/tokens.css` also declares ten `@font-face` rules but ships one
-font.** Only `figtree.woff2` is in `worker/public/fonts/`; the nine rules for
-Comfortaa, Literata, Orbitron, Exo 2, Saira and Saira Condensed point at files
-that are not there. Nothing breaks, because a browser only fetches a face it is
-asked to render and that page only ever renders Figtree — but the file promises
-six alternates it cannot serve. Its Saira Condensed block is also the old
-four-static version the app replaced with a single variable instance.
-
-### What the download page has that the system does not
-
-- **A focus ring on a wrapper.** `worker/public/index.html:96` puts the ring on
-  `.ctaWrap` via `:has(.cta:focus-visible)`, because an outline on the button
-  is clipped by its own shape. The States section should record this as the
-  approved pattern for a clipped control.
-- **A `::selection` rule** (`:26`) — Slate 5 behind Slate 12. The app has none,
-  so selected text there falls back to the browser default. Worth promoting.
-- **`user-select:none` and `caret-color:transparent` on everything** (`:21-24`)
-  and a hidden cursor. Deliberate for a landing page, correct to leave off the
-  app, and not a system rule either way.
-
-### What it invented
-
-- **It re-declares tokens locally.** `worker/public/index.html:12-19` sets
-  `--r-sm`, `--r-md`, `--r-lg`, `--r-pill`, `--ease`, `--dur-state` and
-  `--dur-move` in the page's own `:root`, shadowing `tokens.css`. The comment
-  says these are "the shape and motion values it does not hold yet" — but
-  `worker/public/tokens.css` does not hold them, while `web/tokens.css` does.
-  Two files can now disagree silently. They should move into the shared layer.
-- **The type scale as utility classes**, `.t-wordmark` through `.t-micro`
-  (`:38-45`). The app expresses the same scale as selector lists. Neither is
-  wrong; the system should say which one it means.
+- The page keeps its own `corner-shape` opt-outs (`#cursor`, `.toast`), as the
+  app keeps its own. `tokens.css` carries the token swap; which elements are
+  squircled is each surface's business.
+- Its type scale is still eight utility classes (`worker/public/index.html:29-36`)
+  where the app uses selector lists. Same roles and values, two spellings; the
+  system should eventually say which it means.
 
 ### Credits
 
@@ -825,7 +818,7 @@ What is left in `web/`:
 
 The download page is done too. It contains **no hex literal at all** — every
 colour comes from `worker/public/tokens.css`, and the canvas resolves each one
-through `getComputedStyle` at `worker/public/index.html:235`. The Apple system
+through `getComputedStyle` at `worker/public/index.html:232`. The Apple system
 palette and the blue/green brand pair are gone with it.
 
 ### Corner radius
@@ -858,10 +851,10 @@ gone. `web/app.js` sets no radius at all.
   the base — rather than the uniform rung the previous branch flattened them
   to.
 - **The theme preview is exempt**, as illustration. Recorded in Shape.
-- The download page is on the ladder — `var(--r-md)`, `var(--r-pill)` and one
-  raw `50%` at `worker/public/index.html:110` where `var(--r-circle)` would do.
-  It has no `--r-xs` and no squircle set, so it draws arcs where the app draws
-  the real curve. See the token comparison below.
+- The download page is on the ladder and, since it took the shared token file,
+  on the squircle set too — both surfaces now draw the same curve. One raw
+  `50%` remains, on the cursor (`worker/public/index.html:101`), where
+  `var(--r-circle)` would do.
 - The `nit-core.js` comment says the superellipse exists "to match the CSS".
   On a browser with `corner-shape` that is now literally true — the DOM draws
   the same n=4 curve at the same radii. On one without, it is the arc
@@ -944,9 +937,10 @@ eight `transition: all` declarations name their properties.
 - **Nit is exempt**, as character: his body transitions (`web/style.css:358`)
   and his typing caret (`steps(1)`) are untouched. His speech bubble's own
   entrance is interface motion and is on `--dur-move`.
-- The download page is on the system curve and two of the three durations:
+- The download page has all three durations now, from the shared file, and is
+  on the system curve:
   `var(--ease)` twelve times, `120ms` and `240ms`, and `0ms` under
-  `prefers-reduced-motion` (`worker/public/index.html:150-153`). It has no
+  `prefers-reduced-motion` (`worker/public/index.html:147-150`). It has no
   `--dur-data`, and nothing on it tracks incoming data, so nothing needs one.
 
 ### Shadows
@@ -965,7 +959,7 @@ CSS halos (`.robot.hot`, `.robot.held`) went with them — his eye glow is drawn
 in canvas and is untouched.
 
 **`--lift`, `--liftHi` and `--shadowSoft` are deleted**; nothing referenced
-them. **`--shadow` stays** (`web/tokens.css:207-217`): `nit-core.js:28` reads
+them. **`--shadow` stays** (`web/tokens.css:206-216`): `nit-core.js:28` reads
 it through `rTheme()` and `robot.js:76` paints it as `rctx.shadowColor` so Nit
 sits on a surface rather than floating. It is his, and the block is named for
 him now rather than "legacy".
@@ -990,7 +984,7 @@ Every one of those has a blur radius of `0`. None of them casts.
   `2px solid` Slate 12 at `2px` offset — scoped to `button`, `input`,
   `select`, `a` and `[tabindex]`, so nothing that cannot take focus gets a
   ring. No rule in `web/` sets `outline:none` any more.
-- The download page matches: `worker/public/index.html:96` is
+- The download page matches: `worker/public/index.html:87` is
   `outline:2px solid var(--txt);outline-offset:2px`, the system ring, placed on
   the button's wrapper because an outline on the button itself would be clipped
   by its own clip path. Worth borrowing if the app ever clips a control.
