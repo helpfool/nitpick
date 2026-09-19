@@ -18,19 +18,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0          # the reference stamp needs the source history
+          fetch-depth: 0          # the design system stamp needs the source history
 
       # presentation values live in web/tokens.css, never in a component
       - name: Fail on a hardcoded presentation value
         run: python3 tools/check_tokens.py
 
-      # the reference page has to show every token the system defines
-      - name: Fail if the reference page is behind the tokens
-        run: python3 tools/check_reference.py
+      # the design system page has to show every token the system defines
+      - name: Fail if the design system page is behind the tokens
+        run: python3 tools/check_design_system.py
 
-      # reference.html at the root is generated, never edited
-      - name: Fail if the standalone reference is stale
-        run: python3 tools/build_reference.py --check
+      # design-system.html at the root is generated, never edited
+      - name: Fail if the standalone design system is stale
+        run: python3 tools/build_design_system.py --check
 
       # worker/public/tokens.css is generated from web/tokens.css
       - name: Fail if the committed token copy is stale

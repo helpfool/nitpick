@@ -11,11 +11,11 @@ on:
       - "web/tokens.css"          # the page's token layer is generated from it
       - "web/fonts/figtree.woff2"
       - "web/fonts/OFL-figtree.txt"
-      - "reference.html"          # served at /reference
-      - "web/reference.html"      # ... and regenerated from these
-      - "web/reference.js"
+      - "design-system.html"      # served at /design-system
+      - "web/design-system.html"      # ... and regenerated from these
+      - "web/design-system.js"
       - "web/style.css"
-      - "tools/build_reference.py"
+      - "tools/build_design_system.py"
       - "assets/**"
       - "VERSION"
       - ".github/workflows/page.yml"
@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0          # the reference stamp needs the source history
+          fetch-depth: 0          # the design system stamp needs the source history
 
       # presentation values live in web/tokens.css, never in a component
       - name: Fail on a hardcoded presentation value
@@ -44,9 +44,9 @@ jobs:
       - name: Fail if the committed token copy is stale
         run: python3 worker/build.py --check
 
-      # regenerate before staging, so /reference is never a commit behind
-      - name: Regenerate the standalone reference
-        run: python3 tools/build_reference.py
+      # regenerate before staging, so /design-system is never a commit behind
+      - name: Regenerate the standalone design system
+        run: python3 tools/build_design_system.py
 
       # A deploy replaces the whole asset list, so the version the site
       # advertises has to come along or a page deploy would move it. The

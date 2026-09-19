@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Fail if the reference page has fallen behind web/tokens.css.
+"""Fail if the design system page has fallen behind web/tokens.css.
 
-    python3 tools/check_reference.py
+    python3 tools/check_design_system.py
 
 Two things are checked:
 
 1. Coverage. Every token declared in web/tokens.css must be named somewhere in
-   web/reference.html or web/reference.js, so the page can show it. The page
+   web/design-system.html or web/design-system.js, so the page can show it. The page
    also checks itself at runtime and prints anything it could not place.
 2. The step jobs. The Colour section quotes the Job column of the Slate, Jade,
    Amber and Red tables in DESIGN.md; the quotes must still match.
@@ -17,8 +17,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOKENS = os.path.join(ROOT, "web", "tokens.css")
-PAGE = [os.path.join(ROOT, "web", "reference.html"),
-        os.path.join(ROOT, "web", "reference.js")]
+PAGE = [os.path.join(ROOT, "web", "design-system.html"),
+        os.path.join(ROOT, "web", "design-system.js")]
 DESIGN = os.path.join(ROOT, "DESIGN.md")
 
 DECL = re.compile(r"(--[A-Za-z0-9-]+)\s*:")
@@ -91,14 +91,14 @@ def main():
     miss = sorted(declared() - shown())
     bad = jobs_match()
     if not miss and not bad:
-        print("reference page covers all %d tokens, and the step jobs match DESIGN.md"
+        print("design system page covers all %d tokens, and the step jobs match DESIGN.md"
               % len(declared()))
         return 0
     if miss:
-        print("web/tokens.css declares tokens the reference page never names:\n")
+        print("web/tokens.css declares tokens the design system page never names:\n")
         for t in miss:
             print("  %s" % t)
-        print("\nAdd each to a section in web/reference.js, or to a list it loops over.")
+        print("\nAdd each to a section in web/design-system.js, or to a list it loops over.")
     if bad:
         print("\nThe Colour section no longer quotes DESIGN.md:\n")
         for b in bad:
