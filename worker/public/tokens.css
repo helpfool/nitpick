@@ -217,7 +217,12 @@
 
   /* primary action; jade is barred from buttons and brand chrome */
   --btnFill:var(--slate-12);
-  --btnTxt:var(--slate-1);
+
+  /* text on a Slate 12 fill; the scale inverts with the surface */
+  --invTxt:var(--slate-1);
+  --invMute:var(--slate-3);
+
+  --btnTxt:var(--invTxt);
   --new:var(--slate-12);
   --blue:var(--slate-12);
 

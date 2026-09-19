@@ -267,6 +267,16 @@ What to do with the hierarchy that a third colour used to carry is a
 typographic question, answered in
 [Hierarchy is typographic, not chromatic](#hierarchy-is-typographic-not-chromatic).
 
+### Text on a primary fill
+
+**A Slate 12 surface carries Slate 1 primary text and Slate 3 secondary text.**
+That is the whole pair: `--invTxt` is Slate 1, `--invMute` is Slate 3.
+
+**Slate 11 and Slate 9 are never used on an inverted surface.** The scale
+inverts with the surface, so the secondary step has to invert with it: Slate 3
+is to Slate 1 what Slate 11 is to Slate 12. Read against Slate 12, Slate 11 and
+Slate 9 are nearly the surface itself.
+
 ### The logo has its own token
 
 `--logoInk` is Slate 12 in both themes. The logo gets its own name so it can
@@ -301,6 +311,22 @@ download button and the logo, a green dot next to a target stops reading as
 
 There is no separate accent or brand colour, in either theme. The brand is the
 wordmark, Nit's eyes and the shape language — not a hue.
+
+### The code rain is exempt
+
+The falling green code in the journey on the download page is **decoration
+inside an illustration, not interface.** It is a homage drawn on a canvas, the
+same reason its Japanese monospace face is exempt from the one-typeface rule.
+
+It is therefore exempt from [Jade is reserved](#jade-is-reserved): this is the
+one green in the product that does not mean all clear.
+
+The exemption is narrow.
+
+- **One named constant.** `RAIN` — head, trail and tail — is the only place the
+  rain's green is written, and it resolves to Jade 11 and Jade 9, never a hex.
+- **The rain alone.** No other green on either surface is covered. Not a
+  button, not a link, not the wordmark, not a focus ring, not a selected tab.
 
 ---
 
@@ -343,6 +369,11 @@ not follow `--font`.
 **Weights: 400 for body, 500 for labels, 600 for section titles, 700 for
 headings.** No light weights (100–300) and nothing above 700. All four are real
 instances in every shipped face.
+
+**700 is the Wordmark and Heading roles only**, on both surfaces, and
+**Subheading is 600.** Nothing else in the scale reaches 700 — not a button,
+not a verdict, not a metric. A wordmark that has broken apart is still the
+Wordmark role, so it stays at 700 too.
 
 ### Correcting a face without touching the scale
 
@@ -452,6 +483,12 @@ declared on, so a size token that already carried the multiplication would be
 stuck with `:root`'s face. Keeping the `calc` at the use site is what lets a
 nested `[data-font]` — the font picker, setting each option's name in its own
 face — correct itself.
+
+**A metadata row takes Secondary body, never Label.** Label is for text that
+names a value coming after it — a form label, a column header, a section title.
+A metadata row is itself the value: a version, a platform, a file size, set
+down with nothing to name. Capitalising and tracking out a line of facts makes
+it read as a heading for whatever sits below it.
 
 Only the two label roles are capitalised. Nothing else uses
 `text-transform: uppercase`. The three metric roles carry
@@ -877,7 +914,7 @@ Instrument Sans is gone from `web/` entirely.
 | Where | Current | Should be |
 | --- | --- | --- |
 | `web/style.css:283` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
-| `worker/public/index.html:1204` | `RAINFONT = '"MS Gothic",…'` | **not drift** — the code rain is a decorative homage, named as an exception at `:1200` |
+| `worker/public/index.html:1204` | `RAINFONT = '"MS Gothic",…'` | **not drift** — the code rain is a decorative homage; Colour names the exemption |
 
 The download page is done too. `worker/public/index.html:21` sets
 `font-family:var(--font)` with the comment "the token, never a family name",

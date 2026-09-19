@@ -94,7 +94,7 @@ a,button{cursor:none}
 .cta .label{position:relative;z-index:2;white-space:nowrap}
 .cta .size{
   position:relative;z-index:2;overflow:hidden;white-space:nowrap;
-  color:var(--slate-9);
+  color:var(--invMute);
   max-width:0;opacity:0;margin-left:0;
   transition:max-width var(--dur-move) var(--ease),opacity var(--dur-move) var(--ease),
              margin-left var(--dur-move) var(--ease);
@@ -128,7 +128,7 @@ a,button{cursor:none}
 #fallen{position:fixed;inset:0;z-index:5;pointer-events:none;will-change:transform;height:100%;height:100dvh}
 #fallen span{
   position:absolute;left:0;top:0;display:block;
-  font-size:inherit;font-weight:600;letter-spacing:-.03em;line-height:.88;
+  font-size:inherit;font-weight:var(--t-wordmark-weight);letter-spacing:-.03em;line-height:.88;
   color:var(--txt);visibility:hidden;will-change:transform;
   -webkit-font-smoothing:antialiased;
 }
@@ -1229,8 +1229,8 @@ let camZ = 0, Fx = 0, Fy = 0;              // where the camera is aimed, on scre
 /* ---------------- the code rain ----------------
    Every column is one slice of a shared sheet, so a column costs one draw.
    A blurred copy of the sheet is made each frame; distance cross-fades to it. */
-/* The code rain is a decorative homage, like RAINFONT below: DESIGN.md exempts
-   the face but does not rule on the colour. Named here, in one place. */
+/* The code rain is a decorative homage: DESIGN.md exempts both its face and
+   its green as illustration, not interface. Named here, in one place. */
 const RAIN = { head:T.mix(T.jade11, 96), trail:T.jade11, tail:T.jade9 };
 const RAINSET = "ﾊﾐﾋｰｳｼﾅﾓﾆｻﾜﾂｵﾘｱﾎﾃﾏｹﾒｴｶｷﾑﾕﾗｾﾈｽﾀﾇﾍ0123456789:.=*+-<>¦｜╌";
 const RAINFONT = '"MS Gothic","Hiragino Kaku Gothic ProN","Noto Sans JP",ui-monospace,monospace';
