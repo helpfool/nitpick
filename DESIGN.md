@@ -73,6 +73,10 @@ radius, transition duration, easing curve, spacing value or border width. It
 names the file, the line and the value, and prints the token that should have
 been used wherever it can work that out.
 
+It also holds the one value in `web/tokens.css` that is written twice: each
+theme's `--invTxt` and `--invMute` must still equal the other theme's steps 12
+and 11. See [Text on a primary fill](#text-on-a-primary-fill).
+
 It runs in `build.py`, in `worker/build.py`, and in
 `.github/workflows/check.yml` on every push and pull request, so a change
 carrying a hardcoded value cannot be merged.
@@ -287,7 +291,9 @@ from changes.
 `--invTxt` and `--invMute` carry the pair, defined in both theme blocks of
 `web/tokens.css`. This is the one rule in this file that has to name values
 rather than steps, because a step token always resolves to the theme in force
-and here the point is to read the other one.
+and here the point is to read the other one. That makes it the only place a
+scale value is written twice, so `tools/check_tokens.py` fails if either copy
+stops matching the step it stands for.
 
 **The earlier version of this rule, naming Slate 1 and Slate 3, was wrong.** It
 assumed the scale inverts along with the surface, so that Slate 3 would sit
@@ -295,6 +301,25 @@ under Slate 1 the way Slate 11 sits under Slate 12. The scale does not invert.
 Slate 1 and Slate 3 are two adjacent background steps, not a text pair, and
 Slate 3 is not a text step at all. On a Slate 1 label it leaves almost no
 separation: 1.19:1 in dark, against 2.76:1 for the pair that replaces it.
+
+### Text on a muted fill
+
+**Slate 11 is a text step, not a surface.** Slate 12's row grants it a second
+job, the fill of primary buttons; Slate 11's row grants it none. Where a small
+chip takes a Slate 11 fill anyway, it is **not** an inverted surface — Slate 11
+sits in the middle of the scale and belongs to neither polarity, so the opposite
+theme's text steps are the wrong answer for it.
+
+**Text on a Slate 11 fill is knocked out in Slate 1**, the app background step.
+`--muteInk` carries it. It is the strongest contrast the scale offers on that
+fill — 9.06:1 in dark, 5.79:1 in light — and it reads as a hole punched in the
+chip rather than as a second surface.
+
+A Slate 11 fill carries **one short label and nothing else.** There is no
+secondary step for it, so anything needing two levels of text belongs on a
+Slate 3 component background or a Slate 12 fill instead.
+
+`--invTxt` and `--invMute` are for a Slate 12 fill and nothing else.
 
 ### The logo has its own token
 

@@ -8,6 +8,10 @@ style="..." attributes built in JS - for raw hex colours, corner radii,
 transition durations, easing curves, spacing and border widths. Every one of
 those lives in web/tokens.css; a component names the token.
 
+It also checks the inverted text pair, which is the one place in tokens.css
+where a scale value is written twice: each theme's --invTxt / --invMute must
+still equal the other theme's steps 12 and 11.
+
 Exemptions are marked in the source, not listed here, so they cannot drift:
 
     ... ;}   /* raw-ok: why */          one line
@@ -135,10 +139,65 @@ def check():
     return findings
 
 
+# --invTxt / --invMute name the OTHER theme's step, so CSS cannot reach them
+# through var(). These are the only duplicated values in tokens.css.
+INVERTED = {"--invTxt": "--slate-12", "--invMute": "--slate-11"}
+BLOCK = re.compile(r"([^{}]*)\{([^{}]*)\}", re.S)
+COMMENT = re.compile(r"/\*.*?\*/", re.S)
+
+
+def blocks(css):
+    """(selector, {token: value}) for every rule in the file."""
+    out = []
+    for m in BLOCK.finditer(COMMENT.sub("", css)):
+        decls = {}
+        for d in m.group(2).split(";"):
+            name, _, value = d.partition(":")
+            name = name.strip()
+            if name.startswith("--"):
+                decls[name] = value.strip()
+        out.append((" ".join(m.group(1).split()), decls))
+    return out
+
+
+def inverted():
+    """Findings where an inverted token no longer matches the other theme."""
+    with open(os.path.join(ROOT, "web", "tokens.css"), encoding="utf-8") as f:
+        rules = blocks(f.read())
+    scale, inv = {}, {}
+    for sel, decls in rules:
+        light = "light" in sel
+        for name, value in decls.items():
+            if name in ("--slate-12", "--slate-11") and value.startswith("#"):
+                scale[(light, name)] = value
+            if name in INVERTED and value.startswith("#"):
+                inv[(light, name)] = value
+    out = []
+    for name, step in INVERTED.items():
+        for light in (False, True):
+            want = scale.get((not light, step))
+            got = inv.get((light, name))
+            if want is None or got is None:
+                out.append("%s is missing from the %s theme, or %s is not a hex there"
+                           % (name, "light" if light else "dark", step))
+            elif want != got:
+                out.append("%s is %s in the %s theme; %s of the other theme is %s"
+                           % (name, got, "light" if light else "dark", step, want))
+    return out
+
+
 def main():
+    stale = inverted()
+    if stale:
+        print("The inverted text pair has drifted from the scale.\n")
+        for line in stale:
+            print("  web/tokens.css  " + line)
+        print("\nSee 'Text on a primary fill' in DESIGN.md.")
+        return 1
     findings = check()
     if not findings:
-        print("no raw presentation values in web/ or worker/")
+        print("no raw presentation values in web/ or worker/, "
+              "and the inverted pair matches the scale")
         return 0
     print("Raw presentation values found. These belong in web/tokens.css.\n")
     for path, no, value, what, token in findings:
