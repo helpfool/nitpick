@@ -67,6 +67,21 @@ python3 nitpick.py
 
 The dashboard opens in your browser at `http://127.0.0.1:8787/`.
 
+## Running the checked-out code on a Mac
+
+Two launchers in the repo root run whatever is in the checkout, never a published build.
+Both pull first, so they always start the newest code.
+
+**Nitpick Dev.app** is a real application bundle. Double-click it, or drag it to the Dock
+and click it there. No Terminal window appears, and anything that goes wrong - a pull that
+failed, a missing Python - becomes a macOS alert rather than silence. Its own output goes
+to `~/Library/Application Support/Nitpick/dev-launcher.log`. It finds the code by looking
+three folders up from itself, so it has to stay in the repo root; dragging it to the Dock
+leaves it there and only puts a shortcut in the Dock.
+
+**Nitpick (dev).command** does the same thing in a Terminal window, which is what you want
+when you need to watch the output live.
+
 ### Windows
 
 Double-click **Start Nitpick.vbs**. Nothing appears on screen except the app window
@@ -175,13 +190,16 @@ Windows executable icon are all one shape and cannot drift.
 `assets/logo.svg` is the mark, in `currentColor`, for anywhere it sits in the
 interface. `assets/icon.svg` is the same eyes white on near-black, squared up,
 used for favicons. `assets/nitpick.ico` is that icon at seven sizes, stamped
-into the executable by the release build.
+into the executable by the release build. `assets/nitpick.icns` is the same
+icon at ten sizes for macOS, carried inside **Nitpick Dev.app**.
 
     node packaging/make_logo.mjs     # redraws both SVGs from web/nit-core.js
     node packaging/make_icon.mjs     # redraws the .ico from assets/icon.svg
+    node packaging/make_icns.mjs     # redraws the .icns from assets/icon.svg
+    cp assets/nitpick.icns "Nitpick Dev.app/Contents/Resources/nitpick.icns"
 
 Nothing else in the project defines the shape. Change the pose in
-`packaging/make_logo.mjs`, run both, and every mark follows.
+`packaging/make_logo.mjs`, run all three, and every mark follows.
 
 ## Updating
 
