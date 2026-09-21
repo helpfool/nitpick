@@ -201,7 +201,7 @@ function build(list){
     c.innerHTML =
       '<div class="top"><div class="nm" data-tip=""></div><button class="edit" title="Edit target" aria-label="Edit target">&#9998;</button><div class="badge"><i></i><span>-</span></div></div>' +
       '<div class="sub"><span class="ip"></span><b class="grp"></b><span class="tag pr"></span></div>' +
-      '<div class="readout"><div class="now">--</div><div class="unit">ms</div><div class="trend"></div></div>' +
+      '<div class="readout"><div class="now">--</div><div class="unit">ms</div><i class="first"></i><div class="trend"></div></div>' +
       '<div class="track"><div class="fill"></div></div>' +
       '<div class="spark"><div class="strip"></div></div>' +
       '<div class="stats">' +
@@ -218,7 +218,7 @@ function build(list){
       badge:c.querySelector(".badge"), now:c.querySelector(".now"), fill:c.querySelector(".fill"), trend:c.querySelector(".trend"),
       avg:c.querySelector(".avg"), min:c.querySelector(".min"), p95:c.querySelector(".p95"), jit:c.querySelector(".jit"),
       loss:c.querySelector(".loss"), spk:c.querySelector(".spk"), nm:c.querySelector(".nm"), ip:c.querySelector(".ip"),
-      grp:c.querySelector(".grp"), pr:c.querySelector(".pr") };
+      grp:c.querySelector(".grp"), pr:c.querySelector(".pr"), first:c.querySelector(".first") };
   });
   ensureLocCard();
   built = true; applyArrange();
@@ -369,8 +369,11 @@ function paintVerRow(u){
       '<div><span>LATEST</span><b class="' + (u.newer ? "up" : "") + '">' +
         esc(u.latest || "\u2014") + '</b></div>' +
     '</div>' +
-    '<div class="vsay">' + esc(updSay(u)) +
+    '<div class="vsay">' +
+      (busy ? '<i class="orb" data-orb="working" data-size="20" data-orb-key="update"></i>' : "") +
+      esc(updSay(u)) +
       (busy ? '<div class="verbar"><i style="width:' + u.pct + '%"></i></div>' : "") + '</div>' + btn;
+  orbScan(r);
   var b = $("vGo");
   if (b) b.addEventListener("click", function(){
     if (ready) updApi("apply");
@@ -456,6 +459,8 @@ function render(d){
   $("health").className = "pill " + hk;
   $("healthTxt").textContent = d.health;
   $("diagTxt").textContent = d.diag.text; $("diag").className = "diag " + d.diag.level;
+  /* the verdict cannot mean anything until a few rounds are in */
+  orbSlot($("diagOrb"), d.sample < 3 ? "solving" : null, 20, "diag");
 
   ensureLocCard();
   watchFrameState(d.frames);
@@ -471,6 +476,10 @@ function render(d){
     e.pr.textContent = t.probe === "tcp" ? ("TCP " + t.port) : "PING";
     e.badge.style.color = col; e.badge.style.background = kindBg(k); e.badge.lastChild.textContent = t.status;
     e.now.textContent = (t.now === null) ? "--" : t.now; e.now.style.color = col;
+    /* reaching it for the first time. Once it is DOWN it is not connecting any
+       more, it is broken, and the card already says so in red. */
+    orbSlot(e.first, (t.now === null && !t.avg && t.status !== "DOWN") ? "connecting" : null,
+            20, "first:" + t.key);
     e.fill.style.width = Math.min(100, ((t.now === null ? t.highMs*1.4 : t.now) / (t.highMs*1.4)) * 100) + "%";
     e.trend.textContent = t.now === null ? "" : (t.now > t.avg*1.25 ? "above avg" : t.now < t.avg*0.75 ? "below avg" : "steady");
     e.avg.textContent = t.avg + "ms"; e.min.textContent = msTxt(t.min); e.p95.textContent = msTxt(t.p95);
@@ -495,15 +504,19 @@ function render(d){
 
 function iconLabel(btn, label){ btn.title = label; btn.setAttribute("aria-label", label); }
 function paintPause(p){
-  var btn = $("bPause"), svg = btn.querySelector("svg"), spin = btn.querySelector(".spin");
+  var btn = $("bPause"), svg = btn.querySelector("svg"), slot = btn.querySelector(".orb");
   if (waitingResume){
     btn.className = "hicon warn"; iconLabel(btn, "Resuming...");
     btn.disabled = true;
     if (svg){ svg.style.display = "none"; }
-    if (!spin){ spin = document.createElement("div"); spin.className = "spin"; btn.appendChild(spin); }
+    if (!slot){
+      slot = document.createElement("i"); slot.className = "orb";
+      slot.dataset.orb = "working"; slot.dataset.size = "20"; slot.dataset.orbKey = "resume";
+      btn.appendChild(slot); orbScan(btn);
+    }
   } else {
     btn.disabled = false;
-    if (spin) btn.removeChild(spin);
+    if (slot){ orbDetach(slot); btn.removeChild(slot); }
     if (svg){
       svg.style.display = "";
       var pth = svg.querySelector("path");
@@ -628,7 +641,10 @@ function renderTab(d){
       html += '<div class="srow" style="grid-template-columns:auto 1fr"><span class="scap" style="text-align:left">SEEN</span>' +
               '<div class="chips">' + seen.map(function(o){ return '<div class="chip' + (o.monitored ? " mon" : "") + '">' + esc(o.ip) + '</div>'; }).join("") + '</div></div>';
     var rows = (d.dnsRace && d.dnsRace.rows) || [];
-    if (!rows.length) html += skTable(4, 3);
+    if (!rows.length){
+      html += '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">' +
+        '<i class="orb" data-orb="working" data-size="20" data-orb-key="dnsrace"></i> Racing five address books against each other</div>' + skTable(4, 3);
+    }
     else {
       var slow = 8; rows.forEach(function(r){ if (r.ok && r.ms > slow) slow = r.ms; });
       var norm = function(x){ return (x || "").split(/\s*,\s*/).sort().join(","); };
@@ -655,7 +671,10 @@ function renderTab(d){
     html = thead(GLYPH.relay, "Valve relay network",
       rl.status === "scanning" ? ("measuring " + rl.scanned + " of " + rl.total + "...") : rl.updated ? ("updated " + esc(rl.updated)) : "",
       '<button class="minibtn" onclick="rescanRelays(this)">Rescan</button>');
-    if (rl.status === "scanning" || !best.length) html += skTable(5, 4);
+    if (rl.status === "scanning" || !best.length){
+      html += '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">' +
+        '<i class="orb" data-orb="connecting" data-size="20" data-orb-key="relaytab"></i> Reaching every Valve waypoint for the first time</div>' + skTable(5, 4);
+    }
     else {
       var worst = 20; best.forEach(function(r){ if (r.ms > worst) worst = r.ms; });
       html += '<div class="rows c-relay">';
@@ -674,7 +693,8 @@ function renderTab(d){
 
   else if (tab === "steam"){
     var bl = d.blocks || {}, rws = bl.rows || [];
-    if (!rws.length) html = thead(GLYPH.lock, "Steam services", "asking...") + skTable(4, 3);
+    if (!rws.length) html = thead(GLYPH.lock, "Steam services", "asking Steam whether it answers you",
+      '<i class="orb" data-orb="searching" data-size="20" data-orb-key="steamask"></i>') + skTable(4, 3);
     else {
       var okN = 0, slow2 = 1;
       rws.forEach(function(r){ if (r.state === "ok") okN++; if (r.ms > slow2) slow2 = r.ms; });
@@ -700,7 +720,7 @@ function renderTab(d){
       '<div class="note">Open any card and press "Watch every hop" to follow each router between you and that address. A red hop is where your connection actually breaks.</div>';
     else if (pp.status === "discovering")
       html = thead(GLYPH.route, esc(pp.host), "finding the routers... " + (pp.hops ? pp.hops.length : 0) + " found",
-        '<div class="spin"></div>') + skTable(4, 4);
+        '<i class="orb" data-orb="working" data-size="20" data-orb-key="pathtab"></i>') + skTable(4, 4);
     else html = thead(GLYPH.route, esc(pp.host), (pp.hops || []).length + " hops") + renderPath(pp, true);
   }
 
@@ -731,7 +751,10 @@ function renderTab(d){
     ck.forEach(function(k){ if (k.state === "bad") bad++; else if (k.state === "warn") warn++; });
     html = thead(GLYPH.chip, "Your PC", rg.updated ? ("checked " + esc(rg.updated)) : "",
       '<button class="minibtn" onclick="rescanRig(this)">Rescan</button>');
-    if (!ck.length) html += skTable(5, 3);
+    if (!ck.length){
+      html += '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">' +
+        '<i class="orb" data-orb="solving" data-size="20" data-orb-key="rigrun"></i> Working out what on this PC could be causing stutter</div>' + skTable(5, 3);
+    }
     else {
       html += '<div class="tiles">' +
         '<div class="tile"><span>CHECKED</span><b>' + ck.length + '</b><i>things</i></div>' +
@@ -755,7 +778,8 @@ function renderTab(d){
 
   else if (tab === "link"){
     var l = d.link || {};
-    if (!l.type) html = thead(GLYPH.cable, "This PC's connection", "reading...") + skTable(3, 2);
+    if (!l.type) html = thead(GLYPH.cable, "This PC's connection", "reading how you are connected",
+      '<i class="orb" data-orb="working" data-size="20" data-orb-key="linkread"></i>') + skTable(3, 2);
     else {
       var wifi = l.type === "Wi-Fi", sig = l.signal;
       html = thead(wifi ? GLYPH.wifi : GLYPH.cable, esc(l.type), esc(l.name || ""));
@@ -777,7 +801,7 @@ function renderTab(d){
   else if (tab === "frames"){
     html = renderFrames(d.frames || {});
   }
-  if (b.dataset.k !== html){ b.dataset.k = html; b.innerHTML = html; }
+  if (b.dataset.k !== html){ b.dataset.k = html; b.innerHTML = html; orbScan(b); }
 }
 /* which router this step is, in words. the address stays as the detail. */
 function hopName(h, all){
@@ -828,7 +852,7 @@ function renderPath(p, compactMode){
   }
   return html;
 }
-function rescanRig(btn){ btn.innerHTML = '<div class="spin" style="display:inline-block;vertical-align:-2px"></div> checking'; api("/rig", {}); }
+function rescanRig(btn){ btn.innerHTML = '<i class="orb" data-orb="solving" data-size="20" data-orb-key="rigscan"></i> checking'; orbScan(btn); api("/rig", {}); }
 function openRig(idx){
   var rg = lastData && lastData.rig ? lastData.rig : null;
   if (!rg || !rg.checks[idx]) return;
@@ -846,7 +870,7 @@ function openRig(idx){
     (steps ? '<div class="sechead" style="margin-top:var(--sp-16)">WHAT TO DO</div>' + steps : '') +
     '<div class="note" style="margin-top:var(--sp-16);color:var(--dim)">This app has not changed anything on your PC and never will. Every step above is yours to do or skip.</div>');
 }
-function rescanRelays(btn){ btn.innerHTML = '<div class="spin" style="display:inline-block;vertical-align:-2px"></div> scanning'; api("/relayscan", {}); }
+function rescanRelays(btn){ btn.innerHTML = '<i class="orb" data-orb="connecting" data-size="20" data-orb-key="relayscan"></i> scanning'; orbScan(btn); api("/relayscan", {}); }
 function addRelay(code, ip){
   var list = currentList();
   list.push({name:"Relay " + code, host:ip, group:"STEAM", highMs:250, probe:"icmp", port:0});
@@ -1565,6 +1589,9 @@ function startFrames(){
 function stopFrames(){ api("/frames", {action:"stop"}).then(function(){ setTimeout(tick, 600); }); }
 
 function openReport(){
+  openTool("Session report", '<div class="row" style="color:var(--mute);font-weight:600">' +
+    '<i class="orb" data-orb="solving" data-size="20" data-orb-key="report"></i> Putting the session report together</div>');
+  orbScan($("tBody"));
   fetch("/report.json").then(function(r){ return r.json(); }).then(function(rp){
     if (!rp || !rp.stats){ notify("Nothing captured yet.", "info", "Start a session from the FRAMETIME tab while a game is running, and the report fills itself in."); return; }
     var st = rp.stats;
@@ -1638,7 +1665,7 @@ function drawChart(vals, t, mins){
 function runTrace(){
   var t = cfg[detailKey]; if (!t) return;
   var host = t.host;
-  $("dTrace").disabled = true; $("dTrace").innerHTML = '<div class="spin"></div>Tracing';
+  $("dTrace").disabled = true; $("dTrace").innerHTML = '<i class="orb" data-orb="searching" data-size="20" data-orb-key="trace"></i> Tracing'; orbScan($("dTrace"));
   $("dTraceOut").style.display = ""; $("dTraceOut").textContent = "Starting traceroute to " + host + " ...";
   api("/trace", {host:host}).then(function(){
     if (traceTimer) clearInterval(traceTimer);
@@ -1709,7 +1736,7 @@ function closeTopPanel(){
   hidePanel(id);
 }
 
-function openTool(title, html){ toolMode = title; $("tTitle").textContent = title; $("tBody").innerHTML = html; showPanel("ovTool"); }
+function openTool(title, html){ toolMode = title; $("tTitle").textContent = title; $("tBody").innerHTML = html; orbScan($("tBody")); showPanel("ovTool"); }
 function closeTool(){
   hidePanel("ovTool");
   if (toolMode === "Live path") api("/path", {host:"stop"});
@@ -1718,14 +1745,14 @@ function closeTool(){
 function openPath(){
   var t = cfg[detailKey]; if (!t) return;
   var host = t.host;
-  openTool("Live path", '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600"><div class="spin"></div>Finding the routers between you and ' + esc(host) + '</div>' + skTable(6, 4));
+  openTool("Live path", '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600"><i class="orb" data-orb="working" data-size="20" data-orb-key="pathfind"></i> Finding the routers between you and ' + esc(host) + '</div>' + skTable(6, 4));
   api("/path", {host:host});
 }
 function pathPoll(){
   if (toolMode !== "Live path") return;
   fetch("/path.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(p){
     if (toolMode !== "Live path") return;
-    if (p.status === "discovering") $("tBody").innerHTML = '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600"><div class="spin"></div>Finding the routers to ' + esc(p.host) + '... ' + (p.hops ? p.hops.length : 0) + ' found</div>' + skTable(6, 4);
+    if (p.status === "discovering") $("tBody").innerHTML = '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600"><i class="orb" data-orb="working" data-size="20" data-orb-key="pathfind"></i> Finding the routers to ' + esc(p.host) + '... ' + (p.hops ? p.hops.length : 0) + ' found</div>' + skTable(6, 4);
     else $("tBody").innerHTML = renderPath(p, false);
   }).catch(function(){});
 }
@@ -1734,7 +1761,7 @@ function openMtu(){
   if (!t) return;
   var host = t.host;
   openTool("Path MTU",
-    '<div class="row" style="margin:0 0 var(--sp-16);color:var(--mute);font-weight:600"><div class="spin"></div>Testing packet sizes to ' + esc(host) + '</div>' +
+    '<div class="row" style="margin:0 0 var(--sp-16);color:var(--mute);font-weight:600"><i class="orb" data-orb="searching" data-size="20" data-orb-key="mtu"></i> Testing packet sizes to ' + esc(host) + '</div>' +
     '<div class="bigstats"><div><span>PATH MTU</span><div class="sk" style="width:110px;height:34px;margin-top:var(--sp-4)"></div></div></div>' +
     '<div class="skline" style="margin-top:var(--sp-16)"><div class="sk" style="width:88%"></div></div><div class="skline"><div class="sk" style="width:64%"></div></div>');
   api("/mtu", {host:host});
@@ -1753,7 +1780,7 @@ var connFilter = "games";       /* games and game services, or everything */
 
 function openConns(){
   openTool("What your games are talking to",
-    '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600"><div class="spin"></div>Looking at what is connected right now</div>' + skTable(5, 4));
+    '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600"><i class="orb" data-orb="working" data-size="20" data-orb-key="conns"></i> Looking at what is connected right now</div>' + skTable(5, 4));
   if (lastData && lastData.conns) lastData.conns.updated = "";
   api("/conns", {});
 }
@@ -1820,7 +1847,7 @@ function openHeat(){
   var sk = '<div class="heat">';
   for (var r = 0; r < 8; r++) sk += '<div class="heatrow"><div class="sk" style="height:11px"></div><div class="sk" style="height:15px"></div></div>';
   sk += '</div>';
-  openTool("24-hour heatmap", '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600"><div class="spin"></div>Building the last 24 hours</div>' + sk);
+  openTool("24-hour heatmap", '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600"><i class="orb" data-orb="working" data-size="20" data-orb-key="heat"></i> Building the last 24 hours</div>' + sk);
   fetch("/heatmap.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(h){
     if (toolMode !== "24-hour heatmap") return;
     var html = '<div class="row" style="margin:0 0 var(--sp-8)"><div class="note">fast &rarr; slow &rarr; lost, in this theme\'s colours &middot; dark = no data yet</div></div><div class="heat">';
@@ -1859,7 +1886,7 @@ function startBloat(){
   if (!t){ $("bbOut").innerHTML = '<div class="note">Need at least one internet target.</div>'; return; }
   bloat = { key:t.key, phase:"idle", idle:[], down:[], up:[], running:true, t0:Date.now() };
   $("bbStart").disabled = true;
-  $("bbPhase").innerHTML = '<div class="spin" style="display:inline-block;vertical-align:-2px"></div> measuring idle ping...';
+  $("bbPhase").innerHTML = '<i class="orb" data-orb="searching" data-size="20" data-orb-key="bloat"></i> Measuring your ping while the line is quiet'; orbScan($("bbPhase"));
   $("bbOut").innerHTML = '<div class="skline"><div class="sk" style="width:70px;height:46px"></div><div class="sk" style="width:60%;height:46px"></div></div>';
   setTimeout(function(){ if (bloat) bloatDownload(); }, 6000);
 }
@@ -1872,7 +1899,7 @@ function bloatSample(d){
   $("bbBar").style.width = Math.min(100, ((Date.now() - bloat.t0) / 26000) * 100) + "%";
 }
 function bloatDownload(){
-  bloat.phase = "down"; $("bbPhase").innerHTML = '<div class="spin" style="display:inline-block;vertical-align:-2px"></div> downloading at full speed...';
+  bloat.phase = "down"; $("bbPhase").innerHTML = '<i class="orb" data-orb="searching" data-size="20" data-orb-key="bloat"></i> Downloading at full speed, watching what it does to your ping'; orbScan($("bbPhase"));
   var ctl = new AbortController();
   fetch("https://speed.cloudflare.com/__down?bytes=200000000", {signal:ctl.signal, cache:"no-store"})
     .then(function(r){ var rd = r.body.getReader(); function pump(){ return rd.read().then(function(x){ if (!x.done && bloat && bloat.phase === "down") return pump(); }); } return pump(); })
@@ -1880,7 +1907,7 @@ function bloatDownload(){
   setTimeout(function(){ if (bloat){ try{ ctl.abort(); }catch(e){} bloatUpload(); } }, 10000);
 }
 function bloatUpload(){
-  bloat.phase = "up"; $("bbPhase").innerHTML = '<div class="spin" style="display:inline-block;vertical-align:-2px"></div> uploading at full speed...';
+  bloat.phase = "up"; $("bbPhase").innerHTML = '<i class="orb" data-orb="searching" data-size="20" data-orb-key="bloat"></i> Uploading at full speed, watching what it does to your ping'; orbScan($("bbPhase"));
   var blob = new Uint8Array(8*1024*1024), ctl = new AbortController(), stop = false;
   function push(){ if (stop || !bloat) return; fetch("https://speed.cloudflare.com/__up", {method:"POST", body:blob, signal:ctl.signal, cache:"no-store"}).then(function(){ if (!stop) push(); }).catch(function(){}); }
   push();
@@ -1934,7 +1961,7 @@ function askQuit(){
 }
 function doQuit(){
   quitting = true;
-  $("tBody").innerHTML = '<p class="fnote"><span class="spin" style="display:inline-block;vertical-align:-2px"></span> Stopping...</p>';
+  $("tBody").innerHTML = '<p class="fnote"><i class="orb" data-orb="working" data-size="20" data-orb-key="quit"></i> Stopping...</p>';
   api("/control", {action:"quit"}).catch(function(){});
   /* The engine launched this window and holds its process handle, so it closes
      it from that side. This only shows if it could not - an ordinary browser
@@ -2008,6 +2035,7 @@ function buildSettings(){
   al.className = "alertlist" + (bell ? "" : " off");
   $("swRobotSound").className = "sw2" + (robotSound ? " on" : "");
   $("swRobotVoice").className = "sw2" + (robotVoice ? " on" : "");
+  $("swIdleOrb").className = "sw2" + (robotIdleOrb ? " on" : "");
   $("swMotion").className = "sw2" + (motion ? " on" : "");
   $("swBell").className = "sw2" + (bell ? " on" : "");
   $("swCompact").className = "sw2" + (compact ? " on" : "");
@@ -2058,6 +2086,11 @@ $("swRobotVoice").addEventListener("click", function(){
   robotVoice = !robotVoice; localStorage.setItem("nit.rvoice", robotVoice ? "1" : "0");
   $("swRobotVoice").className = "sw2" + (robotVoice ? " on" : "");
   if (robotVoice && robotSound) vDemo("Oh good, you turned me on!", "happy");
+});
+$("swIdleOrb").addEventListener("click", function(){
+  robotIdleOrb = !robotIdleOrb; localStorage.setItem("nit.idleorb", robotIdleOrb ? "1" : "0");
+  $("swIdleOrb").className = "sw2" + (robotIdleOrb ? " on" : "");
+  if (!robotIdleOrb && typeof nitOrb === "function") nitOrb(null);
 });
 $("swMotion").addEventListener("click", function(){ motion = !motion; localStorage.setItem("nit.motion", motion ? "1" : "0"); document.body.classList.toggle("nomotion", !motion); $("swMotion").className = "sw2" + (motion ? " on" : ""); });
 $("swBell").addEventListener("click", function(){ setBell(!bell); });

@@ -31,7 +31,7 @@
   <header>
     <div class="brand"><i class="logo" aria-hidden="true"></i>Nitpick<em>live</em></div>
     <div class="pill ok" id="health" data-lead="The one-word verdict for everything." data-tip="The overall verdict across every box. ALL CLEAR: everything answering normally. DEGRADED: something is slow or losing packets. OUTAGE: something has failed three checks in a row."><span class="dot"></span><span id="healthTxt">STARTING</span></div>
-    <div class="diag" id="diag" data-lead="Which part of the chain is at fault." data-tip="Plain-English reading of which part of the chain is at fault, worked out by comparing your router, the wider internet, Steam and the domestic server against each other."><span id="diagTxt">connecting to engine...</span></div>
+    <div class="diag" id="diag" data-lead="Which part of the chain is at fault." data-tip="Plain-English reading of which part of the chain is at fault, worked out by comparing your router, the wider internet, Steam and the domestic server against each other."><i class="orb" id="diagOrb"></i><span id="diagTxt">connecting to engine...</span></div>
     <div class="meta">
       <div data-lead="How long this has been running." data-tip="The averages only start meaning anything after a few minutes. If this stops climbing, the engine died.">runtime <b id="runtime">00:00:00</b></div>
       <div data-lead="How many rounds of tests have run." data-tip="Roughly one a second since you started. Every number on screen is built out of these.">samples <b id="samples">0</b></div>
@@ -80,7 +80,8 @@
 </div>
 
 <div class="nithome" id="nithome" aria-hidden="true"></div>
-<div class="robot" id="robot" title="Nit" role="button" aria-label="Nit" data-lead="That is me." data-tip="Nit. Right click anything in here and I tell you what it is, and everything the app has to say comes out of my mouth. Click me to come off the wall, drag me back into the dashed square to park me.">
+<i class="orb nitorb" id="nitorb" aria-hidden="true"></i>
+<div class="robot" id="robot" title="Nit" role="button" aria-label="Nit" data-lead="That is me." data-tip="Nit. Right click anything in here and I tell you what it is, and everything the app has to say comes out of my mouth. Click me to come off the wall, drag me back into the dashed square to park me. The dotted circle beside me turns while I am working something out and breathes slowly while I am just watching - it never means anything is wrong, the colours on the boxes do that. You can switch it off in Settings.">
   <canvas id="rcv"></canvas>
   <div class="hint">Right click anything</div>
 </div>
@@ -216,6 +217,7 @@
   <div class="opts" id="downList"></div>
   <div class="sechead" data-lead="Me." data-tip="Whether I make noise. Everything else about me stays as it is - I am always here and always listening.">NIT</div>
   <div class="sw2" id="swRobotSound"><div class="tg"></div><div>Nit's sounds<small>Each expression has its own tone. Struck glass, tuned so nothing lands sour.</small></div></div>
+  <div class="sw2" id="swIdleOrb"><div class="tg"></div><div>Nit's idle orb<small>The slow breathing circle beside him while nothing is happening. Off leaves that corner completely still.</small></div></div>
   <div class="sw2" id="swRobotVoice"><div class="tg"></div><div>Nit's voice<small>He blips out every letter as he types it, pitched like speech. Not words - he does not have any. Needs his sounds on.</small></div></div>
   <div class="sechead" data-lead="Which changes are worth interrupting you for." data-tip="The bell in the header is the master switch. With it on, these decide which changes are worth interrupting you for. Confirmations of things you did yourself always appear, whatever is set here.">ALERTS</div>
   <div class="sw2" id="swBell"><div class="tg"></div><div>All alerts<small>The same switch as the bell in the header. With it off nothing announces itself - though anything you do yourself is still confirmed.</small></div></div>
@@ -250,6 +252,8 @@
   <div id="tBody"></div>
 </div></div>
 
+<script src="thinking-orbs.js"></script>
+<script src="orb.js"></script>
 <script src="catalog.js"></script>
 <script src="app.js"></script>
 <script src="nit-say.js"></script>

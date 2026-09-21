@@ -79,7 +79,7 @@ header{display:flex;align-items:center;gap:var(--sp-16);min-height:0;min-width:0
 .hicon[disabled]{opacity:.4;cursor:default}
 .hicon[disabled]:hover{background:none;color:var(--mute)}
 .hicon.off{color:var(--dim)}
-.hicon .spin{color:var(--slowInk)}
+.hicon .orb{color:var(--slowInk)}
 #bAlerts .ic-bellx{display:none}
 #bAlerts.off .ic-bell{display:none}
 #bAlerts.off .ic-bellx{display:block}
@@ -378,8 +378,20 @@ pre.trace{margin-top:var(--sp-8);background:var(--bg);border:var(--bw-1) solid v
 @keyframes shimmer{from{background-position:120% 0}to{background-position:-120% 0}}
 .skrow{display:grid;grid-template-columns:1.6fr .7fr .8fr 1fr;gap:var(--sp-8);margin-bottom:var(--sp-8);align-items:center}
 .skline{display:flex;gap:var(--sp-8);margin-bottom:var(--sp-8)}
-.spin{width:13px;height:13px;border-radius:var(--r-circle);border:var(--bw-2) solid var(--line2);border-top-color:currentColor;animation:spin .7s linear infinite  /* raw-ok: ambient loop; linear or it stutters */;flex:none}
-@keyframes spin{to{transform:rotate(360deg)}}
+/* The one way of saying something is happening. The orb is drawn by
+   thinking-orbs on its own canvas; this only reserves the room for it. */
+.orb{display:inline-block;flex:none;line-height:0;vertical-align:middle}
+.orb canvas{display:block;opacity:0;transition:opacity var(--t-2) var(--ease)}
+.orb[data-size="20"]{width:20px;height:20px}
+.orb[data-size="64"]{width:64px;height:64px}
+/* Nit's own orb travels with him */
+.nitorb{position:fixed;left:0;top:0;z-index:119;width:64px;height:64px;pointer-events:none;
+  transition:opacity var(--t-2) var(--ease)}
+/* the first-contact orb sits where the ping number will be */
+.card .readout .first{display:inline-block;line-height:0;vertical-align:middle}
+#diag .orb{margin-right:var(--sp-8)}
+/* beside a line of text, on the text's baseline */
+.row .orb,.fnote .orb,.note .orb,.minibtn .orb,.btn .orb{margin-right:var(--sp-8)}
 
 /* ---------------- the robot ---------------- */
 .robot{position:fixed;left:0;top:0;z-index:120;width:var(--rsize);height:var(--rsize);cursor:pointer;
@@ -627,7 +639,7 @@ body.nitout .nithome{opacity:.5}
 @supports (corner-shape: squircle){
   *,*::before,*::after{ corner-shape:squircle }
   /* circles, not rounded corners */
-  .pill .dot,.badge i,.tdot,.mark,.spin,.sw2 .tg::after,.ri .newdot{ corner-shape:round }
+  .pill .dot,.badge i,.tdot,.mark,.sw2 .tg::after,.ri .newdot{ corner-shape:round }
   /* pills keep their flat sides */
   .pill,.chip,.track,.fill,.meter,.meter i,.bar2,.bar2 i,.sw2 .tg,
   .verbar,.verbar i,.tcount,.tppill,.mbub .xn,.rel h4 em,
