@@ -7,6 +7,22 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 1.3.0 — You can see when it is working
+
+- Anywhere Nitpick is busy, a small moving orb now says so: looking something
+  up, waiting for a game's server to answer for the first time, working out
+  what is wrong, downloading an update, and Nit while he thinks of an answer.
+- Every old spinning circle is gone. There is one way of saying "this is
+  happening" now, and it is the same everywhere.
+- The orb is always plain grey. Never green, amber or red, so it can never be
+  mistaken for a verdict. It only ever means something is happening.
+- Nothing flickers at you. If a job finishes in under a third of a second, no
+  orb ever appears at all.
+- Nit has a slow resting orb when nothing is going on. You can switch it off in
+  his settings if you would rather nothing moved.
+- The orbs follow your theme, stop while the window is behind something else,
+  and hold still if your PC is set to reduce motion.
+
 ## 1.2.1 — A window without a browser in it
 
 - Nitpick draws its own window using the web engine Windows already has,
