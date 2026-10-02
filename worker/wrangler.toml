@@ -1,7 +1,9 @@
-# The name decides the workers.dev URL, so it has to stay "nitpick".
+# The site lives at nitpick.helpfool.dev. Don't rename the Worker.
 name = "nitpick"
 main = "src/index.js"
 compatibility_date = "2025-09-15"
+workers_dev = false
+preview_urls = false
 
 # Nitpick.exe is copied in here by the release workflow, not committed.
 [assets]
