@@ -53,7 +53,7 @@ jobs:
       # like any other, so it has to come along or the download breaks.
       - name: Carry the published build across
         env:
-          SITE: https://nitpick.helpfool.workers.dev
+          SITE: https://nitpick.helpfool.dev
         run: |
           if curl -fsSL --retry 3 --retry-delay 2 -o worker/public/Nitpick.exe "$SITE/Nitpick.exe"; then
             echo "kept Nitpick.exe, $(stat -c%s worker/public/Nitpick.exe) bytes"

@@ -146,7 +146,7 @@ jobs:
       - name: Check the download actually works
         shell: bash
         env:
-          SITE: https://nitpick.helpfool.workers.dev
+          SITE: https://nitpick.helpfool.dev
         run: |
           want=$(stat -c%s out/Nitpick.exe)
           for try in 1 2 3 4 5; do
