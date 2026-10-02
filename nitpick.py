@@ -60,7 +60,7 @@ DEFAULT_TARGETS = [
     {"name": "OpenDNS",     "host": "208.67.222.222",       "group": "ROUTE",    "highMs": 300, "probe": "icmp", "port": 0},
 ]
 
-SITE = "https://nitpick.helpfool.workers.dev"   # where the download page lives
+SITE = "https://nitpick.helpfool.dev"   # where the download page lives
 # --site <url> points the updater somewhere else. Only for testing a release
 # against a stand-in of the real site before it is live.
 if "--site" in sys.argv:
