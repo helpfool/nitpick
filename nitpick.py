@@ -1611,6 +1611,14 @@ def diagnose():
         return {"text": "The landmarks out on the internet have stopped answering. Whatever is wrong is past your router.", "level": "bad"}
     if shaky("INTERNET") or shaky("STEAM"):
         return {"text": "Internet is unstable - packet loss or high latency on the way out.", "level": "warn"}
+    # the board says something is wrong; the line must not say all is well
+    down = [t.cfg["name"] for t in S.targets if t.status == "DOWN"]
+    if len(down) == 1:
+        return {"text": "%s is not answering. Everything else is." % down[0], "level": "bad"}
+    if down:
+        return {"text": "%d boxes are not answering. The rest are fine." % len(down), "level": "bad"}
+    if any(t.status in ("UNSTABLE", "HIGH", "TIMEOUT") for t in S.targets):
+        return {"text": "Something is slow or dropping a few checks. The rest is fine.", "level": "warn"}
     return {"text": "Everything is answering normally.", "level": "ok"}
 
 

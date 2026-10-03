@@ -46,7 +46,7 @@ function eventKind(m){
 
 var SLOTS = 60, els = {}, order = [], cfg = {}, lastData = null, lastEventId = 0, built = false;
 var arrange = false;
-var compact = localStorage.getItem("nit.compact") === "1";
+var detail = localStorage.getItem("nit.detail") === "1";   /* extra statistics on the cards */
 var bell = localStorage.getItem("nit.bell") !== "0";   /* master switch, on unless turned off */
 var alertPrefs = loadAlertPrefs();
 var pinned = localStorage.getItem("nit.pin") === "1";
@@ -57,6 +57,21 @@ var tab = localStorage.getItem("nit.tab") || "dns", toolMode = null, bloat = nul
 var uiPaused = false, waitingResume = false, resumeFrom = -1;
 
 function $(id){ return document.getElementById(id); }
+
+/* ============ icons ============
+   One set, one style: 24-unit grid, round caps and joins, 1.75 stroke,
+   drawn at 18px. Every icon in the product comes from here. */
+var ICONPATH = {
+  edit:    '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  details: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  compact: '<path d="M4 9h16M4 15h16"/>'
+};
+function icon(name, size){
+  var n = size || 18;
+  return '<svg class="ic" width="' + n + '" height="' + n + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+         'stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONPATH[name] + '</svg>';
+}
+var ICON = { edit: icon("edit", 16) };
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 function api(path, body){ return fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})}).then(function(r){ return r.json(); }); }
 function msTxt(v){ return v == null || v < 0 ? "--" : v + "ms"; }
@@ -167,23 +182,22 @@ function build(list){
     var c = document.createElement("div");
     c.className = "card"; c.dataset.key = t.key;
     c.innerHTML =
-      '<div class="top"><div class="nm" data-tip=""></div><button class="edit" title="Edit target" aria-label="Edit target">&#9998;</button><div class="badge"><i></i><span>-</span></div></div>' +
-      '<div class="sub"><span class="ip copy"></span><b class="grp"></b><span class="tag pr"></span></div>' +
+      '<div class="top"><div class="nm"></div><button class="edit" title="Edit this box" aria-label="Edit this box">' + ICON.edit + '</button><div class="badge"><i></i><span>-</span></div></div>' +
+      '<div class="sub"><span class="ip copy"></span><span class="tags"><span class="tag grp"></span><span class="tag pr"></span></span></div>' +
       '<div class="readout"><div class="now">--</div><div class="unit">ms</div><div class="trend"></div></div>' +
-      '<div class="track"><div class="fill"></div></div>' +
       '<div class="spark"><div class="strip"></div></div>' +
-      '<div class="stats">' +
-        '<div><span>AVG</span><b class="avg">-</b></div><div><span>MIN</span><b class="min">-</b></div>' +
-        '<div><span>P95</span><b class="p95">-</b></div><div><span>JITTER</span><b class="jit">-</b></div>' +
-        '<div><span>LOSS 60s</span><b class="loss">-</b></div><div><span>SPIKES/10m</span><b class="spk">-</b></div>' +
-      '</div>';
+      '<dl class="stats">' +
+        '<div><dt>Average</dt><dd class="avg">-</dd></div><div><dt>Best</dt><dd class="min">-</dd></div>' +
+        '<div><dt>95% under</dt><dd class="p95">-</dd></div><div><dt>Varies by</dt><dd class="jit">-</dd></div>' +
+        '<div><dt>Lost, 1 min</dt><dd class="loss">-</dd></div><div><dt>Spikes, 10 min</dt><dd class="spk">-</dd></div>' +
+      '</dl>';
     c.querySelector(".edit").addEventListener("click", function(ev){ ev.stopPropagation(); openEdit(t.key); });
     c.addEventListener("dragstart", onDragStart); c.addEventListener("dragover", onDragOver);
     c.addEventListener("drop", onDrop); c.addEventListener("dragend", onDragEnd);
     makeSpringy(c, t.key);
     wrap.appendChild(c);
     els[t.key] = { card:c, strip:c.querySelector(".strip"), spark:c.querySelector(".spark"), lastSample:-1, anim:false, peak:0, w:0,
-      badge:c.querySelector(".badge"), now:c.querySelector(".now"), fill:c.querySelector(".fill"), trend:c.querySelector(".trend"),
+      badge:c.querySelector(".badge"), now:c.querySelector(".now"), trend:c.querySelector(".trend"),
       avg:c.querySelector(".avg"), min:c.querySelector(".min"), p95:c.querySelector(".p95"), jit:c.querySelector(".jit"),
       loss:c.querySelector(".loss"), spk:c.querySelector(".spk"), nm:c.querySelector(".nm"), ip:c.querySelector(".ip"),
       grp:c.querySelector(".grp"), pr:c.querySelector(".pr") };
@@ -432,17 +446,17 @@ function render(d){
 
   d.targets.forEach(function(t){
     var e = els[t.key]; if (!e) return;
-    var k = statusKind(t.status), col = kindColor(k);
-    setCardClass(e.card, "card s-" + t.status.toLowerCase());
+    var k = statusKind(t.status);
+    setCardClass(e.card, "card s-" + t.status.toLowerCase() + " k-" + k);
     e.nm.textContent = t.name; e.ip.textContent = t.host; e.grp.textContent = t.group;
+    e.ip.title = t.host; e.nm.title = t.name;
     e.nm.dataset.lead = "What this box is watching.";
     e.nm.dataset.tip = describeTarget(t);
     e.pr.textContent = t.probe === "tcp" ? ("TCP " + t.port) : "PING";
-    e.badge.style.color = col; e.badge.style.background = kindBg(k); e.badge.lastChild.textContent = t.status;
-    e.now.textContent = (t.now === null) ? "--" : t.now; e.now.style.color = col;
-    e.fill.style.width = Math.min(100, ((t.now === null ? t.highMs*1.4 : t.now) / (t.highMs*1.4)) * 100) + "%";
-    e.trend.textContent = t.now === null ? "" : (t.now > t.avg*1.25 ? "above avg" : t.now < t.avg*0.75 ? "below avg" : "steady");
-    e.avg.textContent = t.avg + "ms"; e.min.textContent = msTxt(t.min); e.p95.textContent = msTxt(t.p95);
+    e.badge.lastChild.textContent = t.status;
+    e.now.textContent = (t.now === null) ? "--" : t.now;
+    e.trend.textContent = t.now === null ? "" : (t.now > t.avg*1.25 ? "above normal" : t.now < t.avg*0.75 ? "below normal" : "steady");
+    e.avg.textContent = t.min < 0 ? "--" : t.avg + "ms"; e.min.textContent = msTxt(t.min); e.p95.textContent = msTxt(t.p95);
     e.jit.textContent = t.jitter + "ms"; e.loss.textContent = t.loss60 + "%"; e.spk.textContent = t.spikes10;
     e.loss.className = "loss " + (t.loss60 >= 20 ? "bad" : t.loss60 > 0 ? "warn" : "");
     e.spk.className = "spk " + (t.spikes10 >= 10 ? "bad" : t.spikes10 > 0 ? "warn" : "");
@@ -470,7 +484,7 @@ function paintPause(p){
   if (pth) pth.setAttribute("d", p ? "M7 4l12 8-12 8z" : "M9 5v14M15 5v14");
   btn.className = "hicon" + (p ? " warn" : "");
   iconLabel(btn, waitingResume ? "Resuming..." : p ? "Resume testing" : "Pause testing");
-  document.querySelectorAll(".card").forEach(function(c){ c.style.opacity = p ? ".55" : ""; });
+  document.body.classList.toggle("paused", !!p);
   if (p && !waitingResume){ $("health").className = "pill info"; $("healthTxt").textContent = "PAUSED"; $("diagTxt").textContent = "Frozen - nothing is being tested right now."; $("diag").className = "diag"; }
 }
 function clickPause(){
@@ -1985,7 +1999,6 @@ function buildSettings(){
   $("swRobotVoice").className = "sw2" + (robotVoice ? " on" : "");
   $("swMotion").className = "sw2" + (motion ? " on" : "");
   $("swBell").className = "sw2" + (bell ? " on" : "");
-  $("swCompact").className = "sw2" + (compact ? " on" : "");
 }
 
 /* ============ wiring ============ */
@@ -2036,11 +2049,16 @@ $("swRobotVoice").addEventListener("click", function(){
 });
 $("swMotion").addEventListener("click", function(){ motion = !motion; localStorage.setItem("nit.motion", motion ? "1" : "0"); document.body.classList.toggle("nomotion", !motion); $("swMotion").className = "sw2" + (motion ? " on" : ""); });
 $("swBell").addEventListener("click", function(){ setBell(!bell); });
-$("swCompact").addEventListener("click", function(){
-  compact = !compact; localStorage.setItem("nit.compact", compact ? "1" : "0");
-  document.body.classList.toggle("compact", compact); $("swCompact").className = "sw2" + (compact ? " on" : "");
-  Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
-});
+function setDetail(on){
+  detail = on;
+  try { localStorage.setItem("nit.detail", on ? "1" : "0"); } catch(e){}
+  document.body.classList.toggle("detail", on);
+  var b = $("bDetail");
+  b.innerHTML = icon(on ? "compact" : "details");
+  b.className = "hicon" + (on ? " on" : "");
+  iconLabel(b, on ? "Show only the ping on each card" : "Show more on each card");
+}
+$("bDetail").addEventListener("click", function(){ setDetail(!detail); });
 $("sNotes").addEventListener("click", function(){ showNotes(); });   /* layers over Settings */
 $("bEdgeUp").addEventListener("click", function(){
   if (!UPD) return;
@@ -2103,7 +2121,7 @@ window.addEventListener("resize", function(){ Object.keys(els).forEach(function(
 document.documentElement.dataset.theme = "dark";
 try { localStorage.removeItem("nit.theme"); localStorage.removeItem("nit.down"); localStorage.removeItem("nit.idleorb"); } catch(e){}
 setFont(fontId);
-document.body.classList.toggle("compact", compact);
+setDetail(detail);
 document.body.classList.toggle("pinned", pinned);
 document.body.classList.toggle("nomotion", !motion);
 paintPin();

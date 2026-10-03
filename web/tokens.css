@@ -97,6 +97,9 @@
   --t-wordmark-size:clamp(40px, 13.4vw, 150px);
   --t-wordmark-weight:700; --t-wordmark-line:.88; --t-wordmark-track:-.03em;
 
+  --t-metric-xl-size:60px;          /* twice --t-metric-lg-size, and the cap */
+  --t-metric-xl-weight:500; --t-metric-xl-line:1; --t-metric-xl-track:-.02em;
+
   --t-display-size:48px;
   --t-display-weight:500; --t-display-line:1;    --t-display-track:-.02em;
 
