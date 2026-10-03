@@ -40,6 +40,7 @@
     <div class="hacts">
       <button class="hicon" id="bPause" title="Pause testing" aria-label="Pause testing" data-lead="Freezes all testing." data-tip="Freezes everything instantly. Nothing is tested while paused, so gaps in the graphs are just you, not your connection.">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path id="pausePath" d="M9 5v14M15 5v14"/></svg></button>
+      <button class="hicon" id="bDetail" title="Show more on each card" aria-label="Show more on each card" data-lead="More numbers on every card." data-tip="Shows the average, the best, the spikes and the rest under each ping. A card that is too small to fit them keeps to the ping alone."></button>
       <button class="hicon" id="bArrange" title="Rearrange the cards" aria-label="Rearrange the cards" data-lead="Lets you reorder the boxes." data-tip="Lets you drag the cards into any order you like. Press it again to save the layout.">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z"/></svg></button>
       <button class="hicon" id="bAdd" title="Add a target" aria-label="Add a target" data-lead="Adds another address to watch." data-tip="Any IP or hostname, tested every second like the rest.">
@@ -216,7 +217,6 @@
   <div class="alertlist" id="alertList"></div>
   <div class="sechead" data-lead="How much the board moves." data-tip="Twelve hours in front of something is a long time. Turn all of it off if movement at the edge of your eye bothers you while you play.">MOTION</div>
   <div class="sw2" id="swMotion"><div class="tg"></div><div>Springy cards<small>Grab any card and pull it - it stretches, then snaps back with a wobble.</small></div></div>
-  <div class="sw2" id="swCompact"><div class="tg"></div><div>Compact cards<small>Hides the statistics row so the ping numbers and graphs get bigger.</small></div></div>
   <div class="sechead" data-lead="The boxes themselves." data-tip="Nitpick ships with a sensible set for most people. If none of them are anywhere near where you play, start from nothing and pick your own.">THE BOARD</div>
   <div class="clearrow">
     <div>Start from nothing<small>Removes every target, including the ones Nitpick shipped with. Add whatever suits where you live.</small></div>

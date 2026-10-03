@@ -391,6 +391,29 @@ Comfortaa and Orbitron **cannot hold digit widths steady.** Choosing either is
 choosing a dashboard whose numbers shift as they update. That is a real cost of
 the preference, and the font picker should say so rather than hide it.
 
+### The card
+
+**At rest a card is four things: the name, the address, the status and the
+ping.** The ping is the Hero metric, exactly twice the Large metric and capped
+there: on a narrow card it shrinks with the card's width (`24cqi`), on a wide
+one it stops at 60px. It is coloured by the card's state, so a box that is
+down shows its number, or `--`, in the broken ink as well as its badge.
+
+The address leads the second line in the secondary text step; the group and
+the probe type follow it as Micro labels in a hairline outline, so they never
+outrank it. The address gives way first with an ellipsis, then the tags drop.
+
+The extra statistics are off by default and switched from the header (the
+lines icon beside pause). They sit under the graph as a two-column list:
+label on the left in the muted step, the number on the right at full
+strength, a hairline between rows.
+
+**A card is a size container** (`container: card / size`), so what it shows
+follows the room it has, not the window. Below the room they need, the
+statistics go first (to one column, then away), then the tags, then the
+badge's word (its dot stays), then the graph. Nothing is ever clipped or
+masked: whatever shows, shows whole.
+
 ### Type scale
 
 Tracking rule: **positive tracking only on small capitalised labels, zero
@@ -401,6 +424,7 @@ carries negative tracking.
 | Role | Family | Size | Weight | Line height | Tracking |
 | --- | --- | --- | --- | --- | --- |
 | Wordmark | `--font` | `clamp(40px, 13.4vw, 150px)` | 700 | 0.88 | `-0.03em` |
+| Hero metric | `--font` | 60px, never more; `24cqi` on a narrow card | 500 | 1.0 | `-0.02em` |
 | Display number | `--font` | 48px | 500 | 1.0 | `-0.02em` |
 | Large metric | `--font` | 30px | 500 | 1.0 | `-0.01em` |
 | Verdict | `--font` | 24px | 600 | 1.25 | `0` |
@@ -420,7 +444,7 @@ Every role is four tokens — `--t-<role>-size`, `-weight`, `-line` and
 --t-body-size:15px; --t-body-weight:400; --t-body-line:1.55; --t-body-track:0em;
 ```
 
-Roles are `wordmark`, `display`, `metric-lg`, `verdict`, `heading`,
+Roles are `wordmark`, `metric-xl`, `display`, `metric-lg`, `verdict`, `heading`,
 `subheading`, `body`, `button`, `body-sm`, `metric`, `label` and
 `label-micro`, in the order of the table above.
 
