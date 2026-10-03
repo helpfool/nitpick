@@ -51,5 +51,7 @@ an orb at all.
 
 ## Colour
 
-The palette is [Radix Colors](https://www.radix-ui.com/colors) v3.0.0 — Slate,
-Jade, Amber and Red — under the MIT licence.
+The palette is the dark theme of GitHub's
+[Primer](https://primer.style/foundations/color) design system, from
+[`@primer/primitives`](https://github.com/primer/primitives) 7, under the MIT
+licence. Nit's own colours are his, unchanged.

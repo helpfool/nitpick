@@ -8,8 +8,8 @@ Two things are checked:
 1. Coverage. Every token declared in web/tokens.css must be named somewhere in
    web/design-system.html or web/design-system.js, so the page can show it. The page
    also checks itself at runtime and prints anything it could not place.
-2. The step jobs. The Colour section quotes the Job column of the Slate, Jade,
-   Amber and Red tables in DESIGN.md; the quotes must still match.
+2. The step jobs. The Colour section quotes the Job column of the Gray, Green,
+   Blue, Yellow and Red tables in DESIGN.md; the quotes must still match.
 """
 import os
 import re
@@ -70,7 +70,7 @@ def jobs_match():
     md = read(DESIGN)
     quoted = dict(re.findall(r'"([a-z]+-\d+)"\s*:\s*"([^"]*)"', read(PAGE[1])))
     bad = []
-    for scale in ("slate", "jade", "amber", "red"):
+    for scale in ("gray", "green", "blue", "yellow", "red"):
         head = re.search(r"### %s[^\n]*\n+((?:\|.*\n)+)" % scale.capitalize(), md)
         if not head:
             bad.append("no %s table in DESIGN.md" % scale)

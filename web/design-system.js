@@ -137,61 +137,54 @@ function $(id){ return document.getElementById(id); }
 /* The job each step does, quoted from the tables in DESIGN.md. Prose, not a
    value - tools/check_design_system.py checks it still matches. */
 var JOBS = {
-  "slate-1":"App background. The window behind everything.",
-  "slate-2":"Subtle background. Striped rows, inset wells, the rail.",
-  "slate-3":"Component background. Buttons, inputs, cards, tiles at rest.",
-  "slate-6":"Subtle border. Every 1px separator, card edge and divider.",
-  "slate-9":"Solid fill. Disabled text, placeholder text, inactive icons.",
-  "slate-11":"Low-contrast text. Secondary copy, labels, captions, units.",
-  "slate-12":"High-contrast text. Primary copy, headings, and the fill of primary buttons.",
-  "jade-1":"Background tint behind a full-width all-clear region.",
-  "jade-2":"Subtle all-clear background.",
-  "jade-3":"All-clear badge and pill background.",
-  "jade-6":"All-clear border.",
-  "jade-9":"All-clear solid fill: status dots, bars, the stripe on a healthy card.",
-  "jade-11":"All-clear text on the app background.",
-  "jade-12":"All-clear text on a Jade 3 badge.",
-  "amber-1":"Background tint behind a full-width degraded region.",
-  "amber-2":"Subtle degraded background.",
-  "amber-3":"Degraded badge and pill background.",
-  "amber-6":"Degraded border.",
-  "amber-9":"Degraded solid fill: dots, bars, card stripe.",
-  "amber-11":"Degraded text on the app background.",
-  "amber-12":"Degraded text on an Amber 3 badge.",
-  "red-1":"Background tint behind a full-width critical region.",
-  "red-2":"Subtle critical background.",
-  "red-3":"Critical badge and pill background.",
-  "red-6":"Critical border.",
-  "red-9":"Critical solid fill: dots, bars, card stripe, down badge.",
-  "red-11":"Critical text on the app background.",
-  "red-12":"Critical text on a Red 3 badge."
+  "gray-0":"Full-strength text. Headings, numbers, primary copy, and the fill of primary buttons.",
+  "gray-1":"Secondary text. Values beside a label, body copy in panels.",
+  "gray-2":"Not used yet. Kept as the step between the two text steps.",
+  "gray-3":"Muted text. Labels, captions, units, timestamps.",
+  "gray-4":"Disabled controls only. Never text that has to be read.",
+  "gray-5":"Secondary text on a Gray 0 fill.",
+  "gray-6":"Strong border. Dialog edges, inputs, hover edges.",
+  "gray-7":"Subtle border and control surface. Card edges, separators, chips, buttons.",
+  "gray-8":"Raised surface. Dialogs and Nit's bubble.",
+  "gray-9":"Card surface. Cards and panels.",
+  "green-2":"Good text: a status word, a number that is fine.",
+  "green-3":"Good fill: status dots, graph bars, meters.",
+  "green-9":"Good badge and pill background.",
+  "blue-3":"Informational text: an event that is news, not a problem.",
+  "blue-4":"Informational fill.",
+  "blue-9":"Informational badge and pill background.",
+  "yellow-2":"Slow text.",
+  "yellow-3":"Slow fill: dots, bars, meters.",
+  "yellow-9":"Slow badge background, and the tint on a slow card.",
+  "red-3":"Broken text, and the ping number of a box that is down.",
+  "red-4":"Broken fill: dots, bars, a lost check on a graph.",
+  "red-9":"Broken badge background, and the tint on a down card."
 };
-/* Steps with no row of their own in DESIGN.md; the product layer is the job. */
-var VIA = {
-  "slate-4":"No row in DESIGN.md. Reached through --elev, the raised surface.",
-  "slate-5":"No row in DESIGN.md. Reached through --ctl, the control surface.",
-  "slate-7":"No row in DESIGN.md. Reached through --line2, the stronger hairline.",
-  "slate-8":"No row in DESIGN.md, and nothing in the product uses it.",
-  "slate-10":"No row in DESIGN.md, and nothing in the product uses it."
-};
+/* Tokens shown outside the scales: the inset black, and the names the
+   download page still reads. */
+var VIA = {};
+var EXTRA = ["--black", "--slate-3", "--slate-7", "--slate-8", "--slate-12"];
 var SCALES = [
-  ["slate", "Slate", "neutral",  [1,2,3,4,5,6,7,8,9,10,11,12]],
-  ["jade",  "Jade",  "all clear",[1,2,3,6,9,11,12]],
-  ["amber", "Amber", "degraded", [1,2,3,6,9,11,12]],
-  ["red",   "Red",   "critical", [1,2,3,6,9,11,12]]
+  ["gray",   "Gray",   "neutral",          [0,1,2,3,4,5,6,7,8,9]],
+  ["green",  "Green",  "good",             [2,3,9]],
+  ["blue",   "Blue",   "informational",    [3,4,9]],
+  ["yellow", "Yellow", "slow or degraded", [2,3,9]],
+  ["red",    "Red",    "broken",           [3,4,9]]
 ];
 var PRODUCT = [
-  ["Surfaces, low to high", ["--bg","--rail","--panel","--elev","--ctl"]],
+  ["Surfaces, darkest to lightest", ["--bg","--rail","--panel","--elev","--ctl"]],
   ["Hairlines",             ["--line","--line2"]],
-  ["Text",                  ["--txt","--mute","--dim","--fg","--fg-dim","--fg-faint",
+  ["Text",                  ["--txt","--mute","--dim","--off","--fg","--fg-dim","--fg-faint",
                              "--muteInk"]],
-  ["Status ramp",           ["--fast","--fastInk","--slow","--slowInk","--bad","--badInk",
-                             "--mid","--midInk","--info","--infoInk","--hot","--hotInk",
-                             "--ok","--warn","--green"]],
+  ["The four meanings",     ["--fast","--fastInk","--fastBg","--info","--infoInk","--infoBg",
+                             "--slow","--slowInk","--slowBg","--slowWash",
+                             "--bad","--badInk","--badBg","--badWash",
+                             "--mid","--midInk","--hot","--hotInk","--ok","--warn","--green"]],
   ["Action",                ["--btnFill","--btnTxt","--new","--blue"]],
   ["Text on a primary fill",["--invTxt","--invMute"]],
   ["Brand",                 ["--logoInk"]],
-  ["Scrim",                 ["--ovBg"]]
+  ["Scrim",                 ["--ovBg"]],
+  ["The inset black, and the download page's old names", EXTRA]
 ];
 
 function stepIndex(){
@@ -546,9 +539,9 @@ var COMPONENTS = [
     ["neutral",   '<div class="pill info"><span class="dot"></span>Checking</div>']
   ]],
   ["Badge", ["badge"], [
-    ["all clear", '<div class="badge" style="color:var(--fastInk);background:var(--jade-3)"><i></i><span>UP</span></div>'],
-    ["degraded",  '<div class="badge" style="color:var(--slowInk);background:var(--amber-3)"><i></i><span>HIGH</span></div>'],
-    ["critical",  '<div class="badge" style="color:var(--badInk);background:var(--red-3)"><i></i><span>DOWN</span></div>']
+    ["all clear", '<div class="badge" style="color:var(--fastInk);background:var(--fastBg)"><i></i><span>UP</span></div>'],
+    ["degraded",  '<div class="badge" style="color:var(--slowInk);background:var(--slowBg)"><i></i><span>HIGH</span></div>'],
+    ["critical",  '<div class="badge" style="color:var(--badInk);background:var(--badBg)"><i></i><span>DOWN</span></div>']
   ]],
   ["Chip", ["chip"], [
     ["default",   '<span class="chip">162.254.193.6</span>'],
@@ -619,7 +612,7 @@ var REST = [
   ["Scrim", ["--ovBg"], "The only overlay backdrop in the product."],
   ["Nit", ["--robot", "--robotEdge", "--robotEye", "--eye",
            "--robotGlowIn", "--robotGlowOut", "--robotGlow", "--shadow"],
-   "Nit's own tokens. He is a dark object in both themes, and --shadow is the "
+   "Nit's own tokens, kept exactly as they were, and --shadow is the "
    + "one shadow in the product: robot.js paints it on his canvas."]
 ];
 function drawRest(){

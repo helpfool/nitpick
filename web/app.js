@@ -72,7 +72,7 @@ function statusKind(s){ return (s==="DOWN"||s==="TIMEOUT") ? "bad" : (s==="HIGH"
 /* ink reads as text, fill paints dots, bars, stripes and backgrounds */
 function kindColor(k){ return k==="bad" ? "var(--badInk)" : k==="warn" ? "var(--slowInk)" : "var(--fastInk)"; }
 function kindFill(k){ return k==="bad" ? "var(--bad)" : k==="warn" ? "var(--slow)" : "var(--fast)"; }
-function kindBg(k){ return k==="bad" ? "var(--red-3)" : k==="warn" ? "var(--amber-3)" : "var(--jade-3)"; }
+function kindBg(k){ return k==="bad" ? "var(--badBg)" : k==="warn" ? "var(--slowBg)" : "var(--fastBg)"; }
 function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 function colorFor(v, t){
   if (v < 0) return "var(--bad)";
@@ -1590,7 +1590,7 @@ function drawChart(vals, t, mins){
   var peak = hi; for (var i=0;i<vals.length;i++) if (vals[i] > peak) peak = vals[i]; peak *= 1.1;
   var n = mins*60, off = n - vals.length;
   var xs = function(i){ return pad.l + ((i+off)/(n-1))*iw; }, ys = function(v){ return pad.t + ih - (v/peak)*ih; };
-  var cLine = cssVar("--line2") || "rgba(255,255,255,.1)", cDim = cssVar("--dim"), cMid = cssVar("--mid"), cSlow = cssVar("--slow"), cBad = cssVar("--bad");
+  var cLine = cssVar("--line2"), cDim = cssVar("--dim"), cMid = cssVar("--mid"), cSlow = cssVar("--slow"), cBad = cssVar("--bad");
   g.strokeStyle = cLine; g.fillStyle = cDim; g.font = "600 10px system-ui, sans-serif"; g.textAlign = "right";
   for (var s=0;s<=4;s++){ var v = peak*s/4, y = ys(v); g.beginPath(); g.moveTo(pad.l,y); g.lineTo(W-pad.r,y); g.stroke(); g.fillText(Math.round(v)+"ms", pad.l-6, y+3); }
   g.strokeStyle = cSlow; g.globalAlpha = .55; g.setLineDash([4,4]); g.beginPath(); g.moveTo(pad.l, ys(hi)); g.lineTo(W-pad.r, ys(hi)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
