@@ -20,6 +20,9 @@ from urllib.parse import urlparse, parse_qs
 from urllib.request import urlopen, Request
 
 PORT = 8787
+# --port <n>: a second copy beside a running one, for testing
+if "--port" in sys.argv and sys.argv.index("--port") + 1 < len(sys.argv):
+    PORT = int(sys.argv[sys.argv.index("--port") + 1])
 # Packed into an exe, bundled files live in the unpacked archive while anything
 # we write belongs next to the exe. Unpacked, both are the folder we are in.
 BUNDLE = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
@@ -214,39 +217,154 @@ def run(cmd, timeout=8):
 
 # ---------------------------------------------------------------------------
 # probes
+#
+# A probe waits LOST_MS for its answer, the same four seconds Windows' own ping
+# waits, so a slow reply is counted as slow and never as lost. On Windows a
+# ping goes through the system's ICMP API, which pairs each reply with its own
+# request and reports the time itself: no ping.exe to start, no output to read
+# in whatever language Windows speaks.
 # ---------------------------------------------------------------------------
+LOST_MS = 4000
 PING_RE = re.compile(r"time[=<]\s*([\d.]+)\s*ms", re.I)
 
-def ping_once(host, timeout_ms=900):
-    """One ICMP ping. Returns milliseconds, or -1 for no reply."""
+# what came back, in words, for the raw log behind a card
+WHY = {
+    "reply": "answered",
+    "lost": "no answer within 4 seconds",
+    "name": "could not look the name up",
+    "unreach": "the network said it cannot get there",
+    "refused": "turned the connection away",
+    "error": "the system could not send it",
+}
+
+if IS_WIN:
+    import ctypes
+    from ctypes import wintypes
+
+    _icmp = ctypes.WinDLL("iphlpapi", use_last_error=True)
+    _icmp.IcmpCreateFile.restype = wintypes.HANDLE
+    _icmp.IcmpCloseHandle.argtypes = [wintypes.HANDLE]
+    _icmp.IcmpSendEcho.argtypes = [wintypes.HANDLE, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint16,
+                                   ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32]
+    _icmp.IcmpSendEcho.restype = ctypes.c_uint32
+
+    class _IpOptions(ctypes.Structure):
+        _fields_ = [("Ttl", ctypes.c_ubyte), ("Tos", ctypes.c_ubyte), ("Flags", ctypes.c_ubyte),
+                    ("OptionsSize", ctypes.c_ubyte), ("OptionsData", ctypes.c_void_p)]
+
+    def icmp_echo(ip, timeout_ms=LOST_MS, size=32, df=False, ttl=128):
+        """One echo through the ICMP API. (ms, outcome, answered_by)."""
+        h = _icmp.IcmpCreateFile()
+        if not h or h == wintypes.HANDLE(-1).value:
+            return -1, "error", ""
+        try:
+            data = (b"abcdefghijklmnopqrstuvwabcdefghi" * (size // 32 + 1))[:size]
+            buf = ctypes.create_string_buffer(64 + size + 64)
+            opt = _IpOptions(ttl, 0, 2 if df else 0, 0, None)
+            dest = struct.unpack("<I", socket.inet_aton(ip))[0]
+            n = _icmp.IcmpSendEcho(h, dest, data, len(data), ctypes.byref(opt),
+                                   buf, len(buf), int(timeout_ms))
+            if not n:
+                err = ctypes.get_last_error()
+                return -1, ("big" if err == 11009 else "lost" if err in (11010, 0) else "error"), ""
+            addr, status, rtt = struct.unpack("<III", buf.raw[:12])
+            who = socket.inet_ntoa(struct.pack("<I", addr))
+            if status == 0:
+                return max(1, rtt), "reply", who           # under a millisecond reads as 1
+            if status == 11013:                             # time to live ran out on the way
+                return max(1, rtt), "ttl", who
+            if status == 11009:                             # too big to pass unbroken
+                return -1, "big", who
+            if status == 11010:
+                return -1, "lost", ""
+            return -1, "unreach", who
+        finally:
+            _icmp.IcmpCloseHandle(h)
+
+    def _no_throttle():
+        """Keep Windows from slowing the engine down when the window is not in
+        front: power throttling stretches timers, and a late timer is a late probe."""
+        try:
+            class _Throttle(ctypes.Structure):
+                _fields_ = [("Version", ctypes.c_ulong), ("ControlMask", ctypes.c_ulong),
+                            ("StateMask", ctypes.c_ulong)]
+            k = ctypes.WinDLL("kernel32", use_last_error=True)
+            k.GetCurrentProcess.restype = wintypes.HANDLE
+            k.SetProcessInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+            k.SetProcessInformation.restype = wintypes.BOOL
+            st = _Throttle(1, 0x1 | 0x4, 0)      # execution speed + timer resolution: never throttle
+            if not k.SetProcessInformation(k.GetCurrentProcess(), 4, ctypes.byref(st), ctypes.sizeof(st)):
+                log("could not opt out of power throttling: error %d" % ctypes.get_last_error())
+        except Exception as e:
+            log("could not opt out of power throttling: %s" % e)
+
+
+def resolve(host):
+    """The IPv4 address for a name, or '' if it has none."""
+    try:
+        socket.inet_aton(host)
+        if host.count(".") == 3:
+            return host
+    except OSError:
+        pass
+    try:
+        return socket.getaddrinfo(host, None, socket.AF_INET)[0][4][0]
+    except Exception:
+        return ""
+
+
+def ping_detail(host, timeout_ms=LOST_MS, ip=None):
+    """One ICMP ping: (milliseconds or -1, outcome)."""
     if IS_WIN:
-        cmd = ["ping", "-n", "1", "-w", str(timeout_ms), host]
-    elif IS_MAC:
-        cmd = ["ping", "-c", "1", "-W", str(timeout_ms), "-t", "2", host]
+        ip = ip or resolve(host)
+        if not ip:
+            return -1, "name"
+        ms, how, _ = icmp_echo(ip, timeout_ms)
+        return ms, how
+    if IS_MAC:
+        cmd = ["ping", "-c", "1", "-W", str(timeout_ms), "-t", str(max(1, timeout_ms // 1000)), ip or host]
     else:
-        cmd = ["ping", "-c", "1", "-W", str(max(1, timeout_ms // 1000)), host]
-    out = run(cmd, timeout=3)
+        cmd = ["ping", "-c", "1", "-W", str(max(1, timeout_ms // 1000)), ip or host]
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_ms / 1000.0 + 2,
+                             env=dict(os.environ, LC_ALL="C")).stdout
+    except Exception:
+        return -1, "lost"
     m = PING_RE.search(out)
     if m:
-        return int(round(float(m.group(1))))
-    return -1
+        return max(1, int(round(float(m.group(1))))), "reply"
+    return -1, "lost"
 
 
-def tcp_once(host, port, timeout_ms=900):
-    """Time a real TCP handshake. Closer to what a game actually does."""
-    t0 = time.time()
+def ping_once(host, timeout_ms=LOST_MS):
+    """One ICMP ping. Returns milliseconds, or -1 for no reply."""
+    return ping_detail(host, timeout_ms)[0]
+
+
+def tcp_detail(host, port, timeout_ms=LOST_MS, ip=None):
+    """Time a real TCP handshake, closer to what a game does. The name is
+    looked up first, so the lookup is never counted as ping."""
+    ip = ip or resolve(host)
+    if not ip:
+        return -1, "name"
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.settimeout(timeout_ms / 1000.0)
+    t0 = time.perf_counter()
     try:
-        s = socket.create_connection((host, int(port)), timeout=timeout_ms / 1000.0)
+        s.connect((ip, int(port)))
+        return max(1, int(round((time.perf_counter() - t0) * 1000))), "reply"
+    except socket.timeout:
+        return -1, "lost"
+    except ConnectionRefusedError:
+        return -1, "refused"
+    except OSError:
+        return -1, "unreach"
+    finally:
         s.close()
-        return int((time.time() - t0) * 1000)
-    except Exception:
-        return -1
 
 
-def probe(t):
-    if t.get("probe") == "tcp":
-        return tcp_once(t["host"], t.get("port") or 443)
-    return ping_once(t["host"])
+def tcp_once(host, port, timeout_ms=LOST_MS):
+    return tcp_detail(host, port, timeout_ms)[0]
 
 
 # ---------------------------------------------------------------------------
@@ -304,22 +422,92 @@ RESOLVERS = [
 # ---------------------------------------------------------------------------
 # per-target statistics
 # ---------------------------------------------------------------------------
+RAW_KEEP = 900          # probes kept behind each card for the raw view: 15 minutes
+RESOLVE_EVERY = 60      # seconds between fresh name lookups
+
+
 class Target:
+    """One card. Every second a probe is sent on its own thread into its own
+    slot; slots are settled strictly in the order they were sent, so a slow
+    reply lands in its own second and can never be blamed on another."""
+
     def __init__(self, cfg):
         self.cfg = cfg
         self.samples = deque(maxlen=3600)      # -1 means lost
         self.history = deque(maxlen=60)
+        self.raw = deque(maxlen=RAW_KEEP)
+        self.inflight = deque()                # [seq, sent, ms or None, outcome]
         self.hourly = {}
         self.status = "ONLINE"
         self.now = None
         self.misses = 0
         self.timeouts = 0
+        self.seq = 0                           # probes sent
+        self.n = 0                             # probes settled
         self.down_since = None
+        self.ip = ""
+        self.ip_at = 0.0
 
     @property
     def key(self):
         c = self.cfg
         return "%s|%s|%s" % (c["host"], c.get("probe", "icmp"), c.get("port", 0))
+
+    def address(self):
+        """The name looked up at most once a minute, never on every probe."""
+        now = time.monotonic()
+        if not self.ip or now - self.ip_at > RESOLVE_EVERY:
+            ip = resolve(self.cfg["host"])
+            self.ip_at = now
+            if ip or not self.ip:
+                self.ip = ip
+        return self.ip
+
+    def send(self):
+        """Called with S.lock held, once a second."""
+        slot = [self.seq, time.time(), None, ""]
+        self.seq += 1
+        self.inflight.append(slot)
+        threading.Thread(target=self._probe, args=(slot,), daemon=True).start()
+
+    def _probe(self, slot):
+        c = self.cfg
+        try:
+            ip = self.address()
+            if c.get("probe") == "tcp":
+                ms, how = tcp_detail(c["host"], c.get("port") or 443, LOST_MS, ip)
+            else:
+                ms, how = ping_detail(c["host"], LOST_MS, ip)
+            if how == "name":
+                self.ip_at = 0.0                       # look again next time
+        except Exception as e:
+            log("probe %s: %s" % (c.get("host"), e))
+            ms, how = -1, "error"
+        slot[3] = how
+        slot[2] = ms
+        with S.lock:
+            self.settle()
+
+    def settle(self):
+        """Record every finished probe at the front of the queue, in order."""
+        while self.inflight and self.inflight[0][2] is not None:
+            seq, sent, ms, how = self.inflight.popleft()
+            self.record(ms, sent, how)
+
+    def record(self, v, sent, how):
+        was, was_misses = self.status, self.misses
+        self.add(v)
+        self.n += 1
+        self.raw.append((sent, v, how))
+        self.stat()
+        name = self.cfg["name"]
+        if v < 0 and was_misses == 0:
+            S.event("%s timeout" % name, "bad")
+        if self.misses == 3:
+            S.event("%s is down (3 in a row)" % name, "bad")
+            self.down_since = time.time()
+        if v >= 0 and was in ("DOWN", "TIMEOUT") and was_misses > 0:
+            S.event("%s recovered after %d timeout(s)" % (name, was_misses), "good")
 
     def add(self, v):
         self.samples.append(v)
@@ -338,6 +526,14 @@ class Target:
             self.timeouts += 1
         else:
             self.misses = 0
+
+    def raw_rows(self, limit=RAW_KEEP):
+        """The probes behind the numbers, newest first, for the raw view."""
+        out = []
+        for sent, v, how in list(self.raw)[-limit:][::-1]:
+            out.append({"t": datetime.fromtimestamp(sent).strftime("%H:%M:%S.%f")[:-3],
+                        "ms": v, "how": WHY.get(how, how)})
+        return out
 
     def stat(self):
         good = [x for x in self.samples if x >= 0]
@@ -360,13 +556,17 @@ class Target:
             last600 = [x for x in list(self.samples)[-600:] if x >= 0]
             spikes = sum(1 for x in last600 if x > avg * 2)
         hi = self.cfg.get("highMs", 300)
+        # DOWN: three in a row with no answer inside 4 seconds each.
+        # HIGH: the last three answers all over the line, so one slow reply
+        # is a spike on the graph, not a change of state.
+        last3 = list(self.samples)[-3:]
         if self.misses >= 3:
             st = "DOWN"
-        elif self.now is None:
+        elif self.now is None and self.n:
             st = "TIMEOUT"
         elif len(last60) >= 10 and (lost60 / max(1, len(last60))) >= 0.05:
             st = "UNSTABLE"
-        elif self.now > hi:
+        elif len(last3) == 3 and all(x > hi for x in last3):
             st = "HIGH"
         else:
             st = "ONLINE"
@@ -381,6 +581,7 @@ class Target:
             "loss60": int(round(lost60 * 100 / max(1, len(last60)))),
             "lossHour": int(round(lost_all * 100 / max(1, len(self.samples)))),
             "spikes10": spikes, "timeouts": self.timeouts,
+            "n": self.n, "waiting": len(self.inflight),
             "history": list(self.history),
         }
 
@@ -696,39 +897,23 @@ UP = Updater()
 # the one-second loop
 # ---------------------------------------------------------------------------
 def ping_loop():
+    """Sends; never waits for answers. Each probe settles itself when its
+    reply arrives or its four seconds run out."""
+    if IS_WIN:
+        _no_throttle()
+    due = time.monotonic()
     while True:
-        t0 = time.time()
         if not S.paused:
             with S.lock:
-                targets = list(S.targets)
-            results = [None] * len(targets)
-
-            def work(i, t):
-                results[i] = probe(t.cfg)
-
-            threads = [threading.Thread(target=work, args=(i, t), daemon=True)
-                       for i, t in enumerate(targets)]
-            for th in threads:
-                th.start()
-            for th in threads:
-                th.join(timeout=2.0)
-
-            with S.lock:
                 S.sample += 1
-                for i, t in enumerate(targets):
-                    v = results[i] if results[i] is not None else -1
-                    was = t.status
-                    was_misses = t.misses
-                    t.add(v)
-                    t.stat()
-                    if v < 0 and was_misses == 0:
-                        S.event("%s timeout" % t.cfg["name"], "bad")
-                    if t.misses == 3:
-                        S.event("%s is down (3 in a row)" % t.cfg["name"], "bad")
-                        t.down_since = time.time()
-                    if v >= 0 and was in ("DOWN", "TIMEOUT") and was_misses > 0:
-                        S.event("%s recovered after %d timeout(s)" % (t.cfg["name"], was_misses), "good")
-        time.sleep(max(0, 1.0 - (time.time() - t0)))
+                for t in S.targets:
+                    t.send()
+        due += 1.0
+        late = time.monotonic() - due
+        if late > 2.0:              # we were held up: carry on from now, never send a burst
+            due = time.monotonic()
+            late = 0
+        time.sleep(max(0.0, -late))
 
 
 # ---------------------------------------------------------------------------
@@ -1039,7 +1224,7 @@ def scan_relays():
         best = []
         for i, it in enumerate(items):
             S.relays["scanned"] = i + 1
-            ms = ping_once(it["ip"], 700)
+            ms = ping_once(it["ip"], 1500)
             best.append({"code": it["code"], "desc": it["desc"], "ip": it["ip"], "ms": ms})
         best = [b for b in best if b["ms"] >= 0] + [b for b in best if b["ms"] < 0]
         best.sort(key=lambda b: b["ms"] if b["ms"] >= 0 else 99999)
@@ -1346,17 +1531,22 @@ def discover_path(host):
 
 
 def ping_hops():
-    hops = S.path.get("hops") or []
+    hops = [h for h in (S.path.get("hops") or []) if h["ip"] != "*"]
+    got = {}
+    ths = [threading.Thread(target=lambda h=h: got.__setitem__(id(h), ping_once(h["ip"], 2000)),
+                            daemon=True) for h in hops]
+    for th in ths:
+        th.start()
+    for th in ths:
+        th.join(3)
     for h in hops:
-        if h["ip"] == "*":
-            continue
-        ms = ping_once(h["ip"], 700)
+        ms = got.get(id(h), -1)
         h["sent"] += 1
         h["last"] = ms
         if ms >= 0:
             h["recv"] += 1
-            got = [x for x in h["hist"] if x >= 0] + [ms]
-            h["avg"] = int(sum(got) / len(got))
+            ok = [x for x in h["hist"] if x >= 0] + [ms]
+            h["avg"] = int(sum(ok) / len(ok))
         h["loss"] = int(round((h["sent"] - h["recv"]) * 100 / max(1, h["sent"])))
         h["hist"] = (h["hist"] + [ms])[-40:]
 
@@ -1364,11 +1554,18 @@ def ping_hops():
 def find_mtu(host):
     S.mtu = {"host": host, "status": "testing", "value": 0, "text": ""}
     lo, hi, best = 1200, 1500, 0
+    ip = resolve(host) if IS_WIN else ""
     while lo <= hi:
         mid = (lo + hi) // 2
         if IS_WIN:
-            cmd = ["ping", "-n", "1", "-f", "-l", str(mid), "-w", "1200", host]
-        elif IS_MAC:
+            ok = bool(ip) and icmp_echo(ip, 2000, size=mid, df=True)[1] == "reply"
+            if ok:
+                best = mid
+                lo = mid + 1
+            else:
+                hi = mid - 1
+            continue
+        if IS_MAC:
             cmd = ["ping", "-c", "1", "-D", "-s", str(mid), "-W", "1200", host]
         else:
             cmd = ["ping", "-c", "1", "-M", "do", "-s", str(mid), "-W", "2", host]
@@ -2032,6 +2229,17 @@ class Handler(BaseHTTPRequestHandler):
                     if t.key == key:
                         return self.send(json.dumps({"values": list(t.samples)[-mins * 60:]}))
             return self.send(json.dumps({"values": []}))
+        if p == "/raw.json":
+            key = (q.get("key") or [""])[0]
+            with S.lock:
+                for t in S.targets:
+                    if t.key == key:
+                        return self.send(json.dumps({
+                            "rows": t.raw_rows(), "waiting": len(t.inflight),
+                            "address": t.ip, "lostMs": LOST_MS,
+                            "how": "ICMP API" if (IS_WIN and t.cfg.get("probe") != "tcp")
+                                   else "TCP handshake" if t.cfg.get("probe") == "tcp" else "ping"}))
+            return self.send(json.dumps({"rows": []}))
         if p == "/heatmap.json":
             rows = []
             with S.lock:
@@ -2083,9 +2291,11 @@ class Handler(BaseHTTPRequestHandler):
                 for cfg in items:
                     t = Target(dict(cfg))
                     if t.key in old:
-                        prev = old[t.key]
-                        t.samples, t.history, t.hourly = prev.samples, prev.history, prev.hourly
-                        t.timeouts, t.misses = prev.timeouts, prev.misses
+                        # the same object, so probes still in flight land on it
+                        t = old.pop(t.key)
+                        if t.cfg.get("host") != cfg.get("host"):
+                            t.ip = ""
+                        t.cfg = dict(cfg)
                     fresh.append(t)
                 S.targets = fresh
                 S.save()
@@ -2102,8 +2312,8 @@ class Handler(BaseHTTPRequestHandler):
             elif a == "reset":
                 with S.lock:
                     for t in S.targets:
-                        t.samples.clear(); t.history.clear(); t.hourly.clear()
-                        t.timeouts = 0; t.misses = 0
+                        t.samples.clear(); t.history.clear(); t.hourly.clear(); t.raw.clear()
+                        t.timeouts = 0; t.misses = 0; t.now = None
                     S.sample = 0
                     S.started = time.time()
                 S.event("Statistics reset", "info")

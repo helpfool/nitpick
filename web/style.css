@@ -216,6 +216,9 @@ table.t.conns em{word-break:break-word}
 table.t.conns tr+tr td{border-top:var(--bw-1) solid var(--line)}
 table.t.conns b{display:block;color:var(--txt)}
 table.t.conns em{display:block;font-style:normal;color:var(--dim);margin-top:var(--sp-4)}
+table.t.raw{width:auto;margin-top:var(--sp-8)}
+table.t.raw td,table.t.raw th{padding:0 var(--sp-32) 0 0}
+table.t.raw tr.lost td{color:var(--badInk)}
 table.t.conns .act{width:1%;white-space:nowrap;padding-right:0}   /* no dead space after it */
 .seg.connseg{margin:var(--sp-4) 0 var(--sp-8)}
 .minibtn{padding:var(--sp-4) var(--sp-8);border-radius:var(--r-sm);background:var(--ctl);border:var(--bw-1) solid var(--line);color:var(--mute)}
