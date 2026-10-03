@@ -22,16 +22,15 @@
   <button class="ri" data-a="heat" data-lead="A whole day, hour by hour." data-tip="Every hour of the last day, coloured by how your connection behaved. Great for proving to your ISP that it is always bad at 9pm."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h4v4H4zM10 5h4v4h-4zM16 5h4v4h-4zM4 11h4v4H4zM10 11h4v4h-4zM16 11h4v4h-4z"/></svg><span>24-hour heatmap</span></button>
   <button class="ri" data-a="conns" data-lead="What your games are talking to right now." data-tip="Shows what Steam and your game are actually connected to right now, and lets you start watching any of those addresses."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V6a3 3 0 0 1 6 0M9 12v6M4 12h16v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/></svg><span>Game connections</span></button>
   <div class="spacer"></div>
-  <button class="ri" data-a="settings" data-lead="Settings." data-tip="Themes, alerts, what a card does when it dies, and whether the cards are springy."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg><span>Settings</span></button>
+  <button class="ri" data-a="settings" data-lead="Settings." data-tip="Typeface, alerts, and how the board behaves."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg><span>Settings</span></button>
   <button class="ri" data-a="reset" data-lead="Starts every number again from zero." data-tip="Wipes all counters back to zero. Averages, loss percentages and timeout counts restart from this moment."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg><span>Reset statistics</span></button>
   <button class="ri danger" data-a="quit" data-lead="Shuts Nitpick down completely." data-tip="Stops the background engine completely and closes the dashboard. Nothing keeps running after this."><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v8M7 6a8 8 0 1 0 10 0"/></svg><span>Stop engine</span></button>
 </aside>
 
 <div class="app">
   <header>
-    <div class="brand"><i class="logo" aria-hidden="true"></i>Nitpick<em>live</em></div>
     <div class="pill ok" id="health" data-lead="The one-word verdict for everything." data-tip="The overall verdict across every box. ALL CLEAR: everything answering normally. DEGRADED: something is slow or losing packets. OUTAGE: something has failed three checks in a row."><span class="dot"></span><span id="healthTxt">STARTING</span></div>
-    <div class="diag" id="diag" data-lead="Which part of the chain is at fault." data-tip="Plain-English reading of which part of the chain is at fault, worked out by comparing your router, the wider internet, Steam and the domestic server against each other."><i class="orb" id="diagOrb"></i><span id="diagTxt">connecting to engine...</span></div>
+    <div class="diag" id="diag" data-lead="Which part of the chain is at fault." data-tip="Plain-English reading of which part of the chain is at fault, worked out by comparing your router, the wider internet, Steam and the domestic server against each other."><span id="diagTxt">connecting to engine...</span></div>
     <div class="meta">
       <div data-lead="How long this has been running." data-tip="The averages only start meaning anything after a few minutes. If this stops climbing, the engine died.">runtime <b id="runtime">00:00:00</b></div>
       <div data-lead="How many rounds of tests have run." data-tip="Roughly one a second since you started. Every number on screen is built out of these.">samples <b id="samples">0</b></div>
@@ -49,9 +48,8 @@
       <button class="hicon" id="bAlerts" title="Alerts" aria-label="Alerts" data-lead="The master switch for alerts." data-tip="With it off nothing announces itself, though confirmations of things you did yourself still appear.">
         <svg class="ic-bell" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M11 20h2"/></svg>
         <svg class="ic-bellx" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M11 20h2M4 3l16 18"/></svg></button>
-      <button class="hicon" id="bTheme" title="Switch theme" aria-label="Switch theme" data-lead="Switches between dark and light." data-tip="Switches the whole dashboard between the dark and the light colour scheme. Your choice is remembered.">
+      <button class="hicon" id="bTheme" title="Light mode is coming later" aria-label="Light mode is coming later" data-lead="Light mode, later." data-tip="Nitpick is dark only for now. A light mode is coming later.">
         <svg class="ic-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
-        <svg class="ic-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.2A8.4 8.4 0 0 1 9.8 4 8.4 8.4 0 1 0 20 14.2z"/></svg>
       </button>
     </div>
   </header>
@@ -80,17 +78,15 @@
 </div>
 
 <div class="nithome" id="nithome" aria-hidden="true"></div>
-<i class="orb nitorb" id="nitorb" aria-hidden="true"></i>
 <div class="robot" id="robot" title="Nit" role="button" aria-label="Nit" data-lead="That is me." data-tip="Nit. Right click anything in here and I tell you what it is, and everything the app has to say comes out of my mouth. Click me to come off the wall, drag me back into the dashed square to park me. The dotted circle beside me turns while I am working something out and breathes slowly while I am just watching - it never means anything is wrong, the colours on the boxes do that. You can switch it off in Settings.">
   <canvas id="rcv"></canvas>
-  <div class="hint">Right click anything</div>
 </div>
 <div class="mbub" id="mbub"></div>
 
 
 <div class="ov" id="ovDetail"><div class="mo">
   <h2><span id="dTitle">-</span><span class="badge" id="dBadge"></span><button class="x" id="dClose">&times;</button></h2>
-  <div class="sub"><span id="dHost"></span><b id="dGroup"></b></div>
+  <div class="sub"><span id="dHost" class="copy"></span><b id="dGroup"></b></div>
   <div class="note" id="dWhat" style="margin:0 0 var(--sp-8)"></div>
   <div class="row">
     <div class="seg"><button class="on" data-mins="10">10 min</button><button data-mins="30">30 min</button><button data-mins="60">1 hour</button></div>
@@ -210,15 +206,10 @@
     <div>What changed<small>Every release, newest first, all the way back.</small></div>
     <button class="btn" id="sNotes">Release notes</button>
   </div>
-  <div class="sechead" data-lead="Two colour schemes, same four colours." data-tip="Two schemes, both built from the same four brand colours: green is healthy, blue is information, yellow is slow, red is broken. Click either one and the whole dashboard changes instantly.">COLOUR THEME</div>
-  <div class="themes" id="themeList"></div>
-  <div class="sechead" data-lead="Which typeface the whole app is set in." data-tip="Seven typefaces, all bundled with Nitpick - nothing is fetched from the internet. Figtree is the one it was designed in; the rest are yours to pick from. Two of them cannot hold numbers at a steady width, and say so.">Typeface</div>
+  <div class="sechead" data-lead="Which typeface the whole app is set in." data-tip="Four typefaces, all bundled with Nitpick - nothing is fetched from the internet. Saira is the default; the rest are yours to pick from. Two of them cannot hold numbers at a steady width, and say so.">Typeface</div>
   <div class="fonts" id="fontList"></div>
-  <div class="sechead" data-lead="How a box announces that it died." data-tip="How a card should announce that it has failed three checks in a row. Pick whichever reads fastest for you from across the room.">WHEN A BOX GOES DOWN</div>
-  <div class="opts" id="downList"></div>
   <div class="sechead" data-lead="Me." data-tip="Whether I make noise. Everything else about me stays as it is - I am always here and always listening.">NIT</div>
   <div class="sw2" id="swRobotSound"><div class="tg"></div><div>Nit's sounds<small>Each expression has its own tone. Struck glass, tuned so nothing lands sour.</small></div></div>
-  <div class="sw2" id="swIdleOrb"><div class="tg"></div><div>Nit's idle orb<small>The slow breathing circle beside him while nothing is happening. Off leaves that corner completely still.</small></div></div>
   <div class="sw2" id="swRobotVoice"><div class="tg"></div><div>Nit's voice<small>He blips out every letter as he types it, pitched like speech. Not words - he does not have any. Needs his sounds on.</small></div></div>
   <div class="sechead" data-lead="Which changes are worth interrupting you for." data-tip="The bell in the header is the master switch. With it on, these decide which changes are worth interrupting you for. Confirmations of things you did yourself always appear, whatever is set here.">ALERTS</div>
   <div class="sw2" id="swBell"><div class="tg"></div><div>All alerts<small>The same switch as the bell in the header. With it off nothing announces itself - though anything you do yourself is still confirmed.</small></div></div>
@@ -237,12 +228,10 @@
     <p>The typefaces are bundled with the app under the
       <b>SIL Open Font License 1.1</b>. Nothing is fetched from the internet.</p>
     <ul class="credits">
-      <li><b>Figtree</b> — The Figtree Project Authors</li>
-      <li><b>Comfortaa</b> — The Comfortaa Project Authors</li>
-      <li><b>Literata</b> — The Literata Project Authors</li>
-      <li><b>Orbitron</b> — The Orbitron Project Authors</li>
+      <li><b>Saira</b> — The Saira Project Authors</li>
       <li><b>Exo 2</b> — The Exo 2 Project Authors</li>
-      <li><b>Saira</b> — The Saira Project Authors <em>(normal and condensed)</em></li>
+      <li><b>Comfortaa</b> — The Comfortaa Project Authors</li>
+      <li><b>Orbitron</b> — The Orbitron Project Authors</li>
     </ul>
     <p class="fine">The full licence for each is in <code>web/fonts/</code>, and ships inside the app.</p>
   </div>
@@ -253,8 +242,6 @@
   <div id="tBody"></div>
 </div></div>
 
-<script src="thinking-orbs.js"></script>
-<script src="orb.js"></script>
 <script src="catalog.js"></script>
 <script src="app.js"></script>
 <script src="nit-say.js"></script>

@@ -22,7 +22,7 @@ DIST = os.path.join(HERE, "dist")
 
 TOKENS_TAG = '<link rel="stylesheet" href="tokens.css">\n'
 CSS_TAG = '<link rel="stylesheet" href="style.css">\n'
-JS_FILES = ("thinking-orbs.js", "orb.js", "catalog.js", "app.js", "nit-say.js", "nit-core.js", "robot.js")
+JS_FILES = ("catalog.js", "app.js", "nit-say.js", "nit-core.js", "robot.js")
 JS_TAGS = "".join('<script src="%s"></script>\n' % f for f in JS_FILES)
 
 
@@ -52,6 +52,8 @@ def bundle():
     css = read(WEB, "style.css").replace('url("logo.svg")', 'url("%s")' % data_uri("logo.svg"))
     # the faces live in tokens.css; inline whatever is in web/fonts, by name
     tokens = read(WEB, "tokens.css")
+    # the download page's face is not the app's to carry
+    tokens = re.sub(r"/\* page-only:.*?\*/\s*@font-face\{[^{}]*\}\s*", "", tokens, flags=re.S)
     for f in sorted(os.listdir(os.path.join(WEB, "fonts"))):
         if f.endswith(".woff2"):
             tokens = tokens.replace('url("fonts/%s")' % f, 'url("%s")' % font_uri(f))

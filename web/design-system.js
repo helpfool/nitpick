@@ -100,8 +100,8 @@ function tokensFor(classes){
 }
 
 /* ---------- the two switches, exactly as the app does them ---------- */
-var themeId = store("nit.theme") || "dark";
-var fontId  = store("nit.font")  || "figtree";
+var themeId = "dark";            /* dark only for now */
+var fontId  = store("nit.font")  || "saira";
 
 function setTheme(id){
   themeId = id; store("nit.theme", id);
@@ -127,7 +127,7 @@ function familyOf(id){
   return f.split(",")[0].replace(/"/g, "");
 }
 function buildSwitches(){
-  seg($("themeSeg"), [{id:"dark",label:"Dark"},{id:"light",label:"Light"}], themeId, setTheme);
+  seg($("themeSeg"), [{id:"dark",label:"Dark"}], themeId, setTheme);
   seg($("fontSeg"), SHEET.fonts.map(function(id){ return {id:id, label:familyOf(id)}; }),
       fontId, setFont);
 }

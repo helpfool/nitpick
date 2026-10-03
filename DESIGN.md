@@ -119,7 +119,7 @@ anything it could not place.
 
 **A standalone copy lives at `design-system.html` in the repository root.**
 `tools/build_design_system.py` generates it from the same four sources with both
-stylesheets, the script, the seven fonts and the icon inlined, so it opens by
+stylesheets, the script, the fonts and the icon inlined, so it opens by
 double clicking with no server and no network. A page opened from disk cannot
 read `document.styleSheets`, so the parse the served page does at runtime is
 baked in; every rendered preview still reads the live CSS through
@@ -377,34 +377,27 @@ The exemption is narrow.
 
 ## Typography
 
-**Figtree is the default and only official face.** Everything the product
-ships as designed — the wordmark, verdicts, buttons, labels, prose and every
-measured number — is Figtree. It is the face the type scale below was drawn
-against, and the only one the design is guaranteed in.
+**Saira is the default face of the app.** Everything the app ships as
+designed — verdicts, buttons, labels, prose and every measured number — is set
+in Saira unless the user picks otherwise.
 
-**Six alternates are user selectable:** Comfortaa, Saira Condensed, Literata,
-Orbitron, Exo 2 and Saira. They are a preference, not a design decision. The
-system holds for all seven, but only Figtree is official.
+**Three alternates are user selectable:** Exo 2, Comfortaa and Orbitron. They
+are a preference, not a design decision.
 
 **The active face is one token.** `--font` in `web/tokens.css` holds it, and
 every text style inherits it. **No font family is declared anywhere else in
-the product.** A `data-font` attribute on the root element selects the face,
-the same way `data-theme` selects the theme; with no attribute the token
-resolves to Figtree. Adding an eighth face is a change to this file and to
-`tokens.css`, and to nothing else.
+the product.** A `data-font` attribute on the root element selects the face;
+with no attribute the token resolves to Saira, then Figtree. Adding a face is
+a change to this file and to `tokens.css`, and to nothing else.
 
-All seven are self-hosted in `web/fonts/` as `woff2`, one variable file per
+All four are self-hosted in `web/fonts/` as `woff2`, one variable file per
 face, subset to latin and latin-ext, with the weight axis instanced to 400–700.
 Nothing requests an external server at runtime.
 
-**Saira Condensed is Saira with its width axis pinned to 75**, not the separate
-Google Fonts family of that name. Google ships Saira Condensed only as static
-instances, which would have cost four files and 88.6 KB for one alternate.
-Saira's variable file carries a `wdth` axis, so pinning it gives the same
-design at the same width in a single 40.5 KB file — and, unlike the static
-family, it inherits Saira's tabular figures. The two are metrically the same
-face: identical x-height, and a rendered measure within 0.3%. Only Saira's
-`OFL.txt` ships, because only Saira is distributed.
+**Figtree is the download page's face only.** Its file and `@font-face` stay
+in `web/fonts/` and `tokens.css` because `worker/build.py` builds the page's
+token layer from them. The app does not offer it, and `build.py` leaves it out
+of the packed app.
 
 One exception, and only one: raw console output reproduced verbatim — the
 traceroute pane — keeps the platform monospace stack, because it is a
@@ -422,12 +415,12 @@ Wordmark role, so it stays at 700 too.
 
 ### Correcting a face without touching the scale
 
-The seven faces do not share an x-height or a density, so the same pixel size
+The faces do not share an x-height or a density, so the same pixel size
 reads larger in one than another. Two tokens per face absorb that, and the type
 scale never changes:
 
 - `--fontSize` — a multiplier on every size in the scale. It is Figtree's
-  x-height divided by the face's, so a 13px label looks 13px in all seven.
+  x-height divided by the face's, so a 13px label looks 13px in every face.
 - `--fontTrack` — a tracking correction in `em`, added to the role's own
   tracking. It is a quarter of the residual width difference after the size
   correction, capped at ±0.02em, because letter-spacing beyond that changes
@@ -435,20 +428,15 @@ scale never changes:
 
 | Face | `--fontSize` | `--fontTrack` | Why |
 | --- | --- | --- | --- |
-| Figtree | `1` | `0em` | the reference |
-| Comfortaa | `0.914` | `-0.005em` | tallest x-height of the seven, and slightly wide |
-| Saira Condensed | `0.980` | `0.010em` | 21.5% narrower than Figtree; opened a little for legibility, not widened to match |
-| Literata | `0.986` | `0em` | the closest match to Figtree of the six |
-| Orbitron | `0.862` | `-0.020em` | very large x-height and a wide geometric fit |
+| Figtree | `1` | `0em` | the reference the sizes were drawn against |
+| Saira | `0.980` | `-0.007em` | the default |
 | Exo 2 | `1.027` | `-0.008em` | the only face with a smaller x-height than Figtree |
-| Saira | `0.980` | `-0.007em` | the same face at `wdth` 100 |
-
-Saira Condensed is deliberately left narrow. Forcing it to Figtree's measure
-would need about `+0.11em`, which would destroy the reason to pick it.
+| Comfortaa | `0.914` | `-0.005em` | the tallest x-height, and slightly wide |
+| Orbitron | `0.862` | `-0.020em` | very large x-height and a wide geometric fit |
 
 ### Tabular figures
 
-**Every one of the seven has proportional digits by default**, so a number that
+**Every face has proportional digits by default**, so a number that
 refreshes will jump sideways unless it is told not to. `font-variant-numeric:
 tabular-nums` goes on the metric roles in the scale below, not on `body` — a
 blanket rule is one line cheaper but puts tabular figures on prose as well,
@@ -459,22 +447,16 @@ number: live readings, timers and elapsed times, percentages, byte counts,
 frame times, latencies, and any column of figures in a table. Numbers inside
 running prose do not need it.
 
-**Only five of the seven can actually honour it.** The other two carry no
-`tnum` feature, so the request is silently ignored and their digits keep
-jittering:
+**Only two of the four app faces can actually honour it.** The other two
+carry no `tnum` feature, so the request is silently ignored and their digits
+keep jittering:
 
 | Face | `tnum` | Digits hold steady |
 | --- | --- | --- |
-| Figtree | yes | yes |
-| Literata | yes | yes |
-| Exo 2 | yes | yes |
 | Saira | yes | yes |
-| Saira Condensed | yes | yes |
+| Exo 2 | yes | yes |
 | Comfortaa | **no** | **no** |
 | Orbitron | **no** | **no** |
-
-Saira Condensed holds them because it is built from Saira, which has the
-feature. The static Google Fonts family of that name does not, and did not.
 
 Comfortaa and Orbitron **cannot hold digit widths steady.** Choosing either is
 choosing a dashboard whose numbers shift as they update. That is a real cost of
@@ -890,13 +872,13 @@ non-scaling-stroke` so the stroke stays visually 2px rather than thinning out.
 
 ## Licensing
 
-All seven faces are under the **SIL Open Font License 1.1**. The licence
+All five faces (four in the app, Figtree on the download page) are under the
+**SIL Open Font License 1.1**. The licence
 permits bundling, subsetting and instancing, which is what the build does, on
 two conditions this product has to keep meeting.
 
 - **The licence files ship with the build.** `web/fonts/` carries one
-  `OFL-<family>.txt` per source family — six, not seven, because Saira
-  Condensed is built from Saira and Saira's licence covers it. They go into the
+  `OFL-<family>.txt` per family. They go into the
   packaged executable alongside the `woff2` files. Dropping them to save space
   is not an option.
 - **A font credits list is required**, naming each family and its authors,

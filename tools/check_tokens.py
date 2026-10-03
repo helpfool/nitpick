@@ -173,6 +173,9 @@ def inverted():
             if name in INVERTED and value.startswith("#"):
                 inv[(light, name)] = value
     out = []
+    themes = sorted({light for light, _ in scale})
+    if len(themes) < 2:
+        return out                # one theme: nothing to invert against
     for name, step in INVERTED.items():
         for light in (False, True):
             want = scale.get((not light, step))
