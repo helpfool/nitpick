@@ -468,12 +468,15 @@ function drawMotion(){
 }
 function drawEasing(){
   var host = $("easing"); host.innerHTML = "";
-  claim("--ease");
-  var raw = v("--ease");
+  ["--ease", "--ease-out", "--ease-in"].forEach(function(t){ drawCurve(host, t); });
+}
+function drawCurve(host, tok){
+  claim(tok);
+  var raw = v(tok);
   var nums = (raw.match(/-?\d*\.?\d+/g) || []).map(Number);
   var wrap = el("div", "row");
   var left = el("div", "state");
-  left.appendChild(tokName("--ease"));
+  left.appendChild(tokName(tok));
   left.appendChild(el("span", "val", raw));
   wrap.appendChild(left);
   if (nums.length === 4){
