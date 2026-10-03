@@ -132,97 +132,99 @@
 }
 
 /* Colour tokens, two layers.
-   1. System: Radix Slate/Jade/Amber/Red, by scale and step.
-   2. Product: every token name already used in app.js, style.css and
-      worker/public/index.html, resolved to a system step.
-   Not imported anywhere yet. No shadow tokens live here. */
+   1. System: GitHub Primer's dark palette (@primer/primitives 7, the
+      classic dark theme), by scale and step. Step 0 is the lightest.
+   2. Product: every colour name used in app.js, style.css and the download
+      page, resolved to a system step. Nothing else in the code names a colour.
+   No shadow tokens live here, apart from Nit's. */
 
 /* ============ 1. colour system ============ */
 
-/* dark */
 :root,[data-theme="dark"]{
-  --slate-1:#111113;  --slate-2:#18191b;  --slate-3:#212225;
-  --slate-4:#272a2d;  --slate-5:#2e3135;  --slate-6:#363a3f;
-  --slate-7:#43484e;  --slate-8:#5a6169;  --slate-9:#696e77;
-  --slate-10:#777b84; --slate-11:#b0b4ba; --slate-12:#edeef0;
+  /* canvas.inset: the darkest surface Primer has */
+  --black:#010409;
 
-  --jade-1:#0d1512;  --jade-2:#121c18;  --jade-3:#0f2e22;
-  --jade-6:#1b5745;  --jade-9:#29a383;  --jade-11:#1fd8a4;
-  --jade-12:#adf0d4;
+  --gray-0:#f0f6fc;  --gray-1:#c9d1d9;  --gray-2:#b1bac4;  --gray-3:#8b949e;
+  --gray-4:#6e7681;  --gray-5:#484f58;  --gray-6:#30363d;  --gray-7:#21262d;
+  --gray-8:#161b22;  --gray-9:#0d1117;
 
-  --amber-1:#16120c;  --amber-2:#1d180f;  --amber-3:#302008;
-  --amber-6:#5c3d05;  --amber-9:#ffc53d;  --amber-11:#ffca16;
-  --amber-12:#ffe7b3;
-
-  --red-1:#191111;  --red-2:#201314;  --red-3:#3b1219;
-  --red-6:#72232d;  --red-9:#e5484d;  --red-11:#ff9592;
-  --red-12:#ffd1d9;
+  /* good */
+  --green-2:#56d364; --green-3:#3fb950; --green-9:#04260f;
+  /* informational */
+  --blue-3:#58a6ff;  --blue-4:#388bfd;  --blue-9:#051d4d;
+  /* slow or degraded */
+  --yellow-2:#e3b341; --yellow-3:#d29922; --yellow-9:#341a00;
+  /* broken */
+  --red-3:#ff7b72;   --red-4:#f85149;   --red-9:#490202;
 }
 
 /* ============ 2. product ============ */
 
-/* Step jobs are identical in both themes; only the scale values flip. */
 :root,[data-theme]{
-  /* surfaces, low to high */
-  --bg:var(--slate-1);
-  --rail:var(--slate-2);
-  --panel:var(--slate-3);
-  --elev:var(--slate-4);
-  --ctl:var(--slate-5);
+  /* surfaces, darkest to lightest */
+  --bg:var(--black);          /* the window */
+  --rail:var(--black);        /* the sidebar, set apart by its edge */
+  --panel:var(--gray-9);      /* cards and panels */
+  --elev:var(--gray-8);       /* raised: dialogs, Nit's bubble */
+  --ctl:var(--gray-7);        /* controls, chips, wells */
 
   /* hairlines */
-  --line:var(--slate-6);
-  --line2:var(--slate-7);
+  --line:var(--gray-7);
+  --line2:var(--gray-6);
 
-  /* text: only 11 and 12 are text steps */
-  --txt:var(--slate-12);
-  --mute:var(--slate-11);
-  --dim:var(--slate-11);
-  --fg:var(--slate-12);
-  --fg-dim:var(--slate-11);
-  --fg-faint:var(--slate-11);
+  /* text: three steps, all of them comfortably readable on every surface */
+  --txt:var(--gray-0);        /* full strength */
+  --mute:var(--gray-1);       /* secondary */
+  --dim:var(--gray-3);        /* muted: labels, captions, units */
+  --off:var(--gray-4);        /* disabled controls only, never text to read */
+  --fg:var(--txt);
+  --fg-dim:var(--mute);
+  --fg-faint:var(--dim);
 
-  /* knocked out of a --mute chip; Slate 11 is not an inverted surface */
-  --muteInk:var(--slate-1);
+  /* knocked out of a --mute chip */
+  --muteInk:var(--black);
 
-  /* status ramp, three tiers: 9 fills, 11 reads as text */
-  --fast:var(--jade-9);    --fastInk:var(--jade-11);
-  --slow:var(--amber-9);   --slowInk:var(--amber-11);
-  --bad:var(--red-9);      --badInk:var(--red-11);
-  --ok:var(--jade-11);
-  --warn:var(--amber-11);
-  --green:var(--jade-9);
+  /* the four meanings: fill paints dots, bars and fills; ink is text; bg sits
+     behind a badge or a pill; wash tints a whole card */
+  --fast:var(--green-3);   --fastInk:var(--green-2);  --fastBg:var(--green-9);
+  --info:var(--blue-4);    --infoInk:var(--blue-3);   --infoBg:var(--blue-9);
+  --slow:var(--yellow-3);  --slowInk:var(--yellow-2); --slowBg:var(--yellow-9);
+  --bad:var(--red-4);      --badInk:var(--red-3);     --badBg:var(--red-9);
+  --slowWash:var(--yellow-9);
+  --badWash:var(--red-9);
+  --ok:var(--fastInk);
+  --warn:var(--slowInk);
+  --green:var(--fast);
+  --mid:var(--slow);       --midInk:var(--slowInk);
+  --hot:var(--bad);        --hotInk:var(--badInk);
 
-  /* former middle tier folds into warn; there is no fourth tier */
-  --mid:var(--amber-9);    --midInk:var(--amber-11);
-  --info:var(--mid);       --infoInk:var(--midInk);
-
-  /* hot is the bad tier, not a tier of its own */
-  --hot:var(--red-9);      --hotInk:var(--red-11);
-
-  /* primary action; jade is barred from buttons and brand chrome */
-  --btnFill:var(--slate-12);
-
-  /* a Slate 12 fill is the opposite theme locally, so its text is that
-     theme's steps 12 and 11 */
-  --invTxt:#1c2024;    /* light Slate 12 */
-  --invMute:#60646c;   /* light Slate 11 */
-
+  /* primary action: neutral, never a status colour */
+  --btnFill:var(--gray-0);
+  --invTxt:var(--black);
+  --invMute:var(--gray-5);
   --btnTxt:var(--invTxt);
-  --new:var(--slate-12);
-  --blue:var(--slate-12);
+  --new:var(--gray-0);
+  --blue:var(--gray-0);
 
   /* logo has its own token so it never resolves to a status colour */
-  --logoInk:var(--slate-12);
+  --logoInk:var(--gray-0);
 
   /* scrim */
-  --ovBg:color-mix(in srgb,var(--slate-1) 68%,transparent);
+  --ovBg:color-mix(in srgb,var(--black) 72%,transparent);
 
-  /* robot: a dark object in both themes */
-  --robot:var(--slate-1);
-  --robotEdge:color-mix(in srgb,var(--slate-12) 9%,transparent);
-  --robotEye:var(--slate-12);
-  --eye:var(--slate-12);
+  /* the download page still names these Radix steps */
+  --slate-3:var(--gray-7);
+  --slate-7:var(--gray-6);
+  --slate-8:var(--gray-5);
+  --slate-12:var(--gray-0);
+}
+
+/* Nit is left exactly as he was: his own colours, not the palette's. */
+:root,[data-theme]{
+  --robot:#111113;
+  --robotEdge:color-mix(in srgb,#edeef0 9%,transparent);
+  --robotEye:#edeef0;
+  --eye:#edeef0;
   --robotGlowIn:205,236,255;
   --robotGlowOut:150,210,255;
   --robotGlow:1;

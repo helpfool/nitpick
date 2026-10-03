@@ -2393,7 +2393,18 @@ def run_trace(host):
 # is Chromium. Nothing is bundled and no browser is started, borrowed, focused
 # or closed. pywebview is the thin layer between that and Python.
 
-APPBG = "#0d1117"          # the dark theme's page colour, so there is no white flash
+def _appbg():
+    """The page colour, read from tokens.css, so the window opens on it with no
+    white flash and the value lives in one place."""
+    try:
+        css = globals().get("UI") or read_web("tokens.css").decode("utf-8")
+        name = re.search(r"--bg:var\(--([\w-]+)\)", css).group(1)
+        return re.search(r"--%s:(#[0-9a-fA-F]{6})" % re.escape(name), css).group(1)
+    except Exception:
+        return "#000000"
+
+
+APPBG = _appbg()
 WEBVIEW2_GET = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
 
 

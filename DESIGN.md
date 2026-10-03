@@ -141,221 +141,150 @@ never a commit behind the tokens.
 
 ## Colour
 
-**Radix Colors.** Slate is the neutral scale. Jade, Amber and Red are status
-scales and nothing else. Two themes: **dark is the default, light is a
-supported alternate.** Light is the same design in a different set of values —
-not a second design, and not a place to make different decisions.
+**GitHub Primer, dark.** The palette is the classic dark theme of
+[Primer](https://primer.style/foundations/color), GitHub's design system, as
+published in `@primer/primitives` 7. Gray is the neutral scale. Green, Blue,
+Yellow and Red are the four meanings and nothing else. **There is one theme,
+dark.** Light mode is coming later; the header switch says so and does nothing
+else.
 
-Values below are Radix Colors **v3.0.0**, read out of the installed
-`@radix-ui/colors` package: `slate.css` / `slate-dark.css`, `jade.css` /
-`jade-dark.css`, `amber.css` / `amber-dark.css`, `red.css` / `red-dark.css`.
+Why Primer, and not Radix (what was here before), Material or IBM Carbon:
+
+- **It is far darker where it counts.** Primer has a true near-black canvas
+  (`#010409`, its `canvas.inset`) under a `#0d1117` canvas, so cards sit on a
+  window darker than the old Radix Slate 1 and are themselves darker than the
+  old Slate 3 cards. Carbon's darkest theme starts at `#161616`, lighter than
+  what it would replace, and Material's dark surfaces are tinted.
+- **Its greys are cool and quiet.** The steps are close together at the dark
+  end, which is what a screen left beside a game for twelve hours wants.
+- **It already has exactly our four meanings**: `success`, `accent`
+  (informational), `attention` (slow or degraded) and `danger` (broken), each
+  with a foreground, a strong fill and a subtle background, all tested by
+  GitHub against WCAG on these canvases.
+- **It is used by millions of people for hours a day**, in exactly this
+  setting: dense, technical, dark.
+
+Step 0 is the lightest value of each scale and step 9 the darkest; Primer
+numbers its dark scales that way.
 
 ### Rules are written by step, never by hex
 
 **Every colour rule in this file names a scale and a step, never a hex value.**
-"Primary actions use Slate 12" is one rule that holds in both themes — in dark
-it resolves to `#edeef0`, in light to `#1c2024`, and the rule itself does not
-change or need restating per theme.
+"Primary actions use Gray 0" is the rule; `#f0f6fc` is what it happens to be
+today. The hex tables below exist to be read, not to be quoted in a rule.
 
-This is why the step jobs are identical across the two themes. Step 1 is the
-app background in dark and in light. Step 3 is the component background in
-both. Step 6 is the subtle border in both. Step 12 is high-contrast text in
-both. The hex tables below exist to be read, not to be quoted in a rule.
+`web/tokens.css` is the only file that holds a colour. Everything else names a
+product token (`--panel`, `--dim`, `--badInk`), and the product token names a
+step. `tools/check_tokens.py` fails the build on a hex value anywhere else, and
+the window's first frame reads `--bg` out of `tokens.css` too.
 
-One consequence is worth being explicit about: Radix light scales run the
-opposite way to dark ones. In dark, step 1 is the darkest value and surfaces
-get lighter as they rise. In light, step 1 is the lightest value and surfaces
-get darker as they rise. The job of each step is unchanged; only the direction
-of the ladder flips.
+### Gray — neutral
 
-### Themes
+| Step | Job | Dark |
+| --- | --- | --- |
+| inset | `--black`: the window behind everything, and the sidebar. | `#010409` |
+| 0 | Full-strength text. Headings, numbers, primary copy, and the fill of primary buttons. | `#f0f6fc` |
+| 1 | Secondary text. Values beside a label, body copy in panels. | `#c9d1d9` |
+| 2 | Not used yet. Kept as the step between the two text steps. | `#b1bac4` |
+| 3 | Muted text. Labels, captions, units, timestamps. | `#8b949e` |
+| 4 | Disabled controls only. Never text that has to be read. | `#6e7681` |
+| 5 | Secondary text on a Gray 0 fill. | `#484f58` |
+| 6 | Strong border. Dialog edges, inputs, hover edges. | `#30363d` |
+| 7 | Subtle border and control surface. Card edges, separators, chips, buttons. | `#21262d` |
+| 8 | Raised surface. Dialogs and Nit's bubble. | `#161b22` |
+| 9 | Card surface. Cards and panels. | `#0d1117` |
 
-The switch works like this today, and this system keeps the mechanism:
+### Green — good
 
-- `web/tokens.css` holds both themes: a `:root` block and a
-  `:root[data-theme="light"]` block, by scale and step.
-- `setTheme(id)` (`web/app.js:108`) sets
-  `document.documentElement.dataset.theme = id` and persists the choice to
-  `localStorage["nit.theme"]`. It writes no inline custom properties; CSS
-  resolves the swap.
-- It then calls `rTheme()` (`web/nit-core.js:21`), which re-reads Nit's own
-  colours — `--robot`, `--robotEdge`, `--robotEye`, `--robotGlowIn`,
-  `--robotGlowOut`, `--robotGlow`, `--shadow` — through `getComputedStyle`, so
-  the canvas follows the DOM.
-- On boot, `themeId = localStorage.getItem("nit.theme") || "dark"`
-  (`web/app.js:65`) and `setTheme(themeId)` runs (`web/app.js:2095`). Dark is
-  the fallback when nothing is stored.
-- `web/index.html` links `tokens.css` before `style.css`, so the page is never
-  unstyled in the moment before the script runs.
-- The toggle is the `#bTheme` header button (`web/index.html:52`), wired to
-  `toggleTheme()` (`web/app.js:122`, `:1993`).
-- `data-theme` on the root element is available to CSS and is used for the two
-  cases a token cannot express: swapping the sun/moon icon
-  (`web/style.css:87`) and a light-only offline filter (`web/style.css:244`).
+| Step | Job | Dark |
+| --- | --- | --- |
+| 2 | Good text: a status word, a number that is fine. | `#56d364` |
+| 3 | Good fill: status dots, graph bars, meters. | `#3fb950` |
+| 9 | Good badge and pill background. | `#04260f` |
 
-Two notes on that mechanism. The OS setting is ignored — there is no
-`prefers-color-scheme` query anywhere in the product, so the theme is the
-user's explicit choice and nothing else. And the download page has no theme at
-all: it is dark, fixed, with no switch.
+### Blue — informational
 
-Nit himself is exempt. He stays a charcoal device with lit eyes in both themes;
-only the glow strength changes (`--robotGlow` is `1` in dark, `0.6` in light)
-so he still reads against a pale background. That is character design, not
-interface colour.
+| Step | Job | Dark |
+| --- | --- | --- |
+| 3 | Informational text: an event that is news, not a problem. | `#58a6ff` |
+| 4 | Informational fill. | `#388bfd` |
+| 9 | Informational badge and pill background. | `#051d4d` |
 
-### Slate — neutral
+### Yellow — slow or degraded
 
-| Step | Job | Dark | Light |
-| --- | --- | --- | --- |
-| 1 | App background. The window behind everything. | `#111113` | `#fcfcfd` |
-| 2 | Subtle background. Striped rows, inset wells, the rail. | `#18191b` | `#f9f9fb` |
-| 3 | Component background. Buttons, inputs, cards, tiles at rest. | `#212225` | `#f0f0f3` |
-| 6 | Subtle border. Every 1px separator, card edge and divider. | `#363a3f` | `#d9d9e0` |
-| 9 | Solid fill. Disabled text, placeholder text, inactive icons. | `#696e77` | `#8b8d98` |
-| 11 | Low-contrast text. Secondary copy, labels, captions, units. | `#b0b4ba` | `#60646c` |
-| 12 | High-contrast text. Primary copy, headings, and the fill of primary buttons. | `#edeef0` | `#1c2024` |
+| Step | Job | Dark |
+| --- | --- | --- |
+| 2 | Slow text. | `#e3b341` |
+| 3 | Slow fill: dots, bars, meters. | `#d29922` |
+| 9 | Slow badge background, and the tint on a slow card. | `#341a00` |
 
-### Jade — all clear
+### Red — broken
 
-| Step | Job | Dark | Light |
-| --- | --- | --- | --- |
-| 1 | Background tint behind a full-width all-clear region. | `#0d1512` | `#fbfefd` |
-| 2 | Subtle all-clear background. | `#121c18` | `#f4fbf7` |
-| 3 | All-clear badge and pill background. | `#0f2e22` | `#e6f7ed` |
-| 6 | All-clear border. | `#1b5745` | `#acdec8` |
-| 9 | All-clear solid fill: status dots, bars, the stripe on a healthy card. | `#29a383` | `#29a383` |
-| 11 | All-clear text on the app background. | `#1fd8a4` | `#208368` |
-| 12 | All-clear text on a Jade 3 badge. | `#adf0d4` | `#1d3b31` |
+| Step | Job | Dark |
+| --- | --- | --- |
+| 3 | Broken text, and the ping number of a box that is down. | `#ff7b72` |
+| 4 | Broken fill: dots, bars, a lost check on a graph. | `#f85149` |
+| 9 | Broken badge background, and the tint on a down card. | `#490202` |
 
-### Amber — degraded
+### The four meanings
 
-| Step | Job | Dark | Light |
-| --- | --- | --- | --- |
-| 1 | Background tint behind a full-width degraded region. | `#16120c` | `#fefdfb` |
-| 2 | Subtle degraded background. | `#1d180f` | `#fefbe9` |
-| 3 | Degraded badge and pill background. | `#302008` | `#fff7c2` |
-| 6 | Degraded border. | `#5c3d05` | `#f3d673` |
-| 9 | Degraded solid fill: dots, bars, card stripe. | `#ffc53d` | `#ffc53d` |
-| 11 | Degraded text on the app background. | `#ffca16` | `#ab6400` |
-| 12 | Degraded text on an Amber 3 badge. | `#ffe7b3` | `#4f3422` |
+Each meaning has the same four product tokens: a fill (`--fast`, `--info`,
+`--slow`, `--bad`), an ink one step lighter for text (`--fastInk`, ...), a deep
+background for a badge or pill (`--fastBg`, ...), and for slow and broken a
+wash that tints a whole card (`--slowWash`, `--badWash`). Ink is always the
+lighter step so text in a status colour stays readable on every surface.
 
-### Red — critical
+### Three text steps, all comfortable
 
-| Step | Job | Dark | Light |
-| --- | --- | --- | --- |
-| 1 | Background tint behind a full-width critical region. | `#191111` | `#fffcfc` |
-| 2 | Subtle critical background. | `#201314` | `#fff7f7` |
-| 3 | Critical badge and pill background. | `#3b1219` | `#feebec` |
-| 6 | Critical border. | `#72232d` | `#fdbdbe` |
-| 9 | Critical solid fill: dots, bars, card stripe, down badge. | `#e5484d` | `#e5484d` |
-| 11 | Critical text on the app background. | `#ff9592` | `#ce2c31` |
-| 12 | Critical text on a Red 3 badge. | `#ffd1d9` | `#641723` |
+**Gray 0, Gray 1 and Gray 3 carry text** (`--txt`, `--mute`, `--dim`). Gray 4
+is a disabled control, never words someone has to read.
 
-Step 9 is the one step that is deliberately the same value in both themes —
-`#29a383`, `#ffc53d` and `#e5484d` are Radix's pure hues and are tuned to hold
-their meaning on either background. Everything else moves.
-
-### The ramp has three tiers
-
-**Jade for good, Amber for warn, Red for bad.** There is no fourth tier and no
-blue scale in this product, in either theme. The old middle tier folds into
-warn: `--mid` is Amber 9, `--midInk` is Amber 11, and `--info` / `--infoInk`
-follow them.
-
-### Two text steps
-
-**Only steps 11 and 12 carry text.** Step 11 is low-contrast text, step 12 is
-high-contrast text. Step 9 is a solid fill, not a text colour, so no text token
-resolves to it.
-
-What to do with the hierarchy that a third colour used to carry is a
-typographic question, answered in
-[Hierarchy is typographic, not chromatic](#hierarchy-is-typographic-not-chromatic).
+Measured in the running app, every visible piece of text against what is
+actually behind it: **the lowest is 5.62:1**, muted text on a dialog. Every
+text on the dashboard itself is at least 6.15:1, full-strength text is at
+least 15.9:1, and status text is at least 6.4:1, including on its own badge.
+To get there, wells and pills that hold muted text are drawn as a hairline
+outline on the surface under them rather than as a lighter fill: muted text on
+Gray 7 would only reach 4.95:1.
 
 ### Text on a primary fill
 
-**A Slate 12 fill is an inverted surface: it is the opposite theme locally.** In
-dark theme a Slate 12 fill is `#edeef0` — a light background. In light theme it
-is `#1c2024` — a dark one. The inversion stops at the edge of the fill; the page
-around it is unaffected.
-
-**Text on an inverted surface therefore takes the opposite theme's text steps.**
-Primary text is the opposite theme's step 12; secondary text is its step 11.
-[Two text steps](#two-text-steps) is untouched — only which theme they are read
-from changes.
-
-| Theme | Fill | Primary text | Secondary text |
-| --- | --- | --- | --- |
-| Dark | Slate 12 dark, `#edeef0` | Slate 12 light, `#1c2024` | Slate 11 light, `#60646c` |
-| Light | Slate 12 light, `#1c2024` | Slate 12 dark, `#edeef0` | Slate 11 dark, `#b0b4ba` |
-
-`--invTxt` and `--invMute` carry the pair, defined in both theme blocks of
-`web/tokens.css`. This is the one rule in this file that has to name values
-rather than steps, because a step token always resolves to the theme in force
-and here the point is to read the other one. That makes it the only place a
-scale value is written twice, so `tools/check_tokens.py` fails if either copy
-stops matching the step it stands for.
-
-**The earlier version of this rule, naming Slate 1 and Slate 3, was wrong.** It
-assumed the scale inverts along with the surface, so that Slate 3 would sit
-under Slate 1 the way Slate 11 sits under Slate 12. The scale does not invert.
-Slate 1 and Slate 3 are two adjacent background steps, not a text pair, and
-Slate 3 is not a text step at all. On a Slate 1 label it leaves almost no
-separation: 1.19:1 in dark, against 2.76:1 for the pair that replaces it.
-
-### Text on a muted fill
-
-**Slate 11 is a text step, not a surface.** Slate 12's row grants it a second
-job, the fill of primary buttons; Slate 11's row grants it none. Where a small
-chip takes a Slate 11 fill anyway, it is **not** an inverted surface — Slate 11
-sits in the middle of the scale and belongs to neither polarity, so the opposite
-theme's text steps are the wrong answer for it.
-
-**Text on a Slate 11 fill is knocked out in Slate 1**, the app background step.
-`--muteInk` carries it. It is the strongest contrast the scale offers on that
-fill — 9.06:1 in dark, 5.79:1 in light — and it reads as a hole punched in the
-chip rather than as a second surface.
-
-A Slate 11 fill carries **one short label and nothing else.** There is no
-secondary step for it, so anything needing two levels of text belongs on a
-Slate 3 component background or a Slate 12 fill instead.
-
-`--invTxt` and `--invMute` are for a Slate 12 fill and nothing else.
+A Gray 0 fill (the primary button) carries `--invTxt`, the inset black, and
+`--invMute`, Gray 5, for anything secondary. Gray 0 is the only light surface
+in the product.
 
 ### The logo has its own token
 
-`--logoInk` is Slate 12 in both themes. The logo gets its own name so it can
-never resolve to a status colour, which is what put Jade in the brand chrome in
-the first place.
+`--logoInk` is Gray 0. The logo gets its own name so it can never resolve to a
+status colour.
 
-### Jade is reserved
+### Green is reserved
 
-**Jade means one thing: all clear.** It is a status colour and only a status
-colour.
+**Green means one thing: good.** It is a status colour and only a status
+colour, and so are Blue, Yellow and Red.
 
-- Jade is **never** used for buttons — not fill, not label, not border.
-- Jade is **never** used for links.
-- Jade is **never** used for brand chrome: not the wordmark, not the logo mark,
-  not the active state in the rail, not a focus ring, not a selected tab.
+- Green is **never** used for buttons — not fill, not label, not border.
+- Green is **never** used for links, the logo, the active state in the rail, a
+  focus ring or a selected tab.
 
-**This holds in light theme exactly as it does in dark.** The rule is written
-by step and job, so it needs no light-theme restatement: Jade 9 / 11 / 12 in
-light are still all-clear and nothing else. A light theme is not an opportunity
-to let the green back into the chrome, and the fact that Jade 11 reads as a
-deep green on white rather than a bright one on black changes nothing about
-what it is allowed to mean.
+**Primary actions use Gray 0** as the fill with the inset black as the label.
+Secondary actions use a Gray 7 fill with Gray 0 text. There is no separate
+accent or brand colour. The brand is the wordmark, Nit's eyes and the shape
+language — not a hue. (Primer's own primary button is green; that is the one
+part of Primer this product does not take.)
 
-**Primary actions use Slate 12** as the fill with Slate 1 as the label.
-Secondary actions use a Slate 3 fill with Slate 12 text and a Slate 6 border.
-Links are Slate 12 with an underline. All four hold in both themes without
-being restated.
+### Nit keeps his own colours
 
-The reason is legibility of meaning, not taste: if Jade also paints the
-download button and the logo, a green dot next to a target stops reading as
-"this one is fine" and starts reading as "this one is ours".
+Nit is left exactly as he was: his body, edge, eyes and glow are written as
+they always were, in their own block at the end of `tokens.css`, rather than
+moved onto the palette.
 
-There is no separate accent or brand colour, in either theme. The brand is the
-wordmark, Nit's eyes and the shape language — not a hue.
+### The download page
+
+`worker/public/index.html` is built from this token layer and still names four
+Radix steps (`--slate-3`, `--slate-7`, `--slate-8`, `--slate-12`). They stay
+defined as aliases of Gray 7, 6, 5 and 0 so the page keeps working when it is
+next rebuilt.
 
 ### The code rain is exempt
 
@@ -363,13 +292,13 @@ The falling green code in the journey on the download page is **decoration
 inside an illustration, not interface.** It is a homage drawn on a canvas, the
 same reason its Japanese monospace face is exempt from the one-typeface rule.
 
-It is therefore exempt from [Jade is reserved](#jade-is-reserved): this is the
+It is therefore exempt from [Green is reserved](#green-is-reserved): this is the
 one green in the product that does not mean all clear.
 
 The exemption is narrow.
 
 - **One named constant.** `RAIN` — head, trail and tail — is the only place the
-  rain's green is written, and it resolves to Jade 11 and Jade 9, never a hex.
+  rain's green is written, and it resolves to a token, never a hex.
 - **The rain alone.** No other green on either surface is covered. Not a
   button, not a link, not the wordmark, not a focus ring, not a selected tab.
 
@@ -812,18 +741,18 @@ interface motion.
 
 ## States
 
-**State chrome is always neutral.** Selection, focus and hover are Slate and
+**State chrome is always neutral.** Selection, focus and hover are Gray and
 nothing else — a selected card, a chosen option, a focused field, an active
-toggle, a hovered row, a drag target. Jade, Amber and Red are reserved for
+toggle, a hovered row, a drag target. Green, Blue, Yellow and Red are reserved for
 measured readings: a latency, a loss figure, a signal strength, an up or down
-verdict. If a colour is not reporting a measurement, it is Slate. The test is
+verdict. If a colour is not reporting a measurement, it is Gray. The test is
 simple: would the colour change if the network changed? If not, it is chrome.
 
 **Focus.** Every interactive element shows a focus ring on `:focus-visible`:
-`2px solid` Slate 12 (`#edeef0`) at `outline-offset: 2px`, with the outline
+`2px solid` Gray 0 (`#f0f6fc`) at `outline-offset: 2px`, with the outline
 radius following the element's own radius. Focus rings are never removed, only
 replaced — `outline: none` without a replacement ring is a bug. The ring is
-Slate 12, never Jade.
+Gray 0, never Green.
 
 **Focus on a clipped control.** An `outline` is painted outside the border box
 and is cut off by `overflow:hidden`, a `clip-path` or a `corner-shape` that
@@ -838,21 +767,21 @@ Same ring, same offset, a box that can actually show it. This is the approved
 pattern, not a workaround — the download page's button needs it and the app
 will the first time it clips a control.
 
-**Selection.** Selected text takes a Slate 3 background and Slate 12 text,
+**Selection.** Selected text takes a Gray 7 background and Gray 0 text,
 declared once in `tokens.css` so both surfaces get it. Left to the browser it
 is a colour from outside this system, on a surface the system chose.
 
-**Disabled.** A disabled element takes a Slate 2 (`#18191b`) fill, Slate 9
-(`#696e77`) text and icons, a Slate 6 (`#363a3f`) border, and
+**Disabled.** A disabled element takes Gray 4 (`#6e7681`) text and icons, a Gray 7
+(`#21262d`) border, and
 `cursor: default`. It does not respond to hover and carries no transition.
 Disabled state is expressed with real colours, never with `opacity` — opacity
 compounds when elements nest and drags the background through.
 
 **Shadows.** None. There are no drop shadows, no inset highlights and no glows
-anywhere in the interface. Elevation is carried entirely by the Slate surface
-ladder — 1 behind 2 behind 3 — plus a 1px Slate 6 border. A surface that lifts
-moves **up a step**, it does not grow a shadow: a card picked up goes Slate 3 →
-Slate 4.
+anywhere in the interface. Elevation is carried by the Gray surface
+ladder — the inset black behind 9 behind 8 — plus a 1px Gray 7 border. A surface that lifts
+moves **up a step**, it does not grow a shadow: a card picked up goes Gray 9 →
+Gray 8.
 
 A `box-shadow` with **no blur and no offset** is not a shadow. `0 0 0 1px` is a
 border drawn outside the box, and `inset 0 0 0 1px` is one drawn inside it;
