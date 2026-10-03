@@ -816,10 +816,11 @@ function askAbout(x, y){
 document.addEventListener("mousemove", function(e){
   mx = e.clientX; my = e.clientY; lastMoveAt = Date.now();
 });
+/* Right click explains nothing for now; askAbout() and its words stay for
+   later. Text fields and copyable text keep the system menu, for copy. */
 document.addEventListener("contextmenu", function(e){
+  if (e.target.closest && e.target.closest("input,textarea,.copy")) return;
   e.preventDefault();
-  rAudio();
-  askAbout(e.clientX, e.clientY);
 });
 
 var drag = null;

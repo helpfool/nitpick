@@ -1,23 +1,19 @@
 /* ============ 0. type ============ */
-/* Seven faces, self-hosted, latin + latin-ext, weight axis 400-700.
-   Nothing here requests an external server. */
+/* Four faces offered in the app, self-hosted, latin + latin-ext, weight axis
+   400-700. Nothing here requests an external server. Saira is the default. */
 
-@font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;
-  src:url("fonts/figtree.woff2") format("woff2")}
-@font-face{font-family:"Comfortaa";font-style:normal;font-weight:400 700;font-display:swap;
-  src:url("fonts/comfortaa.woff2") format("woff2")}
-@font-face{font-family:"Literata";font-style:normal;font-weight:400 700;font-display:swap;
-  src:url("fonts/literata.woff2") format("woff2")}
-@font-face{font-family:"Orbitron";font-style:normal;font-weight:400 700;font-display:swap;
-  src:url("fonts/orbitron.woff2") format("woff2")}
-@font-face{font-family:"Exo 2";font-style:normal;font-weight:400 700;font-display:swap;
-  src:url("fonts/exo2.woff2") format("woff2")}
 @font-face{font-family:"Saira";font-style:normal;font-weight:400 700;font-display:swap;
   src:url("fonts/saira.woff2") format("woff2")}
+@font-face{font-family:"Exo 2";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url("fonts/exo2.woff2") format("woff2")}
+@font-face{font-family:"Comfortaa";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url("fonts/comfortaa.woff2") format("woff2")}
+@font-face{font-family:"Orbitron";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url("fonts/orbitron.woff2") format("woff2")}
 
-/* Saira Condensed is Saira with its width axis pinned to 75, not the separate family. */
-@font-face{font-family:"Saira Condensed";font-style:normal;font-weight:400 700;font-display:swap;
-  src:url("fonts/saira-condensed.woff2") format("woff2")}
+/* page-only: the download page is set in Figtree. build.py leaves it out of the app. */
+@font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url("fonts/figtree.woff2") format("woff2")}
 
 /* Radius ladder. Plain border-radius, chosen to sit as close to the n=4
    superellipse in nit-core.js as a circular arc can. --r-*-sq is the
@@ -75,29 +71,23 @@
   --dur-data:839ms;    /* tracking incoming data, or catching the eye */
 }
 
-/* --font is the active face. --fontSize normalises x-height against Figtree,
-   --fontTrack corrects density. Both leave the type scale untouched.
-   The blocks also match a nested [data-font], so the picker can set one
-   option's name in its own face. */
+/* --font is the active face. --fontSize normalises x-height against the
+   scale's reference face, --fontTrack corrects density. Both leave the type
+   scale untouched. The blocks also match a nested [data-font], so the picker
+   can set one option's name in its own face. */
 :root{
-  --font:"Figtree",system-ui,sans-serif;
+  --font:"Saira","Figtree",system-ui,sans-serif;
   --fontSize:1;
   --fontTrack:0em;
 }
-:root[data-font="figtree"],[data-font="figtree"]{
-  --font:"Figtree",system-ui,sans-serif;   --fontSize:1;     --fontTrack:0em}
-:root[data-font="comfortaa"],[data-font="comfortaa"]{
-  --font:"Comfortaa",system-ui,sans-serif; --fontSize:0.914; --fontTrack:-0.005em}
-:root[data-font="saira-condensed"],[data-font="saira-condensed"]{
-  --font:"Saira Condensed",system-ui,sans-serif; --fontSize:0.980; --fontTrack:0.010em}
-:root[data-font="literata"],[data-font="literata"]{
-  --font:"Literata",Georgia,serif;         --fontSize:0.986; --fontTrack:0em}
-:root[data-font="orbitron"],[data-font="orbitron"]{
-  --font:"Orbitron",system-ui,sans-serif;  --fontSize:0.862; --fontTrack:-0.020em}
-:root[data-font="exo2"],[data-font="exo2"]{
-  --font:"Exo 2",system-ui,sans-serif;     --fontSize:1.027; --fontTrack:-0.008em}
 :root[data-font="saira"],[data-font="saira"]{
   --font:"Saira",system-ui,sans-serif;     --fontSize:0.980; --fontTrack:-0.007em}
+:root[data-font="exo2"],[data-font="exo2"]{
+  --font:"Exo 2",system-ui,sans-serif;     --fontSize:1.027; --fontTrack:-0.008em}
+:root[data-font="comfortaa"],[data-font="comfortaa"]{
+  --font:"Comfortaa",system-ui,sans-serif; --fontSize:0.914; --fontTrack:-0.005em}
+:root[data-font="orbitron"],[data-font="orbitron"]{
+  --font:"Orbitron",system-ui,sans-serif;  --fontSize:0.862; --fontTrack:-0.020em}
 
 /* Type scale. One row per role in DESIGN.md: size, weight, line height and
    tracking. Sizes are the uncorrected value — a component multiplies by
@@ -169,26 +159,6 @@
   --red-12:#ffd1d9;
 }
 
-/* light */
-:root[data-theme="light"],[data-theme="light"]{
-  --slate-1:#fcfcfd;  --slate-2:#f9f9fb;  --slate-3:#f0f0f3;
-  --slate-4:#e8e8ec;  --slate-5:#e0e1e6;  --slate-6:#d9d9e0;
-  --slate-7:#cdced6;  --slate-8:#b9bbc6;  --slate-9:#8b8d98;
-  --slate-10:#80838d; --slate-11:#60646c; --slate-12:#1c2024;
-
-  --jade-1:#fbfefd;  --jade-2:#f4fbf7;  --jade-3:#e6f7ed;
-  --jade-6:#acdec8;  --jade-9:#29a383;  --jade-11:#208368;
-  --jade-12:#1d3b31;
-
-  --amber-1:#fefdfb;  --amber-2:#fefbe9;  --amber-3:#fff7c2;
-  --amber-6:#f3d673;  --amber-9:#ffc53d;  --amber-11:#ab6400;
-  --amber-12:#4f3422;
-
-  --red-1:#fffcfc;  --red-2:#fff7f7;  --red-3:#feebec;
-  --red-6:#fdbdbe;  --red-9:#e5484d;  --red-11:#ce2c31;
-  --red-12:#641723;
-}
-
 /* ============ 2. product ============ */
 
 /* Step jobs are identical in both themes; only the scale values flip. */
@@ -258,22 +228,6 @@
   --robotGlow:1;
 }
 
-/* light keeps the same step jobs; only the scrim and the robot invert */
-:root[data-theme="light"],[data-theme="light"]{
-  --logoInk:var(--slate-12);
-
-  --invTxt:#edeef0;    /* dark Slate 12 */
-  --invMute:#b0b4ba;   /* dark Slate 11 */
-
-  --ovBg:color-mix(in srgb,var(--slate-12) 45%,transparent);
-
-  --robot:var(--slate-12);
-  --robotEdge:color-mix(in srgb,var(--slate-1) 14%,transparent);
-  --robotEye:var(--slate-1);
-  --eye:var(--slate-1);
-  --robotGlow:0.6;
-}
-
 /* ============ selection ============ */
 
 ::selection{ background:var(--ctl); color:var(--txt) }
@@ -286,6 +240,3 @@
   --shadow:rgba(0,0,0,.9);
 }
 
-:root[data-theme="light"],[data-theme="light"]{
-  --shadow:rgba(20,35,60,.26);
-}
