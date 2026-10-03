@@ -173,7 +173,7 @@ function describeTarget(t){ return KNOWN[t.host] || GROUPWHAT[t.group] || GROUPW
 function explainEvent(m){
   if (/is down \(3 in a row\)/.test(m)) return "Three checks in a row got no reply, so this target is now treated as down. This is the point where it stops being noise and becomes a real outage.";
   if (/recovered after/.test(m)) return "It answered again after missing some checks. The number tells you how long the gap was in seconds.";
-  if (/timeout$/.test(m)) return "One single check got no reply within 0.9 seconds. On its own this is normal on a busy line - it only matters when it keeps happening.";
+  if (/timeout$/.test(m)) return "One single check got no reply within 4 seconds. On its own this is normal on a busy line - it only matters when it keeps happening.";
   if (/DNS answer changed/.test(m)) return "The address your DNS gives for Steam changed. Steam does move clients between servers, but it can also mean your DNS switched to a different answer than before.";
   if (/DNS lookup failed/.test(m)) return "Your DNS server did not answer at all. Without DNS nothing can find Steam, no matter how good your connection is.";
   if (/New Steam IP seen/.test(m)) return "A Steam address you had not seen before appeared in a DNS answer. Worth watching if it keeps changing.";
@@ -486,14 +486,15 @@ function render(d){
     e.jit.textContent = t.jitter + "ms"; e.loss.textContent = t.loss60 + "%"; e.spk.textContent = t.spikes10;
     e.loss.className = "loss " + (t.loss60 >= 20 ? "bad" : t.loss60 > 0 ? "warn" : "");
     e.spk.className = "spk " + (t.spikes10 >= 10 ? "bad" : t.spikes10 > 0 ? "warn" : "");
+    /* t.n counts this card's settled probes; a slow reply settles late but in order */
     var h = t.history;
-    if (e.lastSample < 0 || d.sample < e.lastSample) fillStrip(e, h, t);
+    if (e.lastSample < 0 || t.n < e.lastSample) fillStrip(e, h, t);
     else {
-      var k2 = d.sample - e.lastSample;
+      var k2 = t.n - e.lastSample;
       if (k2 > 0 && k2 <= 10 && h.length >= k2) shiftStrip(e, h.slice(h.length - k2), h, t);
       else if (k2 > 10) fillStrip(e, h, t);
     }
-    e.lastSample = d.sample;
+    e.lastSample = t.n;
   });
 
   renderTab(d);
@@ -1679,6 +1680,45 @@ function runTrace(){
   });
 }
 
+/* ============ every check behind a card ============
+   The raw probes the numbers are built from, newest first, so a number that
+   looks wrong can be traced back to exactly what was sent and what came back. */
+var RAWTITLE = "Every check";
+function openRaw(){
+  var t = cfg[detailKey]; if (!t) return;
+  rawKey = t.key; rawSeen = "";
+  openTool(RAWTITLE, '<p class="fnote">Getting the checks for ' + esc(t.name) + '...</p>');
+  rawPoll();
+}
+var rawKey = null, rawSeen = "";
+function rawPoll(){
+  if (toolMode !== RAWTITLE || !rawKey) return;
+  fetch("/raw.json?key=" + encodeURIComponent(rawKey) + "&t=" + Date.now(), {cache:"no-store"})
+    .then(function(r){ return r.json(); }).then(function(x){
+      if (toolMode !== RAWTITLE) return;
+      var t = cfg[rawKey] || {}, rows = x.rows || [];
+      var stamp = (rows[0] ? rows[0].t : "") + "|" + x.waiting;
+      if (stamp === rawSeen) return;
+      rawSeen = stamp;
+      var lost = 0; rows.forEach(function(r){ if (r.ms < 0) lost++; });
+      var secs = Math.round((x.lostMs || 4000) / 1000);
+      var html = '<p class="fnote">' + esc(t.name) + ' is checked once a second at <b class="copy">' + esc(x.address || t.host) + '</b>' +
+        (t.host && x.address && t.host !== x.address ? ' (' + esc(t.host) + ')' : '') +
+        (t.probe === "tcp" ? ', by opening a connection to it' : ', by pinging it') +
+        '. Each check waits up to ' + secs + ' seconds for an answer. Only a check that gets nothing back in that time counts as lost - a slow answer counts as slow.</p>' +
+        '<p class="fnote dim">Down means three checks in a row got nothing back. Slow means the last three answers were all over ' + esc(t.highMs) + 'ms. ' +
+        'Unstable means at least one in twenty of the last minute of checks were lost.' +
+        (x.waiting > 1 ? ' ' + (x.waiting - 1) + ' check' + (x.waiting > 2 ? "s are" : " is") + ' still waiting for an answer right now.' : '') + '</p>' +
+        '<p class="fnote dim">The last ' + rows.length + ' checks, newest first. ' + lost + ' lost.</p>' +
+        '<table class="t raw copy"><tr><th>SENT AT</th><th class="n">ANSWER</th><th>WHAT HAPPENED</th></tr>' +
+        rows.map(function(r){
+          return '<tr class="' + (r.ms < 0 ? "lost" : "") + '"><td>' + esc(r.t) + '</td><td class="n">' +
+            (r.ms < 0 ? "--" : r.ms + "ms") + '</td><td>' + esc(r.how) + '</td></tr>';
+        }).join("") + '</table>';
+      $("tBody").innerHTML = html;
+    }).catch(function(){});
+}
+
 /* ============ tools ============ */
 /* ---- layered panels ----
    Opening one on top of another remembers what was underneath, so closing the
@@ -2113,6 +2153,7 @@ $("tabs").addEventListener("click", function(ev){
 });
 $("dClose").addEventListener("click", closeDetail); $("eClose").addEventListener("click", closeEdit); $("eCancel").addEventListener("click", closeEdit);
 $("eSave").addEventListener("click", saveEdit); $("eDelete").addEventListener("click", deleteEdit);
+$("dRaw").addEventListener("click", openRaw);
 $("dTrace").addEventListener("click", runTrace); $("dPath").addEventListener("click", openPath); $("dMtu").addEventListener("click", openMtu);
 $("tClose").addEventListener("click", closeTool);
 $("ovDetail").addEventListener("click", function(ev){ if (ev.target === this) closeDetail(); });
@@ -2164,5 +2205,6 @@ document.body.classList.toggle("nomotion", !motion);
 paintPin();
 $("bAlerts").className = "hicon" + (bell ? " on" : " off");
 iconLabel($("bAlerts"), bell ? "Alerts are on" : "Alerts are off");
+setInterval(rawPoll, 1000);
 
 
