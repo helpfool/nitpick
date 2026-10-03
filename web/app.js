@@ -19,23 +19,29 @@
 /* ============ theme ============ */
 /* Dark only for now. The values live in web/tokens.css. */
 
-/* Per-type alerts, all under the master switch in the header. Single timeouts
-   are off to start with: on a busy line they fire constantly and mean nothing. */
+/* Each kind of alert can be on or off, and make a sound or not, under the
+   master switch. Single timeouts start off: on a busy line they fire
+   constantly and mean nothing. */
 var ALERTKINDS = [
-  {id:"down",    name:"Something goes down", desc:"Three checks in a row with no reply. The moment it stops being noise.", def:1},
-  {id:"back",    name:"Something recovers",  desc:"It started answering again after a gap.", def:1},
-  {id:"timeout", name:"Single timeouts",     desc:"One missed check. Normal on a busy line, so this starts off.", def:0},
-  {id:"dns",     name:"DNS changes",         desc:"Your DNS handed back a different address for Steam, or stopped answering.", def:1},
-  {id:"sound",   name:"Alert sound",         desc:"A short tone alongside the message, so you hear it without looking.", def:1}
+  {id:"down",    name:"A box stops answering", desc:"Three checks in a row got nothing back.", on:1, snd:1},
+  {id:"back",    name:"A box answers again",   desc:"It came back after a gap.", on:1, snd:1},
+  {id:"timeout", name:"A single missed check", desc:"One check got nothing back. Normal on a busy line, so this starts off.", on:0, snd:0},
+  {id:"dns",     name:"Steam's address changes", desc:"Your DNS handed back a different address for Steam, or stopped answering.", on:1, snd:0}
 ];
 function loadAlertPrefs(){
-  var saved = {};
-  try { saved = JSON.parse(localStorage.getItem("nit.alerts") || "{}") || {}; } catch(e){ saved = {}; }
+  var saved = null, old = {};
+  try { saved = JSON.parse(localStorage.getItem("nit.alerts2") || "null"); } catch(e){}
+  try { old = JSON.parse(localStorage.getItem("nit.alerts") || "{}") || {}; } catch(e){}
   var out = {};
-  ALERTKINDS.forEach(function(k){ out[k.id] = (saved[k.id] === undefined) ? !!k.def : !!saved[k.id]; });
+  ALERTKINDS.forEach(function(k){
+    var s0 = saved && saved[k.id];
+    out[k.id] = s0 ? {on:!!s0.on, snd:!!s0.snd}
+      : {on: old[k.id] === undefined ? !!k.on : !!old[k.id],
+         snd: !!k.snd && old.sound !== false && old.sound !== 0};
+  });
   return out;
 }
-function saveAlertPrefs(){ try { localStorage.setItem("nit.alerts", JSON.stringify(alertPrefs)); } catch(e){} }
+function saveAlertPrefs(){ try { localStorage.setItem("nit.alerts2", JSON.stringify(alertPrefs)); } catch(e){} }
 function eventKind(m){
   if (/is down \(3 in a row\)/.test(m)) return "down";
   if (/recovered after/.test(m)) return "back";
@@ -49,7 +55,7 @@ var arrange = false;
 var detail = localStorage.getItem("nit.detail") === "1";   /* extra statistics on the cards */
 var bell = localStorage.getItem("nit.bell") !== "0";   /* master switch, on unless turned off */
 var alertPrefs = loadAlertPrefs();
-var pinned = localStorage.getItem("nit.pin") === "1";
+var pinned = localStorage.getItem("nit.pin") !== "0";   /* open unless collapsed */
 var motion = localStorage.getItem("nit.motion") !== "0";
 var fontId = localStorage.getItem("nit.font") || "saira";
 var editingKey = null, detailKey = null, detailMins = 10, traceTimer = null, audio = null;
@@ -62,14 +68,44 @@ function $(id){ return document.getElementById(id); }
    One set, one style: 24-unit grid, round caps and joins, 1.75 stroke,
    drawn at 18px. Every icon in the product comes from here. */
 var ICONPATH = {
-  edit:    '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
-  details: '<path d="M4 6h16M4 12h16M4 18h10"/>',
-  compact: '<path d="M4 9h16M4 15h16"/>'
+  edit:     '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  details:  '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  compact:  '<path d="M4 9h16M4 15h16"/>',
+  pause:    '<path d="M9 5v14M15 5v14"/>',
+  play:     '<path d="M8 5.5v13l10.5-6.5z"/>',
+  arrange:  '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
+  add:      '<path d="M12 5v14M5 12h14"/>',
+  bell:     '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.5 20h3"/>',
+  bellOff:  '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.5 20h3M4 3l16 18"/>',
+  sun:      '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/>',
+  chevronRight:'<path d="M9 6l6 6-6 6"/>',
+  chevronLeft: '<path d="M15 6l-6 6 6 6"/>',
+  chevronDown: '<path d="M6 9l6 6 6-6"/>',
+  close:    '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  bloat:    '<path d="M3 12h4l3 7 4-14 3 7h4"/>',
+  mtu:      '<rect x="3.5" y="7" width="17" height="10" rx="2"/><path d="M8 7v10M12 7v10"/>',
+  heat:     '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  conns:    '<path d="M6 9V6a3 3 0 0 1 6 0M9 12v6M4 12h16v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/>',
+  settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  reset:    '<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>',
+  power:    '<path d="M12 4v8M7 6a8 8 0 1 0 10 0"/>',
+  arrowUp:  '<path d="M12 20V6M6.5 11.5L12 6l5.5 5.5"/>',
+  open:     '<path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+  sound:    '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>',
+  soundOff: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 10l4 4M20 10l-4 4"/>',
+  pin:      '<path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/>'
 };
 function icon(name, size){
   var n = size || 18;
   return '<svg class="ic" width="' + n + '" height="' + n + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
          'stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONPATH[name] + '</svg>';
+}
+/* fills every <i data-ic> slot in the page, once */
+function fillIcons(root){
+  (root || document).querySelectorAll("i[data-ic]").forEach(function(el){
+    var cls = el.className.replace(/icn/, "").trim();
+    el.outerHTML = icon(el.dataset.ic).replace('class="ic"', 'class="ic' + (cls ? " " + cls : "") + '"');
+  });
 }
 var ICON = { edit: icon("edit", 16) };
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
@@ -399,18 +435,29 @@ function offerNotes(){
     .then(function(v){ updApi("seen"); if (v === "go") showNotes(); });
 }
 
+function vnum(v){ return String(v || "").split(".").map(function(x){ return parseInt(x, 10) || 0; }); }
+function vcmp(a, b){ var x = vnum(a), y = vnum(b); for (var i = 0; i < 3; i++){ if ((x[i]||0) !== (y[i]||0)) return (y[i]||0) - (x[i]||0); } return 0; }
 function showNotes(){
-  openTool("Release notes", '<p class="fnote">Getting the list...</p>');
+  openTool("Release notes", '<div class="sk" style="height:var(--sp-48)"></div>');
   fetch("/notes.json").then(function(r){ return r.json(); }).then(function(d){
-    var rel = (d && d.releases) || [];
+    var rel = ((d && d.releases) || []).slice().sort(function(a, b){ return vcmp(a.v, b.v); });
     if (!rel.length) return $("tBody").innerHTML =
       '<p class="fnote">No notes here yet. They arrive with the next version.</p>';
-    $("tBody").innerHTML = rel.map(function(r){
+    $("tBody").innerHTML = '<div class="rels">' + rel.map(function(r, i){
       var mine = UPD && r.v === UPD.version;
-      return '<div class="rel"><h4' + (mine ? ' class="now"' : '') + '>' + esc(r.v) +
-        (mine ? '<em>YOURS</em>' : '') + (r.title ? '<i>' + esc(r.title) + '</i>' : '') + '</h4><ul>' +
-        r.items.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join("") + '</ul></div>';
-    }).join("");
+      return '<section class="rel' + (i === 0 ? " open" : "") + '">' +
+        '<button class="relhead" aria-expanded="' + (i === 0 ? "true" : "false") + '">' +
+          '<b>' + esc(r.v) + '</b>' + (r.title ? '<span>' + esc(r.title) + '</span>' : '') +
+          (mine ? '<em>YOURS</em>' : '') + '<i class="chev">' + icon("chevronDown", 18) + '</i></button>' +
+        '<div class="relbody"><div><ul>' + (r.items || []).map(function(x){ return '<li>' + esc(x) + '</li>'; }).join("") + '</ul></div></div>' +
+        '</section>';
+    }).join("") + '</div>';
+    $("tBody").querySelectorAll(".relhead").forEach(function(h){
+      h.addEventListener("click", function(){
+        var sec = h.parentNode, on = !sec.classList.contains("open");
+        sec.classList.toggle("open", on); h.setAttribute("aria-expanded", on ? "true" : "false");
+      });
+    });
   }).catch(function(){
     $("tBody").innerHTML = '<p class="fnote">The notes could not be loaded.</p>';
   });
@@ -426,11 +473,11 @@ function render(d){
   if (waitingResume && !d.paused && d.sample > resumeFrom){ waitingResume = false; uiPaused = false; }
   var showPaused = uiPaused || d.paused;
 
-  $("runtime").textContent = d.runtime; $("samples").textContent = d.sample;
+  $("runtime").textContent = runFor(d.runtime);
   $("upd").textContent = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
   var lk = d.link || {};
-  $("linkTxt").textContent = lk.type ? (lk.type + (lk.signal >= 0 ? " " + lk.signal + "%" : "") + (lk.speed ? " / " + lk.speed : "")) : "-";
-  $("sessTxt").textContent = d.session && d.session.active ? ("in game: " + d.session.game) : "";
+  $("linkTxt").textContent = lk.type ? (lk.type === "Cable" ? "cable" : lk.type + (lk.signal >= 0 ? ", signal " + lk.signal + "%" : "")) : "-";
+  $("sessTxt").textContent = d.session && d.session.active && d.session.game ? ("Playing " + d.session.game) : "";
   paintPause(showPaused);
   queueEvents(d.events);
   if (showPaused) return;
@@ -477,11 +524,20 @@ function render(d){
   if (bloat && bloat.running) bloatSample(d);
 }
 
+/* "01:05:09" from the engine, as a person would say it */
+function runFor(hms){
+  var p = String(hms || "").split(":").map(Number);
+  if (p.length !== 3 || p.some(isNaN)) return hms || "-";
+  if (p[0]) return p[0] + "h " + p[1] + "m";
+  if (p[1]) return p[1] + "m";
+  return p[2] + "s";
+}
 function iconLabel(btn, label){ btn.title = label; btn.setAttribute("aria-label", label); }
 function paintPause(p){
-  var btn = $("bPause"), pth = btn.querySelector("path");
+  var btn = $("bPause");
   btn.disabled = !!waitingResume;
-  if (pth) pth.setAttribute("d", p ? "M7 4l12 8-12 8z" : "M9 5v14M15 5v14");
+  var want = p ? "play" : "pause";
+  if (btn.dataset.ic !== want){ btn.dataset.ic = want; btn.innerHTML = icon(want); }
   btn.className = "hicon" + (p ? " warn" : "");
   iconLabel(btn, waitingResume ? "Resuming..." : p ? "Resume testing" : "Pause testing");
   document.body.classList.toggle("paused", !!p);
@@ -497,7 +553,7 @@ function clickPause(){
 
 /* ============ tabs ============ */
 /* one small icon set, one marker, one bar - used by every tab */
-function ico(d, n){ return '<svg class="ti" viewBox="0 0 24 24" width="' + (n||14) + '" height="' + (n||14) + '" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; }
+function ico(d, n){ return '<svg class="ti" viewBox="0 0 24 24" width="' + (n||14) + '" height="' + (n||14) + '" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }
 var GLYPH = {
   check:'<path d="M4 12.5l5 5L20 6.5"/>',
   cross:'<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
@@ -517,7 +573,7 @@ var GLYPH = {
 };
 function mark(level){
   var g = level === "ok" ? GLYPH.check : level === "bad" ? GLYPH.cross : level === "warn" ? GLYPH.bang : GLYPH.dots;
-  return '<span class="mark ' + level + '">' + ico(g, 11) + '</span>';
+  return '<span class="mark ' + level + '">' + ico(g, 12) + '</span>';
 }
 function meter(pct, fill, thin){
   return '<div class="meter' + (thin ? " thin" : "") + '"><i style="width:' +
@@ -525,9 +581,9 @@ function meter(pct, fill, thin){
 }
 function msFill(ms){ return ms < 0 ? "var(--bad)" : ms < 60 ? "var(--fast)" : ms < 260 ? "var(--slow)" : "var(--bad)"; }
 function msInk(ms){ return ms < 0 ? "var(--badInk)" : ms < 60 ? "var(--fastInk)" : ms < 260 ? "var(--slowInk)" : "var(--badInk)"; }
-function verdict(level, text){ return '<div class="tverd ' + level + '">' + ico(level === "ok" ? GLYPH.check : level === "bad" ? GLYPH.cross : level === "warn" ? GLYPH.bang : GLYPH.dots, 13) + '<div>' + text + '</div></div>'; }
+function verdict(level, text){ return '<div class="tverd ' + level + '">' + ico(level === "ok" ? GLYPH.check : level === "bad" ? GLYPH.cross : level === "warn" ? GLYPH.bang : GLYPH.dots, 16) + '<div>' + text + '</div></div>'; }
 function thead(glyph, title, sub, right){
-  return '<div class="thead">' + ico(glyph, 15) + '<b>' + title + '</b>' +
+  return '<div class="thead">' + ico(glyph, 16) + '<b>' + title + '</b>' +
          (sub ? '<span class="tsub">' + sub + '</span>' : '') +
          (right ? '<div class="tright">' + right + '</div>' : '') + '</div>';
 }
@@ -727,7 +783,7 @@ function renderTab(d){
           '<div class="sname">' + esc(k.name) + '</div>' +
           '<div class="smute">' + esc(k.value) + '</div>' +
           '<div class="sval" style="color:' + (lvl === "ok" ? "var(--dim)" : lvl === "bad" ? "var(--badInk)" : "var(--slowInk)") + '">' + word +
-          (k.fix && k.fix.length ? ' ' + ico(GLYPH.arrow, 11) : '') + '</div></div>';
+          (k.fix && k.fix.length ? ' ' + ico(GLYPH.arrow, 12) : '') + '</div></div>';
       });
       html += '</div>' + verdict(bad ? "bad" : warn ? "warn" : "ok",
         bad || warn ? "Click any row for the reason and the exact steps. Nothing is changed for you."
@@ -863,11 +919,13 @@ function addEventRow(item){
   var key = findCardFor(ev.m);
   var li = document.createElement("li");
   li.className = "fresh";
-  li.innerHTML = '<div class="head"><time>' + esc(ev.t) + '</time><span class="msg ' + ev.k + '">' + esc(ev.m) + '</span><span class="chev">&#9654;</span></div>' +
-    '<div class="body"><div class="inner">' + esc(explainEvent(ev.m)) +
-    (key ? '<div style="margin-top:var(--sp-8)"><button class="minibtn" data-open="' + esc(key) + '">Open ' + esc(cfg[key].name) + '</button></div>' : '') + '</div></div>';
+  var nm = key && cfg[key] ? cfg[key].name : "";
+  li.innerHTML = '<div class="head"><time>' + esc(ev.t) + '</time><span class="msg ' + ev.k + '">' + esc(ev.m) + '</span>' +
+    (key ? '<button class="evopen" data-open="' + esc(key) + '" title="Open ' + esc(nm) + '" aria-label="Open ' + esc(nm) + '">' + icon("open", 16) + '</button>' : '') +
+    '<span class="chev">' + icon("chevronRight", 16) + '</span></div>' +
+    '<div class="body"><div class="inner">' + esc(explainEvent(ev.m)) + '</div></div>';
   li.querySelector(".head").addEventListener("click", function(){ li.classList.toggle("open"); });
-  var ob = li.querySelector("[data-open]");
+  var ob = li.querySelector(".evopen");
   if (ob) ob.addEventListener("click", function(e){ e.stopPropagation(); openDetail(ob.dataset.open); });
   ul.insertBefore(li, ul.firstChild);
   while (ul.children.length > 40) ul.removeChild(ul.lastChild);
@@ -936,9 +994,7 @@ function alertGate(who, kind){
 }
 /* a repeat inside the quiet window becomes a count on what he is already
    saying, rather than a second thing to read */
-function bumpMsg(who){
-  return typeof nitBumpIf === "function" ? nitBumpIf(who) : false;
-}
+function bumpMsg(who){ return bumpNotice(who); }
 function bumpStorm(n){ bumpMsg("storm"); }
 
 function announce(ev, key){
@@ -951,7 +1007,8 @@ function announce(ev, key){
   /* his face is expression, not an alert, so it happens with alerts switched off */
   robotReact(ev, e ? e.card : (/dns|steam ip/i.test(ev.m) ? $("panelLeft") : $("panelRight")));
   if (!bell) return;                                   /* the master switch */
-  if (kind !== "other" && !alertPrefs[kind]) return;
+  var pref = alertPrefs[kind] || {on:true, snd:false};
+  if (!pref.on) return;
   var where = "";
   if (e){
     flashEl(e.card, ev.k); popEl(e.badge);
@@ -961,14 +1018,14 @@ function announce(ev, key){
   } else if (/dns|steam ip/i.test(ev.m)){ flashEl($("panelLeft"), ev.k); where = "see the DNS panel"; }
   else { flashEl($("panelRight"), ev.k); where = "see live events"; }
   if (!alerty) return;
-  if (alertPrefs.sound) beep(ev.k);
+  if (pref.snd) beep(ev.k);
   var msg = ev.m;
   if (gate === "storm"){
     msg = stormN + " connections stopped answering at once";
     where = "your internet dropped, not the games";
     who = "storm";
   }
-  notify(msg, ev.k, where, who);
+  showNotice(msg, ev.k, where, who);
   try{ if (window.Notification && Notification.permission === "granted") new Notification("Nitpick", {body:msg, silent:true}); }catch(e2){}
 }
 
@@ -999,9 +1056,9 @@ function setBell(on){
   bell = on; localStorage.setItem("nit.bell", on ? "1" : "0");
   $("bAlerts").className = "hicon" + (on ? " on" : " off");
   iconLabel($("bAlerts"), on ? "Alerts are on" : "Alerts are off");
-  $("swBell").className = "sw2" + (on ? " on" : "");
-  $("alertList").className = "alertlist" + (on ? "" : " off");
-  if (on){ if (alertPrefs.sound) beep("good"); notifyConfirm("Alerts on.", "I will speak up when something drops or comes back. Nothing else will."); }
+  $("swBell").querySelector(".tgl").classList.toggle("on", on);
+  $("alertList").classList.toggle("off", !on);
+  if (on){ if (alertPrefs.back.snd) beep("good"); notifyConfirm("Alerts on.", "I will speak up when something drops or comes back. Nothing else will."); }
   else notifyConfirm("Alerts off.", "Nothing will interrupt you. Anything you do yourself is still confirmed.");
   if (on){ try{ if (window.Notification && Notification.permission === "default") Notification.requestPermission(); }catch(e){} }
 }
@@ -1310,9 +1367,7 @@ function paintLocCard(){
   var c = $("loccard"); if (!c) return;
   if (!loc){
     setCardClass(c, "card loccard empty");
-    c.innerHTML = '<div class="locmid"><div class="locicon">' +
-      '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">' +
-      '<path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></div>' +
+    c.innerHTML = '<div class="locmid"><div class="locicon">' + icon("pin", 24) + '</div>' +
       '<div class="loctitle">Local servers</div>' +
       '<div class="locsub">Add the game relays and DNS closest to you.</div>' +
       '<div class="loccta">Set this up</div></div>';
@@ -1676,6 +1731,68 @@ function rawPoll(){
     }).catch(function(){});
 }
 
+/* ============ settings pages ============ */
+var setPageId = "alerts";
+var SETORDER = ["alerts", "look", "nit", "boxes", "about"];
+function setPage(id){
+  if (id === setPageId) return;
+  var pages = $("setPages"), out = pages.querySelector('.setpage[data-page="' + setPageId + '"]'),
+      inn = pages.querySelector('.setpage[data-page="' + id + '"]');
+  if (!inn) return;
+  var dir = SETORDER.indexOf(id) > SETORDER.indexOf(setPageId) ? 1 : -1;
+  setPageId = id;
+  $("setNav").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.page === id); });
+  out.classList.remove("on"); inn.classList.add("on"); pages.scrollTop = 0;
+}
+function buildAlerts(){
+  var al = $("alertList");
+  al.innerHTML = '<div class="ahead"><span></span><span>TELL ME</span><span>SOUND</span></div>' +
+    ALERTKINDS.map(function(k){
+      var p = alertPrefs[k.id];
+      return '<div class="akind' + (p.on ? "" : " quiet") + '" data-k="' + k.id + '">' +
+        '<div class="atx"><b>' + esc(k.name) + '</b><small>' + esc(k.desc) + '</small></div>' +
+        '<button class="tgl' + (p.on ? " on" : "") + '" role="switch" aria-checked="' + (p.on ? "true" : "false") + '" aria-label="Tell me: ' + esc(k.name.toLowerCase()) + '"><i class="tg"></i></button>' +
+        '<button class="snd' + (p.snd ? " on" : "") + '" aria-pressed="' + (p.snd ? "true" : "false") + '" title="' + (p.snd ? "With a sound" : "Silent") + '" aria-label="Sound: ' + esc(k.name.toLowerCase()) + '"' + (p.on ? "" : " disabled") + '>' + icon(p.snd ? "sound" : "soundOff") + '</button>' +
+      '</div>';
+    }).join("");
+  al.classList.toggle("off", !bell);
+  al.querySelectorAll(".akind").forEach(function(row){
+    var id = row.dataset.k;
+    row.querySelector(".tgl").addEventListener("click", function(){
+      alertPrefs[id].on = !alertPrefs[id].on; saveAlertPrefs(); buildAlerts();
+    });
+    row.querySelector(".snd").addEventListener("click", function(){
+      alertPrefs[id].snd = !alertPrefs[id].snd; saveAlertPrefs(); buildAlerts();
+      if (alertPrefs[id].snd) beep(id === "back" ? "good" : "bad");
+    });
+  });
+}
+
+/* ============ the alert notice ============
+   One line at the top of the window. It slides in, stays a few seconds and
+   leaves on its own; it never waits to be closed. The same thing again
+   while it is up adds a count instead of a second line. */
+var NOTICE_MS = 4600, noticeTimer = null, noticeWho = null, noticeN = 1;
+function showNotice(msg, kind, sub, who){
+  var n = $("notice");
+  if (noticeTimer) clearTimeout(noticeTimer);
+  noticeWho = who || null; noticeN = 1;
+  n.className = "notice k-" + (kind === "good" ? "ok" : kind === "bad" ? "bad" : "info");
+  n.innerHTML = '<i class="dot"></i><b>' + esc(msg) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '<em class="xn"></em>';
+  void n.offsetWidth;
+  n.classList.add("on");
+  noticeTimer = setTimeout(hideNotice, NOTICE_MS);
+}
+function hideNotice(){ $("notice").classList.remove("on"); noticeWho = null; noticeTimer = null; }
+function bumpNotice(who){
+  var n = $("notice");
+  if (!who || who !== noticeWho || !n.classList.contains("on")) return false;
+  noticeN++;
+  n.querySelector(".xn").textContent = "\u00d7" + noticeN;
+  clearTimeout(noticeTimer); noticeTimer = setTimeout(hideNotice, NOTICE_MS);
+  return true;
+}
+
 /* ============ tools ============ */
 /* ---- layered panels ----
    Opening one on top of another remembers what was underneath, so closing the
@@ -1709,18 +1826,32 @@ function hidePanel(id){
 function topPanel(){ return panels[panels.length - 1] || ""; }
 function paintBack(){
   document.querySelectorAll(".mo .goback").forEach(function(b){ b.remove(); });
+  document.querySelectorAll(".mo h2.layered").forEach(function(h){ h.classList.remove("layered"); });
   if (panels.length < 2) return;
   var top = panels[panels.length - 1], under = panels[panels.length - 2];
   var h = $(top) && $(top).querySelector(".mo h2");
   if (!h) return;
+  var t = h.querySelector(".ttl");
   var b = document.createElement("button");
   b.className = "goback"; b.type = "button";
   b.title = "Back to " + panelLabel(under);
-  b.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-    'stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>' +
-    esc(panelLabel(under));
+  b.setAttribute("aria-label", b.title);
+  b.innerHTML = icon("chevronLeft", 20);
   b.addEventListener("click", function(){ closeTopPanel(); });
   h.insertBefore(b, h.firstChild);
+  if (t) t.dataset.from = panelLabel(under);
+  h.classList.add("layered");
+}
+/* every dialog: a fixed title row and one scrolling body inside the
+   rounded edge, so the scrollbar never runs past the corners */
+function shapeModals(){
+  document.querySelectorAll(".mo").forEach(function(mo){
+    if (mo.querySelector(":scope > .mb") || mo.classList.contains("set")) return;
+    var mb = document.createElement("div"); mb.className = "mb";
+    Array.prototype.slice.call(mo.children).forEach(function(c){ if (c.tagName !== "H2") mb.appendChild(c); });
+    mo.appendChild(mb);
+  });
+  document.querySelectorAll(".mo .x").forEach(function(x){ x.innerHTML = icon("close", 18); });
 }
 /* one step back, whatever is on top */
 function closeTopPanel(){
@@ -1982,23 +2113,11 @@ function buildSettings(){
     b.addEventListener("click", function(){ setFont(f.id); });
     fl.appendChild(b);
   });
-  var al = $("alertList"); al.innerHTML = "";
-  ALERTKINDS.forEach(function(k){
-    var row = document.createElement("div");
-    row.className = "sw2" + (alertPrefs[k.id] ? " on" : "");
-    row.innerHTML = '<div class="tg"></div><div>' + esc(k.name) + '<small>' + esc(k.desc) + '</small></div>';
-    row.addEventListener("click", function(){
-      alertPrefs[k.id] = !alertPrefs[k.id]; saveAlertPrefs();
-      row.className = "sw2" + (alertPrefs[k.id] ? " on" : "");
-      if (k.id === "sound" && alertPrefs.sound) beep("good");
-    });
-    al.appendChild(row);
-  });
-  al.className = "alertlist" + (bell ? "" : " off");
+  buildAlerts();
   $("swRobotSound").className = "sw2" + (robotSound ? " on" : "");
   $("swRobotVoice").className = "sw2" + (robotVoice ? " on" : "");
   $("swMotion").className = "sw2" + (motion ? " on" : "");
-  $("swBell").className = "sw2" + (bell ? " on" : "");
+  $("swBell").querySelector(".tgl").classList.toggle("on", bell);
 }
 
 /* ============ wiring ============ */
@@ -2017,7 +2136,7 @@ $("bArrange").addEventListener("click", function(){ arrange = !arrange; applyArr
 $("bAdd").addEventListener("click", openAdd);
 function paintPin(){
   /* the chevron points the way the sidebar will go when you click it */
-  $("pinPath").setAttribute("d", pinned ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6");
+  $("bPin").innerHTML = icon(pinned ? "chevronLeft" : "chevronRight");
   iconLabel($("bPin"), pinned ? "Collapse the sidebar" : "Keep the sidebar open");
 }
 $("bPin").addEventListener("click", function(){
@@ -2048,7 +2167,7 @@ $("swRobotVoice").addEventListener("click", function(){
   if (robotVoice && robotSound) vDemo("Oh good, you turned me on!", "happy");
 });
 $("swMotion").addEventListener("click", function(){ motion = !motion; localStorage.setItem("nit.motion", motion ? "1" : "0"); document.body.classList.toggle("nomotion", !motion); $("swMotion").className = "sw2" + (motion ? " on" : ""); });
-$("swBell").addEventListener("click", function(){ setBell(!bell); });
+$("swBell").querySelector(".tgl").addEventListener("click", function(){ setBell(!bell); });
 function setDetail(on){
   detail = on;
   try { localStorage.setItem("nit.detail", on ? "1" : "0"); } catch(e){}
@@ -2066,6 +2185,14 @@ $("bEdgeUp").addEventListener("click", function(){
   else if (UPD.newer) startDownload();
 });
 $("sClose").addEventListener("click", function(){ hidePanel("ovSet"); });
+$("setNav").addEventListener("click", function(ev){
+  var b = ev.target.closest ? ev.target.closest("button[data-page]") : null;
+  if (b) setPage(b.dataset.page);
+});
+$("sTry").addEventListener("click", function(){
+  showNotice("Example: Steam relay is down (3 in a row)", "bad", "this is what an alert looks like", "example");
+  if (alertPrefs.down.snd) beep("bad");
+});
 $("ovSet").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovSet"); });
 $("tabs").addEventListener("click", function(ev){
   var t = ev.target.dataset ? ev.target.dataset.t : null; if (!t) return;
@@ -2118,6 +2245,7 @@ document.addEventListener("keydown", function(ev){
 });
 window.addEventListener("resize", function(){ Object.keys(els).forEach(function(k){ els[k].lastSample = -1; }); if (riveOk && riveInst){ try{ riveInst.resizeDrawingSurfaceToCanvas(); }catch(e){} } });
 
+fillIcons(); shapeModals();
 document.documentElement.dataset.theme = "dark";
 try { localStorage.removeItem("nit.theme"); localStorage.removeItem("nit.down"); localStorage.removeItem("nit.idleorb"); } catch(e){}
 setFont(fontId);

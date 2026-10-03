@@ -57,7 +57,11 @@ a:focus-visible,[tabindex]:focus-visible{
   grid-template-rows:auto minmax(0,1fr) minmax(0,.46fr);gap:var(--sp-8);
   padding:var(--sp-16);transition:margin-left var(--dur-move) var(--ease)}
 body.pinned .app{margin-left:var(--railOpen)}
-header{display:flex;align-items:center;gap:var(--sp-16);min-height:0;min-width:0}
+header{display:flex;align-items:center;gap:var(--sp-16);min-height:0;min-width:0;container:hdr / inline-size}
+/* the verdict outranks the small print: the small print gives way first */
+@container hdr (max-width:1180px){ .meta .m-run{display:none} }
+@container hdr (max-width:1020px){ .meta .m-link{display:none} }
+@container hdr (max-width:860px){ .meta{display:none} }
 .pill{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--r-pill);white-space:nowrap;transition:color var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
 .pill .dot{width:8px;height:8px;border-radius:var(--r-circle);background:currentColor;animation:pulse 2.2s var(--ease) infinite}  /* raw-ok: ambient loop period */
 @keyframes pulse{0%{box-shadow:0 0 0 0 currentColor;opacity:1}70%{box-shadow:0 0 0 8px transparent;opacity:.75}100%{box-shadow:0 0 0 0 transparent;opacity:1}}
@@ -249,14 +253,19 @@ table.t.conns .act{width:1%;white-space:nowrap;padding-right:0}   /* no dead spa
 .evts{list-style:none;overflow:auto;display:flex;flex-direction:column;gap:var(--sp-4)}
 .evts li{border-radius:var(--r-md);transition:background var(--dur-state) var(--ease)}
 .evts li:hover{background:var(--ctl)}
-.evts .head{display:flex;gap:var(--sp-8);align-items:baseline;padding:var(--sp-4) var(--sp-8);cursor:pointer}
+.evts .head{display:flex;gap:var(--sp-8);align-items:center;padding:var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-8);cursor:pointer;min-height:32px}
 .evts time{color:var(--dim);flex:none}
 .evts .msg{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.evts .chev{color:var(--dim);flex:none;transition:transform var(--dur-state) var(--ease)}
+.evts .evopen{flex:none;width:28px;height:28px;border-radius:var(--r-sm);color:var(--dim);display:flex;align-items:center;justify-content:center;
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+.evts .evopen:hover{background:var(--line2);color:var(--txt)}
+.evts .chev{color:var(--dim);flex:none;display:flex;width:20px;justify-content:center;transition:transform var(--dur-expand) var(--ease)}
 .evts li.open .chev{transform:rotate(90deg)}
-.evts .body{max-height:0;overflow:hidden;transition:max-height var(--dur-move) var(--ease)}
-.evts li.open .body{max-height:180px}
-.evts .body .inner{padding:var(--sp-4) var(--sp-8) var(--sp-8) var(--sp-48);color:var(--dim)}
+/* opens to the height of the text inside, no faster than it closes */
+.evts .body{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--dur-expand) var(--ease)}
+.evts li.open .body{grid-template-rows:1fr}
+.evts .body .inner{overflow:hidden;min-height:0;color:var(--dim);padding:0 var(--sp-16) 0 var(--sp-64)}
+.evts .body .inner::after{content:"";display:block;height:var(--sp-8)}
 .evts .bad{color:var(--badInk)} .evts .good{color:var(--fastInk)} .evts .info{color:var(--infoInk)}
 .evts li.fresh{animation:evin var(--dur-move) var(--ease)}
 @keyframes evin{from{opacity:0;transform:translateY(-9px)}to{opacity:1;transform:none}}
@@ -285,19 +294,32 @@ body.offline .app{
 /* ---------------- modals ---------------- */
 .ov{position:fixed;inset:0;background:var(--ovBg);backdrop-filter:blur(7px);display:none;align-items:center;justify-content:center;z-index:70}
 .ov.show{display:flex}
-.mo{width:min(980px,93vw);max-height:92vh;overflow:auto;background:var(--elev);border:var(--bw-1) solid var(--line2);border-radius:var(--r-lg);padding:var(--sp-16) var(--sp-24);
+.mo{width:min(980px,93vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;
+  background:var(--elev);border:var(--bw-1) solid var(--line2);border-radius:var(--r-lg);
   animation:mopen var(--dur-move) var(--ease)}
-.mo.novf{overflow:visible}
 @keyframes mopen{from{opacity:0;transform:translateY(12px) scale(.982)}to{opacity:1;transform:none}}
-.mo h2{display:flex;align-items:center;gap:var(--sp-8)}
+.mo h2{display:flex;align-items:center;gap:var(--sp-8);flex:none;padding:var(--sp-16) var(--sp-16) var(--sp-8) var(--sp-24)}
+.mo .mb{flex:1;min-height:0;overflow:auto;padding:var(--sp-8) var(--sp-24) var(--sp-24);scrollbar-gutter:stable}
+.mo.novf,.mo.novf .mb{overflow:visible}
+/* the scrollbar sits inside the body, clear of the rounded corners */
+.mo .mb::-webkit-scrollbar-track,.setpages::-webkit-scrollbar-track{margin:var(--sp-16) 0}
+.mo .mb,.setpages{margin-right:var(--sp-4)}
 .mo h2 .badge{margin-left:0}
-/* the way back to whatever this was opened from */
-.mo h2 .goback{display:inline-flex;align-items:center;gap:var(--sp-4);padding:var(--sp-4) var(--sp-8) var(--sp-4) var(--sp-8);
-  border-radius:var(--r-md);background:var(--ctl);color:var(--mute);flex:none;
-  transition:color var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
-.mo h2 .goback:hover{background:var(--line2);color:var(--txt)}
-.mo .x{margin-left:auto;width:32px;height:32px;border-radius:var(--r-md);color:var(--mute)}
+.mo h2 .ttl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* close: a quiet square that lights up under the pointer */
+.mo .x{margin-left:auto;flex:none;width:36px;height:36px;border-radius:var(--r-md);color:var(--dim);
+  display:flex;align-items:center;justify-content:center;
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .mo .x:hover{background:var(--ctl);color:var(--txt)}
+.mo .x:active{background:var(--line2)}
+/* back: a full-size control on the title line, with where it goes above the title */
+.mo h2 .goback{flex:none;width:36px;height:36px;margin-left:calc(var(--sp-8) * -1);border-radius:var(--r-md);color:var(--mute);
+  display:flex;align-items:center;justify-content:center;
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+.mo h2 .goback:hover{background:var(--ctl);color:var(--txt)}
+.mo h2 .goback:active{background:var(--line2)}
+.mo h2.layered .ttl{display:flex;flex-direction:column}
+.mo h2.layered .ttl::before{content:attr(data-from);color:var(--dim)}
 .mo .sub{margin-bottom:var(--sp-8)}
 .row{display:flex;gap:var(--sp-8);align-items:center;margin:var(--sp-8) 0;flex-wrap:wrap}
 .seg{display:flex;background:var(--ctl);border-radius:var(--r-md);padding:var(--sp-4)}
@@ -325,7 +347,44 @@ pre.trace{margin-top:var(--sp-8);background:var(--bg);border:var(--bw-1) solid v
 .btn.primary{background:var(--btnFill);color:var(--btnTxt)} .btn.danger{background:var(--badBg);color:var(--badInk)}
 .btn:hover{filter:brightness(1.12)}
 
-/* ---------------- settings ---------------- */
+/* ---------------- settings ----------------
+   A fixed height, so moving between groups never resizes the dialog. */
+.mo.set{width:min(860px,94vw);height:min(640px,88vh)}
+.setwrap{flex:1;min-height:0;display:grid;grid-template-columns:200px minmax(0,1fr)}
+.setnav{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) var(--sp-16) var(--sp-16) var(--sp-16);border-right:var(--bw-1) solid var(--line)}
+.setnav button{text-align:left;padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);color:var(--mute);
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+.setnav button:hover{background:var(--ctl);color:var(--txt)}
+.setnav button.on{background:var(--ctl);color:var(--txt)}
+.setpages{position:relative;overflow:auto;min-height:0;padding:0 var(--sp-24) var(--sp-24);scrollbar-gutter:stable}
+.setpage{display:none}
+.setpage.on{display:block}
+.setpage > .sechead:first-child{margin-top:var(--sp-8)}
+.setfoot{display:flex;align-items:center;gap:var(--sp-16);margin-top:var(--sp-16)}
+.setfoot small{color:var(--dim)}
+/* alerts: one row per kind, two plain controls each */
+.alerts{margin-top:var(--sp-8);transition:opacity var(--dur-state) var(--ease)}
+.alerts.off{opacity:.45;pointer-events:none}
+.ahead,.akind{display:grid;grid-template-columns:minmax(0,1fr) 64px 64px;align-items:center;gap:var(--sp-8)}
+.ahead{padding:0 0 var(--sp-4);color:var(--dim)}
+.ahead span{text-align:center}
+.akind{padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
+.akind .atx b{display:block;color:var(--txt)}
+.akind .atx small{display:block;color:var(--dim);margin-top:var(--sp-4)}
+.akind.quiet .atx b{color:var(--mute)}
+.tgl,.snd{justify-self:center;display:flex;align-items:center;justify-content:center;border-radius:var(--r-md)}
+.tgl{width:56px;height:36px}
+.tgl .tg{display:block;width:40px;height:22px;border-radius:var(--r-pill);background:var(--ctl);position:relative;transition:background var(--dur-state) var(--ease)}
+.tgl .tg::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:var(--r-circle);background:var(--mute);transition:transform var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
+.tgl.on .tg{background:color-mix(in srgb,var(--txt) 45%,transparent)}
+.tgl.on .tg::after{transform:translateX(18px);background:var(--txt)}
+.snd{width:36px;height:36px;color:var(--dim);transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+.snd:hover{background:var(--ctl);color:var(--txt)}
+.snd.on{color:var(--txt)}
+.snd[disabled]{color:var(--off);cursor:default;background:none}
+.akind.master{border-top:0;padding:0 0 var(--sp-16)}
+.setfoot .btn{flex:none;white-space:nowrap}
+
 .sechead{color:var(--dim);margin:var(--sp-16) 0 var(--sp-8);display:flex;align-items:center}
 .sw2{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) 0}
 .sw2 .tg{width:40px;height:22px;border-radius:var(--r-pill);background:var(--ctl);position:relative;transition:background var(--dur-state) var(--ease);flex:none}
@@ -350,11 +409,6 @@ pre.trace{margin-top:var(--sp-8);background:var(--bg);border:var(--bw-1) solid v
 .about .credits b{color:var(--txt)}
 .about .credits em{font-style:normal;color:var(--dim)}
 .about code{font:inherit;color:var(--txt)}
-
-/* the per-type alerts live under their master switch */
-.alertlist{margin-left:var(--sp-24);padding-left:var(--sp-16);border-left:var(--bw-1) solid var(--line2);transition:opacity var(--dur-state) var(--ease)}
-.alertlist.off{opacity:.4;pointer-events:none}
-.alertlist .sw2{padding:var(--sp-8) 0}
 
 .hopbar i{flex:1;border-radius:var(--r-xs) var(--r-xs) 0 0;background:var(--ctl);min-height:2px}
 .blame{margin-top:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md)}
@@ -455,6 +509,22 @@ pre.trace{margin-top:var(--sp-8);background:var(--bg);border:var(--bw-1) solid v
 .mbub.t-right::after{right:-7px;top:var(--ty);border-right:var(--bw-1) solid var(--line2);border-top:var(--bw-1) solid var(--line2)}
 
 
+/* ---------------- the alert notice ----------------
+   One line, top centre, above everything. In, a few
+   seconds, out; it never needs closing. */
+.notice{position:fixed;top:var(--sp-16);left:50%;z-index:90;max-width:min(560px,calc(100vw - var(--sp-64)));
+  display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--r-pill);
+  background:var(--elev);border:var(--bw-1) solid var(--line2);color:var(--mute);white-space:nowrap;pointer-events:none;
+  opacity:0;transform:translate(-50%,calc(var(--sp-16) * -1));
+  transition:opacity var(--dur-move) var(--ease-in),transform var(--dur-move) var(--ease-in)}
+.notice.on{opacity:1;transform:translate(-50%,0);transition:opacity var(--dur-enter) var(--ease-out),transform var(--dur-enter) var(--ease-out)}
+.notice .dot{width:8px;height:8px;border-radius:var(--r-circle);flex:none;background:var(--info)}
+.notice.k-ok .dot{background:var(--fast)} .notice.k-bad .dot{background:var(--bad)}
+.notice b{color:var(--txt);overflow:hidden;text-overflow:ellipsis;min-width:0}
+.notice span{color:var(--dim);overflow:hidden;text-overflow:ellipsis;min-width:0}
+.notice .xn{font-style:normal;color:var(--dim)}
+.notice .xn:empty{display:none}
+
 /* ---------------- something new is waiting ----------------
    One colour, used by nothing else in the product, so it never reads as a
    status. A dot on Settings, and a tab at the edge that does it directly. */
@@ -484,14 +554,22 @@ body.hasnew .edgeup{transform:translate(0,-50%)}
 .verbar{height:5px;border-radius:var(--r-pill);background:var(--line2);overflow:hidden;margin-top:var(--sp-8);width:150px}
 .verbar i{display:block;height:100%;width:0;background:var(--new);border-radius:var(--r-pill);
   transition:width var(--dur-data) var(--ease)}
-.rel{padding-bottom:var(--sp-4)}
-.rel h4{color:var(--txt);
-  display:flex;align-items:baseline;gap:var(--sp-8);margin-bottom:var(--sp-4)}
-.rel h4 em{font-style:normal;color:var(--muteInk);
-  background:var(--mute);padding:var(--sp-4) var(--sp-8);border-radius:var(--r-pill)}
-.rel h4.now em{background:var(--new);color:var(--btnTxt)}
-.rel h4 i{font-style:normal;color:var(--dim)}
-.rel ul{margin:var(--sp-8) 0 var(--sp-16);padding-left:var(--sp-16);color:var(--mute)}
+.rels{display:flex;flex-direction:column}
+.rel{border-top:var(--bw-1) solid var(--line)}
+.rel:first-child{border-top:0}
+.relhead{width:100%;display:flex;align-items:baseline;gap:var(--sp-8);padding:var(--sp-16) var(--sp-8);border-radius:var(--r-md);text-align:left;
+  transition:background var(--dur-state) var(--ease)}
+.relhead:hover{background:var(--ctl)}
+.relhead b{color:var(--txt);flex:none}
+.relhead span{color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.relhead em{font-style:normal;color:var(--btnTxt);background:var(--new);padding:0 var(--sp-8);border-radius:var(--r-pill);flex:none}
+.relhead .chev{margin-left:auto;align-self:center;color:var(--dim);flex:none;display:flex;transition:transform var(--dur-move) var(--ease)}
+.rel.open .relhead .chev{transform:rotate(180deg)}
+/* opens to the height of what is inside, at an even pace */
+.relbody{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--dur-expand) var(--ease-out)}
+.rel.open .relbody{grid-template-rows:1fr}
+.relbody > div{overflow:hidden;min-height:0}
+.rel ul{margin:0 0 var(--sp-16);padding:0 var(--sp-8) 0 var(--sp-32);color:var(--mute)}
 .rel li{margin-bottom:var(--sp-4)}
 
 /* ---------------- his parking space ----------------
@@ -617,8 +695,8 @@ body.nitout .nithome{opacity:.5}
   /* circles, not rounded corners */
   .pill .dot,.badge i,.tdot,.mark,.sw2 .tg::after,.ri .newdot{ corner-shape:round }
   /* pills keep their flat sides */
-  .pill,.chip,.meter,.meter i,.bar2,.bar2 i,.sw2 .tg,
-  .verbar,.verbar i,.tcount,.mbub .xn,.rel h4 em,
+  .pill,.chip,.meter,.notice,.notice .dot,.tgl .tg,.tgl .tg::after,.meter i,.bar2,.bar2 i,.sw2 .tg,
+  .verbar,.verbar i,.tcount,.mbub .xn,.relhead em,
   ::-webkit-scrollbar-thumb{ corner-shape:round }
 }
 
@@ -633,7 +711,7 @@ body.nitout .nithome{opacity:.5}
   font-weight:var(--t-heading-weight);line-height:var(--t-heading-line);letter-spacing:calc(var(--t-heading-track) + var(--fontTrack))}
 
 /* Subheading */
-.rail .brandmini,.thead b,.rel h4,.loctitle,.ftcardh,.an,.font .fname{
+.rail .brandmini,.thead b,.relhead b,.akind .atx b,.loctitle,.ftcardh,.an,.font .fname{
   font-size:calc(var(--t-subheading-size) * var(--fontSize));
   font-weight:var(--t-subheading-weight);line-height:var(--t-subheading-line);letter-spacing:calc(var(--t-subheading-track) + var(--fontTrack))}
 
@@ -653,8 +731,8 @@ body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select,.about p
   font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 
 /* Button */
-.btn,.aadd,.tb,.minibtn,.seg button,.acatb,.lreg,.achip,.edgeup,
-.mbub .asks button,.mo h2 .goback{
+.btn,.aadd,.tb,.minibtn,.seg button,.acatb,.lreg,.achip,.edgeup,.setnav button,
+.mbub .asks button{
   font-size:calc(var(--t-button-size) * var(--fontSize));
   font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
 
@@ -666,13 +744,13 @@ body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select,.about p
 .fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.rel h4 i,.rel ul,.edit,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td,.about .credits li,.about .fine,
-.font small,.font .fwarn{
+.font small,.font .fwarn,.akind .atx small,.setfoot small,.rel ul{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 
 /* Inline metric */
 .unit,.trend,.meta,.evts time,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
-.ftbar b,.ftgraph em,.ftnow em,.mbub .xn{
+.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.relhead span,.notice .xn{
   font-size:calc(var(--t-metric-size) * var(--fontSize));
   font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
@@ -703,9 +781,15 @@ body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select,.about p
   font-weight:var(--t-label-weight);line-height:var(--t-label-line);letter-spacing:calc(var(--t-label-track) + var(--fontTrack));
   text-transform:uppercase}
 
+/* where back goes, above a dialog's title */
+.mo h2.layered .ttl::before{
+  font-size:calc(var(--t-label-size) * var(--fontSize));
+  font-weight:var(--t-label-weight);line-height:var(--t-label-line);letter-spacing:calc(var(--t-label-track) + var(--fontTrack));
+  text-transform:uppercase}
+
 /* Micro label (uppercase) */
 table.t th,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
-.verrow .vnums span,.heatax .cells,.rel h4 em,.tcount{
+.verrow .vnums span,.heatax .cells,.relhead em,.ahead,.tcount{
   font-size:calc(var(--t-label-micro-size) * var(--fontSize));
   font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));
   text-transform:uppercase}

@@ -63,11 +63,17 @@
   --bw-2:2px;   /* focus ring, thickened selection */
 }
 
-/* One curve, two durations. Nit's own timing lives in nit-core.js. */
+/* Motion. MOTION.md is the language; these are its words. Nit's own timing
+   lives in nit-core.js. */
 :root{
-  --ease:cubic-bezier(0.2, 0, 0, 1);
+  --ease:cubic-bezier(0.2, 0, 0, 1);         /* the standard curve: quick out, long settle */
+  --ease-out:cubic-bezier(0.16, 1, 0.3, 1);  /* arriving: decelerates, no overshoot */
+  --ease-in:cubic-bezier(0.4, 0, 1, 1);      /* leaving: accelerates away */
   --dur-state:120ms;   /* changing while it stays put */
   --dur-move:240ms;    /* arriving or leaving */
+  --dur-exit:220ms;    /* the outgoing half of a hand-off */
+  --dur-enter:300ms;   /* the incoming half */
+  --dur-expand:320ms;  /* opening to the height of what is inside */
   --dur-data:839ms;    /* tracking incoming data, or catching the eye */
 }
 

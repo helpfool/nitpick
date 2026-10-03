@@ -763,6 +763,33 @@ interface motion.
 
 ---
 
+## Icons
+
+**One set, one style.** Every icon is drawn from `ICONPATH` in `web/app.js`:
+a 24-unit grid, round caps and joins, a 1.75 stroke, no fills. Header and
+sidebar icons are 18px; inline icons are 16px; the glyphs inside a status mark
+are 12px. HTML never carries a hand-written `<svg>`: it carries an
+`<i data-ic="name">` slot that `fillIcons()` fills once at start.
+
+## Dialogs
+
+Every dialog is a fixed title row over one scrolling body (`.mo h2`, then
+`.mo .mb`). The scrollbar belongs to the body, so it stays inside the rounded
+edge and clear of the corners. Close is a 36px square with the close icon,
+quiet until the pointer is on it. A dialog opened from another one gets a
+36px back control on its title line, and the name of where it goes back to
+sits above the title as a label.
+
+## Alerts
+
+An alert is one line that slides in at the top centre of the window, stays
+for a few seconds and leaves by itself. It never waits to be closed, never
+stacks (the same thing again adds a count) and sits above any dialog. Each
+kind of alert can be on or off, and have a sound or not, under one master
+switch that is also the bell in the header. Nit still reacts with his face;
+he no longer reads alerts out. Confirmations of things the person did and
+questions are his, as before.
+
 ## States
 
 **State chrome is always neutral.** Selection, focus and hover are Gray and
