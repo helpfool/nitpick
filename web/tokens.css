@@ -87,7 +87,7 @@
   --sink:8px;          /* how far something leaving drifts away */
   --stagger:30ms;      /* between the items of one group, top to bottom */
   --recede:0.985;      /* the board behind a dialog */
-  --press:1.03;        /* something picked up */
+  --press:1.015;       /* something picked up: barely larger */
   --lift:0 12px 32px color-mix(in srgb,var(--black) 70%,transparent);   /* its very soft shadow */
 }
 /* Windows' animation effects off: nothing travels, things fade, quickly */
