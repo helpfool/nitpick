@@ -395,33 +395,46 @@ function ensureLocCard(){
 }
 
 /* ---- picking a card up ----
-   Pull a card and it comes with you a little, lifted on a soft shadow, then
-   eases back with no bounce. In arrange mode the card itself is carried to
-   its new place: the others make room for it, and it settles into its slot. */
+   Click and it opens. Pull it and it comes with you a little, then eases
+   back with no bounce. Hold it still for a moment and it lifts out of the
+   board, a touch larger on a soft shadow; still holding, carry it to its
+   new place while the others make room, and let go to drop it there. */
 function cardPointer(card, key){
   card.addEventListener("pointerdown", function(e){
     if (e.button !== 0 || (e.target.closest && e.target.closest(".edit,.ask"))) return;
     if (card.classList.contains("open") || card.classList.contains("growing") || card.classList.contains("asking")) return;
     if (arrange) return carry(card, e);
-    var sx = e.clientX, sy = e.clientY, moved = false, x = 0, y = 0;
+    var sx = e.clientX, sy = e.clientY, moved = false, x = 0, y = 0, held = false;
     if (card._spring){ card._spring.cancel(); card._spring = null; }
+    var hold = setTimeout(function(){
+      if (moved) return;
+      held = true;
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      carry(card, e, true);
+    }, MO.ms("--hold"));
     function move(ev){
       var dx = ev.clientX - sx, dy = ev.clientY - sy;
       if (!moved){
-        if (Math.abs(dx) + Math.abs(dy) < 7 || !motion) return;
-        moved = true; card.classList.add("lifted");
+        if (Math.abs(dx) + Math.abs(dy) < 7) return;
+        moved = true; clearTimeout(hold);
+        if (!motion) return;
+        card.classList.add("lifted");
         try{ card.setPointerCapture(e.pointerId); }catch(err){}
       }
+      if (!motion) return;
       /* the further you pull, the more it resists: a few pixels of give, no more */
       x = Math.sign(dx) * Math.pow(Math.abs(dx), 0.6) * 0.35;
       y = Math.sign(dy) * Math.pow(Math.abs(dy), 0.6) * 0.35;
       card.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) scale(" + MO.tok("--press") + ")";
     }
     function up(){
+      clearTimeout(hold);
       document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerup", up);
+      if (held) return;
       if (!moved){ openDetail(key); return; }
-      settle(card);
+      if (motion) settle(card);
     }
     document.addEventListener("pointermove", move);
     document.addEventListener("pointerup", up);
@@ -435,10 +448,18 @@ function settle(card){
                               {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
   card._spring.onfinish = card._spring.oncancel = function(){ card._spring = null; card.classList.remove("lifted"); };
 }
-function carry(card, e){
+function carry(card, e, lifted){
   var wrap = $("cards"), r0 = card.getBoundingClientRect();
-  var gx = e.clientX - r0.left, gy = e.clientY - r0.top, moved = false;
+  var gx = e.clientX - r0.left, gy = e.clientY - r0.top, moved = false, start = order.join("|");
   try{ card.setPointerCapture(e.pointerId); }catch(err){}
+  if (lifted){
+    /* it rises out of the board where it is: a little larger, on its shadow */
+    moved = true; card.classList.add("lifted", "carried");
+    var to = "scale(" + MO.tok("--press") + ")";
+    card.style.transform = to;
+    if (!MO.still()) card._spring = card.animate([{transform:"none", boxShadow:"none"}, {transform:to}],
+                                                 {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")});
+  }
   function place(ev){
     var r = card.getBoundingClientRect(), cur = new DOMMatrixReadOnly(getComputedStyle(card).transform);
     var natL = r.left - cur.m41, natT = r.top - cur.m42;
@@ -471,6 +492,9 @@ function carry(card, e){
     card.removeEventListener("pointercancel", up);
     card.classList.remove("carried");
     settle(card);
+    /* dropped somewhere new: that order is the board's from now on */
+    var now = Array.prototype.map.call($("cards").querySelectorAll(":scope > .card[data-key]"), function(c){ return c.dataset.key; }).join("|");
+    if (now !== start) saveOrder();
   }
   card.addEventListener("pointermove", move);
   card.addEventListener("pointerup", up);
@@ -1435,7 +1459,7 @@ function applyArrange(){
 function slim(t){ var o = {name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port}; if (t.dyn) o.dyn = t.dyn; return o; }
 function currentList(){ return order.map(function(k){ return cfg[k]; }).filter(Boolean).map(slim); }
 function saveOrder(){
-  var keys = Array.prototype.map.call($("cards").querySelectorAll(".card"), function(c){ return c.dataset.key; });
+  var keys = Array.prototype.map.call($("cards").querySelectorAll(":scope > .card[data-key]"), function(c){ return c.dataset.key; });
   order = keys;
   return api("/targets", {targets: keys.map(function(k){ return cfg[k]; }).filter(Boolean).map(slim)})
     .then(function(){ notifyConfirm("Order saved.", "The boxes come back in this order next time."); });
@@ -2101,7 +2125,7 @@ function growCard(e, open, done){
   anims.push(c.querySelector(".top").animate([{paddingRight:m0.top + "px"}, {paddingRight:m1.top + "px"}], opt));
   /* what only the large state has: in over the second half going out, out
      over the first half coming back */
-  var extras = [$("dWhat"), $("dTools"), $("dClose")];
+  var extras = [$("dWhat"), $("dTools"), $("dClose")].concat(Array.prototype.slice.call(c.querySelectorAll(".nmrow .edit")));
   extras.forEach(function(x){
     anims.push(x.animate(open ? [{opacity:0}, {opacity:0, offset:.35}, {opacity:1}] : [{opacity:1}, {opacity:0, offset:.6}, {opacity:0}], opt));
   });

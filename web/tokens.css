@@ -97,6 +97,7 @@
   --recede:0.985;      /* the board behind a dialog */
   --press:1.015;       /* something picked up: barely larger */
   --lift:0 12px 32px color-mix(in srgb,var(--black) 70%,transparent);   /* its very soft shadow */
+  --hold:1100ms;       /* holding a card this long picks it up */
 }
 /* Windows' animation effects off: nothing travels, things fade, quickly */
 @media (prefers-reduced-motion: reduce){
@@ -319,6 +320,12 @@
 [data-gtheme="rust"]{    --gt:#ce5a2b; }   /* corrugated rust */
 [data-gtheme="pubg"]{    --gt:#d8b45a; }   /* map khaki */
 [data-gtheme="rivals"]{  --gt:#9b6bff; }   /* comic-book violet */
+
+/* A faint grain laid over a shallow gradient, so a dark one never shows its
+   8-bit steps as lines. Monochrome noise at 4%: felt, not seen. */
+:root{
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .045 0'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)'/%3E%3C/svg%3E");
+}
 
 /* ============ selection ============ */
 

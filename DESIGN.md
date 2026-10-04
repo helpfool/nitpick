@@ -262,6 +262,15 @@ A Gray 0 fill (the primary button) carries `--invTxt`, the inset black, and
 `--invMute`, Gray 5, for anything secondary. Gray 0 is the only light surface
 in the product.
 
+### Shallow gradients are dithered
+
+A slow or down card is washed from the top in its status colour. That wash is
+a shallow gradient on a near-black surface: only about ten 8-bit steps over
+the height of a card, which show as horizontal lines and crawl while the card
+grows into its detail. So it is eased over five stops, mixed in oklab, and
+laid under `--grain`, a 4% monochrome noise that breaks the steps up. Any new
+gradient this shallow takes the grain too.
+
 ### Game themes
 
 A game theme is one hue, `--gt`, set by `data-gtheme` on the root, and it is

@@ -109,13 +109,18 @@ header{display:flex;align-items:center;gap:var(--sp-16);min-height:0;min-width:0
 .card:hover{border-color:var(--line2)}
 /* a slow or down card is tinted from the top; the tint fades in and out */
 .card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
-  background:linear-gradient(180deg,var(--wash,transparent),transparent 55%);transition:opacity var(--dur-data) var(--ease)}
+  background:var(--grain),
+    linear-gradient(in oklab 180deg,var(--wash,transparent) 0%,color-mix(in oklab,var(--wash,transparent) 62%,transparent) 18%,
+      color-mix(in oklab,var(--wash,transparent) 30%,transparent) 36%,color-mix(in oklab,var(--wash,transparent) 10%,transparent) 52%,transparent 66%);
+  background-size:128px 128px,100% 100%;
+  transition:opacity var(--dur-data) var(--ease)}
 .card.s-high,.card.s-unstable{--wash:var(--slowWash)}
 .card.s-down,.card.s-timeout{--wash:var(--badWash)}
 .card.s-high::before,.card.s-unstable::before,.card.s-down::before,.card.s-timeout::before{opacity:1}
 .card > *{position:relative}
 /* picked up: a little larger, on a very soft shadow, above everything */
 .card.lifted{z-index:40;box-shadow:var(--lift);border-color:var(--line2)}
+.card.carried{cursor:grabbing}
 
 .card.leaving{z-index:0;pointer-events:none}
 /* unlocked: every card can be picked up, and says so without moving */
@@ -129,32 +134,35 @@ body.arrange .card.lifted{border-style:solid}
 .top{display:flex;align-items:flex-start;gap:var(--sp-8);min-width:0;flex:none}
 .who{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-4)}
 .nmrow{position:relative;display:flex;align-items:center;min-width:0}
-/* edit and remove take no room until they are wanted: on hover they sit over
-   the end of the name, on the card's own surface */
-.nmrow .edit{position:absolute;top:50%;transform:translateY(-50%);background:var(--panel)}
-.nmrow .edit:not(.rm){right:calc(24px + var(--sp-4))}  /* raw-ok: one 24px button over */
-.nmrow .rm{right:0}
-.card.open .nmrow .edit{position:static;transform:none;margin-left:var(--sp-8);background:transparent}
+/* edit and remove belong to the open card only: level with the title, before the name */
+.nmrow{gap:var(--sp-4)}
+.card:not(.open) .nmrow .edit{display:none}
+.card.open .nmrow .edit{order:-1;opacity:1}
+.card.open .nmrow .edit.rm{margin-right:var(--sp-8)}
 .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
-.badge{flex:none;display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-4) var(--sp-8);border-radius:var(--r-sm);
+/* the status and the two tags are one family: the same height, size and shape;
+   the status is filled, the tags are outlined */
+.badge,.tag{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 var(--sp-8);border-radius:var(--r-sm);white-space:nowrap}
+.badge{gap:var(--sp-4);
   color:var(--fastInk);background:var(--fastBg);transition:color var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
-.badge i{width:7px;height:7px;border-radius:var(--r-circle);background:currentColor}
+.badge i{width:6px;height:6px;border-radius:var(--r-circle);background:currentColor}
 .k-warn .badge{color:var(--slowInk);background:var(--slowBg)}
 .k-bad .badge{color:var(--badInk);background:var(--badBg)}
 .k-idle .badge{color:var(--mute);background:var(--ctl)}
-.edit{flex:none;width:24px;height:24px;border-radius:var(--r-sm);color:var(--dim);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity var(--dur-state) var(--ease),background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
-.card:hover .edit,.edit:focus-visible{opacity:1} .edit:hover{background:var(--ctl);color:var(--txt)}
+.edit{flex:none;width:32px;height:32px;border-radius:var(--r-sm);color:var(--mute);display:flex;align-items:center;justify-content:center;
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+.edit:hover{background:var(--ctl);color:var(--txt)}
 .edit.rm:hover{background:var(--badBg);color:var(--badInk)}
-.card.open .rm,.card.asking .edit{display:none}
+.card.asking .edit{visibility:hidden}
 /* the address leads; the two tags are small and give way first */
 /* the status tag, then the small tags; one that does not fit drops out whole,
    onto a second line that is never shown, and the status tag never does */
-.sub{display:flex;flex-wrap:wrap;gap:var(--sp-24) var(--sp-4);align-items:center;min-width:0;flex:none;max-height:var(--sp-24);overflow:hidden}
+.sub{display:flex;flex-wrap:wrap;gap:var(--sp-24) var(--sp-4);align-items:center;min-width:0;flex:none;height:20px;overflow:hidden}
 .sub .tags{display:contents}
 .sub .badge{margin-right:var(--sp-4)}
+.tag{border:var(--bw-1) solid var(--line2);color:var(--mute)}
 .addr{display:flex;min-width:0}
 .addr .ip{color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tag{padding:0 var(--sp-4);border-radius:var(--r-xs);border:var(--bw-1) solid var(--line);color:var(--dim);white-space:nowrap}
 .readout{display:flex;flex-direction:column;align-items:flex-end;gap:var(--sp-4);flex:none;min-width:0}
 .readout .val{display:flex;align-items:baseline;gap:var(--sp-4)}
 .now{color:var(--fastInk);transition:color var(--dur-state) var(--ease)}
@@ -191,7 +199,7 @@ body.detail .stats{opacity:1}
 @container card (max-height:150px){ .card:not(.open) .spark{display:none} }
 @container card (max-width:190px){ .card:not(.open) .trend{display:none} }
 /* the name matters more than the word in the badge: narrow, the badge is its dot */
-@container card (max-width:220px){ .card:not(.open) .badge span{display:none} .card:not(.open) .badge{padding:var(--sp-4)} }
+@container card (max-width:220px){ .card:not(.open) .badge span{display:none} .card:not(.open) .badge{padding:0 var(--sp-8)} }
 
 /* ---------------- removing a box, asked in its own card ---------------- */
 .card > .ask{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:var(--sp-16);
@@ -1228,7 +1236,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.wsearch input,.planet b,.cty,.mbub,.askn
   font-variant-numeric:tabular-nums}
 
 /* Label (uppercase) */
-.panel h3,.sechead,.acat,.kv span,.form label,.badge,.pill,.tabs button,.mlist.tabmenu .mopt,
+.panel h3,.sechead,.acat,.kv span,.form label,.pill,.tabs button,.mlist.tabmenu .mopt,
 .mbub .roast,.mbub .qcap{
   font-size:calc(var(--t-label-size) * var(--fontSize));
   font-weight:var(--t-label-weight);line-height:var(--t-label-line);letter-spacing:calc(var(--t-label-track) + var(--fontTrack));
@@ -1241,7 +1249,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.wsearch input,.planet b,.cty,.mbub,.askn
   text-transform:uppercase}
 
 /* Micro label (uppercase) */
-table.t th,.planet em,.splab,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
+table.t th,.planet em,.splab,.badge,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
 .verrow .vnums span,.heatax .cells,.relhead em,.ahead{
   font-size:calc(var(--t-label-micro-size) * var(--fontSize));
   font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));
