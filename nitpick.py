@@ -112,6 +112,10 @@ def _tidy_exe_folder():
         except OSError:
             pass
     try:
+        os.remove(os.path.join(DATA, "frametimes.csv"))   # older builds left it here
+    except OSError:
+        pass
+    try:
         shutil.rmtree(os.path.join(HERE, ".window"), ignore_errors=True)
     except OSError:
         pass
@@ -1792,7 +1796,7 @@ def pct(values, p):
 
 
 class FrameCapture:
-    """Reads PresentMon's CSV as it is written and keeps rolling statistics."""
+    """Reads PresentMon's rows as they arrive and keeps rolling statistics."""
 
     def __init__(self):
         self.reset()
@@ -1804,9 +1808,9 @@ class FrameCapture:
         self.started = 0.0
         self.ended = 0.0
         self.error = ""
-        self.csv = ""
-        self.proc = None
+        self.token = ""
         self.elevated = False
+        self.start_ms = False
         self.cols = {}
         self.frames = deque(maxlen=FRAME_WINDOW)   # (cpuStart, frametime, gpuBusy, cpuBusy)
         self.all_ft = []             # every frametime this session - the lows need all of them
@@ -1824,6 +1828,10 @@ class FrameCapture:
     # -- parsing ----------------------------------------------------------
     def header(self, line):
         self.cols = {name.strip(): i for i, name in enumerate(line.split(","))}
+        # PresentMon 2.5 names it in milliseconds; older ones in seconds
+        self.start_ms = "CPUStartTime" not in self.cols and "CPUStartTimeInMs" in self.cols
+        if self.start_ms:
+            self.cols["CPUStartTime"] = self.cols["CPUStartTimeInMs"]
 
     def row(self, line):
         c = self.cols
@@ -1836,6 +1844,8 @@ class FrameCapture:
         try:
             ft = float(p[c["MsBetweenPresents"]])
             start = float(p[c["CPUStartTime"]])
+            if self.start_ms:
+                start /= 1000.0
         except ValueError:
             return
         if ft <= 0:
@@ -2060,43 +2070,121 @@ class FrameCapture:
 FC = FrameCapture()
 
 
-def frame_reader(path, proc):
-    """Tail PresentMon's CSV while it is being written."""
-    waited = 0.0
-    while not os.path.exists(path) and waited < 12:
-        time.sleep(0.25)
-        waited += 0.25
-    if not os.path.exists(path):
-        FC.state = "error"
-        FC.error = ("PresentMon started but never wrote anything. That almost always means it was "
-                    "not given administrator rights.")
-        return
+# PresentMon's rows never touch the disk. It writes to its standard output
+# and that is read as it arrives. When Nitpick is not an administrator, Windows
+# elevates a small helper copy of Nitpick instead; the helper runs PresentMon
+# and posts the rows to the engine, and it ends PresentMon itself when told
+# to stop or when the engine is gone. Nothing is left running, nothing is left
+# on disk.
+def pm_args(exe_name):
+    args = [pm_exe(), "--output_stdout", "--no_console_stats", "--stop_existing_session",
+            "--session_name", "Nitpick", "--terminate_on_proc_exit"]
+    if exe_name:
+        args += ["--process_name", exe_name]
+    return args
+
+
+def pm_pump(args, sink, stop):
+    """Run PresentMon, hand its rows to sink(lines) as they come, and end it
+    the moment stop() says so. Returns when PresentMon has gone."""
+    proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            creationflags=NOFLASH, **NEWGROUP)
+    CHILDREN.add(proc)
+    got = []
+    lock = threading.Lock()
+
+    def read():
+        dec, rest = None, ""
+        for chunk in iter(lambda: proc.stdout.read1(65536), b""):
+            if dec is None:             # standard output is UTF-16 with a mark, or UTF-8
+                utf16 = chunk[:2] in (b"\xff\xfe", b"\xfe\xff") or chunk[1:2] == b"\x00"
+                dec = __import__("codecs").getincrementaldecoder("utf-16" if utf16 else "utf-8")("replace")
+            text = rest + dec.decode(chunk)
+            lines = text.split("\n")
+            rest = lines.pop()
+            with lock:
+                got.extend(x.rstrip("\r").lstrip("\ufeff") for x in lines if x.strip())
+
+    th = threading.Thread(target=read, daemon=True)
+    th.start()
+    try:
+        while True:
+            time.sleep(0.25)
+            with lock:
+                batch, got[:] = got[:], []
+            if batch:
+                sink(batch)
+            if stop() or (proc.poll() is not None and not th.is_alive()):
+                break
+    finally:
+        end(proc, wait=2)
+        CHILDREN.discard(proc)
+        th.join(1)
+        with lock:
+            if got:
+                sink(got[:])
+
+
+def feed(lines):
+    """Rows from PresentMon, wherever they ran."""
+    for line in lines:
+        if not FC.cols:
+            FC.header(line)
+        else:
+            FC.row(line)
+
+
+def run_local(exe_name):
+    """Already an administrator: PresentMon is our own child."""
     FC.state = "live"
-    first = True
-    with open(path, "r", encoding="utf-8", errors="replace") as f:
-        idle = 0.0
-        while FC.state == "live":
-            line = f.readline()
-            if not line:
-                if proc is not None and proc.poll() is not None:
-                    idle += 0.3
-                    if idle > 1.5:
-                        break
-                time.sleep(0.12)
-                continue
-            idle = 0.0
-            if first:
-                FC.header(line)
-                first = False
-            else:
-                FC.row(line)
+    try:
+        pm_pump(pm_args(exe_name), feed, lambda: FC.state != "live")
+    except Exception as e:
+        FC.state = "error"
+        FC.error = "Could not start PresentMon: %s" % e
+        log("frames: %s" % e)
+        return
     if FC.state == "live":
         FC.state = "stopped"
         FC.ended = time.time()
 
 
+def helper_main(argv):
+    """--frames-helper <port> <token> [exe]: the elevated half."""
+    port, token = argv[0], argv[1]
+    exe_name = argv[2] if len(argv) > 2 else ""
+    url = "http://127.0.0.1:%s/frames/feed" % port
+    state = {"stop": False, "fails": 0}
+
+    def post(body):
+        try:
+            req = Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+            state["stop"] = bool(json.loads(urlopen(req, timeout=3).read().decode()).get("stop"))
+            state["fails"] = 0
+        except Exception:
+            state["fails"] += 1
+            state["stop"] = state["fails"] >= 3       # the engine is gone: so are we
+
+    last = [time.time()]
+
+    def sink(lines):
+        post({"token": token, "lines": lines})
+        last[0] = time.time()
+
+    def stop():
+        if time.time() - last[0] > 1.0:               # nothing to send: still ask
+            post({"token": token, "lines": []})
+            last[0] = time.time()
+        return state["stop"]
+
+    try:
+        pm_pump(pm_args(exe_name), sink, stop)
+    finally:
+        post({"token": token, "lines": [], "done": True})
+
+
 def start_capture(exe_name, replay=""):
-    """Launch PresentMon, or replay a capture we already have."""
+    """Start measuring frames, or replay a capture we already have."""
     FC.reset()
     FC.started = time.time()
     FC.state = "starting"
@@ -2105,49 +2193,59 @@ def start_capture(exe_name, replay=""):
         FC.state = "live"
         threading.Thread(target=replay_capture, args=(replay,), daemon=True).start()
         return True
-    tool = pm_exe()
-    if not tool:
+    if not pm_exe():
         FC.state = "error"
         FC.error = ("PresentMon is not in tools/presentmon. Drop PresentMon-<version>-x64.exe in "
                     "there and try again.")
         return False
-    out = os.path.join(DATA, "frametimes.csv")
+    if is_admin():
+        threading.Thread(target=run_local, args=(exe_name,), daemon=True).start()
+        return True
+    # Hands the request to Windows. The user sees the real UAC prompt and
+    # answers it themselves - we never elevate behind their back.
+    FC.token = "%032x" % random.getrandbits(128)
+    me = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, os.path.abspath(__file__)]
+    args = me[1:] + ["--frames-helper", str(PORT), FC.token] + ([exe_name] if exe_name else [])
     try:
-        if os.path.exists(out):
-            os.remove(out)
-    except OSError:
-        pass
-    FC.csv = out
-    args = [tool, "--output_file", out, "--no_console_stats", "--stop_existing_session",
-            "--session_name", "Nitpick", "--terminate_on_proc_exit"]
-    if exe_name:
-        args += ["--process_name", exe_name]
-    try:
-        proc = None
-        if is_admin():
-            proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                    creationflags=NOFLASH, **NEWGROUP)
-            FC.proc = proc
-            CHILDREN.add(proc)
-        else:
-            # Hands the request to Windows. The user sees the real UAC prompt and
-            # answers it themselves - we never elevate behind their back.
-            import ctypes
-            params = " ".join('"%s"' % a for a in args[1:])
-            rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", tool, params, None, 0)
-            if rc <= 32:
-                FC.state = "error"
-                FC.error = ("Windows did not grant administrator rights, so nothing was started. "
-                            "Nothing has changed on your machine.")
-                return False
-            FC.elevated = True
+        import ctypes
+        params = " ".join('"%s"' % a for a in args)
+        rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", me[0], params, None, 0)
     except Exception as e:
-        FC.state = "error"
-        FC.error = "Could not start PresentMon: %s" % e
+        rc = 0
         log("start_capture: %s" % e)
+    if rc <= 32:
+        FC.state = "error"
+        FC.error = ("Windows did not grant administrator rights, so nothing was started. "
+                    "Nothing has changed on your machine.")
         return False
-    threading.Thread(target=frame_reader, args=(out, proc), daemon=True).start()
+    FC.elevated = True
+    threading.Thread(target=helper_watch, daemon=True).start()
     return True
+
+
+def helper_watch():
+    """No word from the helper for long enough means it never started."""
+    t0 = time.time()
+    while FC.state == "starting" and time.time() - t0 < 20:
+        time.sleep(0.25)
+    if FC.state == "starting":
+        FC.state = "error"
+        FC.error = ("PresentMon started but never sent anything. That almost always means it was "
+                    "not given administrator rights.")
+
+
+def helper_feed(body):
+    """The elevated helper's rows. Answers whether it should stop."""
+    if not FC.token or body.get("token") != FC.token:
+        return {"stop": True}
+    if FC.state == "starting":
+        FC.state = "live"
+    if FC.state == "live":
+        feed(body.get("lines") or [])
+        if body.get("done"):
+            FC.state = "stopped"
+            FC.ended = time.time()
+    return {"stop": FC.state != "live"}
 
 
 REPLAY_SPEED = 8.0                   # a recording is analysed faster than it was played
@@ -2176,19 +2274,12 @@ def replay_capture(path):
 
 
 def stop_capture():
-    if FC.proc is not None:
-        end(FC.proc)
-        CHILDREN.discard(FC.proc)
-        FC.proc = None
-    elif FC.elevated:
-        # No handle on an elevated child, so Windows has to end it for us.
-        exe = os.path.basename(pm_exe())
-        if exe:
-            run(["taskkill", "/f", "/im", exe], timeout=5)
-    FC.elevated = False
-    if FC.state == "live":
+    """Whoever runs PresentMon sees this and ends it: our own pump at once,
+    the elevated helper on its next word with the engine."""
+    if FC.state in ("live", "starting"):
         FC.state = "stopped"
         FC.ended = time.time()
+    FC.elevated = False
 
 
 def shutdown(code=0):
@@ -2343,6 +2434,8 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             body = {}
         p = urlparse(self.path).path
+        if p == "/frames/feed":
+            return self.send(json.dumps(helper_feed(body)))
         if p == "/bye":
             LIFE.bye(body.get("id", ""))
             return self.send('{"ok":true}')
@@ -2681,6 +2774,10 @@ def _log_crash(exc_type, exc, tb):
 
 def main():
     sys.excepthook = _log_crash
+    if "--frames-helper" in sys.argv:
+        i = sys.argv.index("--frames-helper")
+        helper_main(sys.argv[i + 1:])
+        return
     if "--engine-check" in sys.argv:
         sys.exit(0 if engine_check() else 1)
     threading.excepthook = lambda a: _log_crash(a.exc_type, a.exc_value, a.exc_traceback)
