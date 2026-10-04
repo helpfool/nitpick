@@ -2744,6 +2744,8 @@ STATIC = {
     "/catalog.js":  ("catalog.js", "application/javascript; charset=utf-8"),
     "/motion.js":   ("motion.js",  "application/javascript; charset=utf-8"),
     "/export.js":   ("export.js",  "application/javascript; charset=utf-8"),
+    "/flags.js":    ("flags.js",   "application/javascript; charset=utf-8"),
+    "/welcome.js":  ("welcome.js", "application/javascript; charset=utf-8"),
     "/logo.svg":    ("logo.svg",   "image/svg+xml"),
     "/icon.svg":    ("icon.svg",   "image/svg+xml"),
 }
@@ -2762,6 +2764,19 @@ def font_route(path):
     if os.path.basename(name) != name or name.startswith("."):
         return None
     return "fonts/" + name, "font/woff2"
+
+
+IMGS = "/img/planets/"
+
+
+def img_route(path):
+    """('img/planets/<name>.webp', ctype) for a picture of a planet, else None."""
+    if not path.startswith(IMGS):
+        return None
+    name = path[len(IMGS):]
+    if not re.match(r"^[a-z]+\.webp$", name):
+        return None
+    return "img/planets/" + name, "image/webp"
 
 
 def read_web(name):
@@ -2796,7 +2811,7 @@ class Handler(BaseHTTPRequestHandler):
         LIFE.touch((q.get("id") or [""])[0])
         p = u.path
         # --- serve static (build.py swaps this region for the embedded UI) ---
-        hit = STATIC.get(p) or font_route(p)
+        hit = STATIC.get(p) or font_route(p) or img_route(p)
         if hit:
             name, ctype = hit
             try:
@@ -2848,6 +2863,8 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/trace.json":
             host = (q.get("host") or [""])[0]
             return self.send(json.dumps(S.trace.get(host, {"running": False, "hops": [], "round": 0, "rounds": 3})))
+        if p == "/gamesearch":
+            return self.send(json.dumps({"items": game_search((q.get("q") or [""])[0])}))
         if p == "/notes.json":
             return self.send(json.dumps(UP.notes))
         if p == "/report.json":
@@ -2893,6 +2910,7 @@ class Handler(BaseHTTPRequestHandler):
                 S.targets = fresh
                 S.fresh = False
                 S.save()
+            fill_dyn()
             # a rename or a new order is not news; a box coming or going is
             if seen != before:
                 S.event("Now watching %d box%s" % (len(fresh), "" if len(fresh) == 1 else "es"), "info")
@@ -2967,6 +2985,23 @@ class Handler(BaseHTTPRequestHandler):
             threading.Thread(target=run_trace, args=(host,), daemon=True).start()
             return self.send('{"ok":true}')
         return self.send("not found", "text/plain", 404)
+
+
+def game_search(term):
+    """Steam's own store search, for the welcome. The page cannot ask Steam
+    directly: the store sends no CORS header."""
+    term = term.strip()[:60]
+    if len(term) < 2:
+        return []
+    try:
+        from urllib.parse import quote
+        raw = _get("https://store.steampowered.com/api/storesearch/?term=%s&l=english&cc=US" % quote(term), 8).read()
+        items = json.loads(raw.decode("utf-8", "replace")).get("items") or []
+    except Exception as e:
+        log("game search: %s" % e)
+        return []
+    return [{"id": it.get("id"), "name": it.get("name", ""), "img": it.get("tiny_image", "")}
+            for it in items if it.get("type") == "app"][:8]
 
 
 def run_trace(host):

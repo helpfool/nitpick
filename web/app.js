@@ -679,8 +679,10 @@ function showNotes(){
   });
 }
 
+var booted = false;
 function render(d){
   lastData = d;
+  if (!booted){ booted = true; if (needWelcome(d)) openWelcome(false); else revealBoard(); }
   var key = d.targets.map(function(t){ return t.key; }).join("|");
   cfg = {}; d.targets.forEach(function(t){ cfg[t.key] = t; });
   dropSettled();
@@ -742,6 +744,7 @@ function render(d){
   if (detailKey) refreshDetailStats();
   if (toolMode === CONNTITLE && d.conns && d.conns.updated) renderConns(d.conns);
   if (bloat && bloat.running) bloatSample(d);
+  placeWantedRelay(d);
 }
 
 /* "01:05:09" from the engine, as a person would say it */
@@ -3048,6 +3051,7 @@ $("bEdgeUp").addEventListener("click", function(){
   else if (UPD.newer) startDownload();
 });
 $("sClose").addEventListener("click", function(){ hidePanel("ovSet"); });
+$("sWelcome").addEventListener("click", function(){ hidePanel("ovSet"); setTimeout(function(){ openWelcome(true); }, MO.ms("--dur-exit")); });
 $("setNav").addEventListener("click", function(ev){
   var b = ev.target.closest ? ev.target.closest("button[data-page]") : null;
   if (b) setPage(b.dataset.page);
@@ -3179,7 +3183,7 @@ function beacon(path, extra){
 function tick(){
   fetch("/data.json?id=" + PAGEID + "&t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); })
     .then(function(d){ document.body.classList.remove("offline"); engineOffline(false); render(d); })
-    .catch(function(){ document.body.classList.add("offline"); engineOffline(true); $("healthTxt").textContent = "ENGINE NOT RESPONDING"; });
+    .catch(function(){ revealBoard(); document.body.classList.add("offline"); engineOffline(true); $("healthTxt").textContent = "ENGINE NOT RESPONDING"; });
 }
 window.addEventListener("pagehide", function(){ beacon("/bye"); });
 document.addEventListener("visibilitychange", function(){

@@ -18,11 +18,12 @@ import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, "web")
+IMG = os.path.join(WEB, "img", "planets")
 DIST = os.path.join(HERE, "dist")
 
 TOKENS_TAG = '<link rel="stylesheet" href="tokens.css">\n'
 CSS_TAG = '<link rel="stylesheet" href="style.css">\n'
-JS_FILES = ("catalog.js", "motion.js", "app.js", "export.js")
+JS_FILES = ("catalog.js", "motion.js", "app.js", "export.js", "flags.js", "welcome.js")
 JS_TAGS = "".join('<script src="%s"></script>\n' % f for f in JS_FILES)
 
 
@@ -41,6 +42,11 @@ def font_uri(name):
     """The typeface, inline, for the same reason."""
     with open(os.path.join(WEB, "fonts", name), "rb") as f:
         return "data:font/woff2;base64," + base64.b64encode(f.read()).decode("ascii")
+
+
+def img_uri(name):
+    with open(os.path.join(IMG, name), "rb") as f:
+        return "data:image/webp;base64," + base64.b64encode(f.read()).decode("ascii")
 
 
 def bundle():
@@ -66,6 +72,10 @@ def bundle():
     # function declaration ahead of the vars in the file before it, which the
     # split version never does
     js = "".join("<script>\n" + read(WEB, f) + "</script>\n" for f in JS_FILES)
+    # the welcome's pictures, inline, by name
+    pics = sorted(f for f in os.listdir(IMG) if f.endswith(".webp"))
+    js = "<script>\nvar PLANETURI = {%s};\n</script>\n" % ",".join(
+        '"%s":"%s"' % (f[:-5], img_uri(f)) for f in pics) + js
     return html.replace(JS_TAGS, js)
 
 

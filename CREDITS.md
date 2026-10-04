@@ -50,6 +50,20 @@ dependency. `web/orb.js` is Nitpick's own host: the canvas, the shared clock,
 the theme, and the rule that nothing quicker than a third of a second is worth
 an orb at all.
 
+## Pictures
+
+The planets in the welcome are photographs taken by NASA spacecraft
+(Apollo, Viking, MESSENGER, Mariner, Cassini, Voyager and others), which are
+in the **public domain**. Each is cut out of its black background and resized;
+the sources are listed in .
+
+The country flags are from [flag-icons](https://github.com/lipis/flag-icons)
+by Panayiotis Lipiridis, under the **MIT** licence; the licence text is at the
+top of .
+
+The game pictures in the welcome are each game's own artwork, shown straight
+from Steam's servers when the welcome opens. Nitpick does not carry them.
+
 ## Colour
 
 The palette is the dark theme of GitHub's

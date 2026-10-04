@@ -82,7 +82,8 @@ It runs in `build.py`, in `worker/build.py`, and in
 carrying a hardcoded value cannot be merged.
 
 Canvas and SVG geometry is not CSS and is not scanned: `nit-core.js`,
-`robot.js`, `nit-say.js` and `catalog.js` draw pixel by pixel.
+`robot.js`, `nit-say.js` and `catalog.js` draw pixel by pixel, and
+`flags.js` holds each country's flag in that country's own colours.
 `web/tokens.css` is the definition layer, so it is where the values live.
 
 **Exemptions are marked in the source, never listed in the checker**, so the

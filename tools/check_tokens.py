@@ -24,8 +24,9 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Canvas and SVG geometry is not CSS. nit-core.js is the curvature source of
-# truth; the rest draw Nit and the graphs pixel by pixel.
-SKIP = {"nit-core.js", "robot.js", "nit-say.js", "catalog.js"}
+# truth; the rest draw Nit and the graphs pixel by pixel. flags.js is the
+# countries' own flags, drawn in their own colours.
+SKIP = {"nit-core.js", "robot.js", "nit-say.js", "catalog.js", "flags.js"}
 DIRS = ("web", "worker")
 EXTS = (".css", ".js", ".html")
 

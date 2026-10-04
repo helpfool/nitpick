@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="booting">
 <aside class="rail" id="rail">
   <div class="brandmini">
     <i class="logo" aria-hidden="true"></i>
@@ -78,6 +78,7 @@
 </div>
 
 <div class="scrim" id="scrim" aria-hidden="true"></div>
+<div class="welcome" id="welcome" role="dialog" aria-label="Welcome to Nitpick"></div>
 <div class="notice" id="notice" role="status" aria-live="polite"></div>
 <div class="asknote" id="asknote" role="alertdialog" aria-live="polite"></div>
 
@@ -234,6 +235,8 @@
 
       <section class="setpage" data-page="reset">
         <div class="sechead" data-lead="Things that cannot be undone." data-tip="Each one says exactly what it will remove before it does anything, and asks first.">EACH ONE ASKS FIRST</div>
+        <div class="clearrow wagain"><div>The welcome<small>Answer the three questions again and get a fresh set of boxes for what you play.</small></div>
+          <button class="btn" id="sWelcome">See the welcome again</button></div>
         <div class="danger-list" id="dangerList"></div>
       </section>
 
@@ -272,5 +275,7 @@
 <script src="motion.js"></script>
 <script src="app.js"></script>
 <script src="export.js"></script>
+<script src="flags.js"></script>
+<script src="welcome.js"></script>
 </body>
 </html>
