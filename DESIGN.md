@@ -143,8 +143,9 @@ never a commit behind the tokens.
 
 **GitHub Primer, dark.** The palette is the classic dark theme of
 [Primer](https://primer.style/foundations/color), GitHub's design system, as
-published in `@primer/primitives` 7. Gray is the neutral scale. Green, Blue,
-Yellow and Red are the four meanings and nothing else. **There is one theme,
+published in `@primer/primitives` 7. Gray is the neutral scale. Blue is
+informational. Good, slow and broken are Cyan, Gold and Crimson, chosen as a
+set; those four are the meanings and nothing else. **There is one theme,
 dark.** Light mode is coming later; the header switch says so and does nothing
 else.
 
@@ -194,13 +195,18 @@ the window's first frame reads `--bg` out of `tokens.css` too.
 | 8 | Raised surface. Dialogs and Nit's bubble. | `#161b22` |
 | 9 | Card surface. Cards and panels. | `#0d1117` |
 
-### Green — good
+Status uses three colours chosen together, so good, slow and broken sit well
+side by side: cyan, gold and crimson. Each scale has one source, step 3, and
+its other steps are mixed from it — step 2 toward Gray 0 for text, step 9 into
+Gray 9 for backgrounds — so no hue outside the three enters.
+
+### Cyan — good
 
 | Step | Job | Dark |
 | --- | --- | --- |
-| 2 | Good text: a status word, a number that is fine. | `#56d364` |
-| 3 | Good fill: status dots, graph bars, meters. | `#3fb950` |
-| 9 | Good badge and pill background. | `#04260f` |
+| 2 | Good text: a status word, a number that is fine. Cyan 3 lifted toward Gray 0. | 85% Cyan 3 |
+| 3 | Good fill: status dots, graph lines, meters. The source. | `#22d3ee` |
+| 9 | Good badge and pill background. Cyan 3 sunk into Gray 9. | 16% Cyan 3 |
 
 ### Blue — informational
 
@@ -210,21 +216,23 @@ the window's first frame reads `--bg` out of `tokens.css` too.
 | 4 | Informational fill. | `#388bfd` |
 | 9 | Informational badge and pill background. | `#051d4d` |
 
-### Yellow — slow or degraded
+### Gold — slow or degraded
 
 | Step | Job | Dark |
 | --- | --- | --- |
-| 2 | Slow text. | `#e3b341` |
-| 3 | Slow fill: dots, bars, meters. | `#d29922` |
-| 9 | Slow badge background, and the tint on a slow card. | `#341a00` |
+| 2 | Slow text. Gold 3 lifted toward Gray 0. | 85% Gold 3 |
+| 3 | Slow fill: dots, graph lines, meters. The source. | `#fbbf24` |
+| 9 | Slow badge background, and the tint on a slow card. Gold 3 sunk into Gray 9. | 16% Gold 3 |
 
-### Red — broken
+### Crimson — broken
 
 | Step | Job | Dark |
 | --- | --- | --- |
-| 3 | Broken text, and the ping number of a box that is down. | `#ff7b72` |
-| 4 | Broken fill: dots, bars, a lost check on a graph. | `#f85149` |
-| 9 | Broken badge background, and the tint on a down card. | `#490202` |
+| 2 | Broken text, and the ping number of a box that is down. Crimson 3 lifted toward Gray 0. | 75% Crimson 3 |
+| 3 | Broken fill: dots, a lost check on a graph. The source. | `#fb4870` |
+| 9 | Broken badge background, and the tint on a down card. Crimson 3 sunk into Gray 9. | 16% Crimson 3 |
+
+Crimson is the darkest of the three, so its text step is lifted further (75%).
 
 ### The four meanings
 
@@ -258,13 +266,13 @@ in the product.
 `--logoInk` is Gray 0. The logo gets its own name so it can never resolve to a
 status colour.
 
-### Green is reserved
+### Status colours are reserved
 
-**Green means one thing: good.** It is a status colour and only a status
-colour, and so are Blue, Yellow and Red.
+**Cyan means one thing: good.** It is a status colour and only a status
+colour, and so are Blue, Gold and Crimson.
 
-- Green is **never** used for buttons — not fill, not label, not border.
-- Green is **never** used for links, the logo, the active state in the rail, a
+- Cyan is **never** used for buttons — not fill, not label, not border.
+- Cyan is **never** used for links, the logo, the active state in the rail, a
   focus ring or a selected tab.
 
 **Primary actions use Gray 0** as the fill with the inset black as the label.
@@ -292,7 +300,7 @@ The falling green code in the journey on the download page is **decoration
 inside an illustration, not interface.** It is a homage drawn on a canvas, the
 same reason its Japanese monospace face is exempt from the one-typeface rule.
 
-It is therefore exempt from [Green is reserved](#green-is-reserved): this is the
+It is therefore exempt from [Status colours are reserved](#status-colours-are-reserved): this is the
 one green in the product that does not mean all clear.
 
 The exemption is narrow.
@@ -799,7 +807,7 @@ questions are his, as before.
 
 **State chrome is always neutral.** Selection, focus and hover are Gray and
 nothing else — a selected card, a chosen option, a focused field, an active
-toggle, a hovered row, a drag target. Green, Blue, Yellow and Red are reserved for
+toggle, a hovered row, a drag target. Cyan, Blue, Gold and Crimson are reserved for
 measured readings: a latency, a loss figure, a signal strength, an up or down
 verdict. If a colour is not reporting a measurement, it is Gray. The test is
 simple: would the colour change if the network changed? If not, it is chrome.
@@ -808,7 +816,7 @@ simple: would the colour change if the network changed? If not, it is chrome.
 `2px solid` Gray 0 (`#f0f6fc`) at `outline-offset: 2px`, with the outline
 radius following the element's own radius. Focus rings are never removed, only
 replaced — `outline: none` without a replacement ring is a bug. The ring is
-Gray 0, never Green.
+Gray 0, never Cyan.
 
 **Focus on a clipped control.** An `outline` is painted outside the border box
 and is cut off by `overflow:hidden`, a `clip-path` or a `corner-shape` that

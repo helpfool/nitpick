@@ -161,14 +161,24 @@
   --gray-4:#6e7681;  --gray-5:#484f58;  --gray-6:#30363d;  --gray-7:#21262d;
   --gray-8:#161b22;  --gray-9:#0d1117;
 
+  /* Status: three chosen colours. Each scale is one source (step 3, the fill)
+     and steps derived from it by mixing, so no other hue enters: step 2 is
+     lifted toward Gray 0 for text, step 9 is sunk into the card surface for
+     badges and tints. */
   /* good */
-  --green-2:#56d364; --green-3:#3fb950; --green-9:#04260f;
+  --cyan-3:#22d3ee;
+  --cyan-2:color-mix(in srgb,var(--cyan-3) 85%,var(--gray-0));
+  --cyan-9:color-mix(in srgb,var(--cyan-3) 16%,var(--gray-9));
   /* informational */
   --blue-3:#58a6ff;  --blue-4:#388bfd;  --blue-9:#051d4d;
   /* slow or degraded */
-  --yellow-2:#e3b341; --yellow-3:#d29922; --yellow-9:#341a00;
-  /* broken */
-  --red-3:#ff7b72;   --red-4:#f85149;   --red-9:#490202;
+  --gold-3:#fbbf24;
+  --gold-2:color-mix(in srgb,var(--gold-3) 85%,var(--gray-0));
+  --gold-9:color-mix(in srgb,var(--gold-3) 16%,var(--gray-9));
+  /* broken: the darkest of the three, so its text step is lifted further */
+  --crimson-3:#fb4870;
+  --crimson-2:color-mix(in srgb,var(--crimson-3) 75%,var(--gray-0));
+  --crimson-9:color-mix(in srgb,var(--crimson-3) 16%,var(--gray-9));
 }
 
 /* ============ 2. product ============ */
@@ -199,12 +209,12 @@
 
   /* the four meanings: fill paints dots, bars and fills; ink is text; bg sits
      behind a badge or a pill; wash tints a whole card */
-  --fast:var(--green-3);   --fastInk:var(--green-2);  --fastBg:var(--green-9);
+  --fast:var(--cyan-3);    --fastInk:var(--cyan-2);   --fastBg:var(--cyan-9);
   --info:var(--blue-4);    --infoInk:var(--blue-3);   --infoBg:var(--blue-9);
-  --slow:var(--yellow-3);  --slowInk:var(--yellow-2); --slowBg:var(--yellow-9);
-  --bad:var(--red-4);      --badInk:var(--red-3);     --badBg:var(--red-9);
-  --slowWash:var(--yellow-9);
-  --badWash:var(--red-9);
+  --slow:var(--gold-3);    --slowInk:var(--gold-2);   --slowBg:var(--gold-9);
+  --bad:var(--crimson-3);  --badInk:var(--crimson-2); --badBg:var(--crimson-9);
+  --slowWash:var(--gold-9);
+  --badWash:var(--crimson-9);
   --ok:var(--fastInk);
   --warn:var(--slowInk);
   --green:var(--fast);
@@ -229,15 +239,16 @@
 
 /* The download page has no data-theme and still reads the old Radix names,
    in its CSS and its scripts. Each is the nearest Primer step. Scoped to it,
-   because red-9 means the bright red there and the deepest one here. */
+   because red-9 is a fill there. Its status names follow the app's status
+   colours, so the page shows what the app shows. */
 :root:not([data-theme]){
   --slate-1:var(--black);   --slate-2:var(--gray-9);  --slate-3:var(--gray-7);
   --slate-5:var(--gray-6);  --slate-6:var(--gray-6);  --slate-7:var(--gray-5);
   --slate-8:var(--gray-4);  --slate-9:var(--gray-4);  --slate-11:var(--gray-2);
   --slate-12:var(--gray-0);
-  --jade-9:var(--green-3);  --jade-11:var(--green-2);
-  --amber-9:var(--yellow-3); --amber-11:var(--yellow-2);
-  --red-9:var(--red-4);     --red-11:var(--red-3);
+  --jade-9:var(--cyan-3);   --jade-11:var(--cyan-2);
+  --amber-9:var(--gold-3);  --amber-11:var(--gold-2);
+  --red-9:var(--crimson-3); --red-11:var(--crimson-2);
 }
 
 /* Nit is left exactly as he was: his own colours, not the palette's. */

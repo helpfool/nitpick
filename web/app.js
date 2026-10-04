@@ -1862,7 +1862,7 @@ function drawChart(vals, t, mins){
   vals = vals.slice(-n);
   var off = n - vals.length;
   var xs = function(i){ return pad.l + ((i+off)/(n-1))*iw; }, ys = function(v){ return pad.t + ih - (v/peak)*ih; };
-  var cLine = cssVar("--line2"), cDim = cssVar("--dim"), cMid = cssVar("--mid"), cSlow = cssVar("--slow"), cBad = cssVar("--bad");
+  var cLine = cssVar("--line2"), cDim = cssVar("--dim"), cMid = cssVar("--fast"), cSlow = cssVar("--slow"), cBad = cssVar("--bad");
   g.strokeStyle = cLine; g.fillStyle = cDim; g.font = "600 10px system-ui, sans-serif"; g.textAlign = "right";
   for (var s=0;s<=4;s++){ var v = peak*s/4, y = ys(v); g.beginPath(); g.moveTo(pad.l,y); g.lineTo(W-pad.r,y); g.stroke(); g.fillText(Math.round(v)+"ms", pad.l-6, y+3); }
   g.strokeStyle = cSlow; g.globalAlpha = .55; g.setLineDash([4,4]); g.beginPath(); g.moveTo(pad.l, ys(hi)); g.lineTo(W-pad.r, ys(hi)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
@@ -1877,6 +1877,13 @@ function drawChart(vals, t, mins){
   g.strokeStyle = cMid; g.lineWidth = 1.6; g.lineJoin = "round"; g.stroke();
   g.lineTo(lastX, pad.t+ih); g.lineTo(xs(0), pad.t+ih); g.closePath();
   g.globalAlpha = .22; g.fillStyle = cMid; g.fill(); g.globalAlpha = 1;
+  /* the stretches over the slow line, in the slow colour */
+  g.strokeStyle = cSlow; g.beginPath();
+  for (var i4=1;i4<vals.length;i4++){
+    if (vals[i4] < 0 || vals[i4-1] < 0 || (vals[i4] < hi && vals[i4-1] < hi)) continue;
+    g.moveTo(xs(i4-1), ys(vals[i4-1])); g.lineTo(xs(i4), ys(vals[i4]));
+  }
+  g.stroke();
 }
 var ROUTETITLE = "The route";
 function runTrace(){
