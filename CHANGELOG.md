@@ -7,6 +7,54 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 1.5.0 — Boxes that open up, and a chart you can send
+
+- New colours for how things are going: cyan is fine, gold is slow, red is
+  broken. They are easier to tell apart and look better side by side.
+- Click a box and that same box grows into the big view. Everything it
+  showed moves to its new place, the extra buttons and numbers open up
+  around it, and closing shrinks it back into its spot.
+- Every box now draws a line chart, the same one you see when it is open.
+- How far back the chart goes is now just minutes. Dragging the slider,
+  clicking the numbers under it and scrolling over the chart all move it
+  the same smooth way.
+- Save a chart as a picture or a PDF, from the new button in the big view.
+  It explains itself: what was tested, the exact time it covers, what the
+  line and the red bands mean, and how your PC was connected. Send it to
+  your internet provider when something keeps going wrong.
+- The ping number sits in the top right corner of each box. The name, how
+  it is doing and what kind of box it is sit together on the left.
+- The boxes have a bit more room between them.
+- Moving boxes around is now a lock button: locked is normal, unlock it to
+  drag the boxes, lock it again to keep the order. Dragging is calmer.
+- You can remove a box straight from it: hover over it and click the bin.
+  It asks first, right there in the box.
+- Fixed: after adding a box, the events list could fill up with the same
+  line twenty or thirty times. The events list will never show the same
+  line twice in a row now, whatever happens.
+- No more pointless scrollbars. Something only scrolls when it really does
+  not fit, and when it does the scrollbar keeps a little space from what is
+  next to it and gets bigger when your mouse is on it.
+- Windows now change shape instead of closing and opening a new one when you
+  go from one thing to another, like from a box to its route. Nothing jumps
+  around before it changes any more.
+- The tabs at the bottom always stay on one line. The ones that do not fit
+  sit behind the last tab. Smoothness is now called FPS.
+- The Connection tab finally shows how fast your link is, and tells you if a
+  VPN is in the way, with what each thing means. Before, a PC with both a
+  cable and Wi-Fi could be shown as Wi-Fi.
+- The outline around a selected box in a form no longer sits in the wrong
+  place or disappears when you click.
+- Number boxes, drop-down lists and the little words under each field look
+  like the rest of Nitpick. Drop-down lists open out of the box you clicked.
+- Settings are reworded so they make sense at a glance. Resetting and
+  removing things are four separate buttons, and each one tells you exactly
+  what it will remove before it does anything.
+- About has its own place in the sidebar. "Who your games talk to" is now
+  "Game connections", "Reset the numbers" is now "Reset stats", and the top
+  of the window says SOMETHING SLOW or SOMETHING DOWN instead of DEGRADED and
+  OUTAGE.
+
 ## 1.4.0 — Numbers you can trust
 
 - Nitpick could say a server was down while it was answering perfectly well.
