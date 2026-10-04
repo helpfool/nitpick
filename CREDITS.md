@@ -12,8 +12,6 @@ License 1.1**, which asks that they be credited.
 | --- | --- | --- |
 | Saira | The Saira Project Authors | the app's default |
 | Exo 2 | The Exo 2 Project Authors | the app |
-| Comfortaa | The Comfortaa Project Authors | the app |
-| Orbitron | The Orbitron Project Authors | the app |
 | Figtree | The Figtree Project Authors | the download page |
 
 The files shipped here are subset to latin and latin-ext and have their weight
