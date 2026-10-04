@@ -6,6 +6,18 @@
    becomes a quick fade and nothing travels.
    =========================================================================== */
 var MO = {
+  /* a cubic-bezier token as a function of 0..1, for motion driven frame by frame */
+  curve: function(n){
+    var m = MO.tok(n).match(/cubic-bezier\(([^)]+)\)/), p = m ? m[1].split(",").map(parseFloat) : [0.25, 0.1, 0.25, 1];
+    var bx = function(t){ return 3 * (1 - t) * (1 - t) * t * p[0] + 3 * (1 - t) * t * t * p[2] + t * t * t; };
+    var by = function(t){ return 3 * (1 - t) * (1 - t) * t * p[1] + 3 * (1 - t) * t * t * p[3] + t * t * t; };
+    return function(x){
+      if (x <= 0) return 0; if (x >= 1) return 1;
+      var lo = 0, hi = 1, t = x;
+      for (var i = 0; i < 24; i++){ t = (lo + hi) / 2; if (bx(t) < x) lo = t; else hi = t; }
+      return by(t);
+    };
+  },
   tok: function(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); },
   ms: function(n){ var v = MO.tok(n); return v.indexOf("ms") > 0 ? parseFloat(v) : parseFloat(v) * 1000; },
   px: function(n){ return parseFloat(MO.tok(n)) || 0; },
@@ -16,22 +28,36 @@ var MO = {
    dir is +1 for forward, -1 for back; axis "x" or "y". The outgoing element is
    lifted out of the flow for its exit, so the incoming one takes its place
    without anything moving underneath. The incoming one starts when the exit
-   is about four fifths done. */
-function handoff(out, inn, dir, axis, done){
+   is about four fifths done.
+
+   Order matters, and it is the whole of this function: the outgoing element
+   is pinned exactly where it is first, and only then is the incoming one
+   shown (show). Shown first, the incoming one would already be in the layout
+   when the outgoing one is measured, and the outgoing one would be pinned
+   pushed down, narrowed or rewrapped: content visibly shifting before it
+   leaves. After pinning, any drift (a margin that stops collapsing, say) is
+   measured and taken back, so it leaves from precisely where it was. */
+function freeze(el){
+  var ref = el.firstElementChild || el, before = ref.getBoundingClientRect();
+  var l = el.offsetLeft, t = el.offsetTop, w = el.offsetWidth;
+  el.style.position = "absolute"; el.style.left = l + "px"; el.style.top = t + "px";
+  el.style.width = w + "px"; el.style.pointerEvents = "none"; el.dataset.frozen = "1";
+  var after = ref.getBoundingClientRect();
+  el.style.left = (l + before.left - after.left) + "px"; el.style.top = (t + before.top - after.top) + "px";
+}
+function handoff(out, inn, dir, axis, done, show){
   axis = axis || "y"; dir = dir || 1;
   var exit = MO.ms("--dur-exit"), enter = MO.ms("--dur-enter");
   var rise = MO.still() ? 0 : MO.px("--rise"), sink = MO.still() ? 0 : MO.px("--sink");
   var T = function(v){ return axis === "x" ? "translate3d(" + v + "px,0,0)" : "translate3d(0," + v + "px,0)"; };
   var two = out && out !== inn;
   if (two){
-    out.style.position = "absolute";
-    out.style.left = out.offsetLeft + "px"; out.style.top = out.offsetTop + "px";
-    out.style.width = out.getBoundingClientRect().width + "px";
-    out.style.pointerEvents = "none";
+    freeze(out);
     var a = out.animate([{opacity:1, transform:T(0)}, {opacity:0, transform:T(-dir * sink)}],
                         {duration:exit, easing:MO.tok("--ease-in"), fill:"forwards"});
-    a.onfinish = function(){ if (out._gone) out._gone(); else out.style.cssText = ""; a.cancel(); };
+    a.onfinish = function(){ delete out.dataset.frozen; if (out._gone) out._gone(); else out.style.cssText = ""; a.cancel(); };
   }
+  if (show) show();
   if (!inn){ return; }
   /* the wait is part of the animation, so the whole hand-off runs on one clock */
   inn.animate([{opacity:0, transform:T(dir * rise)}, {opacity:1, transform:T(0)}],
@@ -44,14 +70,14 @@ function swapContent(el, html, dir, axis){
   if (!el.firstChild){ el.innerHTML = html; return; }
   var old = document.createElement("div"); old.className = "swap-old";
   while (el.firstChild) old.appendChild(el.firstChild);
+  el.appendChild(old);
   var neu = document.createElement("div"); neu.className = "swap-new"; neu.innerHTML = html;
-  el.appendChild(old); el.appendChild(neu);
   old._gone = function(){ if (old.parentNode) old.parentNode.removeChild(old); };
   handoff(old, neu, dir, axis, function(){
     if (!neu.parentNode) return;
     while (neu.firstChild) el.insertBefore(neu.firstChild, neu);
     neu.remove();
-  });
+  }, function(){ el.appendChild(neu); });
   return neu;
 }
 
@@ -80,6 +106,8 @@ function fitScroll(el){
   var run = function(){
     queued = false;
     if (!el.offsetParent) return;
+    /* content on its way out is not content: look again once it has gone */
+    if (el.querySelector("[data-frozen]")){ setTimeout(soon, MO.ms("--dur-exit")); return; }
     el.classList.remove("scrolls", "snug");
     var over = el.scrollHeight - el.clientHeight;
     if (over > 0 && snug && over <= SLACK){ el.classList.add("snug"); over = el.scrollHeight - el.clientHeight; }
@@ -87,7 +115,7 @@ function fitScroll(el){
   };
   var soon = function(){ if (!queued){ queued = true; requestAnimationFrame(run); } };
   try { new ResizeObserver(soon).observe(el); } catch(e){}
-  new MutationObserver(soon).observe(el, {childList:true, subtree:true, characterData:true});
+  new MutationObserver(soon).observe(el, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:["class", "data-frozen"]});
   el._fitScroll = run;
   run();
 }
@@ -117,8 +145,9 @@ function followHeight(box, inner, cap){
     var from = box.offsetHeight;
     if (anim) anim.cancel();
     box.style.height = want + "px";
+    /* the same curve the window reshapes on, so a box never clips what is still leaving it */
     anim = box.animate([{height:from + "px"}, {height:want + "px"}],
-                       {duration:MO.ms("--dur-expand"), easing:MO.tok("--ease")});
+                       {duration:MO.ms("--dur-open"), easing:MO.tok("--ease-open")});
     last = want;
   };
   try { new ResizeObserver(function(){ fit(false); }).observe(inner); } catch(e){}

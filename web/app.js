@@ -113,7 +113,7 @@ function api(path, body){ return fetch(path, {method:"POST", headers:{"Content-T
 function msTxt(v){ return v == null || v < 0 ? "--" : v + "ms"; }
 /* The once-a-second repaint rewrites card classes. Anything the drag owns has
    to survive it, or a held card drops back under its neighbours mid-drag. */
-var CARDKEEP = ["lifted", "carried", "moving", "leaving", "fl", "open", "growing"];
+var CARDKEEP = ["lifted", "carried", "moving", "leaving", "fl", "open", "growing", "skinless"];
 function setCardClass(c, base){
   var keep = "";
   CARDKEEP.forEach(function(k){ if (c.classList.contains(k)) keep += " " + k; });
@@ -1515,19 +1515,28 @@ function refreshAdd(){
   if (addPane === "search") renderSearch();
   else if (addPane === "browse") renderBrowse();
 }
-function setAddPane(p){
-  addPane = p;
+var ADDPANES = ["search","paste","browse"];
+function paneEl(x){ return $("ap" + x.charAt(0).toUpperCase() + x.slice(1)); }
+/* the panes hand off inside the window, in tab order; instant when it is opening */
+function setAddPane(p, instant){
+  var was = addPane; addPane = p;
   Array.prototype.forEach.call($("aTabs").querySelectorAll("button"), function(b){ b.className = b.dataset.p === p ? "on" : ""; });
-  ["search","paste","browse"].forEach(function(x){ $("ap" + x.charAt(0).toUpperCase() + x.slice(1)).className = "apane" + (x === p ? " on" : ""); });
   refreshAdd();
+  var out = paneEl(was), inn = paneEl(p);
+  if (instant || was === p || !out.classList.contains("on")){
+    ADDPANES.forEach(function(x){ paneEl(x).className = "apane" + (x === p ? " on" : ""); });
+  } else {
+    out._gone = function(){ out.classList.remove("on"); out.style.cssText = ""; };
+    handoff(out, inn, ADDPANES.indexOf(p) > ADDPANES.indexOf(was) ? 1 : -1, "x", null, function(){ inn.classList.add("on"); });
+  }
   if (p === "search") setTimeout(function(){ $("aQ").focus(); }, 40);
 }
 function openAdd(){
   if (!browseCat) browseCat = CATALOG[0].id;
   $("aQ").value = ""; $("aHost").value = ""; $("aName").value = "";
   groupOptions($("aGroup"), "OTHER");
+  setAddPane("search", true);
   showPanel("ovAdd");
-  setAddPane("search");
 }
 function closeAdd(){ hidePanel("ovAdd"); }
 
@@ -1633,19 +1642,27 @@ function renderLocList(){
     });
   });
 }
-function showLocStep(step){
-  $("lAsk").style.display = step === "ask" ? "" : "none";
-  $("lPick").style.display = step === "pick" ? "" : "none";
-  $("lSug").style.display = step === "sug" ? "" : "none";
-  $("lTitle").textContent = step === "sug" ? "Servers near you" : "Local servers";
+var LOCSTEPS = {ask:"lAsk", pick:"lPick", sug:"lSug"}, locStep = "";
+/* each step hands off to the next inside the window; instant when it is opening */
+function showLocStep(step, instant){
+  var was = locStep; locStep = step;
+  swapText($("lTitle"), step === "sug" ? "Servers near you" : "Local servers");
   if (step === "pick") renderRegionPicker();
   if (step === "sug") renderLocList();
+  var out = was && $(LOCSTEPS[was]), inn = $(LOCSTEPS[step]);
+  if (instant || !out || out === inn || out.style.display === "none"){
+    Object.keys(LOCSTEPS).forEach(function(k){ $(LOCSTEPS[k]).style.display = k === step ? "" : "none"; });
+    return;
+  }
+  var order = ["ask", "pick", "sug"];
+  out._gone = function(){ out.style.cssText = "display:none"; };
+  handoff(out, inn, order.indexOf(step) > order.indexOf(was) ? 1 : -1, "y", null, function(){ inn.style.display = ""; });
 }
 function openLoc(){
+  if (loc) showLocStep("sug", true);
+  else if (localStorage.getItem("nit.locdenied") === "1") showLocStep("pick", true);
+  else showLocStep("ask", true);
   showPanel("ovLoc");
-  if (loc) showLocStep("sug");
-  else if (localStorage.getItem("nit.locdenied") === "1") showLocStep("pick");
-  else showLocStep("ask");
 }
 function closeLoc(){ hidePanel("ovLoc"); }
 function askLocation(){
@@ -1920,6 +1937,8 @@ function growCard(e, open, done){
   var opt = {duration:dur, easing:ease}, anims = [];
   var R = function(r){ return {left:r.l + "px", top:r.t + "px", width:r.w + "px", height:r.h + "px"}; };
   var k0 = R(from), k1 = R(to); k0.padding = m0.pad; k1.padding = m1.pad;
+  /* on the board it is a card; open it is a dialog's surface, so the sheet can take it over */
+  k0.backgroundColor = cssVar(open ? "--panel" : "--elev"); k1.backgroundColor = cssVar(open ? "--elev" : "--panel");
   placeCard(c, to);
   anims.push(c.animate([k0, k1], opt));
   anims.push(c.querySelector(".statwrap").animate([{height:m0.stat + "px"}, {height:m1.stat + "px"}], opt));
@@ -2188,8 +2207,8 @@ function setPage(id){
   setPageId = id;
   $("setNav").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.page === id); });
   out._gone = function(){ out.classList.remove("on"); out.style.cssText = ""; };
-  inn.classList.add("on"); pages.scrollTop = 0;
-  handoff(out, inn, dir, "y");
+  pages.scrollTop = 0;
+  handoff(out, inn, dir, "y", null, function(){ inn.classList.add("on"); });
 }
 function buildAlerts(){
   var al = $("alertList");
@@ -2252,36 +2271,139 @@ function panelLabel(id){
   if (id === "ovDetail") return detailKey && cfg[detailKey] ? cfg[detailKey].name : "the box";
   return PANELNAME[id] || "back";
 }
-/* Dialogs enter and leave; they never cut. The scrim is one surface shared by
-   every dialog, so moving between layers changes the content, never the dim.
-   Forward: the old one leaves to the left as the new one arrives from the
-   right. Back: the other way. */
+/* ---- one window ----
+   Every dialog is drawn on one surface, the sheet. A dialog's own box (.mo)
+   has no background or edge: it only holds content. Going from one dialog to
+   another, the sheet stays where it is and reshapes into the next one while
+   the content inside hands off, the old leaving one way and the new arriving
+   from the other. Content is clipped to the sheet as it reshapes, so nothing
+   ever shows outside the window. The open card is its own surface: going
+   from it to a dialog, the sheet takes over its outline exactly, the card's
+   content leaves, and the sheet reshapes; coming back, the reverse. */
+var sheet = document.createElement("div");
+sheet.className = "sheet"; sheet.setAttribute("aria-hidden", "true");
+document.body.appendChild(sheet);
+var sheetAnim = 0, sheetFor = "";
 function moOf(id){
   if (id === "ovDetail") return detailKey && els[detailKey] ? els[detailKey].card : $(id);
   return $(id).querySelector(".mo");
 }
+/* a dialog's place, in layout pixels, whatever it is doing at the moment */
+function boxOf(id){
+  var m = moOf(id);
+  if (id === "ovDetail") return {l:parseFloat(m.style.left), t:parseFloat(m.style.top), w:m.offsetWidth, h:m.offsetHeight};
+  return {l:m.offsetLeft, t:m.offsetTop, w:m.offsetWidth, h:m.offsetHeight};
+}
+function sheetPlace(r){ sheet.style.left = r.l + "px"; sheet.style.top = r.t + "px"; sheet.style.width = r.w + "px"; sheet.style.height = r.h + "px"; }
+function sheetNow(){ return {l:sheet.offsetLeft, t:sheet.offsetTop, w:sheet.offsetWidth, h:sheet.offsetHeight}; }
+/* every showing dialog's content is clipped to the sheet */
+function clipToSheet(){
+  var s = sheet.getBoundingClientRect(), R = cssVar("--r-lg");
+  document.querySelectorAll(".ov.show:not(.lift) > .mo").forEach(function(m){
+    var r = {l:m.offsetLeft, t:m.offsetTop, w:m.offsetWidth, h:m.offsetHeight};
+    m.style.clipPath = "inset(" + Math.max(0, s.top - r.t) + "px " + Math.max(0, r.l + r.w - s.right) + "px " +
+      Math.max(0, r.t + r.h - s.bottom) + "px " + Math.max(0, s.left - r.l) + "px round " + R + ")";
+  });
+}
+function unclip(){ document.querySelectorAll(".ov > .mo").forEach(function(m){ m.style.clipPath = ""; }); }
+/* Reshape from wherever it is now to the dialog id. Driven frame by frame
+   toward where that dialog is at each frame, so a dialog still growing to
+   fit what loaded into it is met, not chased. */
+function sheetTo(id, done){
+  var from = sheetNow(), t0 = performance.now(), dur = MO.ms("--dur-open"), ease = MO.curve("--ease-open");
+  sheetFor = id;
+  cancelAnimationFrame(sheetAnim);
+  if (MO.still()){ sheetAnim = 0; sheetPlace(boxOf(id)); unclip(); if (done) done(); return; }
+  (function step(now){
+    var k = Math.min(1, (now - t0) / dur), e = ease(k), to = boxOf(id);
+    sheetPlace({l:from.l + (to.l - from.l) * e, t:from.t + (to.t - from.t) * e,
+                w:from.w + (to.w - from.w) * e, h:from.h + (to.h - from.h) * e});
+    clipToSheet();
+    if (k < 1){ sheetAnim = requestAnimationFrame(step); return; }
+    sheetAnim = 0; unclip(); if (done) done();
+  })(t0);
+}
+/* a dialog that changes height under it: the sheet goes with it */
+function sheetFollow(id){
+  if (sheetFor !== id || id === "ovDetail" || sheetAnim) return;
+  sheetPlace(boxOf(id));
+}
+function watchSheet(){
+  document.querySelectorAll(".ov:not(.lift) > .mo").forEach(function(m){
+    var id = m.parentNode.id;
+    try { new ResizeObserver(function(){ sheetFollow(id); }).observe(m); } catch(e){}
+  });
+  window.addEventListener("resize", function(){ if (sheetFor) sheetFollow(sheetFor); });
+}
+/* the parts of a dialog that move when it hands off: its content, never its box */
+function partsOf(id){
+  return Array.prototype.slice.call(moOf(id).children);
+}
+function animParts(id, frames, opt){
+  var last = null;
+  partsOf(id).forEach(function(p){ last = p.animate(frames, opt); });
+  return last;
+}
+/* The scrim is one surface shared by every dialog, so moving between layers
+   changes the content, never the dim. Forward: the old content leaves to the
+   left as the new arrives from the right. Back: the other way. */
 function panelIn(id, dir, delay){
   var ov = $(id), mo = moOf(id);
-  if (ov._leaving){ ov._leaving.cancel(); ov._leaving = null; }
+  if (ov._leaving){
+    ov._leaving = null;
+    partsOf(id).concat([mo]).forEach(function(p){ p.getAnimations().forEach(function(x){ x.cancel(); }); });
+  }
   ov.classList.add("show");
   if (id === "ovDetail" && !dir) return;          /* it grows out of its card instead */
   if (mo._fit) mo._fit(true);
   var r = MO.still() ? 0 : MO.px("--rise");
-  var from = dir ? "translate3d(" + (dir * r) + "px,0,0)" : "translate3d(0," + r + "px,0) scale(.98)";
-  mo.animate([{opacity:0, transform:from}, {opacity:1, transform:"none"}],
-             {duration:MO.ms("--dur-enter"), delay:delay || 0, easing:MO.tok("--ease-out"), fill:"backwards"});
+  if (!dir){
+    /* the first dialog: the sheet and its content arrive together, as one */
+    sheetFor = id; sheetPlace(boxOf(id));
+    var f0 = [{opacity:0, transform:"translate3d(0," + r + "px,0) scale(.98)"}, {opacity:1, transform:"none"}];
+    var o0 = {duration:MO.ms("--dur-enter"), delay:delay || 0, easing:MO.tok("--ease-out"), fill:"backwards"};
+    sheet.classList.add("on");
+    sheet.animate(f0, o0); mo.animate(f0, o0);
+    return;
+  }
+  var opt = {duration:MO.ms("--dur-enter"), delay:delay || 0, easing:MO.tok("--ease-out"), fill:"backwards"};
+  animParts(id, [{opacity:0, transform:"translate3d(" + (dir * r) + "px,0,0)"}, {opacity:1, transform:"none"}], opt);
+  if (id === "ovDetail"){
+    /* back to the card: the sheet reshapes onto it, then the card is its own surface again */
+    mo.classList.add("skinless");
+    sheetTo(id, function(){ mo.classList.remove("skinless"); sheet.classList.remove("on"); sheetFor = ""; });
+  } else sheetTo(id);
 }
 function panelOut(id, dir){
   var ov = $(id), mo = moOf(id);
   if (!ov.classList.contains("show")) return;
   if (id === "ovDetail" && !dir) return;          /* it shrinks back into its slot instead */
-  var k = MO.still() ? 0 : MO.px("--sink");
-  var to = dir ? "translate3d(" + (dir * k) + "px,0,0)" : "translate3d(0," + k + "px,0) scale(.98)";
-  var a = mo.animate([{opacity:1, transform:"none"}, {opacity:0, transform:to}],
-                     {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"});
+  var k = MO.still() ? 0 : MO.px("--sink"), a;
+  if (!dir){
+    /* the last dialog: the sheet and its content leave together */
+    var f1 = [{opacity:1, transform:"none"}, {opacity:0, transform:"translate3d(0," + k + "px,0) scale(.98)"}];
+    var o1 = {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"};
+    a = mo.animate(f1, o1);
+    if (!panels.length){
+      var sa = sheet.animate(f1, o1);
+      sa.onfinish = function(){ sheet.classList.remove("on"); sheetFor = ""; sa.cancel(); };
+    }
+  } else {
+    if (id === "ovDetail"){
+      /* the sheet takes over the card's outline exactly, so the card can stop being a surface */
+      sheetPlace(boxOf(id)); sheetFor = id; sheet.classList.add("on");
+      mo.classList.add("skinless");
+    }
+    a = animParts(id, [{opacity:1, transform:"none"}, {opacity:0, transform:"translate3d(" + (dir * k) + "px,0,0)"}],
+                  {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"});
+  }
   ov._leaving = a;
   ov.classList.add("leaving");
-  a.onfinish = function(){ ov.classList.remove("show", "leaving"); ov._leaving = null; a.cancel(); };
+  a.onfinish = function(){
+    ov.classList.remove("show", "leaving"); ov._leaving = null;
+    if (dir) partsOf(id).forEach(function(p){ p.getAnimations().forEach(function(x){ x.cancel(); }); });
+    else a.cancel();
+  };
   a.oncancel = function(){ ov.classList.remove("leaving"); };
 }
 function scrim(on){
@@ -2342,7 +2464,17 @@ function paintBack(){
    rounded edge, so the scrollbar never runs past the corners */
 function shapeModals(){
   document.querySelectorAll(".mo").forEach(function(mo){
-    if (mo.querySelector(":scope > .mb") || mo.classList.contains("set")) return;
+    if (mo.querySelector(":scope > .mb")) return;
+    if (mo.classList.contains("set")){
+      /* as tall as the group showing, and never shorter than the list of groups */
+      var nav = $("setNav"), pages = $("setPages"), inner = $("setInner"), hs = mo.querySelector("h2");
+      mo._extra = function(){
+        var cs = getComputedStyle(pages), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+        return hs.offsetHeight + 2 * MO.px("--bw-1") + Math.max(0, nav.offsetHeight - inner.offsetHeight - pad) + pad;
+      };
+      mo._fit = followHeight(mo, inner, function(){ return window.innerHeight * 0.92; });
+      return;
+    }
     var mb = document.createElement("div"); mb.className = "mb"; mb.dataset.fit = "";
     var mbi = document.createElement("div"); mbi.className = "mbi";
     Array.prototype.slice.call(mo.children).forEach(function(c){ if (c.tagName !== "H2") mbi.appendChild(c); });
@@ -2755,7 +2887,7 @@ document.addEventListener("keydown", function(ev){
 });
 window.addEventListener("resize", function(){ Object.keys(els).forEach(function(k){ els[k].lastSample = -1; }); if (riveOk && riveInst){ try{ riveInst.resizeDrawingSurfaceToCanvas(); }catch(e){} } });
 
-fillIcons(); shapeModals(); fitScrolls();
+fillIcons(); shapeModals(); fitScrolls(); watchSheet();
 indicator($("tabs"), "button.on");
 indicator($("setNav"), "button.on");
 indicator($("aTabs"), "button.on");

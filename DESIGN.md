@@ -865,6 +865,22 @@ non-scaling-stroke` so the stroke stays visually 2px rather than thinning out.
 ---
 
 
+### Dialogs: one window
+
+**There is one window.** Every dialog is drawn on a single surface, the sheet;
+a dialog's own box holds content and has no background or edge. Moving from
+one dialog to another (Settings to its release notes, a box to one of its
+tools), the sheet stays and reshapes into the next one on `--ease-open` over
+`--dur-open`, while the content inside hands off. Content is clipped to the
+sheet as it reshapes, so nothing shows outside the window. An open card is
+its own surface; the sheet takes over its outline exactly before reshaping
+away from it, and hands it back on the way home.
+
+**Hand-offs pin before they show.** The outgoing content is pinned where it
+is, and only then is the incoming content put in the layout. The other way
+round, the outgoing content is measured with the new content already pushing
+it, and visibly shifts before it leaves.
+
 ### Scrolling
 
 **A box scrolls only when it has to.** A container marked `data-fit` shows no
