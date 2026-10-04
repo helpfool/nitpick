@@ -17,14 +17,14 @@
     <button class="rchev" id="bPin" title="Keep the sidebar open" aria-label="Keep the sidebar open" data-lead="Keeps the sidebar open." data-tip="Pins the sidebar open. Otherwise it stays as a thin strip and slides out when your mouse gets near it."><i class="icn" data-ic="chevronRight"></i></button>
   </div>
   <hr>
-  <button class="ri" data-a="bloat" data-lead="Tests whether a busy line wrecks your ping." data-tip="Floods your connection for 20 seconds and watches your ping while it does. If ping explodes under load, that is bufferbloat, and it is why you lag when someone else streams."><i class="icn" data-ic="bloat"></i><span>Bufferbloat test</span></button>
-  <button class="ri" data-a="mtu" data-lead="Finds the biggest packet your line can carry." data-tip="Finds the biggest packet that can reach a server without being chopped up. Too small usually means a VPN or PPPoE is in the way."><i class="icn" data-ic="mtu"></i><span>Path MTU test</span></button>
-  <button class="ri" data-a="heat" data-lead="A whole day, hour by hour." data-tip="Every hour of the last day, coloured by how your connection behaved. Great for proving to your ISP that it is always bad at 9pm."><i class="icn" data-ic="heat"></i><span>24-hour heatmap</span></button>
-  <button class="ri" data-a="conns" data-lead="What your games are talking to right now." data-tip="Shows what Steam and your game are actually connected to right now, and lets you start watching any of those addresses."><i class="icn" data-ic="conns"></i><span>Game connections</span></button>
+  <button class="ri" data-a="bloat" data-lead="Tests whether a busy line wrecks your ping." data-tip="Floods your connection for 20 seconds and watches your ping while it does. If ping explodes under load, that is bufferbloat, and it is why you lag when someone else streams."><i class="icn" data-ic="bloat"></i><span>Lag under load</span></button>
+  <button class="ri" data-a="mtu" data-lead="Finds the biggest packet your line can carry." data-tip="Finds the biggest packet that can reach a server without being chopped up. Too small usually means a VPN or PPPoE is in the way."><i class="icn" data-ic="mtu"></i><span>Packet size test</span></button>
+  <button class="ri" data-a="heat" data-lead="A whole day, hour by hour." data-tip="Every hour of the last day, coloured by how your connection behaved. Great for proving to your ISP that it is always bad at 9pm."><i class="icn" data-ic="heat"></i><span>Your last 24 hours</span></button>
+  <button class="ri" data-a="conns" data-lead="What your games are talking to right now." data-tip="Shows what Steam and your game are actually connected to right now, and lets you start watching any of those addresses."><i class="icn" data-ic="conns"></i><span>Who your games talk to</span></button>
   <div class="spacer"></div>
   <button class="ri" data-a="settings" data-lead="Settings." data-tip="Typeface, alerts, and how the board behaves."><i class="icn" data-ic="settings"></i><span>Settings</span></button>
-  <button class="ri" data-a="reset" data-lead="Starts every number again from zero." data-tip="Wipes all counters back to zero. Averages, loss percentages and timeout counts restart from this moment."><i class="icn" data-ic="reset"></i><span>Reset statistics</span></button>
-  <button class="ri danger" data-a="quit" data-lead="Shuts Nitpick down completely." data-tip="Stops the background engine completely and closes the dashboard. Nothing keeps running after this."><i class="icn" data-ic="power"></i><span>Stop engine</span></button>
+  <button class="ri" data-a="reset" data-lead="Starts every number again from zero." data-tip="Wipes all counters back to zero. Averages, loss percentages and timeout counts restart from this moment."><i class="icn" data-ic="reset"></i><span>Reset the numbers</span></button>
+  <button class="ri danger" data-a="quit" data-lead="Shuts Nitpick down completely." data-tip="Stops the background engine completely and closes the dashboard. Nothing keeps running after this."><i class="icn" data-ic="power"></i><span>Quit Nitpick</span></button>
 </aside>
 
 <div class="app">
@@ -59,14 +59,14 @@
   <footer class="bottom">
     <div class="panel" id="panelLeft">
       <div class="tabs" id="tabs">
-        <button class="on" data-t="dns" data-lead="Checks whether your address book is telling the truth." data-tip="Watches which IP addresses your DNS hands out for Steam, and races five different DNS servers against each other. If they disagree, one of them is being tampered with or is out of date.">DNS</button>
-        <button data-t="relays" data-lead="Ranks every Steam route by your ping to it." data-tip="Valve routes game traffic through its own relay network. This measures your ping to every Valve relay location worldwide and ranks them, so you can see which route Steam should be picking for you.">STEAM RELAYS</button>
-        <button data-t="steam" data-lead="Asks Steam directly whether it answers you." data-tip="Asks Steam's own web services for a response and reports what came back: a normal answer, a refusal (403 or a filter page, meaning you are being blocked), or nothing at all (meaning the route is broken).">STEAM ACCESS</button>
-        <button data-t="path" data-lead="Finds which step along the way is failing." data-tip="Pings every single router between your PC and a chosen address, continuously. The first hop that starts losing packets is where the fault actually lives - your house, your ISP, or further out.">PATH</button>
+        <button class="on" data-t="dns" data-lead="Checks whether your address book is telling the truth." data-tip="Watches which IP addresses your DNS hands out for Steam, and races five different DNS servers against each other. If they disagree, one of them is being tampered with or is out of date.">ADDRESS BOOK</button>
+        <button data-t="relays" data-lead="Ranks every Steam route by your ping to it." data-tip="Valve routes game traffic through its own relay network. This measures your ping to every Valve relay location worldwide and ranks them, so you can see which route Steam should be picking for you.">STEAM ROUTES</button>
+        <button data-t="steam" data-lead="Asks Steam directly whether it answers you." data-tip="Asks Steam's own web services for a response and reports what came back: a normal answer, a refusal (403 or a filter page, meaning you are being blocked), or nothing at all (meaning the route is broken).">STEAM ANSWERS</button>
+        <button data-t="path" data-lead="Finds which step along the way is failing." data-tip="Pings every single router between your PC and a chosen address, continuously. The first hop that starts losing packets is where the fault actually lives - your house, your ISP, or further out.">ROUTE</button>
         <button data-t="spikes" data-lead="The bad moments the averages hide." data-tip="P95 and P99 mean: 95% and 99% of your pings were faster than this. A spike is any reply over twice that target's own average. Averages look fine while spikes are what you actually feel in game.">SPIKES</button>
-        <button data-t="frames" data-lead="Measures every frame your game draws." data-tip="How long each one took, how much of it the graphics card was busy for, and how many stutters you had. Windows only - it reads Windows' own frame events through Intel PresentMon.">FRAMETIME</button>
-        <button data-t="rig" data-lead="Checks your PC for the usual stutter causes." data-tip="Checks your PC itself for the things that cause stutter: memory running below its rated speed, too many game overlays, power plan, shader cache and free space. Each row tells you what is wrong and exactly how to fix it yourself.">RIG</button>
-        <button data-t="link" data-lead="How your PC is connected." data-tip="What your PC is physically connected with: Wi-Fi or cable, link speed, and signal strength. Wi-Fi is the single most common cause of random lag spikes.">LINK</button>
+        <button data-t="frames" data-lead="Measures every frame your game draws." data-tip="How long each one took, how much of it the graphics card was busy for, and how many stutters you had. Windows only - it reads Windows' own frame events through Intel PresentMon.">SMOOTHNESS</button>
+        <button data-t="rig" data-lead="Checks your PC for the usual stutter causes." data-tip="Checks your PC itself for the things that cause stutter: memory running below its rated speed, too many game overlays, power plan, shader cache and free space. Each row tells you what is wrong and exactly how to fix it yourself.">YOUR PC</button>
+        <button data-t="link" data-lead="How your PC is connected." data-tip="What your PC is physically connected with: Wi-Fi or cable, link speed, and signal strength. Wi-Fi is the single most common cause of random lag spikes.">CONNECTION</button>
       </div>
       <div class="tabbody" id="tabbody"></div>
     </div>
@@ -77,6 +77,7 @@
   </footer>
 </div>
 
+<div class="scrim" id="scrim" aria-hidden="true"></div>
 <div class="nithome" id="nithome" aria-hidden="true"></div>
 <div class="robot" id="robot" title="Nit" role="button" aria-label="Nit" data-lead="That is me." data-tip="Nit. Right click anything in here and I tell you what it is, and everything the app has to say comes out of my mouth. Click me to come off the wall, drag me back into the dashed square to park me. The dotted circle beside me turns while I am working something out and breathes slowly while I am just watching - it never means anything is wrong, the colours on the boxes do that. You can switch it off in Settings.">
   <canvas id="rcv"></canvas>
@@ -90,15 +91,22 @@
   <div class="sub"><span id="dHost" class="copy"></span><b id="dGroup"></b></div>
   <div class="note" id="dWhat" style="margin:0 0 var(--sp-8)"></div>
   <div class="row">
-    <div class="seg"><button class="on" data-mins="10">10 min</button><button data-mins="30">30 min</button><button data-mins="60">1 hour</button></div>
-    <button class="tb" id="dPath">Watch every hop</button>
-    <button class="tb" id="dTrace">Traceroute</button>
-    <button class="tb" id="dMtu">MTU test</button>
+    <button class="tb" id="dPath">Watch each step live</button>
+    <button class="tb" id="dTrace">Show the route</button>
+    <button class="tb" id="dMtu">Packet size test</button>
     <button class="tb" id="dRaw">See every check</button>
+  </div>
+  <div class="range" id="dRange">
+    <span class="rlabel">How far back</span>
+    <div class="rbody">
+      <div class="rtrack" id="dRangeTrack"><i class="rfill" id="dRangeFill"></i><span class="rthumb" id="dRangeThumb" role="slider" tabindex="0"
+        aria-label="How far back the graph goes" aria-valuemin="1" aria-valuemax="60" aria-valuenow="10"></span></div>
+      <div class="rticks" id="dRangeTicks"></div>
+    </div>
+    <output class="rval" id="dRangeVal">10 minutes</output>
   </div>
   <canvas class="chart" id="dChart"></canvas>
   <div class="bigstats" id="dStats"></div>
-  <pre class="trace" id="dTraceOut" style="display:none"></pre>
 </div></div>
 
 <div class="ov" id="ovEdit"><div class="mo novf" style="width:min(620px,93vw)">
@@ -275,6 +283,7 @@
 </div></div>
 
 <script src="catalog.js"></script>
+<script src="motion.js"></script>
 <script src="app.js"></script>
 <script src="nit-say.js"></script>
 <script src="nit-core.js"></script>
