@@ -427,6 +427,19 @@ there: on a narrow card it shrinks with the card's width (`24cqi`), on a wide
 one it stops at 60px. It is coloured by the card's state, so a box that is
 down shows its number, or `--`, in the broken ink as well as its badge.
 
+**Open, the card is larger in two places**: its name takes the Verdict size,
+and its ping is a third above the Hero cap, 80px, because the detail has
+the room and the number is the point. Its statistics become two rows of
+five, number over name: how fast first, then how steady and how lossy.
+
+**One chart scale for every card.** From the floor (0, or a little under the
+fastest readings when they are all above 40ms) to a knee just above nine in
+ten readings is linear and takes 72% of the height, so a healthy line's
+two or three milliseconds show; anything above the knee is drawn on a log
+scale in the top 28%, so a jump to 100ms or a second shows without
+flattening the rest. A check with no answer is a hairline in crimson; at
+the one-minute range it says "timed out" above itself.
+
 The address leads the second line in the secondary text step; the group and
 the probe type follow it as Micro labels in a hairline outline, so they never
 outrank it. The address gives way first with an ellipsis, then the tags drop.

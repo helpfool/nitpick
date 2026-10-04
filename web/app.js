@@ -515,70 +515,140 @@ function slideOthers(before, skip){
 
 /* ============ the line ============
    One chart, drawn the same way on a card and in its detail, on the card's
-   own canvas: the last minute on the board, any range up to an hour open.
-   It scales to the highest reply in view, so a quiet line is never flat. */
+   own canvas: the last minute on the board, any range up to four hours open.
+
+   One scale for every chart. A healthy line's few milliseconds of wobble get
+   most of the height, linearly; anything far above that is still drawn,
+   squeezed into the top band on a log scale, so a jump from 4 to 100 shows
+   without flattening everything under it. */
 function lineKind(v, hi){ return v >= hi * 1.35 ? "bad" : v >= hi ? "slow" : "fast"; }
+var NICE = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+function niceUp(x){ if (x <= 0) return 1; var p = Math.pow(10, Math.floor(Math.log10(x))); for (var i = 0; i < NICE.length; i++) if (NICE[i] * p >= x - 1e-9) return NICE[i] * p; return 10 * p; }
+function niceDown(x){ if (x <= 0) return 0; var p = Math.pow(10, Math.floor(Math.log10(x))); for (var i = NICE.length - 1; i >= 0; i--) if (NICE[i] * p <= x + 1e-9) return NICE[i] * p; return p; }
+function chartScale(vals, hi){
+  var ok = vals.filter(function(v){ return v != null && v >= 0; }).sort(function(a, b){ return a - b; });
+  if (!ok.length){ var k0 = niceUp(Math.max(10, hi || 10)); return {lo:0, knee:k0, top:k0, split:1}; }
+  var p = function(q){ return ok[Math.min(ok.length - 1, Math.floor(ok.length * q))]; };
+  var med = p(0.5), peak = ok[ok.length - 1];
+  var lo = p(0.05) > 40 ? niceDown(p(0.05) * 0.8) : 0;
+  var knee = niceUp(Math.max(p(0.9) * 1.15, med + 6, lo + 8));
+  if (peak <= knee * 1.05) return {lo:lo, knee:knee, top:knee, split:1};
+  return {lo:lo, knee:knee, top:niceUp(Math.max(peak * 1.1, knee * 2)), split:0.72};
+}
+/* 0 at the floor of the chart, 1 at its top */
+function scaleY(s, v){
+  if (v <= s.knee) return Math.max(0, (v - s.lo) / (s.knee - s.lo)) * s.split;
+  if (s.split >= 1) return 1;
+  return Math.min(1, s.split + (1 - s.split) * Math.log(v / s.knee) / Math.log(s.top / s.knee));
+}
+function msLabel(v){ return v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + "s" : Math.round(v) + "ms"; }
+/* more readings than pixels: each pixel keeps its worst reading, so a spike never vanishes */
+function squeeze(vals, buckets){
+  if (vals.length <= buckets) return {vals:vals, k:1};
+  var k = vals.length / buckets, out = [];
+  for (var b = 0; b < buckets; b++){
+    var from = Math.floor(b * k), to = Math.floor((b + 1) * k), worst = null, lost = false;
+    for (var i = from; i < to; i++){ var v = vals[i]; if (v == null) continue; if (v < 0) lost = true; else if (worst === null || v > worst) worst = v; }
+    out.push(worst === null ? (lost ? -1 : null) : worst);
+  }
+  return {vals:out, k:k};
+}
 function drawLine(cv, vals, t, o){
-  var W = parseFloat(cv.style.width) || cv.clientWidth, H = cv.clientHeight;
+  var box = cv.parentNode, W = parseFloat(cv.style.width) || box.clientWidth, H = box.clientHeight;
   if (!W || !H) return;
+  cv.style.height = H + "px";
   var dpr = window.devicePixelRatio || 1;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   var a = o.axes || 0, hi = t ? t.highMs : 300, n = Math.max(2, o.n);
-  var pad = {l:44 * a, r:14 * a, t:6 + 8 * a, b:2 + 20 * a}, iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
   vals = vals.slice(-n);
-  var off = n - vals.length, peak = 10;
-  for (var i = 0; i < vals.length; i++) if (vals[i] > peak) peak = vals[i];
-  peak *= 1.25;
-  var xs = function(i){ return pad.l + ((i + off) / (n - 1)) * iw; }, ys = function(v){ return pad.t + ih - (v / peak) * ih; };
+  var off = n - vals.length;
+  var S = chartScale(vals, hi);
+  var ticks = [S.lo, (S.lo + S.knee) / 2, S.knee].concat(S.split < 1 ? [S.top] : []);
+  g.font = "600 10px " + cssVar("--font");
+  /* the plot sits inside the canvas with room for every label, so nothing is cut */
+  var lw = 0; ticks.forEach(function(v){ lw = Math.max(lw, g.measureText(msLabel(v)).width); });
+  var pad = {l:(lw + 10) * a, r:4 + 4 * a, t:4 + 14 * a, b:3 + 18 * a}, iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  var sq = squeeze(vals, Math.max(2, Math.floor(iw)));
+  var pts = sq.vals, m = pts.length, offp = off / sq.k, np = n / sq.k;
+  var xs = function(i){ return pad.l + ((i + offp) / (np - 1)) * iw; }, ys = function(v){ return pad.t + ih - scaleY(S, v) * ih; };
   var C = {fast:cssVar("--fast"), slow:cssVar("--slow"), bad:cssVar("--bad")}, cLine = cssVar("--line2"), cDim = cssVar("--dim");
   g.lineWidth = 1;
   if (a > 0){
     /* the axes belong to the large state, and arrive with it */
-    g.globalAlpha = a; g.strokeStyle = cLine; g.fillStyle = cDim;
-    g.font = "600 10px " + cssVar("--font"); g.textAlign = "right";
-    for (var s2 = 0; s2 <= 4; s2++){ var v2 = peak * s2 / 4, y2 = ys(v2); g.beginPath(); g.moveTo(pad.l, y2); g.lineTo(W - pad.r, y2); g.stroke(); g.fillText(Math.round(v2) + "ms", pad.l - 6, y2 + 3); }
-    g.textAlign = "left"; g.fillText(rangeWords(o.mins || 1) + " ago", pad.l, H - 6);
-    g.textAlign = "right"; g.fillText("now", W - pad.r, H - 6);
+    g.globalAlpha = a; g.strokeStyle = cLine; g.fillStyle = cDim; g.textAlign = "right";
+    ticks.forEach(function(v, i){
+      var y = Math.round(ys(v)) + .5;
+      g.beginPath(); g.moveTo(pad.l, y); g.lineTo(W - pad.r, y); g.stroke();
+      g.fillText(msLabel(v), pad.l - 6, y + 3);
+    });
+    g.textAlign = "left"; g.fillText(rangeWords(o.mins || 1) + " ago", pad.l, H - 4);
+    g.textAlign = "right"; g.fillText("now", W - pad.r, H - 4);
     g.globalAlpha = 1;
   }
-  if (hi < peak){
+  if (hi < S.top){
     g.strokeStyle = C.slow; g.globalAlpha = .5; g.setLineDash([4, 4]);
-    g.beginPath(); g.moveTo(pad.l, ys(hi)); g.lineTo(W - pad.r, ys(hi)); g.stroke();
+    g.beginPath(); g.moveTo(pad.l, Math.round(ys(hi)) + .5); g.lineTo(W - pad.r, Math.round(ys(hi)) + .5); g.stroke();
     g.setLineDash([]); g.globalAlpha = 1;
   }
-  if (!vals.length){
+  if (!m){
     if (a > 0){ g.globalAlpha = a; g.fillStyle = cDim; g.textAlign = "center"; g.fillText("no data yet", W / 2, H / 2); g.globalAlpha = 1; }
     return;
   }
-  /* a second with no answer is a band the full height of the chart */
-  var stepW = iw / (n - 1);
-  g.fillStyle = C.bad; g.globalAlpha = .32;
-  for (var j = 0; j < vals.length; j++) if (vals[j] < 0) g.fillRect(xs(j) - stepW / 2, pad.t, Math.max(1, stepW), ih);
-  g.globalAlpha = 1;
+  /* a check that got nothing back is a hairline, not a block; open at one
+     minute, it says so above itself, once for each run of them */
+  var label = a > 0.5 && np <= 90, runEnd = -2;
+  for (var j = 0; j < m; j++){
+    if (pts[j] == null || pts[j] >= 0) continue;
+    var x = Math.round(xs(j)) + .5;
+    g.strokeStyle = C.bad; g.globalAlpha = .75;
+    g.beginPath(); g.moveTo(x, pad.t); g.lineTo(x, pad.t + ih); g.stroke(); g.globalAlpha = 1;
+    if (label && j > runEnd + 1){
+      var run = 1; while (j + run < m && pts[j + run] != null && pts[j + run] < 0) run++;
+      g.fillStyle = cssVar("--badInk"); g.textAlign = x > W - 80 ? "right" : x < pad.l + 40 ? "left" : "center";
+      g.fillText("timed out" + (run > 1 ? " \u00d7" + run : ""), x, pad.t - 4);
+      runEnd = j + run - 1;
+    }
+  }
   /* the area under the line, then the line, coloured by how each stretch did */
   var ok = function(v){ return v != null && v >= 0; };
+  var base = pad.t + ih;
   g.beginPath(); var open = false, first = 0;
-  for (var k = 0; k < vals.length; k++){
-    if (!ok(vals[k])){ if (open){ g.lineTo(xs(k - 1), pad.t + ih); g.lineTo(xs(first), pad.t + ih); g.closePath(); open = false; } continue; }
-    if (!open){ g.moveTo(xs(k), ys(vals[k])); first = k; open = true; } else g.lineTo(xs(k), ys(vals[k]));
+  for (var k = 0; k < m; k++){
+    if (!ok(pts[k])){ if (open){ g.lineTo(xs(k - 1), base); g.lineTo(xs(first), base); g.closePath(); open = false; } continue; }
+    if (!open){ g.moveTo(xs(k), ys(pts[k])); first = k; open = true; } else g.lineTo(xs(k), ys(pts[k]));
   }
-  if (open){ g.lineTo(xs(vals.length - 1), pad.t + ih); g.lineTo(xs(first), pad.t + ih); g.closePath(); }
+  if (open){ g.lineTo(xs(m - 1), base); g.lineTo(xs(first), base); g.closePath(); }
   g.fillStyle = C.fast; g.globalAlpha = .12; g.fill(); g.globalAlpha = 1;
   g.lineWidth = 1.6; g.lineJoin = "round"; g.lineCap = "round";
   ["fast", "slow", "bad"].forEach(function(kind){
     g.strokeStyle = C[kind]; g.beginPath();
-    for (var m = 1; m < vals.length; m++){
-      if (!ok(vals[m]) || !ok(vals[m - 1])) continue;
-      if (lineKind(Math.max(vals[m], vals[m - 1]), hi) !== kind) continue;
-      g.moveTo(xs(m - 1), ys(vals[m - 1])); g.lineTo(xs(m), ys(vals[m]));
+    for (var q = 1; q < m; q++){
+      if (!ok(pts[q]) || !ok(pts[q - 1])) continue;
+      if (lineKind(Math.max(pts[q], pts[q - 1]), hi) !== kind) continue;
+      g.moveTo(xs(q - 1), ys(pts[q - 1])); g.lineTo(xs(q), ys(pts[q]));
     }
     g.stroke();
   });
   /* a lone reading between two gaps still shows */
-  for (var p = 0; p < vals.length; p++){
-    if (ok(vals[p]) && !ok(vals[p - 1]) && !ok(vals[p + 1])){ g.fillStyle = C[lineKind(vals[p], hi)]; g.beginPath(); g.arc(xs(p), ys(vals[p]), 1.6, 0, 7); g.fill(); }
+  for (var r = 0; r < m; r++){
+    if (ok(pts[r]) && !ok(pts[r - 1]) && !ok(pts[r + 1])){ g.fillStyle = C[lineKind(pts[r], hi)]; g.beginPath(); g.arc(xs(r), ys(pts[r]), 1.6, 0, 7); g.fill(); }
   }
+}
+/* the word under the number: what the line in view is doing, in words */
+function trendWord(vals){
+  var tail = vals.slice(-10), lost = 0, ok = [];
+  tail.forEach(function(v){ if (v != null && v < 0) lost++; });
+  if (lost >= 3) return "not answering";
+  if (lost) return "missing replies";
+  vals.forEach(function(v){ if (v != null && v >= 0) ok.push(v); });
+  if (ok.length < 5) return "";
+  var s = ok.slice().sort(function(x, y){ return x - y; }), q = function(f){ return s[Math.min(s.length - 1, Math.floor(s.length * f))]; };
+  var med = q(0.5), recent = ok.slice(-5).sort(function(x, y){ return x - y; })[2];
+  if (q(0.9) - q(0.1) > Math.max(8, med * 0.5)) return "spiky";
+  if (recent > med * 1.25 && recent - med > 5) return "climbing";
+  if (recent < med * 0.8 && med - recent > 5) return "easing off";
+  return "steady";
 }
 /* On the board: the last minute, sliding left as each second lands. The
    canvas is drawn one step wider than the card and eased across, so the
@@ -778,7 +848,7 @@ function render(d){
     e.pr.textContent = t.probe === "tcp" ? ("TCP " + t.port) : "PING";
     e.badge.lastChild.textContent = STATUSWORD[t.status] || t.status;
     e.now.textContent = (t.now === null) ? "--" : t.now;
-    e.trend.textContent = t.now === null ? "" : (t.now > t.avg*1.25 ? "above normal" : t.now < t.avg*0.75 ? "below normal" : "steady");
+    e.trend.textContent = trendWord(detailKey === t.key && detailHist ? detailHist.slice(-Math.round(detailMins * 60)) : t.history);
     e.avg.textContent = t.min < 0 ? "--" : t.avg + "ms"; e.min.textContent = msTxt(t.min); e.p95.textContent = msTxt(t.p95);
     e.jit.textContent = t.jitter + "ms"; e.loss.textContent = t.loss60 + "%"; e.spk.textContent = t.spikes10;
     e.loss.className = "loss " + (t.loss60 >= 20 ? "bad" : t.loss60 > 0 ? "warn" : "");
@@ -792,7 +862,7 @@ function render(d){
     else if (k2 > 0){
       var fresh2 = h.slice(h.length - k2);
       e.buf = e.buf.concat(fresh2).slice(-(SLOTS + 10));
-      if (detailKey === t.key && detailHist) detailHist = detailHist.concat(fresh2).slice(-3600);
+      if (detailKey === t.key && detailHist) detailHist = detailHist.concat(fresh2).slice(-14400);
       paintLine(e, k2);
     }
     e.lastSample = t.n;
@@ -2076,7 +2146,7 @@ function hiddenParts(c){ return SMALLHIDES.map(function(q){ return c.querySelect
 function growCard(e, open, done){
   var c = e.card, lay = $("ovDetail");
   if (detailGrow){ detailGrow.forEach(function(a){ a.finish(); }); detailGrow = null; }
-  var dur = MO.ms(open ? "--dur-open" : "--dur-expand"), ease = MO.tok(open ? "--ease-open" : "--ease");
+  var dur = MO.ms(open ? "--dur-grow" : "--dur-shrink"), ease = MO.tok(open ? "--ease-out" : "--ease");
   var from, to, m0, m1, hid = [], dl = c.querySelector(".stats");
   c.classList.add("growing");                   /* no CSS transition may run under a measurement */
   if (open){
@@ -2196,19 +2266,24 @@ function drawDetail(){
   var box = e.spark, W = box.clientWidth; if (!W) return;
   var span = e.chartTo - e.chartFrom, a = span > 1 ? (box.clientHeight - e.chartFrom) / span : 1;
   e.cv.style.transition = "none"; e.cv.style.transform = "none"; e.cv.style.width = W + "px";
-  drawLine(e.cv, detailHist || e.buf, cfg[detailKey], {n:Math.round(detailMins * 60), axes:Math.max(0, Math.min(1, a)), mins:detailMins});
+  var vals = detailHist || e.buf, n = Math.round(detailMins * 60);
+  drawLine(e.cv, vals, cfg[detailKey], {n:n, axes:Math.max(0, Math.min(1, a)), mins:detailMins});
+  e.trend.textContent = trendWord(vals.slice(-n));
 }
+/* one redraw a frame at most, however fast the range is asked to change */
+var drawQueued = 0;
+function drawSoon(){ if (!drawQueued) drawQueued = requestAnimationFrame(function(){ drawQueued = 0; if (detailKey) drawDetail(); }); }
 window.addEventListener("resize", function(){
   var e = detailKey && els[detailKey];
   if (e && e.card.classList.contains("open") && !detailGrow){ placeCard(e.card, detailRect()); }
 });
 
 /* ---- how far back the graph goes ----
-   Whole minutes, from one to an hour. The slider snaps to milestones, the
-   wheel over the graph to any minute, the arrow keys step between
-   milestones, and every one of them eases the graph to its new range in the
-   same way. The whole hour is fetched once and sliced here. */
-var RANGES = [1, 2, 5, 10, 15, 30, 60], detailHist = null, rangeTween = 0, rangeTarget = 1;
+   From one minute to four hours. Dragging the handle and the wheel move it
+   continuously and the graph follows at once, one redraw a frame; clicking
+   a milestone or the arrow keys ease it there. The whole four hours are
+   fetched once and sliced here. */
+var RANGES = [1, 2, 5, 10, 15, 30, 60, 120, 240], detailHist = null, rangeTween = 0, rangeTarget = 1;
 function rangePos(m){            /* minutes -> 0..1, milestones evenly spaced */
   m = Math.max(RANGES[0], Math.min(RANGES[RANGES.length - 1], m));
   for (var i = 1; i < RANGES.length; i++){
@@ -2222,13 +2297,13 @@ function rangeMins(p){           /* 0..1 -> minutes */
 }
 function rangeWords(m){
   var whole = Math.max(1, Math.round(m));
-  if (whole >= 60) return "1 hour";
+  if (whole >= 60){ var h = Math.round(whole / 6) / 10; return h + (h === 1 ? " hour" : " hours"); }
   return whole + (whole === 1 ? " minute" : " minutes");
 }
 function buildTicks(){
   var t = $("dRangeTicks"); if (t.childNodes.length) return;
   t.innerHTML = RANGES.map(function(m){
-    return '<button data-m="' + m + '" style="left:' + (rangePos(m) * 100).toFixed(3) + '%">' + (m === 60 ? "1h" : m + "m") + '</button>';
+    return '<button data-m="' + m + '" style="left:' + (rangePos(m) * 100).toFixed(3) + '%">' + (m >= 60 ? m / 60 + "h" : m + "m") + '</button>';
   }).join("");
   t.addEventListener("click", function(ev){
     var b = ev.target.closest("button"); if (b) setRange(+b.dataset.m, true);
@@ -2238,7 +2313,7 @@ function buildTicks(){
    the two; a new target mid-way picks up from the current value */
 function setRange(m, animate){
   buildTicks();
-  m = Math.max(RANGES[0], Math.min(RANGES[RANGES.length - 1], Math.round(m)));
+  m = Math.max(RANGES[0], Math.min(RANGES[RANGES.length - 1], m));
   rangeTarget = m;
   cancelAnimationFrame(rangeTween);
   if (!animate || reduced()){ paintRange(m); return; }
@@ -2255,30 +2330,37 @@ function paintRange(m){
   $("dRangeThumb").style.left = p + "%"; $("dRangeFill").style.width = p + "%";
   $("dRangeThumb").setAttribute("aria-valuenow", String(Math.round(detailMins)));
   $("dRangeThumb").setAttribute("aria-valuetext", rangeWords(detailMins));
-  $("dRangeTicks").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", +b.dataset.m === rangeTarget); });
-  if (detailKey) drawDetail();
+  $("dRangeTicks").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", +b.dataset.m === Math.round(rangeTarget)); });
+  if (detailKey) drawSoon();
 }
 function nearestRange(m){
   var best = RANGES[0];
   RANGES.forEach(function(r){ if (Math.abs(Math.log(r / m)) < Math.abs(Math.log(best / m))) best = r; });
   return best;
 }
-/* the wheel moves a minute at a time near the short end and faster further out */
+/* the wheel moves the range by a share of itself, at once, so it feels the
+   same at one minute as at four hours */
 function rangeWheel(ev){
   ev.preventDefault();
   var steps = ev.deltaMode === 1 ? ev.deltaY / 3 : ev.deltaY / 100;
-  var next = Math.round(rangeTarget * Math.pow(1.12, steps));
-  if (next === rangeTarget) next += steps > 0 ? 1 : -1;
-  setRange(next, true);
+  cancelAnimationFrame(rangeTween);
+  rangeTarget = Math.max(RANGES[0], Math.min(RANGES[RANGES.length - 1], rangeTarget * Math.pow(1.15, steps)));
+  paintRange(rangeTarget);
 }
 (function wireRange(){
   var track = $("dRangeTrack"), thumb = $("dRangeThumb"), drag = false;
-  function at(ev){ var r = track.getBoundingClientRect(); return nearestRange(rangeMins((ev.clientX - r.left) / r.width)); }
+  /* the handle sits exactly under the pointer while it drags */
+  function at(ev){ var r = track.getBoundingClientRect(); return rangeMins((ev.clientX - r.left) / r.width); }
   track.addEventListener("pointerdown", function(ev){
     drag = true; track.setPointerCapture(ev.pointerId); thumb.classList.add("held");
+    if (ev.target === thumb){ return; }
     setRange(at(ev), true);
   });
-  track.addEventListener("pointermove", function(ev){ if (drag && at(ev) !== rangeTarget) setRange(at(ev), true); });
+  track.addEventListener("pointermove", function(ev){
+    if (!drag) return;
+    cancelAnimationFrame(rangeTween);
+    rangeTarget = at(ev); paintRange(rangeTarget);
+  });
   function up(){ drag = false; thumb.classList.remove("held"); }
   track.addEventListener("pointerup", up); track.addEventListener("pointercancel", up);
   thumb.addEventListener("keydown", function(ev){
@@ -2289,7 +2371,7 @@ function rangeWheel(ev){
 })();
 function loadHistory(){
   var key = detailKey;
-  fetch("/history.json?key=" + encodeURIComponent(key) + "&mins=60&t=" + Date.now(), {cache:"no-store"})
+  fetch("/history.json?key=" + encodeURIComponent(key) + "&mins=240&t=" + Date.now(), {cache:"no-store"})
     .then(function(r){ return r.json(); })
     .then(function(h){ if (detailKey !== key) return; detailHist = h.values || []; drawDetail(); }).catch(function(){});
 }
