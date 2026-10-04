@@ -236,7 +236,8 @@ body.paused .grid{
 .panel h3 small{margin-left:auto;color:var(--dim)}
 /* one line, always: what does not fit waits behind the last button (fitTabs) */
 .tabs{display:flex;gap:var(--sp-4);margin-bottom:var(--sp-8);flex:none;flex-wrap:nowrap;align-items:center;overflow:hidden;min-width:0}
-.tabs button{position:relative;display:inline-flex;align-items:center;gap:var(--sp-4);padding:var(--sp-4) var(--sp-8);border-radius:var(--r-sm);color:var(--dim);white-space:nowrap;flex:none}
+/* every tab the same height, whatever it carries */
+.tabs button{position:relative;display:inline-flex;align-items:center;gap:var(--sp-4);height:28px;padding:0 var(--sp-8);border-radius:var(--r-sm);color:var(--dim);white-space:nowrap;flex:none}
 .tabs button[hidden]{display:none}
 .tabs .tmore .ic{margin-left:calc(var(--sp-4) * -1)}
 .tabs button:hover{color:var(--mute)}
@@ -244,16 +245,17 @@ body.paused .grid{
 /* each tab says how it is doing without being opened */
 .tdot{width:6px;height:6px;border-radius:var(--r-circle);background:var(--dim);flex:none;transition:background var(--dur-state) var(--ease)}
 .tdot.ok{background:var(--fast)} .tdot.warn{background:var(--slow)} .tdot.bad{background:var(--bad)}
-.tcount{font-style:normal;padding:var(--sp-4) var(--sp-4);border-radius:var(--r-pill);flex:none;
-  background:var(--badBg);color:var(--badInk)}
-.tcount.warn{background:var(--slowBg);color:var(--slowInk)}
+/* how many things need a look: a number in the tab's own ink, on the label's line */
+.tcount{font-style:normal;flex:none;line-height:1;color:var(--dim)}
+.tcount:empty{display:none}
+.tcount.warn{color:var(--slowInk)} .tcount.bad{color:var(--badInk)}
+/* a dot that has never been measured is a ring: nothing to report yet */
+.tdot.idle{background:transparent;box-shadow:inset 0 0 0 var(--bw-1) var(--dim)}
+.tstate{display:inline-flex;align-items:center;gap:var(--sp-4);color:var(--dim);white-space:nowrap}
+.tstate.ok{color:var(--fastInk)} .tstate.warn{color:var(--slowInk)} .tstate.bad{color:var(--badInk)}
 .tabbody{flex:1;min-height:0;display:flex;flex-direction:column}
 .tabbody.scrolls{padding-right:var(--sp-4);margin-right:calc(var(--sp-8) * -1)}
 /* a few pixels over: the rows tighten instead of scrolling */
-.tabbody.snug .thead{padding-bottom:var(--sp-4);margin-bottom:var(--sp-4)}
-.tabbody.snug .srow{padding-top:2px;padding-bottom:2px}  /* raw-ok: half the 4px half-step, only to avoid a scrollbar */
-.tabbody.snug .tverd{padding-top:var(--sp-4)}
-.tabbody.snug .tiles{margin-bottom:var(--sp-4)}
 
 /* a travelling indicator: the selected item's surface moves to the next one */
 .has-ind{position:relative}
@@ -312,7 +314,12 @@ body.ringed :focus-visible{outline:none}
 .tverd.top{margin:0 0 var(--sp-8);padding-top:0}
 /* column shapes, one per tab */
 .c-dns .srow{grid-template-columns:16px minmax(72px,1fr) minmax(34px,.9fr) 44px}
-.c-relay .srow{grid-template-columns:16px minmax(96px,1.3fr) minmax(34px,1fr) 50px 66px}
+.c-relay .srow{grid-template-columns:16px minmax(96px,1.3fr) minmax(34px,1fr) 50px auto}
+/* add a row's address to the board: a real button, at the right edge */
+.addbtn{justify-self:end;display:inline-flex;align-items:center;gap:var(--sp-4);height:32px;padding:0 var(--sp-16) 0 var(--sp-8);
+  border-radius:var(--r-md);background:var(--ctl);color:var(--txt);white-space:nowrap;
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+.addbtn:hover{background:var(--btnFill);color:var(--btnTxt)}
 .c-steam .srow{grid-template-columns:16px minmax(92px,1fr) minmax(56px,1.1fr) 46px}
 .c-spike .srow{grid-template-columns:16px minmax(80px,1.1fr) minmax(34px,1fr) 44px 44px 46px 48px}
 .c-rig .srow{grid-template-columns:16px minmax(88px,1.1fr) minmax(52px,1fr) 98px}
@@ -1132,7 +1139,7 @@ body.nitout .nithome{opacity:.5}
   .pill .dot,.badge i,.tdot,.mark,.ri .mondot,.planet .pimg,.gtick,.gchip button,.hop .node,.rthumb,.sw2 .tg::after,.ri .newdot{ corner-shape:round }
   /* pills keep their flat sides */
   .pill,.chip,.meter,.notice,.notice .dot,.tgl .tg,.tgl .tg::after,.meter i,.sw2 .tg,
-  .verbar,.verbar i,.tcount,.spbar,.spbar i,.wsteps li,.gchip,.mbub .xn,.relhead em,
+  .verbar,.verbar i,.spbar,.spbar i,.wsteps li,.gchip,.mbub .xn,.relhead em,
   ::-webkit-scrollbar-thumb{ corner-shape:round }
 }
 
@@ -1167,7 +1174,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.wsearch input,.planet b,.cty,.mbub,.askn
   font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 
 /* Button */
-.mlist.savemenu .mopt b,.btn,.wskip,.aadd,.gtheme b,.tb,.minibtn,.seg button,.acatb,.lreg,.achip,.edgeup,.setnav button,
+.mlist.savemenu .mopt b,.btn,.wskip,.aadd,.gtheme b,.tb,.seg button,.acatb,.lreg,.achip,.edgeup,.setnav button,
 .mbub .asks button{
   font-size:calc(var(--t-button-size) * var(--fontSize));
   font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
@@ -1180,13 +1187,13 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.wsearch input,.planet b,.cty,.mbub,.askn
 .fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.rel h4 i,.rel ul,.edit,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td,.about .credits li,.about .fine,
-.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spprog span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
+.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spprog span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
 .gtheme small,.font small,.akind .atx small,.hname small,.setfoot small,.rel ul,.asknote .aq span{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 
 /* Inline metric */
-.unit,.trend,.meta,.spval i,.sprow b,.mct b i,.evts time,.evts .evn,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
+.tcount,.unit,.trend,.meta,.spval i,.sprow b,.mct b i,.evts time,.evts .evn,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
 .ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn{
   font-size:calc(var(--t-metric-size) * var(--fontSize));
   font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));
@@ -1226,7 +1233,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.wsearch input,.planet b,.cty,.mbub,.askn
 
 /* Micro label (uppercase) */
 table.t th,.planet em,.splab,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
-.verrow .vnums span,.heatax .cells,.relhead em,.ahead,.tcount{
+.verrow .vnums span,.heatax .cells,.relhead em,.ahead{
   font-size:calc(var(--t-label-micro-size) * var(--fontSize));
   font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));
   text-transform:uppercase}

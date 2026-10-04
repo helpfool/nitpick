@@ -841,7 +841,7 @@ function verdict(level, text){ return '<div class="tverd ' + level + '">' + ico(
 function thead(glyph, title, sub, right){
   return '<div class="thead">' + ico(glyph, 16) + '<b>' + title + '</b>' +
          (sub ? '<span class="tsub">' + sub + '</span>' : '') +
-         (right ? '<div class="tright">' + right + '</div>' : '') + '</div>';
+         '<div class="tright">' + tabState() + (right || "") + '</div></div>';
 }
 
 /* "1 Gbps", "866.7 Mbps", "1000baseT" -> megabits a second, or 0 */
@@ -898,9 +898,17 @@ function tabStates(d){
   return st;
 }
 
+/* each tab's own state, in words, so the dot never has to be learned */
+var TABSAYS = {ok:"All fine", warn:"Worth a look", bad:"Something is wrong", idle:"Not measured yet"};
 function tabLabel(b, s2){
   return '<i class="tdot ' + s2.level + '"></i>' + esc(b.dataset.label) +
-    (s2.n ? '<em class="tcount' + (s2.level === "bad" ? "" : " warn") + '">' + s2.n + '</em>' : "");
+    '<em class="tcount ' + s2.level + '">' + (s2.n ? s2.n : "") + '</em>';
+}
+/* the same dot, with its meaning written beside it, at the head of the open tab */
+function tabState(){
+  var s2 = tabSt[tab] || {level:"idle", n:0};
+  return '<span class="tstate ' + s2.level + '"><i class="tdot ' + s2.level + '"></i>' + TABSAYS[s2.level] +
+    (s2.n ? " \u00b7 " + s2.n + (s2.n === 1 ? " thing" : " things") : "") + '</span>';
 }
 var tabSt = {};
 function renderTab(d){
@@ -909,7 +917,7 @@ function renderTab(d){
     if (!b.dataset.label) b.dataset.label = b.textContent.trim();
     var s2 = st[b.dataset.t] || {level:"idle", n:0}, h = tabLabel(b, s2);
     sig += h;
-    if (b.dataset.h !== h){ b.dataset.h = h; b.innerHTML = h; }
+    if (b.dataset.h !== h){ b.dataset.h = h; b.innerHTML = h; b.title = b.dataset.label.charAt(0) + b.dataset.label.slice(1).toLowerCase() + ": " + TABSAYS[s2.level].toLowerCase(); }
     b.classList.toggle("on", b.dataset.t === tab);
   });
   if ($("tabs").dataset.sig !== sig){ $("tabs").dataset.sig = sig; fitTabs(); }
@@ -966,7 +974,7 @@ function renderTab(d){
           '<div class="sname">' + esc(r.desc) + (i === 0 ? '<em>the best route for you</em>' : '') + '</div>' +
           (r.ms < 0 ? '<div class="smute">no answer</div>' : meter((r.ms / worst) * 100, msFill(r.ms))) +
           '<div class="sval" style="color:' + msInk(r.ms) + '">' + (r.ms < 0 ? "--" : r.ms + "ms") + '</div>' +
-          '<button class="minibtn" onclick="addRelay(\'' + esc(r.code) + '\',\'' + esc(r.ip) + '\')">monitor</button></div>';
+          '<button class="addbtn" title="Watch this relay on the board" onclick="addRelay(\'' + esc(r.code) + '\',\'' + esc(r.ip) + '\')">' + icon("add", 16) + 'Watch</button></div>';
       });
       html += '</div>' + verdict(best[0] && best[0].ms >= 0 && best[0].ms < 120 ? "ok" : "warn",
         "Your game traffic rides this network. The top row is the route Steam should be picking for you - " +
