@@ -176,7 +176,10 @@ body.detail .stats{opacity:1}
    The detail is the card itself on the lift layer, at full size. What only
    this state has sits in the x- slots, which are empty and closed on the board. */
 .cardslot{min-width:0;min-height:0}
-.card.open{position:fixed;margin:0;padding:var(--sp-16) var(--sp-24);cursor:default;border-color:var(--line2)}
+.card.open{position:fixed;margin:0;padding:var(--sp-16) var(--sp-24);cursor:default;background:var(--elev);border-color:var(--line2)}
+/* the sheet has taken over its outline: same place, same surface, so this is invisible */
+.card.open.skinless{background:transparent;border-color:transparent}
+.card.open.skinless::before{opacity:0}
 .card.open .top{padding-right:calc(var(--sp-32) + var(--sp-8))}
 .card > .dclose{position:absolute;top:var(--sp-8);right:var(--sp-8)}
 .xtra{height:0;overflow:hidden;flex:none}
@@ -363,16 +366,20 @@ body.modal .scrim{opacity:1;transition:opacity var(--dur-enter) var(--ease-out)}
 .app,.rail{transform-origin:50% 40%}
 .app{transition:margin-left var(--dur-move) var(--ease),transform var(--dur-exit) var(--ease-in)}
 body.modal .app{transform:scale(var(--recede));transition:margin-left var(--dur-move) var(--ease),transform var(--dur-enter) var(--ease-out)}
-.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:70}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:71}
+/* the one window every dialog is drawn on; see sheetTo */
+.sheet{position:fixed;left:0;top:0;z-index:70;display:none;pointer-events:none;
+  background:var(--elev);border:var(--bw-1) solid var(--line2);border-radius:var(--r-lg)}
+.sheet.on{display:block}
 .ov.show{display:flex}
 .ov.leaving{pointer-events:none}
 .mo{width:min(980px,93vw);max-height:calc(100vh - var(--sp-32));display:flex;flex-direction:column;overflow:hidden;
-  background:var(--elev);border:var(--bw-1) solid var(--line2);border-radius:var(--r-lg)}
+  background:transparent;border:var(--bw-1) solid transparent;border-radius:var(--r-lg)}
 .mo h2{display:flex;align-items:center;gap:var(--sp-8);flex:none;padding:var(--sp-16) var(--sp-16) var(--sp-8) var(--sp-24)}
 .mo .mb{flex:1;min-height:0;padding:var(--sp-8) var(--sp-24) var(--sp-24)}
 .mo .mb.scrolls{padding-right:var(--sp-8)}
 /* holds its children's margins, so what is measured is what is shown */
-.mo .mbi{display:flow-root}
+.mo .mbi{display:flow-root;position:relative}
 .mo.novf,.mo.novf .mb{overflow:visible}
 /* the scrollbar sits inside the body, clear of the rounded corners */
 .mo .mb::-webkit-scrollbar-track,.setpages::-webkit-scrollbar-track{margin:var(--sp-8) 0 var(--sp-16)}
@@ -457,9 +464,11 @@ canvas.chart{width:100%;height:230px;display:block;border-radius:var(--r-md);bor
 .btn:hover{filter:brightness(1.12)}
 
 /* ---------------- settings ----------------
-   A fixed height, so moving between groups never resizes the dialog. */
-.mo.set{width:min(860px,94vw);height:min(640px,88vh)}
-.setwrap{flex:1;min-height:0;display:grid;grid-template-columns:200px minmax(0,1fr)}
+   As tall as the group showing, so the window reshapes between groups. */
+.mo.set{width:min(860px,94vw)}
+.setwrap{flex:1;min-height:0;display:grid;grid-template-columns:200px minmax(0,1fr);align-items:start}
+.setwrap > .setpages{align-self:stretch}
+.setinner{position:relative;display:flow-root}
 .setnav{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) var(--sp-16) var(--sp-16) var(--sp-16);border-right:var(--bw-1) solid var(--line)}
 .setnav button{text-align:left;padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);color:var(--mute);
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
