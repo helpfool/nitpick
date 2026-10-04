@@ -186,6 +186,7 @@ var PRODUCT = [
   ["Text on a primary fill",["--invTxt","--invMute"]],
   ["Brand",                 ["--logoInk"]],
   ["Scrim",                 ["--ovBg"]],
+  ["A saved chart",         ["--exp-bg","--exp-ink","--exp-mute","--exp-dim","--exp-line","--exp-panel","--exp-good","--exp-slow","--exp-bad"]],
   ["The inset black, and the download page's old names", EXTRA]
 ];
 

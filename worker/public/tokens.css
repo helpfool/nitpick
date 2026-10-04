@@ -82,7 +82,7 @@
   --sink:8px;          /* how far something leaving drifts away */
   --stagger:30ms;      /* between the items of one group, top to bottom */
   --recede:0.985;      /* the board behind a dialog */
-  --press:1.03;        /* something picked up */
+  --press:1.015;       /* something picked up: barely larger */
   --lift:0 12px 32px color-mix(in srgb,var(--black) 70%,transparent);   /* its very soft shadow */
 }
 /* Windows' animation effects off: nothing travels, things fade, quickly */
@@ -243,6 +243,18 @@
   /* scrollbar thumb: quiet at rest, a step brighter under the pointer */
   --sbThumb:var(--gray-6);
   --sbThumbHover:var(--gray-4);
+
+  /* A saved chart is a document for someone else: a light page, with the
+     status colours deepened from the same three so they read on it */
+  --exp-bg:var(--gray-0);
+  --exp-ink:var(--black);
+  --exp-mute:var(--gray-6);
+  --exp-dim:var(--gray-5);
+  --exp-line:var(--gray-2);
+  --exp-panel:color-mix(in srgb,var(--gray-2) 22%,var(--gray-0));
+  --exp-good:color-mix(in srgb,var(--cyan-3) 55%,var(--black));
+  --exp-slow:color-mix(in srgb,var(--gold-3) 62%,var(--black));
+  --exp-bad:color-mix(in srgb,var(--crimson-3) 80%,var(--black));
 
   /* scrim */
   --ovBg:color-mix(in srgb,var(--black) 72%,transparent);

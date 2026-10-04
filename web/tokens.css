@@ -249,6 +249,18 @@
   --sbThumb:var(--gray-6);
   --sbThumbHover:var(--gray-4);
 
+  /* A saved chart is a document for someone else: a light page, with the
+     status colours deepened from the same three so they read on it */
+  --exp-bg:var(--gray-0);
+  --exp-ink:var(--black);
+  --exp-mute:var(--gray-6);
+  --exp-dim:var(--gray-5);
+  --exp-line:var(--gray-2);
+  --exp-panel:color-mix(in srgb,var(--gray-2) 22%,var(--gray-0));
+  --exp-good:color-mix(in srgb,var(--cyan-3) 55%,var(--black));
+  --exp-slow:color-mix(in srgb,var(--gold-3) 62%,var(--black));
+  --exp-bad:color-mix(in srgb,var(--crimson-3) 80%,var(--black));
+
   /* scrim */
   --ovBg:color-mix(in srgb,var(--black) 72%,transparent);
 

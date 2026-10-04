@@ -78,6 +78,7 @@ var ICONPATH = {
   trash:    '<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7"/>',
   add:      '<path d="M12 5v14M5 12h14"/>',
   minus:    '<path d="M5 12h14"/>',
+  download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>',
   bell:     '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.5 20h3"/>',
   bellOff:  '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.5 20h3M4 3l16 18"/>',
   sun:      '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/>',
@@ -189,7 +190,7 @@ var GROUPWHAT = {
   STEAM:"A Steam server. If these fail while the internet landmarks are fine, the problem is between you and Steam specifically.",
   DOMESTIC:"A server close to you. Compare it against the distant ones to tell a fault near you from one further down the line.",
   ROUTE:"An alternative path to somewhere distant, kept for comparison against the main one.",
-  OTHER:"A target you added yourself."
+  OTHER:"A box you added yourself."
 };
 function describeTarget(t){ return KNOWN[t.host] || GROUPWHAT[t.group] || GROUPWHAT.OTHER; }
 
@@ -3127,7 +3128,11 @@ $("ovReport").addEventListener("click", function(ev){ if (ev.target === this) hi
 $("ovTool").addEventListener("click", function(ev){ if (ev.target === this) closeTool(); });
 $("eProbe").addEventListener("change", syncProbe);
 document.addEventListener("keydown", function(ev){
-  if (ev.key === "Escape") closeTopPanel();      /* one step back, not everything */
+  if (ev.key === "Escape"){
+    /* while Nit is asking something, Escape answers him, even mid-sentence */
+    if (typeof asking !== "undefined" && asking){ asking.settle(null); return; }
+    closeTopPanel();                             /* one step back, not everything */
+  }
   /* Enter saves once: not on key repeat, and not on a button, which clicks itself */
   if (ev.key === "Enter" && !ev.repeat && topPanel() === "ovEdit" &&
       !(ev.target.closest && ev.target.closest("button,select"))) saveEdit();

@@ -2385,6 +2385,7 @@ STATIC = {
     "/nit-core.js": ("nit-core.js","application/javascript; charset=utf-8"),
     "/catalog.js":  ("catalog.js", "application/javascript; charset=utf-8"),
     "/motion.js":   ("motion.js",  "application/javascript; charset=utf-8"),
+    "/export.js":   ("export.js",  "application/javascript; charset=utf-8"),
     "/logo.svg":    ("logo.svg",   "image/svg+xml"),
     "/icon.svg":    ("icon.svg",   "image/svg+xml"),
 }
@@ -2569,6 +2570,11 @@ class Handler(BaseHTTPRequestHandler):
                 S.meta["seen"] = VERSION
                 S.save()
             return self.send(json.dumps({"ok": True, "update": UP.payload()}))
+        if p == "/export":
+            return self.send(json.dumps(save_export(body)))
+        if p == "/reveal":
+            reveal(body.get("path", ""))
+            return self.send('{"ok":true}')
         if p == "/path":
             S.cmd["path"] = body.get("host", "")
             return self.send('{"ok":true}')
@@ -2744,6 +2750,90 @@ def run_window(url):
     # parked the moment the window closed. The store lives with the settings.
     webview.start(icon=window_icon(), private_mode=False,
                   storage_path=os.path.join(DATA, "webdata"))
+
+
+# ---------------------------------------------------------------------------
+# saving a chart
+#
+# The page draws the file; the engine writes it, where the user says, with the
+# system's own Save dialog when there is a window to hang it on, and straight
+# into Downloads when there is not. Only files saved this way can be shown.
+# ---------------------------------------------------------------------------
+SAVED = set()
+
+
+def downloads_dir():
+    if IS_WIN:
+        try:
+            import ctypes
+            from ctypes import wintypes
+            class GUID(ctypes.Structure):
+                _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
+            fid = GUID(0x374DE290, 0x123F, 0x4565, (ctypes.c_ubyte * 8)(0x91, 0x64, 0x39, 0xC4, 0x92, 0x5E, 0x46, 0x7B))
+            out = ctypes.c_wchar_p()
+            if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(fid), 0, None, ctypes.byref(out)) == 0:
+                path = out.value
+                ctypes.windll.ole32.CoTaskMemFree(out)
+                if path and os.path.isdir(path):
+                    return path
+        except Exception:
+            pass
+    d = os.path.join(os.path.expanduser("~"), "Downloads")
+    return d if os.path.isdir(d) else os.path.expanduser("~")
+
+
+def save_export(body):
+    import base64
+    kind = "pdf" if body.get("kind") == "pdf" else "png"
+    name = re.sub(r'[\\/:*?"<>|]+', "-", body.get("name") or ("Nitpick chart." + kind))
+    try:
+        data = base64.b64decode(body.get("data") or "")
+    except Exception:
+        return {"ok": False, "error": "The file arrived damaged."}
+    folder = downloads_dir()
+    path = ""
+    try:
+        import webview
+        if webview.windows:
+            kinds = ("PDF document (*.pdf)",) if kind == "pdf" else ("PNG image (*.png)",)
+            mode = webview.FileDialog.SAVE if hasattr(webview, "FileDialog") else webview.SAVE_DIALOG
+            picked = webview.windows[0].create_file_dialog(mode, directory=folder, save_filename=name, file_types=kinds)
+            if not picked:
+                return {"ok": False, "cancelled": True}
+            path = picked if isinstance(picked, str) else picked[0]
+            if not path.lower().endswith("." + kind):
+                path += "." + kind
+    except ImportError:
+        pass
+    if not path:
+        base, ext = os.path.splitext(os.path.join(folder, name))
+        path, i = base + ext, 2
+        while os.path.exists(path):
+            path, i = "%s (%d)%s" % (base, i, ext), i + 1
+    try:
+        with open(path, "wb") as f:
+            f.write(data)
+    except OSError as e:
+        return {"ok": False, "error": "Windows would not let it be written there (%s)." % e.strerror}
+    SAVED.add(os.path.abspath(path))
+    folder = os.path.dirname(path)
+    return {"ok": True, "path": path, "file": os.path.basename(path),
+            "folder": "Downloads" if os.path.abspath(folder) == os.path.abspath(downloads_dir()) else folder}
+
+
+def reveal(path):
+    path = os.path.abspath(path or "")
+    if path not in SAVED or not os.path.exists(path):
+        return
+    try:
+        if IS_WIN:
+            subprocess.Popen(["explorer", "/select,", path], creationflags=NOFLASH)
+        elif IS_MAC:
+            subprocess.Popen(["open", "-R", path])
+        else:
+            subprocess.Popen(["xdg-open", os.path.dirname(path)])
+    except Exception:
+        pass
 
 
 def engine_check():

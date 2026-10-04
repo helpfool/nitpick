@@ -294,7 +294,7 @@ function morphMenu(trigger, opts, onPick, cls){
     list.querySelectorAll(".mopt").forEach(function(b){
       if (b !== chosen) b.animate([{opacity:1}, {opacity:0}], {duration:MO.ms("--dur-exit") * .6, easing:MO.tok("--ease-in"), fill:"forwards"});
     });
-    if (chosen && !still){
+    if (chosen && !still && !/\baction\b/.test(cls || "")){
       /* the chosen option slides onto the control's value */
       var cr = chosen.getBoundingClientRect(), lab = trigger.querySelector("[data-val]");
       var tx = lab ? lab.getBoundingClientRect().left : r.left + (parseFloat(cs.paddingLeft) || 0);
