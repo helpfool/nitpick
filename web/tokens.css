@@ -301,6 +301,24 @@
   --robotGlow:1;
 }
 
+/* ============ game themes ============ */
+/* One hue per game, and it is used for one thing only: a faint light and
+   pattern in the empty window behind the board. Never a card, text, a
+   control or a status. Matches a nested [data-gtheme] too, for the picker. */
+:root{ --gt:transparent; }
+[data-gtheme="halo"]{    --gt:#4fc3b0; }   /* the energy shield */
+[data-gtheme="tww2"]{    --gt:#c9973f; }   /* old gold on a war banner */
+[data-gtheme="gow"]{     --gt:#8fb4d6; }   /* Leviathan frost */
+[data-gtheme="cp77"]{    --gt:#f3e600; }   /* Night City yellow */
+[data-gtheme="doom"]{    --gt:#ff5a1f; }   /* hellfire from below */
+[data-gtheme="rdr2"]{    --gt:#c4904f; }   /* dust at sundown */
+[data-gtheme="cs2"]{     --gt:#e0a33a; }   /* the orange of the map overlay */
+[data-gtheme="dota2"]{   --gt:#c2402c; }   /* the Dire's red */
+[data-gtheme="apex"]{    --gt:#e0403a; }   /* the Apex red */
+[data-gtheme="rust"]{    --gt:#ce5a2b; }   /* corrugated rust */
+[data-gtheme="pubg"]{    --gt:#d8b45a; }   /* map khaki */
+[data-gtheme="rivals"]{  --gt:#9b6bff; }   /* comic-book violet */
+
 /* ============ selection ============ */
 
 ::selection{ background:var(--ctl); color:var(--txt) }

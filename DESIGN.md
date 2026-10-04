@@ -262,6 +262,15 @@ A Gray 0 fill (the primary button) carries `--invTxt`, the inset black, and
 `--invMute`, Gray 5, for anything secondary. Gray 0 is the only light surface
 in the product.
 
+### Game themes
+
+A game theme is one hue, `--gt`, set by `data-gtheme` on the root, and it is
+used for one thing only: a faint light (9% of the hue) and a pattern (7%) in
+the empty window behind the board, painted by `body::before` under every
+panel. It never touches a card, text, a control, a status colour or the
+font, so the product reads exactly the same in every theme. Each pattern is
+plain CSS gradients, so it stays sharp at any size and costs nothing.
+
 ### The logo has its own token
 
 `--logoInk` is Gray 0. The logo gets its own name so it can never resolve to a
