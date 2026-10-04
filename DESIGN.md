@@ -820,10 +820,12 @@ sits above the title as a label.
 An alert is one line that slides in at the top centre of the window, stays
 for a few seconds and leaves by itself. It never waits to be closed, never
 stacks (the same thing again adds a count) and sits above any dialog. Each
-kind of alert can be on or off, and have a sound or not, under one master
-switch that is also the bell in the header. Nit still reacts with his face;
-he no longer reads alerts out. Confirmations of things the person did and
-questions are his, as before.
+kind of alert has two independent switches, one for the line at the top and
+one for the sound, and an "Every kind" row turns a whole column on or off;
+when the kinds differ, that switch sits part way. The header carries a mute
+button that silences every sound at once without touching those choices.
+Confirmations of things the person did use the same line; a question gets a
+line of its own just under it, with its answers, and stays until answered.
 
 ## States
 
