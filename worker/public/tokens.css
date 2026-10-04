@@ -1,11 +1,10 @@
 /* ============ 0. type ============ */
-/* Seven faces, self-hosted, latin + latin-ext, weight axis 400-700.
-   Nothing here requests an external server. */
+/* Four faces offered in the app, self-hosted, latin + latin-ext, weight axis
+   400-700. Nothing here requests an external server. Saira is the default. */
 
+/* page-only: the download page is set in Figtree. build.py leaves it out of the app. */
 @font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;
   src:url("fonts/figtree.woff2") format("woff2")}
-
-/* Saira Condensed is Saira with its width axis pinned to 75, not the separate family. */
 
 /* Radius ladder. Plain border-radius, chosen to sit as close to the n=4
    superellipse in nit-core.js as a circular arc can. --r-*-sq is the
@@ -55,37 +54,54 @@
   --bw-2:2px;   /* focus ring, thickened selection */
 }
 
-/* One curve, two durations. Nit's own timing lives in nit-core.js. */
+/* Motion. MOTION.md is the language; these are its words. Nit's own timing
+   lives in nit-core.js. */
 :root{
-  --ease:cubic-bezier(0.2, 0, 0, 1);
+  --ease:cubic-bezier(0.2, 0, 0, 1);         /* the standard curve: quick out, long settle */
+  --ease-out:cubic-bezier(0.16, 1, 0.3, 1);  /* arriving: decelerates, no overshoot */
+  --ease-in:cubic-bezier(0.4, 0, 1, 1);      /* leaving: accelerates away */
+  --ease-open:cubic-bezier(0.45, 0, 0.2, 1); /* opening to fit: an even start, a soft landing */
   --dur-state:120ms;   /* changing while it stays put */
   --dur-move:240ms;    /* arriving or leaving */
+  --dur-exit:220ms;    /* the outgoing half of a hand-off */
+  --dur-enter:300ms;   /* the incoming half */
+  --dur-expand:320ms;  /* closing, and changing height */
+  --dur-open:380ms;    /* opening to the height of what is inside */
   --dur-data:839ms;    /* tracking incoming data, or catching the eye */
+
+  --overlap:0.8;       /* an entrance starts when the exit is this far done */
+  --rise:16px;         /* how far something arriving travels into place */
+  --sink:8px;          /* how far something leaving drifts away */
+  --stagger:30ms;      /* between the items of one group, top to bottom */
+  --recede:0.985;      /* the board behind a dialog */
+  --press:1.03;        /* something picked up */
+  --lift:0 12px 32px color-mix(in srgb,var(--black) 70%,transparent);   /* its very soft shadow */
+}
+/* Windows' animation effects off: nothing travels, things fade, quickly */
+@media (prefers-reduced-motion: reduce){
+  :root{
+    --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1;
+    --dur-move:120ms; --dur-exit:100ms; --dur-enter:120ms; --dur-expand:120ms; --dur-open:120ms; --dur-data:120ms;
+  }
 }
 
-/* --font is the active face. --fontSize normalises x-height against Figtree,
-   --fontTrack corrects density. Both leave the type scale untouched.
-   The blocks also match a nested [data-font], so the picker can set one
-   option's name in its own face. */
+/* --font is the active face. --fontSize normalises x-height against the
+   scale's reference face, --fontTrack corrects density. Both leave the type
+   scale untouched. The blocks also match a nested [data-font], so the picker
+   can set one option's name in its own face. */
 :root{
-  --font:"Figtree",system-ui,sans-serif;
+  --font:"Saira","Figtree",system-ui,sans-serif;
   --fontSize:1;
   --fontTrack:0em;
 }
-:root[data-font="figtree"],[data-font="figtree"]{
-  --font:"Figtree",system-ui,sans-serif;   --fontSize:1;     --fontTrack:0em}
-:root[data-font="comfortaa"],[data-font="comfortaa"]{
-  --font:"Comfortaa",system-ui,sans-serif; --fontSize:0.914; --fontTrack:-0.005em}
-:root[data-font="saira-condensed"],[data-font="saira-condensed"]{
-  --font:"Saira Condensed",system-ui,sans-serif; --fontSize:0.980; --fontTrack:0.010em}
-:root[data-font="literata"],[data-font="literata"]{
-  --font:"Literata",Georgia,serif;         --fontSize:0.986; --fontTrack:0em}
-:root[data-font="orbitron"],[data-font="orbitron"]{
-  --font:"Orbitron",system-ui,sans-serif;  --fontSize:0.862; --fontTrack:-0.020em}
-:root[data-font="exo2"],[data-font="exo2"]{
-  --font:"Exo 2",system-ui,sans-serif;     --fontSize:1.027; --fontTrack:-0.008em}
 :root[data-font="saira"],[data-font="saira"]{
   --font:"Saira",system-ui,sans-serif;     --fontSize:0.980; --fontTrack:-0.007em}
+:root[data-font="exo2"],[data-font="exo2"]{
+  --font:"Exo 2",system-ui,sans-serif;     --fontSize:1.027; --fontTrack:-0.008em}
+:root[data-font="comfortaa"],[data-font="comfortaa"]{
+  --font:"Comfortaa",system-ui,sans-serif; --fontSize:0.914; --fontTrack:-0.005em}
+:root[data-font="orbitron"],[data-font="orbitron"]{
+  --font:"Orbitron",system-ui,sans-serif;  --fontSize:0.862; --fontTrack:-0.020em}
 
 /* Type scale. One row per role in DESIGN.md: size, weight, line height and
    tracking. Sizes are the uncorrected value — a component multiplies by
@@ -94,6 +110,9 @@
 :root{
   --t-wordmark-size:clamp(40px, 13.4vw, 150px);
   --t-wordmark-weight:700; --t-wordmark-line:.88; --t-wordmark-track:-.03em;
+
+  --t-metric-xl-size:60px;          /* twice --t-metric-lg-size, and the cap */
+  --t-metric-xl-weight:500; --t-metric-xl-line:1; --t-metric-xl-track:-.02em;
 
   --t-display-size:48px;
   --t-display-weight:500; --t-display-line:1;    --t-display-track:-.02em;
@@ -130,136 +149,102 @@
 }
 
 /* Colour tokens, two layers.
-   1. System: Radix Slate/Jade/Amber/Red, by scale and step.
-   2. Product: every token name already used in app.js, style.css and
-      worker/public/index.html, resolved to a system step.
-   Not imported anywhere yet. No shadow tokens live here. */
+   1. System: GitHub Primer's dark palette (@primer/primitives 7, the
+      classic dark theme), by scale and step. Step 0 is the lightest.
+   2. Product: every colour name used in app.js, style.css and the download
+      page, resolved to a system step. Nothing else in the code names a colour.
+   No shadow tokens live here, apart from Nit's. */
 
 /* ============ 1. colour system ============ */
 
-/* dark */
 :root,[data-theme="dark"]{
-  --slate-1:#111113;  --slate-2:#18191b;  --slate-3:#212225;
-  --slate-4:#272a2d;  --slate-5:#2e3135;  --slate-6:#363a3f;
-  --slate-7:#43484e;  --slate-8:#5a6169;  --slate-9:#696e77;
-  --slate-10:#777b84; --slate-11:#b0b4ba; --slate-12:#edeef0;
+  /* canvas.inset: the darkest surface Primer has */
+  --black:#010409;
 
-  --jade-1:#0d1512;  --jade-2:#121c18;  --jade-3:#0f2e22;
-  --jade-6:#1b5745;  --jade-9:#29a383;  --jade-11:#1fd8a4;
-  --jade-12:#adf0d4;
+  --gray-0:#f0f6fc;  --gray-1:#c9d1d9;  --gray-2:#b1bac4;  --gray-3:#8b949e;
+  --gray-4:#6e7681;  --gray-5:#484f58;  --gray-6:#30363d;  --gray-7:#21262d;
+  --gray-8:#161b22;  --gray-9:#0d1117;
 
-  --amber-1:#16120c;  --amber-2:#1d180f;  --amber-3:#302008;
-  --amber-6:#5c3d05;  --amber-9:#ffc53d;  --amber-11:#ffca16;
-  --amber-12:#ffe7b3;
-
-  --red-1:#191111;  --red-2:#201314;  --red-3:#3b1219;
-  --red-6:#72232d;  --red-9:#e5484d;  --red-11:#ff9592;
-  --red-12:#ffd1d9;
-}
-
-/* light */
-:root[data-theme="light"],[data-theme="light"]{
-  --slate-1:#fcfcfd;  --slate-2:#f9f9fb;  --slate-3:#f0f0f3;
-  --slate-4:#e8e8ec;  --slate-5:#e0e1e6;  --slate-6:#d9d9e0;
-  --slate-7:#cdced6;  --slate-8:#b9bbc6;  --slate-9:#8b8d98;
-  --slate-10:#80838d; --slate-11:#60646c; --slate-12:#1c2024;
-
-  --jade-1:#fbfefd;  --jade-2:#f4fbf7;  --jade-3:#e6f7ed;
-  --jade-6:#acdec8;  --jade-9:#29a383;  --jade-11:#208368;
-  --jade-12:#1d3b31;
-
-  --amber-1:#fefdfb;  --amber-2:#fefbe9;  --amber-3:#fff7c2;
-  --amber-6:#f3d673;  --amber-9:#ffc53d;  --amber-11:#ab6400;
-  --amber-12:#4f3422;
-
-  --red-1:#fffcfc;  --red-2:#fff7f7;  --red-3:#feebec;
-  --red-6:#fdbdbe;  --red-9:#e5484d;  --red-11:#ce2c31;
-  --red-12:#641723;
+  /* good */
+  --green-2:#56d364; --green-3:#3fb950; --green-9:#04260f;
+  /* informational */
+  --blue-3:#58a6ff;  --blue-4:#388bfd;  --blue-9:#051d4d;
+  /* slow or degraded */
+  --yellow-2:#e3b341; --yellow-3:#d29922; --yellow-9:#341a00;
+  /* broken */
+  --red-3:#ff7b72;   --red-4:#f85149;   --red-9:#490202;
 }
 
 /* ============ 2. product ============ */
 
-/* Step jobs are identical in both themes; only the scale values flip. */
 :root,[data-theme]{
-  /* surfaces, low to high */
-  --bg:var(--slate-1);
-  --rail:var(--slate-2);
-  --panel:var(--slate-3);
-  --elev:var(--slate-4);
-  --ctl:var(--slate-5);
+  /* surfaces, darkest to lightest */
+  --bg:var(--black);          /* the window */
+  --rail:var(--black);        /* the sidebar, set apart by its edge */
+  --panel:var(--gray-9);      /* cards and panels */
+  --elev:var(--gray-8);       /* raised: dialogs, Nit's bubble */
+  --ctl:var(--gray-7);        /* controls, chips, wells */
 
   /* hairlines */
-  --line:var(--slate-6);
-  --line2:var(--slate-7);
+  --line:var(--gray-7);
+  --line2:var(--gray-6);
 
-  /* text: only 11 and 12 are text steps */
-  --txt:var(--slate-12);
-  --mute:var(--slate-11);
-  --dim:var(--slate-11);
-  --fg:var(--slate-12);
-  --fg-dim:var(--slate-11);
-  --fg-faint:var(--slate-11);
+  /* text: three steps, all of them comfortably readable on every surface */
+  --txt:var(--gray-0);        /* full strength */
+  --mute:var(--gray-1);       /* secondary */
+  --dim:var(--gray-3);        /* muted: labels, captions, units */
+  --off:var(--gray-4);        /* disabled controls only, never text to read */
+  --fg:var(--txt);
+  --fg-dim:var(--mute);
+  --fg-faint:var(--dim);
 
-  /* knocked out of a --mute chip; Slate 11 is not an inverted surface */
-  --muteInk:var(--slate-1);
+  /* knocked out of a --mute chip */
+  --muteInk:var(--black);
 
-  /* status ramp, three tiers: 9 fills, 11 reads as text */
-  --fast:var(--jade-9);    --fastInk:var(--jade-11);
-  --slow:var(--amber-9);   --slowInk:var(--amber-11);
-  --bad:var(--red-9);      --badInk:var(--red-11);
-  --ok:var(--jade-11);
-  --warn:var(--amber-11);
-  --green:var(--jade-9);
+  /* the four meanings: fill paints dots, bars and fills; ink is text; bg sits
+     behind a badge or a pill; wash tints a whole card */
+  --fast:var(--green-3);   --fastInk:var(--green-2);  --fastBg:var(--green-9);
+  --info:var(--blue-4);    --infoInk:var(--blue-3);   --infoBg:var(--blue-9);
+  --slow:var(--yellow-3);  --slowInk:var(--yellow-2); --slowBg:var(--yellow-9);
+  --bad:var(--red-4);      --badInk:var(--red-3);     --badBg:var(--red-9);
+  --slowWash:var(--yellow-9);
+  --badWash:var(--red-9);
+  --ok:var(--fastInk);
+  --warn:var(--slowInk);
+  --green:var(--fast);
+  --mid:var(--slow);       --midInk:var(--slowInk);
+  --hot:var(--bad);        --hotInk:var(--badInk);
 
-  /* former middle tier folds into warn; there is no fourth tier */
-  --mid:var(--amber-9);    --midInk:var(--amber-11);
-  --info:var(--mid);       --infoInk:var(--midInk);
-
-  /* hot is the bad tier, not a tier of its own */
-  --hot:var(--red-9);      --hotInk:var(--red-11);
-
-  /* primary action; jade is barred from buttons and brand chrome */
-  --btnFill:var(--slate-12);
-
-  /* a Slate 12 fill is the opposite theme locally, so its text is that
-     theme's steps 12 and 11 */
-  --invTxt:#1c2024;    /* light Slate 12 */
-  --invMute:#60646c;   /* light Slate 11 */
-
+  /* primary action: neutral, never a status colour */
+  --btnFill:var(--gray-0);
+  --invTxt:var(--black);
+  --invMute:var(--gray-5);
   --btnTxt:var(--invTxt);
-  --new:var(--slate-12);
-  --blue:var(--slate-12);
+  --new:var(--gray-0);
+  --blue:var(--gray-0);
 
   /* logo has its own token so it never resolves to a status colour */
-  --logoInk:var(--slate-12);
+  --logoInk:var(--gray-0);
 
   /* scrim */
-  --ovBg:color-mix(in srgb,var(--slate-1) 68%,transparent);
+  --ovBg:color-mix(in srgb,var(--black) 72%,transparent);
 
-  /* robot: a dark object in both themes */
-  --robot:var(--slate-1);
-  --robotEdge:color-mix(in srgb,var(--slate-12) 9%,transparent);
-  --robotEye:var(--slate-12);
-  --eye:var(--slate-12);
+  /* the download page still names these Radix steps */
+  --slate-3:var(--gray-7);
+  --slate-7:var(--gray-6);
+  --slate-8:var(--gray-5);
+  --slate-12:var(--gray-0);
+}
+
+/* Nit is left exactly as he was: his own colours, not the palette's. */
+:root,[data-theme]{
+  --robot:#111113;
+  --robotEdge:color-mix(in srgb,#edeef0 9%,transparent);
+  --robotEye:#edeef0;
+  --eye:#edeef0;
   --robotGlowIn:205,236,255;
   --robotGlowOut:150,210,255;
   --robotGlow:1;
-}
-
-/* light keeps the same step jobs; only the scrim and the robot invert */
-:root[data-theme="light"],[data-theme="light"]{
-  --logoInk:var(--slate-12);
-
-  --invTxt:#edeef0;    /* dark Slate 12 */
-  --invMute:#b0b4ba;   /* dark Slate 11 */
-
-  --ovBg:color-mix(in srgb,var(--slate-12) 45%,transparent);
-
-  --robot:var(--slate-12);
-  --robotEdge:color-mix(in srgb,var(--slate-1) 14%,transparent);
-  --robotEye:var(--slate-1);
-  --eye:var(--slate-1);
-  --robotGlow:0.6;
 }
 
 /* ============ selection ============ */
@@ -274,6 +259,3 @@
   --shadow:rgba(0,0,0,.9);
 }
 
-:root[data-theme="light"],[data-theme="light"]{
-  --shadow:rgba(20,35,60,.26);
-}
