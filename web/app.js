@@ -124,7 +124,9 @@ function setCardClass(c, base){
   CARDKEEP.forEach(function(k){ if (c.classList.contains(k)) keep += " " + k; });
   c.className = base + keep;
 }
-function statusKind(s){ return (s==="DOWN"||s==="TIMEOUT") ? "bad" : (s==="HIGH"||s==="UNSTABLE") ? "warn" : "ok"; }
+function statusKind(s){ return (s==="DOWN"||s==="TIMEOUT") ? "bad" : (s==="HIGH"||s==="UNSTABLE") ? "warn" : (s==="WAITING"||s==="UNREACHABLE") ? "idle" : "ok"; }
+/* what the badge says: the engine's state, in the words a person would use */
+var STATUSWORD = {ONLINE:"ONLINE", HIGH:"SLOW", UNSTABLE:"UNSTABLE", TIMEOUT:"MISSED", DOWN:"DOWN", WAITING:"FINDING", UNREACHABLE:"NO ANSWER"};
 /* ink reads as text, fill paints dots, bars, stripes and backgrounds */
 function kindColor(k){ return k==="bad" ? "var(--badInk)" : k==="warn" ? "var(--slowInk)" : "var(--fastInk)"; }
 function kindFill(k){ return k==="bad" ? "var(--bad)" : k==="warn" ? "var(--slow)" : "var(--fast)"; }
@@ -176,24 +178,31 @@ function lightLater(){
 
 /* ============ what each target is ============ */
 var KNOWN = {
-  "192.168.0.1":"Your own router, sitting in your home. If this one fails, the problem is inside your house: the cable, the Wi-Fi, or the router itself.",
   "1.1.1.1":"Cloudflare's free public DNS service. Nothing to do with you personally - it is used as a landmark because it is one of the best-connected addresses on the internet. If you can reach it, the internet works.",
   "8.8.8.8":"Google's free public DNS service. A second landmark alongside Cloudflare, so one company having a bad day cannot fool you.",
   "api.steampowered.com":"Steam's web API - the part of Steam your browser and the store talk to. Tested over TCP 443, the same HTTPS your browser uses.",
-  "162.254.195.44":"A Steam Connection Manager. These are the servers your Steam client logs into and stays connected to the whole time you are online. When they are unreachable Steam goes offline, your friends list dies, and online games will not start.",
-  "162.254.193.6":"A second Steam Connection Manager. Two of them, so one server being busy does not look like an outage.",
-  "9.9.9.9":"Quad9's free public DNS service. A third landmark, on a different network again, so no single operator having a bad day can fool you.",
-  "208.67.222.222":"OpenDNS, run by Cisco. Kept as a second path to somewhere distant: if it holds up while the others do not, the fault is on one route rather than on your line."
+  "9.9.9.9":"Quad9's free public DNS service. A third landmark, on a different network again, so no single operator having a bad day can fool you."
+};
+var DYNWHAT = {
+  gateway:"Your own router, sitting in your home. Nitpick found its address on this PC. If this one fails, the problem is inside your house: the cable, the Wi-Fi, or the router itself.",
+  isp:"The first machine outside your house, run by your internet provider. Nitpick found it by following the route out. If your router is fine and this is not, the problem is your provider's.",
+  resolver:"The address book your router handed this PC. Slow answers here make everything feel slow to start."
 };
 var GROUPWHAT = {
   LOCAL:"Something inside your home network. If this fails, the fault is on your side of the line.",
   INTERNET:"A well-connected landmark out on the wider internet, used to prove whether the internet itself is reachable.",
   STEAM:"A Steam server. If these fail while the internet landmarks are fine, the problem is between you and Steam specifically.",
+  NEARBY:"A server close to you. Compare it against the distant ones to tell a fault near you from one further down the line.",
   DOMESTIC:"A server close to you. Compare it against the distant ones to tell a fault near you from one further down the line.",
   ROUTE:"An alternative path to somewhere distant, kept for comparison against the main one.",
   OTHER:"A box you added yourself."
 };
-function describeTarget(t){ return KNOWN[t.host] || GROUPWHAT[t.group] || GROUPWHAT.OTHER; }
+function describeTarget(t){
+  var what = DYNWHAT[t.dyn] || KNOWN[t.host] || GROUPWHAT[t.group] || GROUPWHAT.OTHER;
+  if (t.status === "UNREACHABLE") what += " It has never answered from your connection. Some networks and some countries block it; that is not a fault on your line, so it does not count against the verdict at the top.";
+  if (t.status === "WAITING" && !t.host) what += " Nitpick is still finding its address on this PC.";
+  return what;
+}
 
 /* ============ what each event means ============ */
 function explainEvent(m){
@@ -707,7 +716,7 @@ function render(d){
     e.nm.dataset.lead = "What this box is watching.";
     e.nm.dataset.tip = describeTarget(t);
     e.pr.textContent = t.probe === "tcp" ? ("TCP " + t.port) : "PING";
-    e.badge.lastChild.textContent = t.status;
+    e.badge.lastChild.textContent = STATUSWORD[t.status] || t.status;
     e.now.textContent = (t.now === null) ? "--" : t.now;
     e.trend.textContent = t.now === null ? "" : (t.now > t.avg*1.25 ? "above normal" : t.now < t.avg*0.75 ? "below normal" : "steady");
     e.avg.textContent = t.min < 0 ? "--" : t.avg + "ms"; e.min.textContent = msTxt(t.min); e.p95.textContent = msTxt(t.p95);
@@ -1376,11 +1385,12 @@ function setBell(on){
 function applyArrange(){
   document.body.classList.toggle("arrange", arrange);
 }
-function currentList(){ return order.map(function(k){ return cfg[k]; }).filter(Boolean).map(function(t){ return {name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port}; }); }
+function slim(t){ var o = {name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port}; if (t.dyn) o.dyn = t.dyn; return o; }
+function currentList(){ return order.map(function(k){ return cfg[k]; }).filter(Boolean).map(slim); }
 function saveOrder(){
   var keys = Array.prototype.map.call($("cards").querySelectorAll(".card"), function(c){ return c.dataset.key; });
   order = keys;
-  return api("/targets", {targets: keys.map(function(k){ return cfg[k]; }).filter(Boolean).map(function(t){ return {name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port}; })})
+  return api("/targets", {targets: keys.map(function(k){ return cfg[k]; }).filter(Boolean).map(slim)})
     .then(function(){ notifyConfirm("Order saved.", "The boxes come back in this order next time."); });
 }
 
@@ -1412,7 +1422,7 @@ function askRemove(c, key){
   ask.querySelector('[data-a="yes"]').addEventListener("click", function(){
     off();
     ask.querySelectorAll("button").forEach(function(b){ b.disabled = true; });
-    var list = boardList().filter(function(x){ return tkey(x.host, x.probe, x.port) !== key; });
+    var list = boardList().filter(function(x){ return tkey(x.host, x.probe, x.port, x.dyn) !== key; });
     api("/targets", {targets:list}).then(function(){
       notifyConfirm("Removed " + t.name + ".", "Its history went with it. Nothing else was touched.");
       tick();
@@ -1423,7 +1433,7 @@ function askRemove(c, key){
 
 /* ============ edit ============ */
 function groupOptions(sel, current){
-  var groups = ["LOCAL","INTERNET","STEAM","DOMESTIC","ROUTE","OTHER"];
+  var groups = ["LOCAL","NEARBY","INTERNET","STEAM","ROUTE","OTHER"];
   Object.keys(cfg).forEach(function(k){ if (groups.indexOf(cfg[k].group) < 0) groups.push(cfg[k].group); });
   sel.innerHTML = ""; groups.forEach(function(g){ var o = document.createElement("option"); o.value = g; o.textContent = g; sel.appendChild(o); });
   sel.value = current && groups.indexOf(current) >= 0 ? current : "OTHER";
@@ -1449,7 +1459,7 @@ function saveEdit(){
   if (!host){ $("eHost").focus(); return; }
   if (!name) name = host;
   var was = editingKey, list = boardList(), item = {name:name, host:host, group:group, highMs:hi, probe:probe, port:(probe === "tcp" ? port : 0)};
-  if (was){ var i = list.findIndex(function(t){ return tkey(t.host, t.probe, t.port) === was; }); if (i >= 0) list[i] = item; else list.push(item); }
+  if (was){ var i = list.findIndex(function(t){ return tkey(t.host, t.probe, t.port, t.dyn) === was; }); if (i >= 0) list[i] = item; else list.push(item); }
   else list.push(item);
   editBusy = true;
   api("/targets", {targets:list}).then(function(){ closeEdit(); notifyConfirm(was ? "Box updated." : "Box added.", "Testing starts within a second."); setTimeout(tick, 1100); })
@@ -1458,7 +1468,7 @@ function saveEdit(){
 function deleteEdit(){
   if (!editingKey || editBusy) return;
   var was = editingKey;
-  var list = boardList().filter(function(t){ return tkey(t.host, t.probe, t.port) !== was; });
+  var list = boardList().filter(function(t){ return tkey(t.host, t.probe, t.port, t.dyn) !== was; });
   editBusy = true;
   api("/targets", {targets:list}).then(function(){
     closeEdit(); notifyConfirm("Box removed.", "Its history goes with it. Nothing else is touched.");
@@ -1475,20 +1485,20 @@ function sdrList(){ var r = lastData && lastData.relays; return (r && r.best) ||
 /* Targets added since the last poll. Without this, two quick adds would each
    send a list built before the other landed, and the first would be lost. */
 var pendingAdds = [];
-function tkey(host, probe, port){ return host + "|" + probe + "|" + (probe === "tcp" ? port : 0); }
+function tkey(host, probe, port, dyn){ return (host || "@" + (dyn || "")) + "|" + probe + "|" + (probe === "tcp" ? port : 0); }
 function dropSettled(){
-  pendingAdds = pendingAdds.filter(function(t){ return !cfg[tkey(t.host, t.probe, t.port)]; });
+  pendingAdds = pendingAdds.filter(function(t){ return !cfg[tkey(t.host, t.probe, t.port, t.dyn)]; });
 }
 function boardList(){
   var list = currentList(), seen = {};
-  list.forEach(function(t){ seen[tkey(t.host, t.probe, t.port)] = 1; });
-  pendingAdds.forEach(function(t){ if (!seen[tkey(t.host, t.probe, t.port)]) list.push(t); });
+  list.forEach(function(t){ seen[tkey(t.host, t.probe, t.port, t.dyn)] = 1; });
+  pendingAdds.forEach(function(t){ if (!seen[tkey(t.host, t.probe, t.port, t.dyn)]) list.push(t); });
   return list;
 }
 function watching(host, probe, port){
   var k = tkey(host, probe, port);
   if (cfg[k]) return true;
-  return pendingAdds.some(function(t){ return tkey(t.host, t.probe, t.port) === k; });
+  return pendingAdds.some(function(t){ return tkey(t.host, t.probe, t.port, t.dyn) === k; });
 }
 
 function dynHost(item){
@@ -2892,7 +2902,7 @@ var DANGER = [
   {id:"remove", title:"Remove boxes", say:"Choose which boxes to stop watching.", pick:true, go:"Remove",
    gone:function(sel){ return sel.length ? nameList(sel) + (sel.length === 1 ? " stops" : " stop") + " being tested, and " + (sel.length === 1 ? "its" : "their") + " history goes too. Every other box stays." : "Choose at least one box."; },
    act:function(sel){ var keys = sel.map(function(t){ return t.key; });
-     return api("/targets", {targets:boardList().filter(function(t){ return keys.indexOf(tkey(t.host, t.probe, t.port)) < 0; })})
+     return api("/targets", {targets:boardList().filter(function(t){ return keys.indexOf(tkey(t.host, t.probe, t.port, t.dyn)) < 0; })})
        .then(function(){ notifyConfirm("Removed " + nameList(sel) + ".", "Their history went with them."); setTimeout(tick, 400); }); }},
   {id:"clear", title:"Clear the board", say:"Removes every box, including the ones Nitpick came with.",
    gone:function(){ var all = order.map(function(k){ return cfg[k]; }).filter(Boolean); return "All " + all.length + " boxes are removed: " + nameList(all) + ". Their history goes with them, and the board is empty until you add something."; },
