@@ -1509,24 +1509,82 @@ def scan_netinfo():
                  "isp": isp_gateway(), "ready": True}
 
 
+MAX_TTL = 24
+
+
+def route_round(ip, max_ttl=MAX_TTL):
+    """One look at every step to ip at once: [(ttl, router or '', ms or -1, reached)].
+    Windows asks each step through the ICMP API with a short time to live;
+    elsewhere it reads traceroute."""
+    if IS_WIN:
+        got = {}
+
+        def one(ttl):
+            ms, how, who = icmp_echo(ip, 2000, ttl=ttl)
+            got[ttl] = (ttl, who if how in ("ttl", "reply") else "", ms if how in ("ttl", "reply") else -1,
+                        how == "reply")
+
+        ths = [threading.Thread(target=one, args=(t,), daemon=True) for t in range(1, max_ttl + 1)]
+        for th in ths:
+            th.start()
+        for th in ths:
+            th.join(3)
+        rows = [got.get(t, (t, "", -1, False)) for t in range(1, max_ttl + 1)]
+    else:
+        out = run(["traceroute", "-n", "-q", "1", "-m", str(max_ttl), "-w", "2", ip], timeout=90)
+        rows = []
+        for line in out.splitlines():
+            m = re.match(r"\s*(\d+)\s+(\S+)(?:\s+([\d.]+)\s*ms)?", line)
+            if m:
+                who = m.group(2) if re.match(r"\d+\.\d+\.\d+\.\d+$", m.group(2)) else ""
+                ms = int(round(float(m.group(3)))) if m.group(3) else -1
+                rows.append((int(m.group(1)), who, ms, who == ip))
+    # everything after the first step that is the destination is the destination again
+    for i, r in enumerate(rows):
+        if r[3]:
+            return rows[:i + 1]
+    return rows
+
+
+def hop_rows(rounds):
+    """Several rounds folded into one row per step."""
+    by = {}
+    for rnd in rounds:
+        for ttl, who, ms, reached in rnd:
+            h = by.setdefault(ttl, {"ttl": ttl, "ip": "", "ms": [], "reached": False})
+            if who and not h["ip"]:
+                h["ip"] = who
+            h["ms"].append(ms)
+            h["reached"] = h["reached"] or reached
+    out = []
+    for ttl in sorted(by):
+        h = by[ttl]
+        good = [x for x in h["ms"] if x >= 0]
+        out.append({"ttl": ttl, "ip": h["ip"] or "*", "reached": h["reached"],
+                    "avg": int(sum(good) / len(good)) if good else -1,
+                    "best": min(good) if good else -1,
+                    "loss": int(round((len(h["ms"]) - len(good)) * 100 / max(1, len(h["ms"])))),
+                    "sent": len(h["ms"]), "who": owner_of(h["ip"])[0] if h["ip"] else "",
+                    "private": bool(h["ip"]) and is_private(h["ip"])})
+    # a run of silent steps at the very end, past the last one that answered, is noise
+    while len(out) > 1 and out[-1]["ip"] == "*" and not any(x["reached"] for x in out):
+        out.pop()
+    return out
+
+
 def discover_path(host):
     S.path = {"host": host, "status": "discovering", "hops": []}
     hops = []
     try:
-        cmd = ["tracert", "-d", "-h", "20", "-w", "800", host] if IS_WIN else \
-              ["traceroute", "-n", "-m", "20", "-w", "1", host]
-        out = run(cmd, timeout=70)
-        for line in out.splitlines():
-            m = re.match(r"\s*(\d+)\s+(.*)", line)
-            if not m:
-                continue
-            ttl = int(m.group(1))
-            ip = re.search(r"(\d+\.\d+\.\d+\.\d+)", m.group(2))
-            hops.append({"ttl": ttl, "ip": ip.group(1) if ip else "*",
-                         "last": -1, "avg": 0, "loss": 0, "sent": 0, "recv": 0, "hist": []})
-            S.path["hops"] = hops
-    except Exception:
-        pass
+        ip = resolve(host)
+        rows = hop_rows([route_round(ip)]) if ip else []
+        resolve_owners([h["ip"] for h in rows if h["ip"] != "*" and not h["private"]])
+        for h in rows:
+            hops.append({"ttl": h["ttl"], "ip": h["ip"], "last": -1, "avg": 0, "loss": 0,
+                         "sent": 0, "recv": 0, "hist": [], "who": owner_of(h["ip"])[0],
+                         "private": h["private"], "reached": h["reached"]})
+    except Exception as e:
+        log("path %s: %s" % (host, e))
     S.path = {"host": host, "status": "live", "hops": hops}
 
 
@@ -2167,6 +2225,7 @@ STATIC = {
     "/nit-say.js":  ("nit-say.js", "application/javascript; charset=utf-8"),
     "/nit-core.js": ("nit-core.js","application/javascript; charset=utf-8"),
     "/catalog.js":  ("catalog.js", "application/javascript; charset=utf-8"),
+    "/motion.js":   ("motion.js",  "application/javascript; charset=utf-8"),
     "/logo.svg":    ("logo.svg",   "image/svg+xml"),
     "/icon.svg":    ("icon.svg",   "image/svg+xml"),
 }
@@ -2268,7 +2327,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(json.dumps(S.mtu))
         if p == "/trace.json":
             host = (q.get("host") or [""])[0]
-            return self.send(json.dumps(S.trace.get(host, {"text": "", "running": False})))
+            return self.send(json.dumps(S.trace.get(host, {"running": False, "hops": [], "round": 0, "rounds": 3})))
         if p == "/notes.json":
             return self.send(json.dumps(UP.notes))
         if p == "/report.json":
@@ -2375,22 +2434,26 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def run_trace(host):
-    S.trace[host] = {"text": "Starting traceroute to %s ...\n" % host, "running": True}
-    cmd = ["tracert", "-d", "-h", "20", host] if IS_WIN else ["traceroute", "-n", "-m", "20", "-w", "1", host]
-    pr = None
+    """Three looks at the route, each one shown as it lands."""
+    S.trace[host] = {"running": True, "round": 0, "rounds": 3, "hops": [], "error": ""}
     try:
-        pr = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                              creationflags=NOFLASH, **NEWGROUP)
-        CHILDREN.add(pr)
-        for line in pr.stdout:
-            S.trace[host]["text"] += line
-        pr.wait()
+        ip = resolve(host)
+        if not ip:
+            S.trace[host] = {"running": False, "round": 0, "rounds": 3, "hops": [],
+                             "error": "Could not look up %s, so there is no route to follow." % host}
+            return
+        rounds = []
+        for i in range(3):
+            rounds.append(route_round(ip))
+            S.trace[host] = {"running": i < 2, "round": i + 1, "rounds": 3,
+                             "hops": hop_rows(rounds), "error": "", "address": ip}
+            if i == 0:          # who owns each step, while the next rounds run
+                public = [r[1] for r in rounds[0] if r[1] and not is_private(r[1])]
+                threading.Thread(target=resolve_owners, args=(public,), daemon=True).start()
     except Exception as e:
-        S.trace[host]["text"] += "\nCould not run traceroute: %s" % e
-        log("traceroute %s: %s" % (host, e))
-    finally:
-        CHILDREN.discard(pr)
-    S.trace[host]["running"] = False
+        log("route %s: %s" % (host, e))
+        S.trace[host] = {"running": False, "round": 0, "rounds": 3, "hops": [],
+                         "error": "The route could not be followed this time."}
 
 
 # ---------------------------------------------------------------------------

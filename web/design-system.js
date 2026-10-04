@@ -466,9 +466,29 @@ function drawMotion(){
     host.appendChild(r);
   });
 }
+/* the rest of the motion words: distances, the overlap, the lift */
+var MOTIONWORDS = [
+  ["--overlap", "an entrance starts when the exit is this far done"],
+  ["--rise", "how far something arriving travels into place"],
+  ["--sink", "how far something leaving drifts away"],
+  ["--stagger", "between the items of one group, top to bottom"],
+  ["--recede", "the board behind a dialog"],
+  ["--press", "something picked up"],
+  ["--lift", "its very soft shadow"]
+];
+function drawMotionWords(host){
+  MOTIONWORDS.forEach(function(m){
+    claim(m[0]);
+    var r = el("div", "row"), left = el("div", "state");
+    left.appendChild(tokName(m[0]));
+    left.appendChild(el("span", "val", v(m[0]) + " · " + m[1]));
+    r.appendChild(left); host.appendChild(r);
+  });
+}
 function drawEasing(){
   var host = $("easing"); host.innerHTML = "";
-  ["--ease", "--ease-out", "--ease-in"].forEach(function(t){ drawCurve(host, t); });
+  ["--ease", "--ease-out", "--ease-in", "--ease-open"].forEach(function(t){ drawCurve(host, t); });
+  drawMotionWords(host);
 }
 function drawCurve(host, tok){
   claim(tok);

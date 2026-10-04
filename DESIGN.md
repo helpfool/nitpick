@@ -328,11 +328,6 @@ in `web/fonts/` and `tokens.css` because `worker/build.py` builds the page's
 token layer from them. The app does not offer it, and `build.py` leaves it out
 of the packed app.
 
-One exception, and only one: raw console output reproduced verbatim — the
-traceroute pane — keeps the platform monospace stack, because it is a
-transcript of another program's output rather than product typography. It does
-not follow `--font`.
-
 **Weights: 400 for body, 500 for labels, 600 for section titles, 700 for
 headings.** No light weights (100–300) and nothing above 700. All four are real
 instances in every shipped face.
@@ -697,21 +692,44 @@ grounds as Nit: illustration, not chrome.
 
 ## Motion
 
-**One easing curve. Three durations. Nothing else.**
+**MOTION.md is the language; this is how it is spelled.** Every movement
+reads its timing, curve and distance from tokens in `web/tokens.css`, and the
+helpers that move things (`handoff`, `swapContent`, `swapText`,
+`followHeight`, `indicator`, the focus ring) live in `web/motion.js`.
 
 ```css
---ease: cubic-bezier(0.2, 0, 0, 1);
---dur-state: 120ms;   /* a thing changing while it stays put */
---dur-move:  240ms;   /* a thing arriving or leaving */
---dur-data:  839ms;   /* a thing tracking the data, or asking to be seen */
+--ease:      cubic-bezier(0.2, 0, 0, 1);    /* the standard curve */
+--ease-out:  cubic-bezier(0.16, 1, 0.3, 1); /* arriving: decelerates, no overshoot */
+--ease-in:   cubic-bezier(0.4, 0, 1, 1);    /* leaving: accelerates away */
+--ease-open: cubic-bezier(0.45, 0, 0.2, 1); /* opening to fit: even start, soft landing */
+--dur-state: 120ms;  --dur-move: 240ms;
+--dur-exit:  220ms;  --dur-enter: 300ms;    /* the two halves of a hand-off */
+--dur-expand: 320ms; --dur-open: 380ms;     /* closing and opening to fit */
+--dur-data:  839ms;
+--overlap: 0.8;  --rise: 16px;  --sink: 8px;  --stagger: 30ms;
+--recede: 0.985; --press: 1.03; --lift: (a very soft shadow)
 ```
 
-- **120ms** — state changes on an element that is already on screen and staying
-  there: hover, active, focus, selected, colour, border, a value changing
-  colour.
-- **240ms** — anything entering or leaving: a panel opening, a toast appearing,
-  a sheet sliding in, a row being added or removed, a card dropping out.
-- **839ms** — see the rule below. Two cases only.
+- **Hand-offs.** The outgoing state drifts `--sink` toward its exit and fades
+  over `--dur-exit` on `--ease-in`; the incoming one starts at `--overlap` of
+  that and arrives over `--dur-enter` on `--ease-out`, travelling `--rise`.
+  Measured frame by frame: the outgoing state is down to about 10% when the
+  incoming one passes 50%, and no frame is blank. Forward is right or down,
+  back is left or up.
+- **Surfaces persist.** One scrim serves every dialog, so moving between
+  layered dialogs changes the content and never the dim. A tool's panel eases
+  to the height of what is inside it (`followHeight`) and never jumps.
+- **Identity.** Cards are never rebuilt: one that stays moves and resizes as
+  itself on its own layer; one that is carried in arrange mode is the real
+  card under the pointer, lifted by `--press` and `--lift`. The detail view
+  arrives from the card it belongs to.
+- **Indicators travel.** The selected tab, settings group and segment share
+  one surface that moves between them; the keyboard focus ring moves too.
+- **Opening to fit** uses `--ease-open` over `--dur-open`; closing uses
+  `--ease` over `--dur-expand`.
+- **Reduced motion.** With Windows' animation effects off,
+  `prefers-reduced-motion` sets every distance to 0 and every duration to
+  about 120ms: things fade, nothing travels.
 
 ### When 839ms applies
 
@@ -748,13 +766,6 @@ stillness, and it still finishes first.
 
 If the sample rate ever changes, this number is recomputed from it. It is not a
 taste value.
-
-Every transition and every animation uses `--ease`. There are no spring curves,
-no overshoot, no `ease-in-out`, no bespoke cubic-beziers. The third duration
-buys more time, never a different curve.
-
-`prefers-reduced-motion: reduce` collapses all three durations to `0ms` and disables
-transform-based entrances; opacity changes may remain.
 
 Nit's own expression timing is not covered by this section. Those durations
 live in `nit-core.js` (`RTIME`, per-property tweens of 0.09s / 0.24s / 0.28s,
@@ -828,8 +839,9 @@ is a colour from outside this system, on a surface the system chose.
 Disabled state is expressed with real colours, never with `opacity` — opacity
 compounds when elements nest and drags the background through.
 
-**Shadows.** None. There are no drop shadows, no inset highlights and no glows
-anywhere in the interface. Elevation is carried by the Gray surface
+**Shadows.** One. A card that is picked up sits on `--lift`, a very soft
+shadow, while it is held, as MOTION.md asks; nothing else in the interface has
+a drop shadow, an inset highlight or a glow. Elevation is carried by the Gray surface
 ladder — the inset black behind 9 behind 8 — plus a 1px Gray 7 border. A surface that lifts
 moves **up a step**, it does not grow a shadow: a card picked up goes Gray 9 →
 Gray 8.

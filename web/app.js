@@ -113,7 +113,7 @@ function api(path, body){ return fetch(path, {method:"POST", headers:{"Content-T
 function msTxt(v){ return v == null || v < 0 ? "--" : v + "ms"; }
 /* The once-a-second repaint rewrites card classes. Anything the drag owns has
    to survive it, or a held card drops back under its neighbours mid-drag. */
-var CARDKEEP = ["grabbed", "dragging", "moving", "fl"];
+var CARDKEEP = ["lifted", "carried", "moving", "leaving", "fl"];
 function setCardClass(c, base){
   var keep = "";
   CARDKEEP.forEach(function(k){ if (c.classList.contains(k)) keep += " " + k; });
@@ -125,6 +125,10 @@ function kindColor(k){ return k==="bad" ? "var(--badInk)" : k==="warn" ? "var(--
 function kindFill(k){ return k==="bad" ? "var(--bad)" : k==="warn" ? "var(--slow)" : "var(--fast)"; }
 function kindBg(k){ return k==="bad" ? "var(--badBg)" : k==="warn" ? "var(--slowBg)" : "var(--fastBg)"; }
 function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+/* a duration token, in milliseconds */
+function msVar(n){ var v = cssVar(n); return v.indexOf("ms") > 0 ? parseFloat(v) : parseFloat(v) * 1000; }
+/* Windows' "animation effects" switched off */
+function reduced(){ return !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
 function colorFor(v, t){
   if (v < 0) return "var(--bad)";
   var base = (t && t.min != null && t.min > 0) ? t.min : Math.max(1, (t ? t.highMs : 300) * 0.3);
@@ -211,92 +215,211 @@ function layout(n){
   g.style.gridTemplateColumns = "repeat(" + cols + ",minmax(0,1fr))";
   g.style.gridTemplateRows = "repeat(" + rows + ",minmax(0,1fr))";
 }
-function build(list){
-  var wrap = $("cards"); wrap.innerHTML = ""; els = {};
-  layout(list.length);
-  list.forEach(function(t){
-    var c = document.createElement("div");
-    c.className = "card"; c.dataset.key = t.key;
-    c.innerHTML =
-      '<div class="top"><div class="nm"></div><button class="edit" title="Edit this box" aria-label="Edit this box">' + ICON.edit + '</button><div class="badge"><i></i><span>-</span></div></div>' +
-      '<div class="sub"><span class="ip copy"></span><span class="tags"><span class="tag grp"></span><span class="tag pr"></span></span></div>' +
-      '<div class="readout"><div class="now">--</div><div class="unit">ms</div><div class="trend"></div></div>' +
-      '<div class="spark"><div class="strip"></div></div>' +
-      '<dl class="stats">' +
-        '<div><dt>Average</dt><dd class="avg">-</dd></div><div><dt>Best</dt><dd class="min">-</dd></div>' +
-        '<div><dt>95% under</dt><dd class="p95">-</dd></div><div><dt>Varies by</dt><dd class="jit">-</dd></div>' +
-        '<div><dt>Lost, 1 min</dt><dd class="loss">-</dd></div><div><dt>Spikes, 10 min</dt><dd class="spk">-</dd></div>' +
-      '</dl>';
-    c.querySelector(".edit").addEventListener("click", function(ev){ ev.stopPropagation(); openEdit(t.key); });
-    c.addEventListener("dragstart", onDragStart); c.addEventListener("dragover", onDragOver);
-    c.addEventListener("drop", onDrop); c.addEventListener("dragend", onDragEnd);
-    makeSpringy(c, t.key);
-    wrap.appendChild(c);
-    els[t.key] = { card:c, strip:c.querySelector(".strip"), spark:c.querySelector(".spark"), lastSample:-1, anim:false, peak:0, w:0,
-      badge:c.querySelector(".badge"), now:c.querySelector(".now"), trend:c.querySelector(".trend"),
-      avg:c.querySelector(".avg"), min:c.querySelector(".min"), p95:c.querySelector(".p95"), jit:c.querySelector(".jit"),
-      loss:c.querySelector(".loss"), spk:c.querySelector(".spk"), nm:c.querySelector(".nm"), ip:c.querySelector(".ip"),
-      grp:c.querySelector(".grp"), pr:c.querySelector(".pr") };
+/* The board keeps its cards. When the list changes, a card that stays is the
+   same element: it travels and resizes to its new place. A new one arrives,
+   one that goes leaves, and nothing is ever rebuilt from scratch. */
+function makeCard(t){
+  var c = document.createElement("div");
+  c.className = "card"; c.dataset.key = t.key;
+  c.innerHTML =
+    '<div class="top"><div class="nm"></div><button class="edit" title="Edit this box" aria-label="Edit this box">' + ICON.edit + '</button><div class="badge"><i></i><span>-</span></div></div>' +
+    '<div class="sub"><span class="ip copy"></span><span class="tags"><span class="tag grp"></span><span class="tag pr"></span></span></div>' +
+    '<div class="readout"><div class="now">--</div><div class="unit">ms</div><div class="trend"></div></div>' +
+    '<div class="spark"><div class="strip"></div></div>' +
+    '<div class="statwrap"><dl class="stats">' +
+      '<div><dt>Average</dt><dd class="avg">-</dd></div><div><dt>Best</dt><dd class="min">-</dd></div>' +
+      '<div><dt>95% under</dt><dd class="p95">-</dd></div><div><dt>Varies by</dt><dd class="jit">-</dd></div>' +
+      '<div><dt>Lost, 1 min</dt><dd class="loss">-</dd></div><div><dt>Spikes, 10 min</dt><dd class="spk">-</dd></div>' +
+    '</dl></div>';
+  c.querySelector(".edit").addEventListener("click", function(ev){ ev.stopPropagation(); openEdit(t.key); });
+  cardPointer(c, t.key);
+  return { card:c, strip:c.querySelector(".strip"), spark:c.querySelector(".spark"), lastSample:-1, anim:false, peak:0, w:0,
+    badge:c.querySelector(".badge"), now:c.querySelector(".now"), trend:c.querySelector(".trend"),
+    avg:c.querySelector(".avg"), min:c.querySelector(".min"), p95:c.querySelector(".p95"), jit:c.querySelector(".jit"),
+    loss:c.querySelector(".loss"), spk:c.querySelector(".spk"), nm:c.querySelector(".nm"), ip:c.querySelector(".ip"),
+    grp:c.querySelector(".grp"), pr:c.querySelector(".pr") };
+}
+function cardRects(){
+  var g = $("cards").getBoundingClientRect(), m = {};
+  $("cards").querySelectorAll(":scope > .card").forEach(function(c){
+    var r = c.getBoundingClientRect();
+    m[c.dataset.key || c.id] = {l:r.left - g.left, t:r.top - g.top, w:r.width, h:r.height};
   });
-  ensureLocCard();
+  return m;
+}
+function build(list){
+  var wrap = $("cards"), first = !built;
+  var before = first ? null : cardRects();
+  var w = $("waiting"); if (w) w.remove();
+  var next = {}, fresh = [];
+  list.forEach(function(t){
+    if (els[t.key]) next[t.key] = els[t.key];
+    else { next[t.key] = makeCard(t); fresh.push(t.key); }
+  });
+  var gone = Object.keys(els).filter(function(k){ return !next[k]; }).map(function(k){ return els[k].card; });
+  els = next;
+  /* the leaving ones keep their place on their own layer while they go */
+  gone.forEach(function(c){
+    var r = before[c.dataset.key];
+    c.classList.add("leaving");
+    c.style.position = "absolute"; c.style.left = r.l + "px"; c.style.top = r.t + "px";
+    c.style.width = r.w + "px"; c.style.height = r.h + "px";
+    c.animate([{opacity:1, transform:"none"}, {opacity:0, transform:"translate3d(0," + MO.px("--sink") + "px,0)"}],
+              {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"}).onfinish = function(){ c.remove(); };
+  });
+  list.forEach(function(t){ wrap.appendChild(els[t.key].card); });
+  ensureLocCard(); wrap.appendChild($("loccard"));
+  layout(list.length);
+  var after = cardRects();
+  var wait0 = gone.length ? MO.ms("--dur-exit") * parseFloat(MO.tok("--overlap")) : 0;
+  if (first) enterCards(wrap.querySelectorAll(":scope > .card"), after, 0);
+  else morphCards(before, after, fresh, wait0);
   built = true; applyArrange();
+}
+/* arriving: top to bottom, a quick quiet stagger */
+function enterCards(nodes, rects, delay){
+  var list = Array.prototype.slice.call(nodes);
+  list.sort(function(a, b){
+    var ra = rects[a.dataset.key || a.id], rb = rects[b.dataset.key || b.id];
+    return (ra.t - rb.t) || (ra.l - rb.l);
+  });
+  var st = MO.ms("--stagger"), rise = MO.px("--rise");
+  list.forEach(function(c, i){
+    c.animate([{opacity:0, transform:"translate3d(0," + rise + "px,0)"}, {opacity:1, transform:"none"}],
+              {duration:MO.ms("--dur-enter"), delay:delay + i * st, easing:MO.tok("--ease-out"), fill:"backwards"});
+  });
+}
+/* staying: each card is lifted onto its own layer and moves and resizes as
+   itself, so its content re-lays out at every size instead of stretching */
+function morphCards(before, after, fresh, delay){
+  var wrap = $("cards"), moved = [];
+  wrap.querySelectorAll(":scope > .card:not(.leaving)").forEach(function(c){
+    var k = c.dataset.key || c.id, a = before[k], b = after[k];
+    if (!a || fresh.indexOf(k) >= 0) return;
+    if (Math.abs(a.l - b.l) + Math.abs(a.t - b.t) + Math.abs(a.w - b.w) + Math.abs(a.h - b.h) < 1) return;
+    moved.push([c, a, b]);
+  });
+  var arrive = wrap.querySelectorAll(":scope > .card:not(.leaving)");
+  var news = Array.prototype.filter.call(arrive, function(c){ return fresh.indexOf(c.dataset.key) >= 0; });
+  if (MO.still()){ enterCards(news, after, 0); return; }
+  if (moved.length){
+    wrap.classList.add("morphing");
+    var dur = MO.ms("--dur-enter") + MO.ms("--dur-exit"), left = moved.length;
+    moved.forEach(function(m){
+      var c = m[0], a = m[1], b = m[2];
+      c.style.position = "absolute"; c.style.left = b.l + "px"; c.style.top = b.t + "px";
+      c.style.width = b.w + "px"; c.style.height = b.h + "px";
+      c.animate([{left:a.l + "px", top:a.t + "px", width:a.w + "px", height:a.h + "px"},
+                 {left:b.l + "px", top:b.t + "px", width:b.w + "px", height:b.h + "px"}],
+                {duration:dur, delay:delay, easing:MO.tok("--ease"), fill:"backwards"})
+        .onfinish = function(){
+          c.style.position = c.style.left = c.style.top = c.style.width = c.style.height = "";
+          var e = els[c.dataset.key]; if (e) e.lastSample = -1;
+          if (--left === 0) wrap.classList.remove("morphing");
+        };
+    });
+  }
+  enterCards(news, after, delay + (moved.length ? MO.ms("--dur-exit") : 0));
 }
 function ensureLocCard(){
   if ($("loccard")) { paintLocCard(); return; }
   var lc = document.createElement("div");
   lc.id = "loccard"; lc.className = "card loccard empty";
-  lc.addEventListener("click", openLoc);
+  lc.addEventListener("click", function(){ if (!arrange) openLoc(); });
   $("cards").appendChild(lc);
   paintLocCard();
 }
 
-/* ---- spring physics: pull a card, it stretches and snaps back with a wobble ---- */
-function tf(x, y, lift){
-  return "translate3d(" + x.toFixed(2) + "px," + y.toFixed(2) + "px,0) rotateY(" + (x*0.05).toFixed(2) + "deg) rotateX(" + (-y*0.05).toFixed(2) + "deg) scale(" + (1 + lift).toFixed(4) + ")";
-}
-function makeSpringy(card, key){
+/* ---- picking a card up ----
+   Pull a card and it comes with you a little, lifted on a soft shadow, then
+   eases back with no bounce. In arrange mode the card itself is carried to
+   its new place: the others make room for it, and it settles into its slot. */
+function cardPointer(card, key){
   card.addEventListener("pointerdown", function(e){
-    if (arrange || !motion || e.button !== 0) return;
-    if (e.target.closest && e.target.closest(".edit")) return;
+    if (e.button !== 0 || (e.target.closest && e.target.closest(".edit"))) return;
+    if (arrange) return carry(card, e);
     var sx = e.clientX, sy = e.clientY, moved = false, x = 0, y = 0;
-    if (card._raf){ cancelAnimationFrame(card._raf); card._raf = 0; }
-    card.style.transition = "none";
+    if (card._spring){ card._spring.cancel(); card._spring = null; }
     function move(ev){
       var dx = ev.clientX - sx, dy = ev.clientY - sy;
       if (!moved){
-        if (Math.abs(dx) + Math.abs(dy) < 7) return;
-        moved = true; card.classList.add("grabbed");
+        if (Math.abs(dx) + Math.abs(dy) < 7 || !motion) return;
+        moved = true; card.classList.add("lifted");
         try{ card.setPointerCapture(e.pointerId); }catch(err){}
       }
-      /* rubber band: the further you pull, the more it resists */
-      x = Math.sign(dx) * Math.pow(Math.abs(dx), 0.82) * 0.62;
-      y = Math.sign(dy) * Math.pow(Math.abs(dy), 0.82) * 0.62;
-      card.style.transform = tf(x, y, Math.min(0.05, (Math.abs(x)+Math.abs(y)) / 900));
+      /* the further you pull, the more it resists */
+      x = Math.sign(dx) * Math.pow(Math.abs(dx), 0.8) * 0.5;
+      y = Math.sign(dy) * Math.pow(Math.abs(dy), 0.8) * 0.5;
+      card.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) scale(" + MO.tok("--press") + ")";
     }
     function up(){
       document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerup", up);
-      if (!moved){ card.style.transition = ""; if (!arrange) openDetail(key); return; }
-      springBack(card, x, y);
+      if (!moved){ openDetail(key, card); return; }
+      settle(card);
     }
     document.addEventListener("pointermove", move);
     document.addEventListener("pointerup", up);
   });
-  card.addEventListener("click", function(){ if (!motion && !arrange) openDetail(key); });
 }
-function springBack(card, x, y){
-  var vx = 0, vy = 0, k = 0.19, damp = 0.76;
-  function step(){
-    vx = (vx - k * x) * damp; x += vx;
-    vy = (vy - k * y) * damp; y += vy;
-    var lift = Math.min(0.05, (Math.abs(x) + Math.abs(y)) / 900);
-    card.style.transform = tf(x, y, lift);
-    if (Math.abs(x) < 0.3 && Math.abs(y) < 0.3 && Math.abs(vx) < 0.3 && Math.abs(vy) < 0.3){
-      card.style.transform = ""; card.style.transition = ""; card.classList.remove("grabbed"); card._raf = 0; return;
-    }
-    card._raf = requestAnimationFrame(step);
+/* back to rest: decelerating, no overshoot */
+function settle(card){
+  var from = card.style.transform || "none";
+  card.style.transform = "";
+  card._spring = card.animate([{transform:from}, {transform:"none"}],
+                              {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
+  card._spring.onfinish = card._spring.oncancel = function(){ card._spring = null; card.classList.remove("lifted"); };
+}
+function carry(card, e){
+  var wrap = $("cards"), r0 = card.getBoundingClientRect();
+  var gx = e.clientX - r0.left, gy = e.clientY - r0.top, moved = false;
+  try{ card.setPointerCapture(e.pointerId); }catch(err){}
+  function place(ev){
+    var r = card.getBoundingClientRect(), cur = new DOMMatrixReadOnly(getComputedStyle(card).transform);
+    var natL = r.left - cur.m41, natT = r.top - cur.m42;
+    card.style.transform = "translate3d(" + (ev.clientX - gx - natL).toFixed(1) + "px," + (ev.clientY - gy - natT).toFixed(1) + "px,0) scale(" + MO.tok("--press") + ")";
   }
-  card._raf = requestAnimationFrame(step);
+  function move(ev){
+    if (!moved){
+      if (Math.abs(ev.clientX - e.clientX) + Math.abs(ev.clientY - e.clientY) < 5) return;
+      moved = true; card.classList.add("lifted", "carried");
+    }
+    place(ev);
+    var over = null;
+    card.style.pointerEvents = "none";
+    var hit = document.elementFromPoint(ev.clientX, ev.clientY);
+    card.style.pointerEvents = "";
+    over = hit && hit.closest ? hit.closest(".card") : null;
+    if (!over || over === card || over.id === "loccard" || over.classList.contains("moving")) return;
+    var before = {}; wrap.querySelectorAll(":scope > .card").forEach(function(c){ if (c !== card) before[c.dataset.key || c.id] = c.getBoundingClientRect(); });
+    var kids = Array.prototype.slice.call(wrap.children);
+    if (kids.indexOf(card) < kids.indexOf(over)) wrap.insertBefore(card, over.nextSibling);
+    else wrap.insertBefore(card, over);
+    slideOthers(before, card);
+    place(ev);
+  }
+  function up(){
+    card.removeEventListener("pointermove", move);
+    card.removeEventListener("pointerup", up);
+    card.removeEventListener("pointercancel", up);
+    card.classList.remove("carried");
+    settle(card);
+  }
+  card.addEventListener("pointermove", move);
+  card.addEventListener("pointerup", up);
+  card.addEventListener("pointercancel", up);
+}
+/* the cards that make room slide; they are the same size, so this is a move */
+function slideOthers(before, skip){
+  $("cards").querySelectorAll(":scope > .card").forEach(function(c){
+    if (c === skip) return;
+    var b = before[c.dataset.key || c.id]; if (!b) return;
+    var a = c.getBoundingClientRect(), dx = b.left - a.left, dy = b.top - a.top;
+    if (!dx && !dy) return;
+    c.classList.add("moving");
+    c.animate([{transform:"translate3d(" + dx + "px," + dy + "px,0)"}, {transform:"none"}],
+              {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease")}).onfinish = function(){ c.classList.remove("moving"); };
+  });
 }
 
 function barW(e){ return Math.max(2, (e.spark.clientWidth - 2*(SLOTS-1)) / SLOTS); }
@@ -441,9 +564,8 @@ function showNotes(){
   openTool("Release notes", '<div class="sk" style="height:var(--sp-48)"></div>');
   fetch("/notes.json").then(function(r){ return r.json(); }).then(function(d){
     var rel = ((d && d.releases) || []).slice().sort(function(a, b){ return vcmp(a.v, b.v); });
-    if (!rel.length) return $("tBody").innerHTML =
-      '<p class="fnote">No notes here yet. They arrive with the next version.</p>';
-    $("tBody").innerHTML = '<div class="rels">' + rel.map(function(r, i){
+    if (!rel.length) return setBody($("tBody"), '<p class="fnote">No notes here yet. They arrive with the next version.</p>');
+    setBody($("tBody"), '<div class="rels">' + rel.map(function(r, i){
       var mine = UPD && r.v === UPD.version;
       return '<section class="rel' + (i === 0 ? " open" : "") + '">' +
         '<button class="relhead" aria-expanded="' + (i === 0 ? "true" : "false") + '">' +
@@ -451,7 +573,7 @@ function showNotes(){
           (mine ? '<em>YOURS</em>' : '') + '<i class="chev">' + icon("chevronDown", 18) + '</i></button>' +
         '<div class="relbody"><div><ul>' + (r.items || []).map(function(x){ return '<li>' + esc(x) + '</li>'; }).join("") + '</ul></div></div>' +
         '</section>';
-    }).join("") + '</div>';
+    }).join("") + '</div>');
     $("tBody").querySelectorAll(".relhead").forEach(function(h){
       h.addEventListener("click", function(){
         var sec = h.parentNode, on = !sec.classList.contains("open");
@@ -459,7 +581,7 @@ function showNotes(){
       });
     });
   }).catch(function(){
-    $("tBody").innerHTML = '<p class="fnote">The notes could not be loaded.</p>';
+    setBody($("tBody"), '<p class="fnote">The notes could not be loaded.</p>');
   });
 }
 
@@ -484,8 +606,8 @@ function render(d){
 
   var hk = d.health === "ALL CLEAR" ? "ok" : d.health === "OUTAGE" ? "bad" : "warn";
   $("health").className = "pill " + hk;
-  $("healthTxt").textContent = d.health;
-  $("diagTxt").textContent = d.diag.text; $("diag").className = "diag " + d.diag.level;
+  swapText($("healthTxt"), d.health);
+  swapText($("diagTxt"), d.diag.text); $("diag").className = "diag " + d.diag.level;
 
   ensureLocCard();
   watchFrameState(d.frames);
@@ -520,7 +642,7 @@ function render(d){
 
   renderTab(d);
   if (detailKey) refreshDetailStats();
-  if (toolMode === "What your games are talking to" && d.conns && d.conns.updated) renderConns(d.conns);
+  if (toolMode === "Who your games talk to" && d.conns && d.conns.updated) renderConns(d.conns);
   if (bloat && bloat.running) bloatSample(d);
 }
 
@@ -638,7 +760,7 @@ function tabStates(d){
 
 function renderTab(d){
   var st = tabStates(d);
-  Array.prototype.forEach.call($("tabs").children, function(b){
+  Array.prototype.forEach.call($("tabs").querySelectorAll(":scope > button"), function(b){
     if (!b.dataset.label) b.dataset.label = b.textContent.trim();
     var s2 = st[b.dataset.t] || {level:"idle", n:0};
     b.className = b.dataset.t === tab ? "on" : "";
@@ -731,7 +853,7 @@ function renderTab(d){
 
   else if (tab === "path"){
     var pp = d.path || {};
-    if (!pp.host) html = thead(GLYPH.route, "Live path", "nothing being traced") +
+    if (!pp.host) html = thead(GLYPH.route, "Each step, live", "nothing being traced") +
       '<div class="note">Open any card and press "Watch every hop" to follow each router between you and that address. A red hop is where your connection actually breaks.</div>';
     else if (pp.status === "discovering")
       html = thead(GLYPH.route, esc(pp.host), "finding the routers... " + (pp.hops ? pp.hops.length : 0) + " found",
@@ -816,56 +938,97 @@ function renderTab(d){
   else if (tab === "frames"){
     html = renderFrames(d.frames || {});
   }
-  if (b.dataset.k !== html){ b.dataset.k = html; b.innerHTML = html; }
+  if (b.dataset.k === html) return;
+  b.dataset.k = html;
+  var TABS = ["dns","relays","steam","path","spikes","frames","rig","link"];
+  if (b.dataset.tab && b.dataset.tab !== tab && b.firstChild){
+    var dir = TABS.indexOf(tab) > TABS.indexOf(b.dataset.tab) ? 1 : -1;
+    b.dataset.tab = tab;
+    swapContent(b, html, dir, "x");
+  } else {
+    b.dataset.tab = tab;
+    var live = b.querySelector(":scope > .swap-new");
+    (live || b).innerHTML = html;
+  }
 }
-/* which router this step is, in words. the address stays as the detail. */
-function hopName(h, all){
-  if (h.ip === "*") return "This one does not answer";
-  if (h.ttl === 1) return "Your own router, in your house";
-  if (all.length && h.ttl === all[all.length - 1].ttl) return "The other end";
-  if (h.ttl <= 3) return "Your internet provider";
+/* ============ the route ============
+   Each step between this PC and an address, named in words, with how long
+   it took to get that far. The address and who owns it are the detail. */
+function hopLabel(h, hops, dest){
+  if (h.ip === "*") return "A step that does not answer";
+  if (h.reached) return dest || "The other end";
+  if (h.ttl === 1) return "Your router";
+  var seenPublic = hops.some(function(x){ return x.ttl < h.ttl && x.ip !== "*" && !x.private; });
+  if (h.private && !seenPublic) return "Your internet provider";
+  if (h.who) return h.who;
   return "A router on the way";
 }
-function renderPath(p, compactMode){
-  if (!p.hops || !p.hops.length) return '<div class="note">No hops yet.</div>';
-  var worst = null;
-  p.hops.forEach(function(h){ if (h.ip !== "*" && h.sent > 4 && h.loss >= 5 && !worst) worst = h; });
-  var html = '<div class="srow" style="grid-template-columns:22px minmax(80px,1fr) 46px 48px 42px minmax(58px,1.2fr);border-bottom:var(--bw-1) solid var(--line2)">' +
-    '<span class="scap" style="text-align:left">STEP</span><span class="scap" style="text-align:left">WHICH ROUTER</span>' +
-    '<span class="scap">LAST</span><span class="scap">AVG</span><span class="scap">LOSS</span>' +
-    '<span class="scap" style="text-align:left">&nbsp;LAST 40 SECONDS</span></div><div class="rows c-hop">';
-  p.hops.forEach(function(h){
-    var dead = h.ip === "*";
-    var lvl = dead ? "idle" : h.loss >= 10 ? "bad" : h.loss > 0 ? "warn" : "ok";
-    var mx2 = 1; (h.hist||[]).forEach(function(x){ if (x > mx2) mx2 = x; });
-    var bars = (h.hist||[]).map(function(v){
-      if (v < 0) return '<i style="height:100%;background:var(--bad)"></i>';
-      return '<i style="height:' + Math.max(8, (v/mx2)*100) + '%;background:' + msFill(v) + '"></i>';
-    }).join("");
-    html += '<div class="srow"><span class="sval" style="color:' + (worst && worst.ttl === h.ttl ? "var(--badInk)" : "var(--dim)") + ';text-align:left">' + h.ttl + '</span>' +
-      '<div class="sname" style="font-weight:' + (dead ? 500 : 600) + ';color:' + (dead ? "var(--dim)" : "inherit") + '">' +
-        esc(hopName(h, p.hops)) + (dead ? '' : '<em class="copy">' + esc(h.ip) + '</em>') + '</div>' +
-      '<div class="sval" style="color:' + (h.last >= 0 ? msInk(h.last) : "var(--dim)") + '">' + msTxt(h.last) + '</div>' +
-      '<div class="sval smute">' + (h.avg ? h.avg + "ms" : "-") + '</div>' +
-      '<div class="sval" style="color:' + (lvl === "bad" ? "var(--badInk)" : lvl === "warn" ? "var(--slowInk)" : "var(--mute)") + '">' + (dead ? "-" : h.loss + "%") + '</div>' +
-      '<div class="hopbar">' + bars + '</div></div>';
-  });
-  html += '</div>';
-  if (!compactMode){
-    var msg, cls;
-    if (!worst){ msg = "Every router on the path is answering cleanly. If the game still stutters, the problem is not on this route."; cls = "ok"; }
-    else if (worst.ttl <= 1){ msg = "Loss starts at your own router (hop " + worst.ttl + "). That is your Wi-Fi, cable or router - not your ISP."; cls = "bad"; }
-    else if (worst.ttl <= 3){ msg = "Loss starts at hop " + worst.ttl + ", inside your ISP's network. Your own equipment is fine - this is one to report to them."; cls = "bad"; }
-    else { msg = "Loss starts at hop " + worst.ttl + " (" + worst.ip + "), out on the wider internet. Nothing on your side will fix it; a different route or relay might."; cls = "warn"; }
-    html += '<div class="blame ' + cls + '">' + esc(msg) + '</div>';
-    html += '<div class="note">Routers often de-prioritise pings aimed at themselves, so loss on a middle hop that does not continue to the hops after it is usually harmless. What matters is loss that carries through to the end.</div>';
-  } else {
-    html += verdict(worst ? (worst.ttl <= 3 ? "bad" : "warn") : "ok",
-      worst ? ("Loss starts at hop " + worst.ttl + (worst.ttl <= 1 ? " - your own router, so inside your house."
-              : worst.ttl <= 3 ? " - inside your ISP's network." : " - out on the wider internet."))
-            : "Every router on the path is answering cleanly.");
+/* the step where the time jumps most, and where loss starts and carries on */
+function routeStory(hops, dest, live){
+  var ans = hops.filter(function(h){ return h.ip !== "*" && h.avg > 0; });
+  var last = hops[hops.length - 1], reached = hops.some(function(h){ return h.reached; });
+  var out = [], level = "ok";
+  if (!hops.length) return {level:"idle", text:"No steps found yet."};
+  out.push(reached ? "Your traffic takes " + hops.length + " steps to reach " + dest + "."
+                   : "The route stops answering after step " + last.ttl + ". Some servers never answer this kind of check, so on its own that is not a fault.");
+  var jump = null;
+  for (var i = 1; i < ans.length; i++){
+    var d = ans[i].avg - ans[i-1].avg;
+    if (!jump || d > jump.d) jump = {d:d, h:ans[i], from:ans[i-1]};
   }
-  return html;
+  if (jump && jump.d >= 25){
+    out.push("Most of the delay is added at step " + jump.h.ttl + " (" + hopLabel(jump.h, hops, dest).toLowerCase().replace(/^your /, "your ") +
+             "): it goes from " + jump.from.avg + "ms to " + jump.h.avg + "ms there.");
+    if (jump.d >= 80) level = "warn";
+  }
+  var key = live ? "loss" : "loss", lossy = hops.filter(function(h){ return h.ip !== "*" && h[key] >= 10; });
+  var endLoss = last && last.ip !== "*" ? last[key] : 0;
+  if (lossy.length && endLoss >= 10){
+    var first = lossy[0];
+    out.push("Checks start getting lost at step " + first.ttl + " and it carries on to the end. That is where the problem is.");
+    level = "bad";
+  } else if (lossy.length){
+    out.push("Step " + lossy[0].ttl + " ignores some checks, but the steps after it are fine, so that is harmless: routers often do not bother answering.");
+  } else if (ans.length) {
+    out.push("Nothing along the way is losing anything.");
+  }
+  return {level:level, text:out.join(" ")};
+}
+function routeRows(hops, dest, live){
+  var top = 1;
+  hops.forEach(function(h){ var v = live ? h.avg : h.avg; if (v > top) top = v; });
+  return '<ol class="route' + (live ? " live" : "") + '">' + hops.map(function(h){
+    var dead = h.ip === "*", ms = h.avg, loss = h.loss || 0;
+    var lvl = dead ? "idle" : loss >= 10 ? "bad" : loss > 0 ? "warn" : "ok";
+    var sub = dead ? "" : '<span class="copy">' + esc(h.ip) + '</span>' + (h.who && !h.reached ? '' : h.who ? ' · ' + esc(h.who) : '');
+    var hist = "";
+    if (live && h.hist && h.hist.length){
+      var mx = 1; h.hist.forEach(function(x){ if (x > mx) mx = x; });
+      hist = '<span class="hopbar">' + h.hist.map(function(v){
+        return v < 0 ? '<i style="height:100%;background:var(--bad)"></i>'
+                     : '<i style="height:' + Math.max(8, v / mx * 100).toFixed(0) + '%;background:' + msFill(v) + '"></i>';
+      }).join("") + '</span>';
+    }
+    return '<li class="hop ' + lvl + (dead ? " dead" : "") + (h.reached ? " end" : "") + '">' +
+      '<span class="node">' + h.ttl + '</span>' +
+      '<span class="hname"><b>' + esc(hopLabel(h, hops, dest)) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' +
+      (dead ? '<span class="htime dim">no answer</span>' :
+        '<span class="htime">' + meter(ms > 0 ? ms / top * 100 : 2, ms > 0 ? msFill(ms) : "var(--ctl)", true) +
+        '<b style="color:' + (ms > 0 ? msInk(ms) : "var(--dim)") + '">' + (ms > 0 ? ms + "ms" : "--") + '</b></span>') +
+      (live ? hist : '') +
+      '<span class="hloss ' + lvl + '">' + (dead ? "" : loss ? loss + "% lost" : "") + '</span>' +
+    '</li>';
+  }).join("") + '</ol>';
+}
+function renderPath(p, compactMode){
+  if (!p.hops || !p.hops.length) return '<div class="note">No steps yet.</div>';
+  var dest = cfgName(p.host);
+  var st = routeStory(p.hops, dest, true);
+  return verdict(st.level, esc(st.text)).replace('class="tverd', 'class="tverd top') + routeRows(p.hops, dest, true);
+}
+function cfgName(host){
+  var n = host; Object.keys(cfg).forEach(function(k){ if (cfg[k].host === host) n = cfg[k].name; });
+  return n;
 }
 function rescanRig(btn){ btn.innerHTML = 'checking'; api("/rig", {}); }
 function openRig(idx){
@@ -918,7 +1081,6 @@ function addEventRow(item){
   var empty = ul.querySelector(".empty"); if (empty) ul.removeChild(empty);
   var key = findCardFor(ev.m);
   var li = document.createElement("li");
-  li.className = "fresh";
   var nm = key && cfg[key] ? cfg[key].name : "";
   li.innerHTML = '<div class="head"><time>' + esc(ev.t) + '</time><span class="msg ' + ev.k + '">' + esc(ev.m) + '</span>' +
     (key ? '<button class="evopen" data-open="' + esc(key) + '" title="Open ' + esc(nm) + '" aria-label="Open ' + esc(nm) + '">' + icon("open", 16) + '</button>' : '') +
@@ -928,8 +1090,12 @@ function addEventRow(item){
   var ob = li.querySelector(".evopen");
   if (ob) ob.addEventListener("click", function(e){ e.stopPropagation(); openDetail(ob.dataset.open); });
   ul.insertBefore(li, ul.firstChild);
+  if (!item.silent && !MO.still()){
+    var h = li.getBoundingClientRect().height;
+    li.animate([{height:"0px", opacity:0}, {height:h + "px", opacity:1}],
+               {duration:MO.ms("--dur-expand"), easing:MO.tok("--ease-out")});
+  }
   while (ul.children.length > 40) ul.removeChild(ul.lastChild);
-  setTimeout(function(){ li.classList.remove("fresh"); }, 500);
   if (!item.silent) announce(ev, key);
 }
 function findCardFor(msg){
@@ -1064,50 +1230,10 @@ function setBell(on){
 }
 
 /* ============ arrange ============ */
-var dragEl = null;
 function applyArrange(){
   document.body.classList.toggle("arrange", arrange);
   $("bArrange").className = "hicon" + (arrange ? " on" : "");
   iconLabel($("bArrange"), arrange ? "Save this layout" : "Rearrange the cards");
-  Object.keys(els).forEach(function(k){ els[k].card.draggable = arrange; });
-}
-function snapshot(){ var m = {}; document.querySelectorAll(".card").forEach(function(c){ m[c.dataset.key] = c.getBoundingClientRect(); }); return m; }
-function playMove(before){
-  document.querySelectorAll(".card").forEach(function(c){
-    var b = before[c.dataset.key]; if (!b) return;
-    var a = c.getBoundingClientRect(), dx = b.left - a.left, dy = b.top - a.top;
-    if (!dx && !dy) return;
-    c.classList.add("moving"); c.style.transition = "none";
-    c.style.transform = "translate(" + dx + "px," + dy + "px)";
-    requestAnimationFrame(function(){
-      c.style.transition = "transform var(--dur-move) var(--ease)"; c.style.transform = "";
-      setTimeout(function(){ c.style.transition = ""; c.classList.remove("moving"); }, 260);
-    });
-  });
-}
-function onDragStart(ev){
-  if (!arrange){ ev.preventDefault(); return; }
-  dragEl = this; ev.dataTransfer.effectAllowed = "move";
-  try{ ev.dataTransfer.setData("text/plain", this.dataset.key); }catch(e){}
-  setTimeout(function(){ if (dragEl) dragEl.classList.add("dragging"); }, 0);
-}
-function onDragOver(ev){
-  if (!arrange || !dragEl || dragEl === this) return;
-  ev.preventDefault();
-  if (this.classList.contains("moving")) return;
-  var before = snapshot(), r = this.getBoundingClientRect();
-  if ((ev.clientX - r.left) < r.width/2) this.parentNode.insertBefore(dragEl, this);
-  else this.parentNode.insertBefore(dragEl, this.nextSibling);
-  playMove(before);
-}
-function onDrop(ev){ ev.preventDefault(); }
-function onDragEnd(){
-  if (dragEl){
-    var c = dragEl; c.classList.remove("dragging");
-    c.style.transition = "transform var(--dur-data) var(--ease)"; c.style.transform = "scale(1.04)";
-    setTimeout(function(){ c.style.transform = ""; setTimeout(function(){ c.style.transition = ""; }, 860); }, 240);
-  }
-  dragEl = null;
 }
 function currentList(){ return order.map(function(k){ return cfg[k]; }).filter(Boolean).map(function(t){ return {name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port}; }); }
 function saveOrder(){
@@ -1150,7 +1276,6 @@ function deleteEdit(){
   var list = boardList().filter(function(t){ return tkey(t.host, t.probe, t.port) !== editingKey; });
   api("/targets", {targets:list}).then(function(){
     closeEdit(); notifyConfirm("Box removed.", "Its history goes with it. Nothing else is touched.");
-    if (!list.length){ els = {}; order = []; cfg = {}; built = false; }
     setTimeout(tick, 1100);
   });
 }
@@ -1452,7 +1577,6 @@ function askLocation(){
 function clearAllTargets(){
   pendingAdds = [];
   api("/targets", {targets:[]}).then(function(){
-    els = {}; order = []; cfg = {}; built = false;
     nitAsk("Board cleared. Want to put something on it?",
            [{label:"Show me the list", value:true, go:true}, {label:"Later", value:false}],
            "There is nothing being watched now. The list knows the addresses for most games and services, so you do not have to.")
@@ -1606,7 +1730,7 @@ function openReport(){
   openTool("Session report", '<div class="row" style="color:var(--mute);font-weight:600">' +
     'Putting the session report together</div>');
   fetch("/report.json").then(function(r){ return r.json(); }).then(function(rp){
-    if (!rp || !rp.stats){ notify("Nothing captured yet.", "info", "Start a session from the FRAMETIME tab while a game is running, and the report fills itself in."); return; }
+    if (!rp || !rp.stats){ notify("Nothing captured yet.", "info", "Start a session from the SMOOTHNESS tab while a game is running, and the report fills itself in."); return; }
     var st = rp.stats;
     $("rpTitle").textContent = rp.game ? rp.game + " - session report" : "Session report";
     $("rpBody").innerHTML =
@@ -1627,11 +1751,9 @@ function openReport(){
 }
 
 /* ============ detail ============ */
-function openDetail(key){
-  detailKey = key; detailMins = 10;
-  document.querySelectorAll("#ovDetail .seg button").forEach(function(b){ b.className = b.dataset.mins === "10" ? "on" : ""; });
-  $("dTraceOut").style.display = "none"; $("dTraceOut").textContent = "";
-  $("dTrace").textContent = "Traceroute"; $("dTrace").disabled = false;
+function openDetail(key, from){
+  detailKey = key; detailHist = null; detailFrom = from || null;
+  setRange(10, false);
   if (traceTimer){ clearInterval(traceTimer); traceTimer = null; }
   showPanel("ovDetail"); refreshDetailStats(); loadHistory();
 }
@@ -1642,14 +1764,96 @@ function refreshDetailStats(){
   $("dTitle").textContent = t.name; $("dHost").textContent = t.host + (t.probe === "tcp" ? " (TCP " + t.port + ")" : ""); $("dGroup").textContent = t.group;
   $("dWhat").textContent = describeTarget(t);
   var b = $("dBadge"); b.innerHTML = '<i></i><span>' + esc(t.status) + '</span>'; b.style.color = kindColor(k); b.style.background = kindBg(k);
-  $("dStats").innerHTML = [["NOW", msTxt(t.now)],["AVG", t.avg + "ms"],["MIN", msTxt(t.min)],["MAX", msTxt(t.max)],["P95", msTxt(t.p95)],["P99", msTxt(t.p99)],["JITTER", t.jitter + "ms"],["SPIKES/10m", t.spikes10],["LOSS 60s", t.loss60 + "%"],["LOSS 1h", t.lossHour + "%"],["TIMEOUTS", t.timeouts]]
-    .map(function(p){ return "<div><span>" + p[0] + "</span><b>" + p[1] + "</b></div>"; }).join("");
+  setBody($("dStats"), [["Now", msTxt(t.now)],["Average", t.min < 0 ? "--" : t.avg + "ms"],["Best", msTxt(t.min)],["Worst", msTxt(t.max)],["95% under", msTxt(t.p95)],["99% under", msTxt(t.p99)],["Varies by", t.jitter + "ms"],["Spikes, 10 min", t.spikes10],["Lost, 1 min", t.loss60 + "%"],["Lost, 1 hour", t.lossHour + "%"],["Missed checks", t.timeouts]]
+    .map(function(p){ return "<div><span>" + p[0] + "</span><b>" + p[1] + "</b></div>"; }).join(""));
 }
+/* ---- how far back the graph goes ----
+   A slider that snaps to milestones when dragged, and a wheel over the graph
+   that moves through everything in between. The graph follows both live:
+   the whole hour is fetched once and sliced here. */
+var RANGES = [1, 2, 5, 10, 15, 30, 60], detailHist = null, rangeTween = 0, detailFrom = null;
+function rangePos(m){            /* minutes -> 0..1, milestones evenly spaced */
+  m = Math.max(RANGES[0], Math.min(RANGES[RANGES.length - 1], m));
+  for (var i = 1; i < RANGES.length; i++){
+    if (m <= RANGES[i]) return (i - 1 + Math.log(m / RANGES[i-1]) / Math.log(RANGES[i] / RANGES[i-1])) / (RANGES.length - 1);
+  }
+  return 1;
+}
+function rangeMins(p){           /* 0..1 -> minutes */
+  var f = Math.max(0, Math.min(1, p)) * (RANGES.length - 1), i = Math.min(RANGES.length - 2, Math.floor(f));
+  return RANGES[i] * Math.pow(RANGES[i+1] / RANGES[i], f - i);
+}
+function rangeWords(m){
+  if (m >= 59.5) return "1 hour";
+  var whole = Math.round(m);
+  if (Math.abs(m - whole) < 0.05) return whole + (whole === 1 ? " minute" : " minutes");
+  var mm = Math.floor(m), ss = Math.round((m - mm) * 60);
+  if (ss === 60){ mm++; ss = 0; }
+  return mm + " min " + (ss < 10 ? "0" : "") + ss + " s";
+}
+function buildTicks(){
+  var t = $("dRangeTicks"); if (t.childNodes.length) return;
+  t.innerHTML = RANGES.map(function(m){
+    return '<button data-m="' + m + '" style="left:' + (rangePos(m) * 100).toFixed(3) + '%">' + (m === 60 ? "1h" : m + "m") + '</button>';
+  }).join("");
+  t.addEventListener("click", function(ev){
+    var b = ev.target.closest("button"); if (b) setRange(+b.dataset.m, true);
+  });
+}
+/* animate: tween the range itself, so the graph eases between the two */
+function setRange(m, animate){
+  buildTicks();
+  cancelAnimationFrame(rangeTween);
+  if (!animate || reduced()){ paintRange(m); return; }
+  var from = detailMins, t0 = performance.now(), dur = msVar("--dur-enter");
+  (function step(now){
+    var k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    paintRange(Math.exp(Math.log(from) + (Math.log(m) - Math.log(from)) * e));
+    if (k < 1) rangeTween = requestAnimationFrame(step);
+  })(t0);
+}
+function paintRange(m){
+  detailMins = Math.max(RANGES[0], Math.min(RANGES[RANGES.length - 1], m));
+  var p = rangePos(detailMins) * 100;
+  $("dRangeThumb").style.left = p + "%"; $("dRangeFill").style.width = p + "%";
+  $("dRangeThumb").setAttribute("aria-valuenow", detailMins.toFixed(1));
+  $("dRangeVal").textContent = rangeWords(detailMins);
+  $("dRangeTicks").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", Math.abs(+b.dataset.m - detailMins) < 0.01); });
+  if (detailHist) drawChart(detailHist, cfg[detailKey], detailMins);
+}
+function nearestRange(m){
+  var best = RANGES[0];
+  RANGES.forEach(function(r){ if (Math.abs(Math.log(r / m)) < Math.abs(Math.log(best / m))) best = r; });
+  return best;
+}
+(function wireRange(){
+  var track = $("dRangeTrack"), thumb = $("dRangeThumb"), drag = false;
+  function at(ev){ var r = track.getBoundingClientRect(); return rangeMins((ev.clientX - r.left) / r.width); }
+  track.addEventListener("pointerdown", function(ev){
+    drag = true; track.setPointerCapture(ev.pointerId); thumb.classList.add("held");
+    cancelAnimationFrame(rangeTween); paintRange(nearestRange(at(ev)));
+  });
+  track.addEventListener("pointermove", function(ev){ if (drag) paintRange(nearestRange(at(ev))); });
+  function up(){ drag = false; thumb.classList.remove("held"); }
+  track.addEventListener("pointerup", up); track.addEventListener("pointercancel", up);
+  thumb.addEventListener("keydown", function(ev){
+    var i = RANGES.indexOf(nearestRange(detailMins));
+    if (ev.key === "ArrowRight" || ev.key === "ArrowUp"){ setRange(RANGES[Math.min(RANGES.length - 1, i + 1)], true); ev.preventDefault(); }
+    if (ev.key === "ArrowLeft" || ev.key === "ArrowDown"){ setRange(RANGES[Math.max(0, i - 1)], true); ev.preventDefault(); }
+  });
+  /* the wheel lands anywhere, not only on milestones */
+  $("dChart").addEventListener("wheel", function(ev){
+    ev.preventDefault();
+    cancelAnimationFrame(rangeTween);
+    var steps = ev.deltaMode === 1 ? ev.deltaY / 3 : ev.deltaY / 100;
+    paintRange(detailMins * Math.pow(1.12, steps));
+  }, {passive:false});
+})();
 function loadHistory(){
-  var key = detailKey, mins = detailMins;
-  fetch("/history.json?key=" + encodeURIComponent(key) + "&mins=" + mins + "&t=" + Date.now(), {cache:"no-store"})
+  var key = detailKey;
+  fetch("/history.json?key=" + encodeURIComponent(key) + "&mins=60&t=" + Date.now(), {cache:"no-store"})
     .then(function(r){ return r.json(); })
-    .then(function(h){ if (detailKey !== key) return; drawChart(h.values || [], cfg[key], mins); }).catch(function(){});
+    .then(function(h){ if (detailKey !== key) return; detailHist = h.values || []; drawChart(detailHist, cfg[key], detailMins); }).catch(function(){});
 }
 function drawChart(vals, t, mins){
   var hi = t ? t.highMs : 300;
@@ -1657,13 +1861,15 @@ function drawChart(vals, t, mins){
   cv.width = W*dpr; cv.height = H*dpr; var g = cv.getContext("2d"); g.scale(dpr,dpr); g.clearRect(0,0,W,H);
   var pad = {l:44,r:14,t:14,b:22}, iw = W-pad.l-pad.r, ih = H-pad.t-pad.b;
   var peak = hi; for (var i=0;i<vals.length;i++) if (vals[i] > peak) peak = vals[i]; peak *= 1.1;
-  var n = mins*60, off = n - vals.length;
+  var n = Math.max(2, Math.round(mins*60));
+  vals = vals.slice(-n);
+  var off = n - vals.length;
   var xs = function(i){ return pad.l + ((i+off)/(n-1))*iw; }, ys = function(v){ return pad.t + ih - (v/peak)*ih; };
   var cLine = cssVar("--line2"), cDim = cssVar("--dim"), cMid = cssVar("--mid"), cSlow = cssVar("--slow"), cBad = cssVar("--bad");
   g.strokeStyle = cLine; g.fillStyle = cDim; g.font = "600 10px system-ui, sans-serif"; g.textAlign = "right";
   for (var s=0;s<=4;s++){ var v = peak*s/4, y = ys(v); g.beginPath(); g.moveTo(pad.l,y); g.lineTo(W-pad.r,y); g.stroke(); g.fillText(Math.round(v)+"ms", pad.l-6, y+3); }
   g.strokeStyle = cSlow; g.globalAlpha = .55; g.setLineDash([4,4]); g.beginPath(); g.moveTo(pad.l, ys(hi)); g.lineTo(W-pad.r, ys(hi)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
-  g.textAlign = "left"; g.fillText("-"+mins+" min", pad.l, H-6); g.textAlign = "right"; g.fillText("now", W-pad.r, H-6);
+  g.textAlign = "left"; g.fillText(rangeWords(mins) + " ago", pad.l, H-6); g.textAlign = "right"; g.fillText("now", W-pad.r, H-6);
   if (!vals.length){ g.textAlign = "center"; g.fillText("no data yet", W/2, H/2); return; }
   g.fillStyle = cBad; g.globalAlpha = .4;
   for (var i2=0;i2<vals.length;i2++) if (vals[i2] < 0) g.fillRect(xs(i2)-.5, pad.t, Math.max(1, iw/n), ih);
@@ -1675,21 +1881,45 @@ function drawChart(vals, t, mins){
   g.lineTo(lastX, pad.t+ih); g.lineTo(xs(0), pad.t+ih); g.closePath();
   g.globalAlpha = .22; g.fillStyle = cMid; g.fill(); g.globalAlpha = 1;
 }
+var ROUTETITLE = "The route";
 function runTrace(){
   var t = cfg[detailKey]; if (!t) return;
-  var host = t.host;
-  $("dTrace").disabled = true; $("dTrace").innerHTML = 'Tracing';
-  $("dTraceOut").style.display = ""; $("dTraceOut").textContent = "Starting traceroute to " + host + " ...";
+  var host = t.host, dest = t.name;
+  openTool(ROUTETITLE, routeSkeleton("Following the route to " + dest + "..."));
   api("/trace", {host:host}).then(function(){
     if (traceTimer) clearInterval(traceTimer);
     traceTimer = setInterval(function(){
+      if (toolMode !== ROUTETITLE){ clearInterval(traceTimer); traceTimer = null; return; }
       fetch("/trace.json?host=" + encodeURIComponent(host) + "&t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(x){
-        $("dTraceOut").textContent = x.text || "(waiting for output...)";
-        $("dTraceOut").scrollTop = $("dTraceOut").scrollHeight;
-        if (!x.running){ clearInterval(traceTimer); traceTimer = null; $("dTrace").disabled = false; $("dTrace").textContent = "Run again"; }
+        if (toolMode !== ROUTETITLE) return;
+        if (x.error){ setBody($("tBody"), '<p class="fnote">' + esc(x.error) + '</p>'); clearInterval(traceTimer); traceTimer = null; return; }
+        if (!x.hops || !x.hops.length) return;
+        var st = routeStory(x.hops, dest, false);
+        var head = '<p class="fnote">' + (x.running
+          ? "Looked " + x.round + " of " + x.rounds + " times. Each step is checked three times, so a single slow answer does not mislead."
+          : "Each step was checked three times. The time is how long it takes to get that far and back.") + '</p>';
+        setBody($("tBody"), verdict(st.level, esc(st.text)).replace('class="tverd', 'class="tverd top') + head + routeRows(x.hops, dest, false) +
+          (x.running ? "" : '<div class="actions"><button class="btn" id="rtAgain">Look again</button></div>'));
+        var again = $("rtAgain"); if (again) again.addEventListener("click", function(){ runTrace(); });
+        if (!x.running){ clearInterval(traceTimer); traceTimer = null; }
       }).catch(function(){});
-    }, 1000);
+    }, 700);
   });
+}
+/* a placeholder shaped like the finished route, so nothing jumps when it lands */
+function routeSkeleton(line){
+  var h = '<p class="fnote">' + esc(line) + '</p><ol class="route">';
+  for (var i = 0; i < 6; i++) h += '<li class="hop sk-hop"><span class="node"></span><span class="hname"><span class="sk" style="width:' + (40 + (i * 17) % 35) + '%"></span><span class="sk" style="width:' + (25 + (i * 11) % 20) + '%;height:var(--sp-8)"></span></span><span class="htime"><span class="sk"></span></span><span class="hloss"></span></li>';
+  return h + '</ol>';
+}
+/* replace a body's content only when it changed. The first real content
+   after a placeholder hands off from it; later updates replace in place. */
+function setBody(el, html){
+  if (el.dataset.k === html) return;
+  el.dataset.k = html;
+  if (el.dataset.sk === "1"){ el.dataset.sk = ""; swapContent(el, html, 1, "y"); return; }
+  var live = el.querySelector(":scope > .swap-new");
+  (live || el).innerHTML = html;
 }
 
 /* ============ every check behind a card ============
@@ -1727,7 +1957,7 @@ function rawPoll(){
           return '<tr class="' + (r.ms < 0 ? "lost" : "") + '"><td>' + esc(r.t) + '</td><td class="n">' +
             (r.ms < 0 ? "--" : r.ms + "ms") + '</td><td>' + esc(r.how) + '</td></tr>';
         }).join("") + '</table>';
-      $("tBody").innerHTML = html;
+      setBody($("tBody"), html);
     }).catch(function(){});
 }
 
@@ -1742,7 +1972,9 @@ function setPage(id){
   var dir = SETORDER.indexOf(id) > SETORDER.indexOf(setPageId) ? 1 : -1;
   setPageId = id;
   $("setNav").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.page === id); });
-  out.classList.remove("on"); inn.classList.add("on"); pages.scrollTop = 0;
+  out._gone = function(){ out.classList.remove("on"); out.style.cssText = ""; };
+  inn.classList.add("on"); pages.scrollTop = 0;
+  handoff(out, inn, dir, "y");
 }
 function buildAlerts(){
   var al = $("alertList");
@@ -1805,23 +2037,73 @@ function panelLabel(id){
   if (id === "ovDetail") return $("dTitle") ? $("dTitle").textContent : "the box";
   return PANELNAME[id] || "back";
 }
+/* Dialogs enter and leave; they never cut. The scrim is one surface shared by
+   every dialog, so moving between layers changes the content, never the dim.
+   Forward: the old one leaves to the left as the new one arrives from the
+   right. Back: the other way. */
+function moOf(id){ return $(id).querySelector(".mo"); }
+function panelIn(id, dir, delay){
+  var ov = $(id), mo = moOf(id);
+  if (ov._leaving){ ov._leaving.cancel(); ov._leaving = null; }
+  ov.classList.add("show");
+  if (mo._fit) mo._fit(true);
+  var r = MO.still() ? 0 : MO.px("--rise");
+  var from = dir ? "translate3d(" + (dir * r) + "px,0,0)" : "translate3d(0," + r + "px,0) scale(.98)";
+  /* item to detail: the dialog comes out of the card it belongs to */
+  if (!dir && id === "ovDetail" && detailFrom && !MO.still()){
+    var c = detailFrom.getBoundingClientRect(), m = mo.getBoundingClientRect();
+    var dx = (c.left + c.width / 2) - (m.left + m.width / 2), dy = (c.top + c.height / 2) - (m.top + m.height / 2);
+    from = "translate3d(" + (dx * 0.25).toFixed(1) + "px," + (dy * 0.25).toFixed(1) + "px,0) scale(.96)";
+  }
+  mo.animate([{opacity:0, transform:from}, {opacity:1, transform:"none"}],
+             {duration:MO.ms("--dur-enter"), delay:delay || 0, easing:MO.tok("--ease-out"), fill:"backwards"});
+}
+function panelOut(id, dir){
+  var ov = $(id), mo = moOf(id);
+  if (!ov.classList.contains("show")) return;
+  var k = MO.still() ? 0 : MO.px("--sink");
+  var to = dir ? "translate3d(" + (dir * k) + "px,0,0)" : "translate3d(0," + k + "px,0) scale(.98)";
+  var a = mo.animate([{opacity:1, transform:"none"}, {opacity:0, transform:to}],
+                     {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"});
+  ov._leaving = a;
+  ov.classList.add("leaving");
+  a.onfinish = function(){ ov.classList.remove("show", "leaving"); ov._leaving = null; a.cancel(); };
+  a.oncancel = function(){ ov.classList.remove("leaving"); };
+}
+function scrim(on){
+  document.body.classList.toggle("modal", on);
+}
 function showPanel(id){
   var i = panels.indexOf(id);
-  if (i >= 0) panels.length = i;              /* reopening one we are already inside */
+  if (i >= 0 && i === panels.length - 1){ paintBack(); return; }
+  if (i >= 0) panels.length = i;
   var under = panels[panels.length - 1];
-  if (under) $(under).classList.remove("show");
   panels.push(id);
-  $(id).classList.add("show");
   paintBack();
+  if (under && under !== id){
+    panelOut(under, -1);
+    panelIn(id, 1, MO.ms("--dur-exit") * parseFloat(MO.tok("--overlap")));
+  } else {
+    scrim(true);
+    panelIn(id, 0, 0);
+  }
 }
 function hidePanel(id){
   var i = panels.indexOf(id);
-  $(id).classList.remove("show");
-  if (i < 0) return paintBack();
+  if (i < 0){ panelOut(id, 0); paintBack(); return; }
+  var wasTop = i === panels.length - 1;
   panels.splice(i, 1);
   var under = panels[panels.length - 1];
-  if (under) $(under).classList.add("show");
   paintBack();
+  if (under && wasTop){
+    panelOut(id, 1);
+    panelIn(under, -1, MO.ms("--dur-exit") * parseFloat(MO.tok("--overlap")));
+  } else if (!under){
+    panelOut(id, 0);
+    scrim(false);
+  } else {
+    panelOut(id, 0);
+  }
 }
 function topPanel(){ return panels[panels.length - 1] || ""; }
 function paintBack(){
@@ -1848,8 +2130,15 @@ function shapeModals(){
   document.querySelectorAll(".mo").forEach(function(mo){
     if (mo.querySelector(":scope > .mb") || mo.classList.contains("set")) return;
     var mb = document.createElement("div"); mb.className = "mb";
-    Array.prototype.slice.call(mo.children).forEach(function(c){ if (c.tagName !== "H2") mb.appendChild(c); });
-    mo.appendChild(mb);
+    var mbi = document.createElement("div"); mbi.className = "mbi";
+    Array.prototype.slice.call(mo.children).forEach(function(c){ if (c.tagName !== "H2") mbi.appendChild(c); });
+    mb.appendChild(mbi); mo.appendChild(mb);
+    var h2 = mo.querySelector("h2");
+    mo._extra = function(){
+      var cs = getComputedStyle(mb);
+      return h2.getBoundingClientRect().height + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 2;
+    };
+    mo._fit = followHeight(mo, mbi, function(){ return window.innerHeight * 0.92; });
   });
   document.querySelectorAll(".mo .x").forEach(function(x){ x.innerHTML = icon("close", 18); });
 }
@@ -1864,50 +2153,57 @@ function closeTopPanel(){
   hidePanel(id);
 }
 
-function openTool(title, html){ toolMode = title; $("tTitle").textContent = title; $("tBody").innerHTML = html; showPanel("ovTool"); }
+function openTool(title, html){
+  var b = $("tBody"), open = topPanel() === "ovTool";
+  toolMode = title; swapText($("tTitle"), title);
+  b.dataset.k = ""; b.dataset.sk = "";
+  if (open) setBody(b, html); else { b.innerHTML = html; b.dataset.k = html; }
+  b.dataset.sk = "1";
+  showPanel("ovTool");
+}
 function closeTool(){
   hidePanel("ovTool");
-  if (toolMode === "Live path") api("/path", {host:"stop"});
+  if (toolMode === "Each step, live") api("/path", {host:"stop"});
   toolMode = null; if (bloat) bloat.running = false; bloat = null;
 }
 function openPath(){
   var t = cfg[detailKey]; if (!t) return;
   var host = t.host;
-  openTool("Live path", '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">Finding the routers between you and ' + esc(host) + '</div>' + skTable(6, 4));
+  openTool("Each step, live", routeSkeleton("Finding each step between you and " + t.name + "..."));
   api("/path", {host:host});
 }
 function pathPoll(){
-  if (toolMode !== "Live path") return;
+  if (toolMode !== "Each step, live") return;
   fetch("/path.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(p){
-    if (toolMode !== "Live path") return;
-    if (p.status === "discovering") $("tBody").innerHTML = '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">Finding the routers to ' + esc(p.host) + '... ' + (p.hops ? p.hops.length : 0) + ' found</div>' + skTable(6, 4);
-    else $("tBody").innerHTML = renderPath(p, false);
+    if (toolMode !== "Each step, live") return;
+    if (p.status === "discovering") return;
+    setBody($("tBody"), '<p class="fnote">Every step is checked once a second, live. A step that loses checks while the steps after it are fine is only ignoring them.</p>' + renderPath(p, false));
   }).catch(function(){});
 }
 function openMtu(){
   var t = cfg[detailKey] || (lastData && lastData.targets.length ? lastData.targets[0] : null);
   if (!t) return;
   var host = t.host;
-  openTool("Path MTU",
-    '<div class="row" style="margin:0 0 var(--sp-16);color:var(--mute);font-weight:600">Testing packet sizes to ' + esc(host) + '</div>' +
-    '<div class="bigstats"><div><span>PATH MTU</span><div class="sk" style="width:110px;height:34px;margin-top:var(--sp-4)"></div></div></div>' +
-    '<div class="skline" style="margin-top:var(--sp-16)"><div class="sk" style="width:88%"></div></div><div class="skline"><div class="sk" style="width:64%"></div></div>');
+  openTool("Packet size test",
+    '<div class="bigstats"><div><span>BIGGEST PACKET</span><div class="sk big-sk"></div></div>' +
+    '<div><span>TESTED AGAINST</span><b class="copy">' + esc(host) + '</b></div></div>' +
+    '<div class="note"><div class="sk" style="width:88%"></div><div class="sk" style="width:62%;margin-top:var(--sp-8)"></div></div>');
   api("/mtu", {host:host});
   var poll = setInterval(function(){
-    if (toolMode !== "Path MTU"){ clearInterval(poll); return; }
+    if (toolMode !== "Packet size test"){ clearInterval(poll); return; }
     fetch("/mtu.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(m){
-      if (toolMode !== "Path MTU" || m.status !== "done") return;
+      if (toolMode !== "Packet size test" || m.status !== "done") return;
       clearInterval(poll);
       var col = m.value >= 1500 ? "var(--fastInk)" : m.value > 0 ? "var(--slowInk)" : "var(--badInk)";
-      $("tBody").innerHTML = '<div class="bigstats"><div><span>PATH MTU</span><b class="big" style="color:' + col + '">' + (m.value || "--") + '</b></div>' +
-        '<div><span>TESTED AGAINST</span><b class="copy">' + esc(m.host) + '</b></div></div><div class="note">' + esc(m.text) + '</div>';
+      setBody($("tBody"), '<div class="bigstats"><div><span>BIGGEST PACKET</span><b class="big" style="color:' + col + '">' + (m.value ? m.value + " bytes" : "--") + '</b></div>' +
+        '<div><span>TESTED AGAINST</span><b class="copy">' + esc(m.host) + '</b></div></div><div class="note">' + esc(m.text) + '</div>');
     }).catch(function(){});
   }, 700);
 }
 var connFilter = "games";       /* games and game services, or everything */
 
 function openConns(){
-  openTool("What your games are talking to",
+  openTool("Who your games talk to",
     '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">Looking at what is connected right now</div>' + skTable(5, 4));
   if (lastData && lastData.conns) lastData.conns.updated = "";
   api("/conns", {});
@@ -1915,7 +2211,7 @@ function openConns(){
 function setConnFilter(f){ connFilter = f; if (lastData && lastData.conns) renderConns(lastData.conns); }
 
 function renderConns(c){
-  if (toolMode !== "What your games are talking to") return;
+  if (toolMode !== "Who your games talk to") return;
   var rows = c.rows || [];
   var show = connFilter === "all" ? rows : rows.filter(function(r){ return !r.system; });
   var hidden = rows.length - (connFilter === "all" ? rows.length : show.length);
@@ -1956,9 +2252,9 @@ function renderConns(c){
     'Those are normal for multiplayer, and there is nothing to do about them.</div>';
   html += '<div class="note">Windows only names the far end of some connections. A lot of multiplayer ' +
     'traffic goes through Valve\'s relays instead, so the other players do not appear here - ' +
-    'watch the relay with the lowest ping in STEAM RELAYS for that.</div>';
+    'watch the relay with the lowest ping in STEAM ROUTES for that.</div>';
 
-  $("tBody").innerHTML = html;
+  setBody($("tBody"), html);
   $("tBody").querySelectorAll(".connseg button").forEach(function(b){
     b.addEventListener("click", function(){ setConnFilter(b.dataset.f); });
   });
@@ -1975,9 +2271,9 @@ function openHeat(){
   var sk = '<div class="heat">';
   for (var r = 0; r < 8; r++) sk += '<div class="heatrow"><div class="sk" style="height:11px"></div><div class="sk" style="height:15px"></div></div>';
   sk += '</div>';
-  openTool("24-hour heatmap", '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">Building the last 24 hours</div>' + sk);
+  openTool("Your last 24 hours", '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">Building the last 24 hours</div>' + sk);
   fetch("/heatmap.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(h){
-    if (toolMode !== "24-hour heatmap") return;
+    if (toolMode !== "Your last 24 hours") return;
     var html = '<div class="row" style="margin:0 0 var(--sp-8)"><div class="note">fast &rarr; slow &rarr; lost, in this theme\'s colours &middot; dark = no data yet</div></div><div class="heat">';
     h.rows.forEach(function(r){
       html += '<div class="heatrow"><div class="lbl">' + esc(r.name) + '</div><div class="cells">';
@@ -1997,11 +2293,11 @@ function openHeat(){
     html += '</div><div class="heatax"><div></div><div class="cells">';
     for (var i2=0;i2<24;i2++) html += '<div>' + (i2 % 3 === 0 ? i2 : "") + '</div>';
     html += '</div></div><div class="note">Hours are local time and fill in as the engine runs. Look for a column that is bad on every row - that is a time of day when your whole line degrades, which is worth showing your ISP.</div>';
-    $("tBody").innerHTML = html;
+    setBody($("tBody"), html);
   }).catch(function(){});
 }
 function openBloat(){
-  openTool("Bufferbloat test",
+  openTool("Lag under load",
     '<div class="note">This fills your connection for about 20 seconds while watching what happens to your ping. If latency climbs a lot under load, that is bufferbloat - exactly what happens when something downloads while you play.</div>' +
     '<div class="row"><button class="btn primary" id="bbStart">Start test</button><div id="bbPhase" style="color:var(--mute);font-weight:600"></div></div>' +
     '<div class="row"><div class="bar2"><i id="bbBar"></i></div></div><div id="bbOut"></div>');
@@ -2079,17 +2375,17 @@ function askReset(){
 
 var quitting = false;
 function askQuit(){
-  openTool("Stop Nitpick",
+  openTool("Quit Nitpick",
     '<p class="fnote">This stops the background engine and closes this window. ' +
     'Nothing keeps running afterwards.</p>' +
-    '<div class="actions"><button class="btn danger" id="qYes">Stop Nitpick</button>' +
+    '<div class="actions"><button class="btn danger" id="qYes">Quit Nitpick</button>' +
     '<button class="btn" id="qNo">Cancel</button></div>');
   $("qYes").addEventListener("click", doQuit);
   $("qNo").addEventListener("click", closeTool);
 }
 function doQuit(){
   quitting = true;
-  $("tBody").innerHTML = '<p class="fnote">Stopping...</p>';
+  setBody($("tBody"), '<p class="fnote">Stopping...</p>');
   api("/control", {action:"quit"}).catch(function(){});
   /* The engine launched this window and holds its process handle, so it closes
      it from that side. This only shows if it could not - an ordinary browser
@@ -2237,7 +2533,6 @@ $("sClear").addEventListener("click", function(){
   hidePanel("ovSet"); clearAllTargets();
 });
 $("ovTool").addEventListener("click", function(ev){ if (ev.target === this) closeTool(); });
-document.querySelectorAll("#ovDetail .seg button").forEach(function(b){ b.addEventListener("click", function(){ document.querySelectorAll("#ovDetail .seg button").forEach(function(x){ x.className = ""; }); b.className = "on"; detailMins = parseInt(b.dataset.mins,10); loadHistory(); }); });
 $("eProbe").addEventListener("change", syncProbe);
 document.addEventListener("keydown", function(ev){
   if (ev.key === "Escape") closeTopPanel();      /* one step back, not everything */
@@ -2246,6 +2541,9 @@ document.addEventListener("keydown", function(ev){
 window.addEventListener("resize", function(){ Object.keys(els).forEach(function(k){ els[k].lastSample = -1; }); if (riveOk && riveInst){ try{ riveInst.resizeDrawingSurfaceToCanvas(); }catch(e){} } });
 
 fillIcons(); shapeModals();
+indicator($("tabs"), "button.on");
+indicator($("setNav"), "button.on");
+indicator($("aTabs"), "button.on");
 document.documentElement.dataset.theme = "dark";
 try { localStorage.removeItem("nit.theme"); localStorage.removeItem("nit.down"); localStorage.removeItem("nit.idleorb"); } catch(e){}
 setFont(fontId);
