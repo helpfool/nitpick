@@ -7,6 +7,47 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 1.6.0 — A real speed test, and a board that knows what you play
+
+- New speed test. Download, upload and ping, plus how much your ping
+  jumps while something else is downloading or uploading, and how many
+  packets go missing. It tells you in plain words what your line is good
+  for: gaming, watching streams and video calls. Pick 10 seconds, 20, 30
+  or a minute. It replaces Lag under load.
+- Keep watching: leave the speed test measuring quietly in the
+  background for hours. It uses so little data no game will notice, and
+  graphs your delay, how much it varies, and what gets lost on the way
+  down and on the way up.
+- First time you open Nitpick, it asks where you play from, which
+  country, and which games. Your board then watches the servers those
+  games actually use, instead of a generic list. You can see it again
+  from Settings.
+- New: Game servers worldwide. Twenty big game services, from Steam to
+  PlayStation to Battle.net, checked from your PC right now, plus Valve's
+  game servers around the world and your ping to each.
+- Game themes: a faint touch of Halo, Doom, Cyberpunk and nine more
+  behind the board. Nothing else changes.
+- The boxes you start with no longer include anyone's own router
+  address: Nitpick finds your router and your internet provider on your
+  PC. A box that never answers, because it is blocked where you live,
+  now says so in grey instead of looking broken.
+- Hold a box for a second to pick it up and move it. The lock is gone.
+- Clicking a box opens it noticeably faster. Its chart fits properly,
+  goes back up to four hours, keeps small wobbles and big spikes both
+  visible, and the zoom slider follows your mouse without lag.
+- Alerts: each kind has its own switch for the note at the top and for
+  its sound, and the bell is now a mute button for every sound.
+- Nothing on the main screen moves or flashes on its own any more while
+  you are only watching it.
+- Release notes have their own window, and after an update a What's new
+  item waits in the sidebar until you have read them.
+- Calmer details everywhere: tabs that stay the same height, scrollbars
+  that only show up when your mouse is there, windows that keep their
+  size, a new About page, and fonts down to Saira, Barlow and Inter.
+- Fixed: Battle.net boxes watched a door Battle.net never opens, so they
+  always looked down.
+- Nit, the little robot, is taking a break. He will be back.
+
 ## 1.5.1 — Updates that finish
 
 - Fixed: choosing to restart into a new version closed Nitpick and nothing
