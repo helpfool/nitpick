@@ -197,7 +197,7 @@ function explainEvent(m){
   if (/DNS answer changed/.test(m)) return "The address your DNS gives for Steam changed. Steam does move clients between servers, but it can also mean your DNS switched to a different answer than before.";
   if (/DNS lookup failed/.test(m)) return "Your DNS server did not answer at all. Without DNS nothing can find Steam, no matter how good your connection is.";
   if (/New Steam IP seen/.test(m)) return "A Steam address you had not seen before appeared in a DNS answer. Worth watching if it keeps changing.";
-  if (/Now monitoring/.test(m)) return "A new box was added to the dashboard and is being tested from now on.";
+  if (/Now (monitoring|watching)/.test(m)) return "The boxes on the dashboard changed. Every one of them is tested once a second from now on.";
   if (/Statistics reset/.test(m)) return "All counters went back to zero. Averages and loss percentages restart from here.";
   if (/paused|resumed/.test(m)) return "Testing was stopped or started again by hand.";
   if (/session started/i.test(m)) return "Your game was detected as running. Everything from here until it closes counts as one session.";
@@ -1077,15 +1077,33 @@ function addEventRow(item){
   var ev = item.ev, ul = $("events");
   var empty = ul.querySelector(".empty"); if (empty) ul.removeChild(empty);
   var key = findCardFor(ev.m);
+  /* never the same line twice in a row, whatever sent it: the one already
+     there counts it and takes the new time */
+  var top = ul.firstElementChild, same = ev.k + "|" + ev.m;
+  if (top && top.dataset.same === same){
+    var n = (+top.dataset.n || 1) + 1;
+    top.dataset.n = n;
+    top.querySelector("time").textContent = ev.t;
+    var xn = top.querySelector(".evn");
+    xn.textContent = "×" + n;
+    if (!item.silent) announce(ev, key);
+    return;
+  }
   var li = document.createElement("li");
   var nm = key && cfg[key] ? cfg[key].name : "";
-  li.innerHTML = '<div class="head"><time>' + esc(ev.t) + '</time><span class="msg ' + ev.k + '">' + esc(ev.m) + '</span>' +
+  li.dataset.same = same;
+  li.innerHTML = '<div class="head"><time>' + esc(ev.t) + '</time><span class="msg ' + ev.k + '">' + esc(ev.m) + '</span><em class="evn"></em>' +
     (key ? '<button class="evopen" data-open="' + esc(key) + '" title="Open ' + esc(nm) + '" aria-label="Open ' + esc(nm) + '">' + icon("open", 16) + '</button>' : '') +
     '<span class="chev">' + icon("chevronRight", 16) + '</span></div>' +
     '<div class="body"><div class="inner">' + esc(explainEvent(ev.m)) + '</div></div>';
   li.querySelector(".head").addEventListener("click", function(){ li.classList.toggle("open"); });
   var ob = li.querySelector(".evopen");
-  if (ob) ob.addEventListener("click", function(e){ e.stopPropagation(); openDetail(ob.dataset.open); });
+  if (ob) ob.addEventListener("click", function(e){
+    e.stopPropagation();
+    var k = ob.dataset.open, c = els[k];
+    if (!cfg[k] || !c){ notify("That box is not on the board any more.", "info", "It was removed after this happened."); return; }
+    openDetail(k, c.card);
+  });
   ul.insertBefore(li, ul.firstChild);
   if (!item.silent && !MO.still()){
     var h = li.getBoundingClientRect().height;
@@ -1258,23 +1276,31 @@ function openEdit(key){
   syncProbe(); showPanel("ovEdit"); setTimeout(function(){ $("eName").focus(); }, 50);
 }
 function closeEdit(){ hidePanel("ovEdit"); editingKey = null; }
+/* one save at a time: a held Enter or a double click must not send the list
+   again, and a late one must not land after the panel forgot which box it was */
+var editBusy = false;
 function saveEdit(){
+  if (editBusy || topPanel() !== "ovEdit") return;
   var name = $("eName").value.trim(), host = $("eHost").value.trim(), group = $("eGroup").value;
   var hi = parseInt($("eHigh").value,10) || 300, probe = $("eProbe").value, port = parseInt($("ePort").value,10) || 443;
   if (!host){ $("eHost").focus(); return; }
   if (!name) name = host;
-  var list = boardList(), item = {name:name, host:host, group:group, highMs:hi, probe:probe, port:(probe === "tcp" ? port : 0)};
-  if (editingKey){ var i = list.findIndex(function(t){ return (t.host + "|" + t.probe + "|" + t.port) === editingKey; }); if (i >= 0) list[i] = item; else list.push(item); }
+  var was = editingKey, list = boardList(), item = {name:name, host:host, group:group, highMs:hi, probe:probe, port:(probe === "tcp" ? port : 0)};
+  if (was){ var i = list.findIndex(function(t){ return tkey(t.host, t.probe, t.port) === was; }); if (i >= 0) list[i] = item; else list.push(item); }
   else list.push(item);
-  api("/targets", {targets:list}).then(function(){ closeEdit(); notifyConfirm(editingKey ? "Box updated." : "Box added.", "Testing starts within a second."); setTimeout(tick, 1100); });
+  editBusy = true;
+  api("/targets", {targets:list}).then(function(){ closeEdit(); notifyConfirm(was ? "Box updated." : "Box added.", "Testing starts within a second."); setTimeout(tick, 1100); })
+    .finally(function(){ editBusy = false; });
 }
 function deleteEdit(){
-  if (!editingKey) return;
-  var list = boardList().filter(function(t){ return tkey(t.host, t.probe, t.port) !== editingKey; });
+  if (!editingKey || editBusy) return;
+  var was = editingKey;
+  var list = boardList().filter(function(t){ return tkey(t.host, t.probe, t.port) !== was; });
+  editBusy = true;
   api("/targets", {targets:list}).then(function(){
     closeEdit(); notifyConfirm("Box removed.", "Its history goes with it. Nothing else is touched.");
     setTimeout(tick, 1100);
-  });
+  }).finally(function(){ editBusy = false; });
 }
 
 /* ============ catalogue: add target ============ */
@@ -2539,7 +2565,9 @@ $("ovTool").addEventListener("click", function(ev){ if (ev.target === this) clos
 $("eProbe").addEventListener("change", syncProbe);
 document.addEventListener("keydown", function(ev){
   if (ev.key === "Escape") closeTopPanel();      /* one step back, not everything */
-  if (ev.key === "Enter" && $("ovEdit").classList.contains("show")) saveEdit();
+  /* Enter saves once: not on key repeat, and not on a button, which clicks itself */
+  if (ev.key === "Enter" && !ev.repeat && topPanel() === "ovEdit" &&
+      !(ev.target.closest && ev.target.closest("button,select"))) saveEdit();
 });
 window.addEventListener("resize", function(){ Object.keys(els).forEach(function(k){ els[k].lastSample = -1; }); if (riveOk && riveInst){ try{ riveInst.resizeDrawingSurfaceToCanvas(); }catch(e){} } });
 

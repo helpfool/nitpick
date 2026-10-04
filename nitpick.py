@@ -2447,9 +2447,13 @@ class Handler(BaseHTTPRequestHandler):
             items = body.get("targets") or []
             with S.lock:
                 old = {t.key: t for t in S.targets}
-                fresh = []
+                before = set(old)
+                fresh, seen = [], set()
                 for cfg in items:
                     t = Target(dict(cfg))
+                    if t.key in seen:          # the same box twice is one box
+                        continue
+                    seen.add(t.key)
                     if t.key in old:
                         # the same object, so probes still in flight land on it
                         t = old.pop(t.key)
@@ -2459,7 +2463,9 @@ class Handler(BaseHTTPRequestHandler):
                     fresh.append(t)
                 S.targets = fresh
                 S.save()
-            S.event("Now monitoring %d targets" % len(items), "info")
+            # a rename or a new order is not news; a box coming or going is
+            if seen != before:
+                S.event("Now watching %d box%s" % (len(fresh), "" if len(fresh) == 1 else "es"), "info")
             return self.send('{"ok":true}')
         if p == "/control":
             a = body.get("action")
