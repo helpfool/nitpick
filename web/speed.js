@@ -150,7 +150,7 @@ function speedView(v, instant){
   if (instant || was === v){ out.classList.remove("on"); inn.classList.add("on"); }
   else {
     out._gone = function(){ out.classList.remove("on"); out.style.cssText = ""; };
-    handoff(out, inn, v === "watch" ? 1 : -1, "x", function(){ speedPaint(SPD.st); monPaint(SPD.mon); }, function(){ inn.classList.add("on"); });
+    handoff(out, inn, v === "watch" ? 1 : -1, "x", function(){ speedPaint(SPD.st); monPaint(SPD.mon); }, function(){ inn.classList.add("on"); }, true);
   }
   speedPaint(SPD.st); monPaint(SPD.mon);
 }

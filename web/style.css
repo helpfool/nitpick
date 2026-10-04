@@ -91,9 +91,8 @@ header{display:flex;align-items:center;gap:var(--sp-16);min-height:0;min-width:0
 @container hdr (max-width:1180px){ .meta .m-run{display:none} }
 @container hdr (max-width:1020px){ .meta .m-link{display:none} }
 @container hdr (max-width:860px){ .meta{display:none} }
-.pill{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--r-pill);white-space:nowrap;transition:color var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
-.pill .dot{width:8px;height:8px;border-radius:var(--r-circle);background:currentColor;animation:pulse 2.2s var(--ease) infinite}  /* raw-ok: ambient loop period */
-@keyframes pulse{0%{box-shadow:0 0 0 0 currentColor;opacity:1}70%{box-shadow:0 0 0 8px transparent;opacity:.75}100%{box-shadow:0 0 0 0 transparent;opacity:1}}
+.pill{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--r-pill);white-space:nowrap}
+.pill .dot{width:8px;height:8px;border-radius:var(--r-circle);background:currentColor}
 .pill.ok{color:var(--fastInk);background:var(--fastBg)}
 .pill.warn{color:var(--slowInk);background:var(--slowBg)}
 .pill.bad{color:var(--badInk);background:var(--badBg)}
@@ -126,8 +125,7 @@ header{display:flex;align-items:center;gap:var(--sp-16);min-height:0;min-width:0
   background:var(--grain),
     linear-gradient(in oklab 180deg,var(--wash,transparent) 0%,color-mix(in oklab,var(--wash,transparent) 62%,transparent) 18%,
       color-mix(in oklab,var(--wash,transparent) 30%,transparent) 36%,color-mix(in oklab,var(--wash,transparent) 10%,transparent) 52%,transparent 66%);
-  background-size:128px 128px,100% 100%;
-  transition:opacity var(--dur-data) var(--ease)}
+  background-size:128px 128px,100% 100%}
 .card.s-high,.card.s-unstable{--wash:var(--slowWash)}
 .card.s-down,.card.s-timeout{--wash:var(--badWash)}
 .card.s-high::before,.card.s-unstable::before,.card.s-down::before,.card.s-timeout::before{opacity:1}
@@ -158,7 +156,7 @@ body.arrange .card.lifted{border-style:solid}
    the status is filled, the tags are outlined */
 .badge,.tag{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 var(--sp-8);border-radius:var(--r-sm);white-space:nowrap}
 .badge{gap:var(--sp-4);
-  color:var(--fastInk);background:var(--fastBg);transition:color var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
+  color:var(--fastInk);background:var(--fastBg)}
 .badge i{width:6px;height:6px;border-radius:var(--r-circle);background:currentColor}
 .k-warn .badge{color:var(--slowInk);background:var(--slowBg)}
 .k-bad .badge{color:var(--badInk);background:var(--badBg)}
@@ -180,7 +178,7 @@ body.arrange .card.lifted{border-style:solid}
 .addr .ip{color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .readout{display:flex;flex-direction:column;align-items:flex-end;gap:var(--sp-4);flex:none;min-width:0}
 .readout .val{display:flex;align-items:baseline;gap:var(--sp-4)}
-.now{color:var(--fastInk);transition:color var(--dur-state) var(--ease)}
+.now{color:var(--fastInk)}
 .k-warn .now{color:var(--slowInk)}
 .k-bad .now{color:var(--badInk)}
 .k-idle .now{color:var(--dim)}
@@ -283,7 +281,7 @@ body.paused .grid{
 .tabs button:hover{color:var(--mute)}
 .tabs button.on{background:var(--ctl);color:var(--txt)}
 /* each tab says how it is doing without being opened */
-.tdot{width:6px;height:6px;border-radius:var(--r-circle);background:var(--dim);flex:none;transition:background var(--dur-state) var(--ease)}
+.tdot{width:6px;height:6px;border-radius:var(--r-circle);background:var(--dim);flex:none}
 .tdot.ok{background:var(--fast)} .tdot.warn{background:var(--slow)} .tdot.bad{background:var(--bad)}
 /* how many things need a look: a number in the tab's own ink, on the label's line */
 .tcount{font-style:normal;flex:none;line-height:1;color:var(--dim)}
@@ -301,7 +299,7 @@ body.paused .grid{
 .has-ind > button{position:relative;z-index:1}
 .has-ind > button.on{background:transparent !important}
 .ind{position:absolute;left:0;top:0;z-index:0;border-radius:var(--r-sm);background:var(--ctl);pointer-events:none;
-  transition:transform var(--dur-enter) var(--ease),width var(--dur-enter) var(--ease),height var(--dur-enter) var(--ease),opacity var(--dur-state) var(--ease)}
+  transition:transform var(--dur-quick) var(--ease),width var(--dur-quick) var(--ease),height var(--dur-quick) var(--ease),opacity var(--dur-state) var(--ease)}
 .setnav > .ind,.seg > .ind{border-radius:var(--r-md)}
 .seg > .ind{background:var(--elev)}
 /* a hand-off happens inside a box that keeps its place */
@@ -313,7 +311,7 @@ body.paused .grid{
 /* the keyboard focus ring, travelling between targets */
 .focusring{position:fixed;left:0;top:0;z-index:200;pointer-events:none;opacity:0;
   border:var(--bw-2) solid var(--txt);
-  transition:transform var(--dur-enter) var(--ease),width var(--dur-enter) var(--ease),height var(--dur-enter) var(--ease),opacity var(--dur-state) var(--ease)}
+  transition:transform var(--dur-quick) var(--ease),width var(--dur-quick) var(--ease),height var(--dur-quick) var(--ease),opacity var(--dur-state) var(--ease)}
 .focusring.on{opacity:1}
 body.ringed :focus-visible{outline:none}
 
@@ -340,7 +338,7 @@ body.ringed :focus-visible{outline:none}
 .mark.bad{color:var(--badInk);background:var(--badBg)}
 .mark.idle{color:var(--dim);background:var(--ctl)}
 .meter{height:6px;border-radius:var(--r-pill);background:var(--ctl);overflow:hidden;min-width:34px}
-.meter i{display:block;height:100%;border-radius:var(--r-pill);transition:width var(--dur-data) var(--ease)}
+.meter i{display:block;height:100%;border-radius:var(--r-pill)}
 .meter.thin{height:4px}
 .tiles{display:flex;gap:var(--sp-8);flex-wrap:wrap;margin-bottom:var(--sp-8);flex:none}
 .tile{flex:1;min-width:70px;border:var(--bw-1) solid var(--line);border-radius:var(--r-md);padding:var(--sp-4) var(--sp-8);display:flex;flex-direction:column;gap:var(--sp-4)}
@@ -409,11 +407,11 @@ table.t.conns .act{width:1%;white-space:nowrap;padding-right:0}   /* no dead spa
 .evts .evopen{flex:none;width:24px;height:24px;border-radius:var(--r-sm);color:var(--dim);display:flex;align-items:center;justify-content:center;
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .evts .evopen:hover{background:var(--line2);color:var(--txt)}
-.evts .chev{color:var(--dim);flex:none;display:flex;width:20px;justify-content:center;transition:transform var(--dur-expand) var(--ease)}
-.evts li.open .chev{transform:rotate(90deg);transition:transform var(--dur-open) var(--ease-open)}
+.evts .chev{color:var(--dim);flex:none;display:flex;width:20px;justify-content:center;transition:transform var(--dur-quick) var(--ease)}
+.evts li.open .chev{transform:rotate(90deg)}
 /* opens to the height of the text inside, no faster than it closes */
-.evts .body{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--dur-expand) var(--ease)}
-.evts li.open .body{grid-template-rows:1fr;transition:grid-template-rows var(--dur-open) var(--ease-open)}
+.evts .body{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--dur-quick) var(--ease)}
+.evts li.open .body{grid-template-rows:1fr}
 .evts .body .inner{overflow:hidden;min-height:0;color:var(--dim);padding:0 var(--sp-16) 0 var(--sp-64)}
 .evts .body .inner::after{content:"";display:block;height:var(--sp-8)}
 .evts .bad{color:var(--badInk)} .evts .good{color:var(--fastInk)} .evts .info{color:var(--infoInk)}
@@ -432,10 +430,7 @@ body.offline .app{
 
 /* alert flash */
 .card::after,.panel::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:linear-gradient(180deg,var(--fc,transparent) 0%,transparent 78%)}
-.card.fl::after,.panel.fl::after{animation:wash var(--dur-data) var(--ease)}
-@keyframes wash{0%{opacity:0}10%{opacity:.9}100%{opacity:0}}
-.badge.fl,.stats dd.fl{animation:bpop var(--dur-data) var(--ease);display:inline-block}
-@keyframes bpop{0%{transform:scale(1)}22%{transform:scale(1.22)}100%{transform:scale(1)}}
+
 
 /* data-tip stays in the DOM: it is what Nit reads out. Nothing renders it. */
 
@@ -717,8 +712,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .heat .cells i{height:15px;border-radius:var(--r-xs);background:var(--ctl)}
 .heatax{display:grid;grid-template-columns:110px 1fr;gap:var(--sp-8);margin-top:var(--sp-4)}
 .heatax .cells{display:grid;grid-template-columns:repeat(24,1fr);gap:var(--sp-4);color:var(--dim);text-align:center}
-.sk{background:linear-gradient(90deg,var(--line) 25%,var(--line2) 50%,var(--line) 75%);background-size:220% 100%;animation:shimmer 1.25s linear infinite  /* raw-ok: ambient loop; linear or it stutters */;border-radius:var(--r-sm);height:13px}
-@keyframes shimmer{from{background-position:120% 0}to{background-position:-120% 0}}
+/* a placeholder shaped like what is coming; it waits still, it does not shimmer */
+.sk{background:var(--line);border-radius:var(--r-sm);height:13px}
 .skrow{display:grid;grid-template-columns:1.6fr .7fr .8fr 1fr;gap:var(--sp-8);margin-bottom:var(--sp-8);align-items:center}
 .skline{display:flex;gap:var(--sp-8);margin-bottom:var(--sp-8)}
 .sk.big-sk{width:160px;height:30px;margin-top:var(--sp-4)}
@@ -735,7 +730,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .sphero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-16);flex:none}
 .spnum{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) 0}
 .spval{display:flex;align-items:baseline;gap:var(--sp-8)}
-.spval b{color:var(--txt);transition:color var(--dur-state) var(--ease)}
+.spval b{color:var(--txt)}
 .spval i{font-style:normal;color:var(--dim)}
 .spnum small{color:var(--dim)}
 .spnum.dim .spval b{color:var(--off)}
@@ -747,7 +742,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .spgrade{display:grid;grid-template-columns:150px minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:var(--sp-16);align-items:start;
   padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
 .spgrade .splab{grid-column:1}
-.spgrade b{grid-column:1;color:var(--off);transition:color var(--dur-state) var(--ease)}
+.spgrade b{grid-column:1;color:var(--off)}
 .spgrade p{grid-column:2;grid-row:1/3;align-self:center;color:var(--mute)}
 .spgrade.k-ok b{color:var(--fastInk)} .spgrade.k-warn b{color:var(--slowInk)} .spgrade.k-bad b{color:var(--badInk)}
 .spload{display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-8) 0 0;border-top:var(--bw-1) solid var(--line);min-width:0}
@@ -755,7 +750,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .sprow{display:grid;grid-template-columns:130px minmax(0,1fr) 56px;align-items:center;gap:var(--sp-8)}
 .sprow span{color:var(--mute)}
 .sprow b{text-align:right;color:var(--txt)}
-.sprow .meter i{width:0;transition:width var(--dur-data) var(--ease)}
+.sprow .meter i{width:0}
 .spsay{color:var(--mute)}
 .spsay.ok{color:var(--fastInk)} .spsay.warn{color:var(--slowInk)} .spsay.bad{color:var(--badInk)}
 .spfacts{display:grid;grid-template-columns:minmax(0,1fr);margin-top:auto}
@@ -766,7 +761,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .spdur.locked button{color:var(--off);cursor:default}
 .spprog{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-4)}
 .spbar{height:4px;border-radius:var(--r-pill);background:var(--ctl);overflow:hidden}
-.spbar i{display:block;height:100%;width:0;border-radius:var(--r-pill);background:var(--txt);transition:width var(--dur-data) var(--ease)}
+.spbar i{display:block;height:100%;width:0;border-radius:var(--r-pill);background:var(--txt)}
 .spprog span{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spgo{flex:none;min-width:150px}
 /* keep watching */
@@ -985,8 +980,8 @@ body.booting .app,body.booting .rail,body.welcoming .app,body.welcoming .rail{vi
   display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--r-pill);
   background:var(--elev);border:var(--bw-1) solid var(--line2);color:var(--mute);white-space:nowrap;pointer-events:none;
   opacity:0;transform:translate(-50%,calc(var(--sp-16) * -1));
-  transition:opacity var(--dur-move) var(--ease-in),transform var(--dur-move) var(--ease-in),top var(--dur-move) var(--ease)}
-.notice.on{opacity:1;transform:translate(-50%,0);transition:opacity var(--dur-enter) var(--ease-out),transform var(--dur-enter) var(--ease-out),top var(--dur-move) var(--ease)}
+  transition:opacity var(--dur-quick-exit) var(--ease-in),transform var(--dur-quick-exit) var(--ease-in),top var(--dur-quick) var(--ease)}
+.notice.on{opacity:1;transform:translate(-50%,0);transition:opacity var(--dur-quick) var(--ease-out),transform var(--dur-quick) var(--ease-out),top var(--dur-quick) var(--ease)}
 .notice .dot{width:8px;height:8px;border-radius:var(--r-circle);flex:none;background:var(--info)}
 .notice.k-ok .dot{background:var(--fast)} .notice.k-bad .dot{background:var(--bad)}
 .notice b{color:var(--txt);overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -998,9 +993,9 @@ body.booting .app,body.booting .rail,body.welcoming .app,body.welcoming .rail{vi
   display:flex;align-items:center;gap:var(--sp-16);padding:var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16);border-radius:var(--r-lg);
   background:var(--elev);border:var(--bw-1) solid var(--line2);color:var(--mute);pointer-events:none;
   opacity:0;transform:translate(-50%,calc(var(--sp-16) * -1));
-  transition:opacity var(--dur-exit) var(--ease-in),transform var(--dur-exit) var(--ease-in)}
+  transition:opacity var(--dur-quick-exit) var(--ease-in),transform var(--dur-quick-exit) var(--ease-in)}
 .asknote.on{opacity:1;transform:translate(-50%,0);pointer-events:auto;
-  transition:opacity var(--dur-enter) var(--ease-out),transform var(--dur-enter) var(--ease-out)}
+  transition:opacity var(--dur-quick) var(--ease-out),transform var(--dur-quick) var(--ease-out)}
 .asknote .aq{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
 .asknote .aq b{color:var(--txt)}
 .asknote .aq span{color:var(--dim)}
@@ -1033,8 +1028,7 @@ body.hasnew .edgeup{transform:translate(0,-50%)}
 .verrow .btn.new{background:var(--new);color:var(--btnTxt);border-color:transparent}
 .verrow .btn.new:hover{filter:brightness(1.1)}
 .verbar{height:5px;border-radius:var(--r-pill);background:var(--line2);overflow:hidden;margin-top:var(--sp-8);width:150px}
-.verbar i{display:block;height:100%;width:0;background:var(--new);border-radius:var(--r-pill);
-  transition:width var(--dur-data) var(--ease)}
+.verbar i{display:block;height:100%;width:0;background:var(--new);border-radius:var(--r-pill)}
 .rels{display:flex;flex-direction:column}
 .rel{border-top:var(--bw-1) solid var(--line)}
 .rel:first-child{border-top:0}
@@ -1044,11 +1038,11 @@ body.hasnew .edgeup{transform:translate(0,-50%)}
 .relhead b{color:var(--txt);flex:none}
 .relhead span{color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .relhead em{font-style:normal;color:var(--btnTxt);background:var(--new);padding:0 var(--sp-8);border-radius:var(--r-pill);flex:none}
-.relhead .chev{margin-left:auto;align-self:center;color:var(--dim);flex:none;display:flex;transition:transform var(--dur-move) var(--ease)}
+.relhead .chev{margin-left:auto;align-self:center;color:var(--dim);flex:none;display:flex;transition:transform var(--dur-quick) var(--ease)}
 .rel.open .relhead .chev{transform:rotate(180deg)}
 /* opens to the height of what is inside, at an even pace */
-.relbody{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--dur-expand) var(--ease-out)}
-.rel.open .relbody{grid-template-rows:1fr;transition:grid-template-rows var(--dur-open) var(--ease-open)}
+.relbody{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--dur-quick) var(--ease)}
+.rel.open .relbody{grid-template-rows:1fr}
 .relbody > div{overflow:hidden;min-height:0}
 .rel ul{margin:0 0 var(--sp-16);padding:0 var(--sp-8) 0 var(--sp-32);color:var(--mute)}
 .rel li{margin-bottom:var(--sp-4)}

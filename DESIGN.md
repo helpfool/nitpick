@@ -748,10 +748,12 @@ helpers that move things (`handoff`, `swapContent`, `swapText`,
 --ease-out:  cubic-bezier(0.16, 1, 0.3, 1); /* arriving: decelerates, no overshoot */
 --ease-in:   cubic-bezier(0.4, 0, 1, 1);    /* leaving: accelerates away */
 --ease-open: cubic-bezier(0.45, 0, 0.2, 1); /* opening to fit: even start, soft landing */
---dur-state: 120ms;  --dur-move: 240ms;
---dur-exit:  220ms;  --dur-enter: 300ms;    /* the two halves of a hand-off */
---dur-expand: 320ms; --dur-open: 380ms;     /* closing and opening to fit */
---dur-data:  839ms;
+--dur-state: 120ms;  --dur-move: 180ms;
+--dur-quick-exit: 100ms; --dur-quick: 160ms; /* a frequent hand-off: a tab, a group */
+--dur-exit:  220ms;  --dur-enter: 300ms;    /* a once-a-session hand-off */
+--dur-expand: 240ms; --dur-open: 280ms;     /* closing and opening to fit */
+--dur-grow: 260ms;   --dur-shrink: 220ms;   /* a card into its detail and back */
+--dur-data:  839ms;                         /* kept, and no longer used: see below */
 --overlap: 0.8;  --rise: 16px;  --sink: 8px;  --stagger: 30ms;
 --recede: 0.985; --press: 1.03; --lift: (a very soft shadow)
 ```
@@ -777,7 +779,20 @@ helpers that move things (`handoff`, `swapContent`, `swapText`,
   `prefers-reduced-motion` sets every distance to 0 and every duration to
   about 120ms: things fade, nothing travels.
 
-### When 839ms applies
+### How often it happens
+
+MOTION.md's first rule sorts every motion by how often the person causes it,
+and the tokens follow: once a session takes `--dur-enter`, `--dur-open` or
+`--dur-grow` with the full hand-off; several times a minute takes
+`--dur-state`, `--dur-quick` and `--dur-move`, or nothing; anything the
+once-a-second measurement drives is never animated. So the board does not
+slide its sparklines, pulse its live dot, fade its washes, flash a card on
+an alert, pop a badge, fill a meter, drip events into the list one by one or
+shimmer a placeholder. A value that changes is simply the new value. That
+retires the two cases below, which are kept as the record of why 839ms was
+the number.
+
+### When 839ms applied
 
 **Two cases, and nothing else.**
 

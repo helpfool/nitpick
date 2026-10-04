@@ -45,9 +45,10 @@ function freeze(el){
   var after = ref.getBoundingClientRect();
   el.style.left = (l + before.left - after.left) + "px"; el.style.top = (t + before.top - after.top) + "px";
 }
-function handoff(out, inn, dir, axis, done, show){
+/* quick: a hand-off made several times a minute (a tab, a group), on the short clock */
+function handoff(out, inn, dir, axis, done, show, quick){
   axis = axis || "y"; dir = dir || 1;
-  var exit = MO.ms("--dur-exit"), enter = MO.ms("--dur-enter");
+  var exit = MO.ms(quick ? "--dur-quick-exit" : "--dur-exit"), enter = MO.ms(quick ? "--dur-quick" : "--dur-enter");
   var rise = MO.still() ? 0 : MO.px("--rise"), sink = MO.still() ? 0 : MO.px("--sink");
   var T = function(v){ return axis === "x" ? "translate3d(" + v + "px,0,0)" : "translate3d(0," + v + "px,0)"; };
   var two = out && out !== inn;
@@ -66,7 +67,7 @@ function handoff(out, inn, dir, axis, done, show){
     .onfinish = function(){ if (done) done(); };
 }
 /* the same, for a box whose content is replaced in place */
-function swapContent(el, html, dir, axis){
+function swapContent(el, html, dir, axis, quick){
   if (!el.firstChild){ el.innerHTML = html; return; }
   var old = document.createElement("div"); old.className = "swap-old";
   while (el.firstChild) old.appendChild(el.firstChild);
@@ -77,21 +78,22 @@ function swapContent(el, html, dir, axis){
     if (!neu.parentNode) return;
     while (neu.firstChild) el.insertBefore(neu.firstChild, neu);
     neu.remove();
-  }, function(){ el.appendChild(neu); });
+  }, function(){ el.appendChild(neu); }, quick);
   return neu;
 }
 
 /* ---- text that changes in place: out, then in, never both ---- */
+/* for text the person changed by doing something; text the measurement
+   changes is just set (MOTION.md: never animated) */
 function swapText(el, text){
   if (!el || el.textContent === text) return;
   if (el._swapping){ el._next = text; return; }
   if (!el.textContent || MO.still()){ el.textContent = text; return; }
   el._swapping = true;
-  var q = MO.ms("--dur-state");
-  el.animate([{opacity:1}, {opacity:0}], {duration:q, easing:MO.tok("--ease-in")}).onfinish = function(){
+  el.animate([{opacity:1}, {opacity:0}], {duration:MO.ms("--dur-quick-exit"), easing:MO.tok("--ease-in")}).onfinish = function(){
     el.textContent = el._next != null ? el._next : text; el._next = null;
     el.animate([{opacity:0, transform:"translate3d(0," + (MO.still() ? 0 : 4) + "px,0)"}, {opacity:1, transform:"none"}],
-               {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")}).onfinish = function(){ el._swapping = false; };
+               {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")}).onfinish = function(){ el._swapping = false; };
   };
 }
 
@@ -291,13 +293,13 @@ function morphMenu(trigger, opts, onPick, cls){
   /* the box fades over the control at the start and off it at the end, so
      what is only on the control (its chevron) crossfades rather than cuts */
   var faded = function(k, o){ var c = {}; for (var p in k) c[p] = k[p]; c.opacity = o; return c; };
-  if (!still) anim([faded(shut, 0), {opacity:1, offset:.3}, faded(wide, 1)], {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")}, function(){ list.style.clipPath = ""; });
+  if (!still) anim([faded(shut, 0), {opacity:1, offset:.3}, faded(wide, 1)], {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")}, function(){ list.style.clipPath = ""; });
   var done = false;
   var close = function(pick){
     if (done) return; done = true; openMenu = null;
     document.removeEventListener("pointerdown", away, true);
     document.removeEventListener("keydown", key, true);
-    var o2 = {duration:MO.ms("--dur-move"), easing:MO.tok("--ease"), fill:"forwards"};
+    var o2 = {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease"), fill:"forwards"};
     var chosen = pick != null ? list.querySelector('.mopt[data-i="' + pick + '"]') : null;
     list.querySelectorAll(".mopt").forEach(function(b){
       if (b !== chosen) b.animate([{opacity:1}, {opacity:0}], {duration:MO.ms("--dur-exit") * .6, easing:MO.tok("--ease-in"), fill:"forwards"});

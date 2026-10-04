@@ -69,8 +69,13 @@
   --ease-out:cubic-bezier(0.16, 1, 0.3, 1);  /* arriving: decelerates, no overshoot */
   --ease-in:cubic-bezier(0.4, 0, 1, 1);      /* leaving: accelerates away */
   --ease-open:cubic-bezier(0.25, 0.1, 0, 1); /* opening to fit: a quick start, a soft landing */
+  /* How often it happens decides how long it takes (MOTION.md). Once a
+     session: 250-350ms. Several times a minute: 120-180ms. Driven by the
+     measurement: never animated. */
   --dur-state:120ms;   /* changing while it stays put */
-  --dur-move:240ms;    /* arriving or leaving */
+  --dur-move:180ms;    /* arriving or leaving, often */
+  --dur-quick:160ms;   /* a frequent hand-off arriving: a tab, a group, a seg */
+  --dur-quick-exit:100ms; /* and the one it replaces leaving */
   --dur-exit:220ms;    /* the outgoing half of a hand-off */
   --dur-enter:300ms;   /* the incoming half */
   --dur-expand:240ms;  /* closing, and changing height */
@@ -93,7 +98,7 @@
   :root{
     --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1;
     --dur-move:120ms; --dur-exit:100ms; --dur-enter:120ms; --dur-expand:120ms; --dur-open:120ms; --dur-data:120ms;
-    --dur-grow:120ms; --dur-shrink:120ms;
+    --dur-grow:120ms; --dur-shrink:120ms; --dur-quick:100ms; --dur-quick-exit:80ms;
   }
 }
 

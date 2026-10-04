@@ -370,7 +370,7 @@ function morphCards(before, after, fresh, delay){
   if (MO.still()){ enterCards(news, after, 0); return; }
   if (moved.length){
     wrap.classList.add("morphing");
-    var dur = MO.ms("--dur-enter") + MO.ms("--dur-exit"), left = moved.length;
+    var dur = MO.ms("--dur-enter"), left = moved.length;
     moved.forEach(function(m){
       var c = m[0], a = m[1], b = m[2];
       c.style.position = "absolute"; c.style.left = b.l + "px"; c.style.top = b.t + "px";
@@ -447,7 +447,7 @@ function settle(card){
   var from = card.style.transform || "none";
   card.style.transform = "";
   card._spring = card.animate([{transform:from}, {transform:"none"}],
-                              {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
+                              {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
   card._spring.onfinish = card._spring.oncancel = function(){ card._spring = null; card.classList.remove("lifted"); };
 }
 function carry(card, e, lifted){
@@ -655,20 +655,16 @@ function trendWord(vals){
 /* On the board: the last minute, sliding left as each second lands. The
    canvas is drawn one step wider than the card and eased across, so the
    slide is the compositor's work, not a redraw a frame. */
+/* On the board: the last minute, redrawn as each second lands. It does not
+   slide: a chart that moves on its own every second pulls the eye away
+   from a game (MOTION.md, never animated). */
 function paintLine(e, k){
   var t = cfg[e.card.dataset.key]; if (!t) return;
   if (e.card.classList.contains("open")) return drawDetail();
   var W = e.spark.clientWidth; if (!W || !e.spark.clientHeight) return;
-  var step = W / (SLOTS - 1), slide = k > 0 && k <= 10 && !MO.still();
-  var extra = slide ? k : 0, cv = e.cv;
-  cv.style.transition = "none"; cv.style.transform = "none";
-  cv.style.width = (W + extra * step) + "px";
-  drawLine(cv, e.buf, t, {n:SLOTS + extra});
-  if (slide){
-    void cv.offsetWidth;
-    cv.style.transition = "transform var(--dur-data) var(--ease)";
-    cv.style.transform = "translate3d(" + (-extra * step).toFixed(2) + "px,0,0)";
-  }
+  var cv = e.cv;
+  cv.style.transition = "none"; cv.style.transform = "none"; cv.style.width = W + "px";
+  drawLine(cv, e.buf, t, {n:SLOTS});
 }
 
 /* ============ updating ============
@@ -866,8 +862,8 @@ function render(d){
 
   var hk = d.health === "ALL CLEAR" ? "ok" : d.health === "OUTAGE" ? "bad" : "warn";
   $("health").className = "pill " + hk;
-  swapText($("healthTxt"), {"ALL CLEAR":"ALL CLEAR", "DEGRADED":"SOMETHING SLOW", "OUTAGE":"SOMETHING DOWN"}[d.health] || d.health);
-  swapText($("diagTxt"), d.diag.text); $("diag").className = "diag " + d.diag.level;
+  $("healthTxt").textContent = {"ALL CLEAR":"ALL CLEAR", "DEGRADED":"SOMETHING SLOW", "OUTAGE":"SOMETHING DOWN"}[d.health] || d.health;
+  $("diagTxt").textContent = d.diag.text; $("diag").className = "diag " + d.diag.level;
 
   ensureLocCard();
   watchFrameState(d.frames);
@@ -1244,7 +1240,7 @@ function renderTab(d){
   if (b.dataset.tab && b.dataset.tab !== tab && b.firstChild){
     var dir = TABS.indexOf(tab) > TABS.indexOf(b.dataset.tab) ? 1 : -1;
     b.dataset.tab = tab;
-    swapContent(b, html, dir, "x");
+    swapContent(b, html, dir, "x", true);
   } else {
     b.dataset.tab = tab;
     var live = b.querySelector(":scope > .swap-new");
@@ -1367,14 +1363,9 @@ function queueEvents(evs){
   fresh.forEach(function(e){ lastEventId = Math.max(lastEventId, e.id); evQ.push({ev:e, silent:first}); });
   pumpEvents();
 }
+/* every new line lands at once: the list is live data, so it never drips in */
 function pumpEvents(){
-  if (evTimer) return;
-  var drain = function(){
-    if (!evQ.length){ clearInterval(evTimer); evTimer = null; return; }
-    addEventRow(evQ.shift());
-  };
-  drain();
-  if (evQ.length) evTimer = setInterval(drain, 420);
+  while (evQ.length) addEventRow(evQ.shift());
 }
 function addEventRow(item){
   var ev = item.ev, ul = $("events");
@@ -1408,11 +1399,6 @@ function addEventRow(item){
     openDetail(k);
   });
   ul.insertBefore(li, ul.firstChild);
-  if (!item.silent && !MO.still()){
-    var h = li.getBoundingClientRect().height;
-    li.animate([{height:"0px", opacity:0}, {height:h + "px", opacity:1}],
-               {duration:MO.ms("--dur-expand"), easing:MO.tok("--ease-out")});
-  }
   while (ul.children.length > 40) ul.removeChild(ul.lastChild);
   if (!item.silent) announce(ev, key);
 }
@@ -1421,6 +1407,7 @@ function findCardFor(msg){
   Object.keys(cfg).forEach(function(k){ var n = cfg[k].name; if (n && msg.indexOf(n) === 0 && (!hit || n.length > cfg[hit].name.length)) hit = k; });
   return hit;
 }
+/* kept for later; nothing on the board flashes now (MOTION.md) */
 function flashEl(el, kind){
   if (!el) return;
   var col = kind === "good" ? "var(--fast)" : kind === "bad" ? "var(--bad)" : "var(--mute)";
@@ -1482,13 +1469,10 @@ function announce(ev, key){
   if (alerty && pref.snd) beep(ev.k);                  /* a sound needs no note, and a note no sound */
   if (!pref.on) return;
   var where = "";
-  if (e){
-    flashEl(e.card, ev.k); popEl(e.badge);
-    if (/timeout|down/i.test(ev.m)) popEl(e.loss);
-    if (/recovered/i.test(ev.m)) popEl(e.now);
-    where = "see " + cfg[key].name;
-  } else if (/dns|steam ip/i.test(ev.m)){ flashEl($("panelLeft"), ev.k); where = "see the DNS panel"; }
-  else { flashEl($("panelRight"), ev.k); where = "see live events"; }
+  /* the note at the top is the alert; the board itself does not flash */
+  if (e) where = "see " + cfg[key].name;
+  else if (/dns|steam ip/i.test(ev.m)) where = "see the DNS panel";
+  else where = "see live events";
   if (!alerty) return;
   var msg = ev.m;
   if (gate === "storm"){
@@ -1810,7 +1794,7 @@ function setAddPane(p, instant){
     ADDPANES.forEach(function(x){ paneEl(x).className = "apane" + (x === p ? " on" : ""); });
   } else {
     out._gone = function(){ out.classList.remove("on"); out.style.cssText = ""; };
-    handoff(out, inn, ADDPANES.indexOf(p) > ADDPANES.indexOf(was) ? 1 : -1, "x", null, function(){ inn.classList.add("on"); });
+    handoff(out, inn, ADDPANES.indexOf(p) > ADDPANES.indexOf(was) ? 1 : -1, "x", null, function(){ inn.classList.add("on"); }, true);
   }
   if (p === "search") setTimeout(function(){ $("aQ").focus(); }, 40);
 }
@@ -2341,7 +2325,7 @@ function setRange(m, animate){
   rangeTarget = m;
   cancelAnimationFrame(rangeTween);
   if (!animate || reduced()){ paintRange(m); return; }
-  var from = detailMins, t0 = performance.now(), dur = msVar("--dur-enter");
+  var from = detailMins, t0 = performance.now(), dur = msVar("--dur-quick");
   (function step(now){
     var k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
     paintRange(Math.exp(Math.log(from) + (Math.log(m) - Math.log(from)) * e));
@@ -2435,7 +2419,7 @@ function routeSkeleton(line){
 function setBody(el, html){
   if (el.dataset.k === html) return;
   el.dataset.k = html;
-  if (el.dataset.sk === "1"){ el.dataset.sk = ""; swapContent(el, html, 1, "y"); return; }
+  if (el.dataset.sk === "1"){ el.dataset.sk = ""; swapContent(el, html, 1, "y", true); return; }
   var live = el.querySelector(":scope > .swap-new");
   (live || el).innerHTML = html;
 }
@@ -2492,7 +2476,7 @@ function setPage(id){
   $("setNav").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.page === id); });
   out._gone = function(){ out.classList.remove("on"); out.style.cssText = ""; };
   pages.scrollTop = 0;
-  handoff(out, inn, dir, "y", null, function(){ inn.classList.add("on"); });
+  handoff(out, inn, dir, "y", null, function(){ inn.classList.add("on"); }, true);
 }
 /* one switch per layer per kind, and one row on top that turns a whole
    layer on or off; when the kinds differ it shows as part way */
