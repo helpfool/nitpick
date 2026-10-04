@@ -2799,13 +2799,10 @@ function shapeModals(){
     if (mo.querySelector(":scope > .mb")) return;
     if (mo.classList.contains("fixed")) return;      /* one height, set by its stylesheet */
     if (mo.classList.contains("set")){
-      /* as tall as the group showing, and never shorter than the list of groups */
-      var nav = $("setNav"), pages = $("setPages"), inner = $("setInner"), hs = mo.querySelector("h2");
-      mo._extra = function(){
-        var cs = getComputedStyle(pages), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-        return hs.offsetHeight + 2 * MO.px("--bw-1") + Math.max(0, nav.offsetHeight - inner.offsetHeight - pad) + pad;
-      };
-      mo._fit = followHeight(mo, inner, function(){ return window.innerHeight * 0.92; });
+      /* one height, set by the group that needs the most room; the groups
+         hand off inside it and the window never changes size */
+      mo._fit = sizeSettings;
+      window.addEventListener("resize", sizeSettings);
       return;
     }
     var mb = document.createElement("div"); mb.className = "mb"; mb.dataset.fit = "";
@@ -2821,6 +2818,18 @@ function shapeModals(){
   });
   document.querySelectorAll(".mo .x,.dclose").forEach(function(x){ x.innerHTML = icon("close", 18); });
 }
+function sizeSettings(){
+  var mo = document.querySelector(".mo.set"), pages = $("setPages"), nav = $("setNav"), hs = mo.querySelector("h2");
+  var cs = getComputedStyle(pages), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), tall = nav.offsetHeight;
+  var was = mo.style.display;
+  pages.querySelectorAll(".setpage").forEach(function(p){
+    var keep = p.style.cssText;
+    p.style.cssText = "display:block;position:absolute;visibility:hidden;left:0;right:0;top:0";
+    tall = Math.max(tall, p.offsetHeight + pad);
+    p.style.cssText = keep;
+  });
+  mo.style.height = Math.round(Math.min(hs.offsetHeight + 2 * MO.px("--bw-1") + tall, window.innerHeight * 0.92)) + "px";
+}
 /* one step back, whatever is on top */
 function closeTopPanel(){
   var id = topPanel(); if (!id) return;
@@ -2833,8 +2842,13 @@ function closeTopPanel(){
   hidePanel(id);
 }
 
-function openTool(title, html){
-  var b = $("tBody"), open = topPanel() === "ovTool";
+/* a tool whose content arrives later keeps one height from the start (h),
+   so the window never moves when its results land */
+function openTool(title, html, h){
+  var b = $("tBody"), open = topPanel() === "ovTool", mo = $("ovTool").querySelector(".mo");
+  mo.classList.toggle("fixedh", !!h);
+  mo.style.height = h ? Math.round(Math.min(h, window.innerHeight * 0.92)) + "px" : "";
+  if (!h && mo._fit) mo._fit(true);
   toolMode = title; swapText($("tTitle"), title);
   b.dataset.k = ""; b.dataset.sk = "";
   if (open) setBody(b, html); else { b.innerHTML = html; b.dataset.k = html; }
@@ -2867,7 +2881,7 @@ function openMtu(){
   openTool("Packet size test",
     '<div class="bigstats"><div><span>BIGGEST PACKET</span><div class="sk big-sk"></div></div>' +
     '<div><span>TESTED AGAINST</span><b class="copy">' + esc(host) + '</b></div></div>' +
-    '<div class="note"><div class="sk" style="width:88%"></div><div class="sk" style="width:62%;margin-top:var(--sp-8)"></div></div>');
+    '<div class="note"><div class="sk" style="width:88%"></div><div class="sk" style="width:62%;margin-top:var(--sp-8)"></div></div>', 300);
   api("/mtu", {host:host});
   var poll = setInterval(function(){
     if (toolMode !== "Packet size test"){ clearInterval(poll); return; }
@@ -2885,7 +2899,7 @@ var connFilter = "games";       /* games and game services, or everything */
 var CONNTITLE = "Game connections";
 function openConns(){
   openTool(CONNTITLE,
-    '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">Looking at what is connected right now</div>' + skTable(5, 4));
+    '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">Looking at what is connected right now</div>' + skTable(5, 4), 720);
   if (lastData && lastData.conns) lastData.conns.updated = "";
   api("/conns", {});
 }
@@ -2952,7 +2966,8 @@ function openHeat(){
   var sk = '<div class="heat">';
   for (var r = 0; r < 8; r++) sk += '<div class="heatrow"><div class="sk" style="height:11px"></div><div class="sk" style="height:15px"></div></div>';
   sk += '</div>';
-  openTool("Your last 24 hours", '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">Building the last 24 hours</div>' + sk);
+  openTool("Your last 24 hours", '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">Building the last 24 hours</div>' + sk,
+           230 + Math.max(8, order.length) * 19);
   fetch("/heatmap.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(h){
     if (toolMode !== "Your last 24 hours") return;
     var html = '<div class="row" style="margin:0 0 var(--sp-8)"><div class="note">fast &rarr; slow &rarr; lost, in this theme\'s colours &middot; dark = no data yet</div></div><div class="heat">';
@@ -3138,7 +3153,7 @@ $("rail").addEventListener("click", function(ev){
   else if (a === "mtu") openMtu();
   else if (a === "heat") openHeat();
   else if (a === "conns") openConns();
-  else if (a === "settings"){ buildSettings(); showPanel("ovSet"); }
+  else if (a === "settings"){ buildSettings(); $("ovSet").classList.add("show"); sizeSettings(); $("ovSet").classList.remove("show"); showPanel("ovSet"); }
   else if (a === "about"){ if (UPD) paintVerRow(UPD); showPanel("ovAbout"); }
   else if (a === "reset") askReset();
   else if (a === "quit") askQuit();

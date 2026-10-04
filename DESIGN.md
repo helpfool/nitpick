@@ -935,9 +935,18 @@ it, and visibly shifts before it leaves.
 ### Scrolling
 
 **A box scrolls only when it has to.** A container marked `data-fit` shows no
-scrollbar while its content fits. A few pixels over (up to 24) are taken back
-instead: a dialog grows past its cap while the window has room, and a bottom
-tab closes up its rows. Only content clearly taller than its box scrolls.
+scrollbar while its content fits; a dialog a few pixels over grows past its
+cap while the window has room. **Its scrollbar's room is always kept, on
+both sides** (`scrollbar-gutter: stable both-edges`), so nothing moves when
+a scrollbar appears and the left and right padding stay equal. **The thumb
+shows only while the pointer is over the box** and fades as it leaves, and
+it can always be dragged. **A list that runs on fades at that end**, 24px,
+rather than stopping at an edge; the scrollbar's own column never fades.
+
+**Windows with content that arrives later keep one height.** Settings is as
+tall as its tallest group; the speed test, the packet size test, the last
+24 hours and the connections each open at the height of their finished
+state, so nothing resizes when a test starts or its results land.
 
 **One scrollbar.** A transparent track `--sb` wide, which is also the gap
 between the content and the thumb, so a hovered row never touches it. The
