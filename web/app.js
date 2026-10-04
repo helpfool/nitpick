@@ -59,7 +59,7 @@ var pinned = localStorage.getItem("nit.pin") !== "0";   /* open unless collapsed
 var motion = localStorage.getItem("nit.motion") !== "0";
 var fontId = localStorage.getItem("nit.font") || "saira";
 var editingKey = null, detailKey = null, detailMins = 1, traceTimer = null, audio = null;
-var tab = localStorage.getItem("nit.tab") || "dns", toolMode = null, bloat = null;
+var tab = localStorage.getItem("nit.tab") || "dns", toolMode = null;
 var uiPaused = false, waitingResume = false, resumeFrom = -1;
 
 function $(id){ return document.getElementById(id); }
@@ -86,7 +86,7 @@ var ICONPATH = {
   chevronLeft: '<path d="M15 6l-6 6 6 6"/>',
   chevronDown: '<path d="M6 9l6 6 6-6"/>',
   close:    '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
-  bloat:    '<path d="M3 12h4l3 7 4-14 3 7h4"/>',
+  speed:    '<path d="M4.2 16.5a8 8 0 1 1 15.6 0"/><path d="M12 15l4-5"/><circle cx="12" cy="15.5" r="1"/>',
   mtu:      '<rect x="3.5" y="7" width="17" height="10" rx="2"/><path d="M8 7v10M12 7v10"/>',
   heat:     '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
   conns:    '<path d="M6 9V6a3 3 0 0 1 6 0M9 12v6M4 12h16v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/>',
@@ -743,7 +743,6 @@ function render(d){
   renderTab(d);
   if (detailKey) refreshDetailStats();
   if (toolMode === CONNTITLE && d.conns && d.conns.updated) renderConns(d.conns);
-  if (bloat && bloat.running) bloatSample(d);
   placeWantedRelay(d);
 }
 
@@ -2381,7 +2380,7 @@ function bumpNotice(who){
    top one goes back to it instead of dumping you on the dashboard. */
 var panels = [];
 var PANELNAME = { ovSet:"Settings", ovAbout:"About", ovFrames:"Frametimes", ovReport:"Session report",
-                  ovAdd:"Add something to watch", ovEdit:"Edit", ovLoc:"Local servers" };
+                  ovAdd:"Add something to watch", ovEdit:"Edit", ovLoc:"Local servers", ovSpeed:"Speed test" };
 function panelLabel(id){
   if (id === "ovTool") return $("tTitle").textContent || "back";
   if (id === "ovDetail") return detailKey && cfg[detailKey] ? cfg[detailKey].name : "the box";
@@ -2631,6 +2630,7 @@ function enhanceSelects(){
 function shapeModals(){
   document.querySelectorAll(".mo").forEach(function(mo){
     if (mo.querySelector(":scope > .mb")) return;
+    if (mo.classList.contains("fixed")) return;      /* one height, set by its stylesheet */
     if (mo.classList.contains("set")){
       /* as tall as the group showing, and never shorter than the list of groups */
       var nav = $("setNav"), pages = $("setPages"), inner = $("setInner"), hs = mo.querySelector("h2");
@@ -2662,6 +2662,7 @@ function closeTopPanel(){
   if (id === "ovEdit") return closeEdit();
   if (id === "ovAdd") return closeAdd();
   if (id === "ovLoc") return closeLoc();
+  if (id === "ovSpeed") return closeSpeed();
   hidePanel(id);
 }
 
@@ -2676,7 +2677,7 @@ function openTool(title, html){
 function closeTool(){
   hidePanel("ovTool");
   if (toolMode === "Each step, live") api("/path", {host:"stop"});
-  toolMode = null; if (bloat) bloat.running = false; bloat = null;
+  toolMode = null;
 }
 function openPath(){
   var t = cfg[detailKey]; if (!t) return;
@@ -2809,68 +2810,6 @@ function openHeat(){
     setBody($("tBody"), html);
   }).catch(function(){});
 }
-function openBloat(){
-  openTool("Lag under load",
-    '<div class="note">This fills your connection for about 20 seconds while watching what happens to your ping. If latency climbs a lot under load, that is bufferbloat - exactly what happens when something downloads while you play.</div>' +
-    '<div class="row"><button class="btn primary" id="bbStart">Start test</button><div id="bbPhase" style="color:var(--mute);font-weight:600"></div></div>' +
-    '<div class="row"><div class="bar2"><i id="bbBar"></i></div></div><div id="bbOut"></div>');
-  $("bbStart").addEventListener("click", startBloat);
-}
-function startBloat(){
-  var t = null;
-  (lastData ? lastData.targets : []).forEach(function(x){ if (!t && x.group === "INTERNET" && x.probe === "icmp") t = x; });
-  if (!t) (lastData ? lastData.targets : []).forEach(function(x){ if (!t && x.group !== "LOCAL") t = x; });
-  if (!t){ $("bbOut").innerHTML = '<div class="note">Need at least one internet target.</div>'; return; }
-  bloat = { key:t.key, phase:"idle", idle:[], down:[], up:[], running:true, t0:Date.now() };
-  $("bbStart").disabled = true;
-  $("bbPhase").innerHTML = 'Measuring your ping while the line is quiet';
-  $("bbOut").innerHTML = '<div class="skline"><div class="sk" style="width:70px;height:46px"></div><div class="sk" style="width:60%;height:46px"></div></div>';
-  setTimeout(function(){ if (bloat) bloatDownload(); }, 6000);
-}
-function bloatSample(d){
-  var t = null; d.targets.forEach(function(x){ if (x.key === bloat.key) t = x; });
-  if (!t || t.now === null) return;
-  if (bloat.phase === "idle") bloat.idle.push(t.now);
-  else if (bloat.phase === "down") bloat.down.push(t.now);
-  else if (bloat.phase === "up") bloat.up.push(t.now);
-  $("bbBar").style.width = Math.min(100, ((Date.now() - bloat.t0) / 26000) * 100) + "%";
-}
-function bloatDownload(){
-  bloat.phase = "down"; $("bbPhase").innerHTML = 'Downloading at full speed, watching what it does to your ping';
-  var ctl = new AbortController();
-  fetch("https://speed.cloudflare.com/__down?bytes=200000000", {signal:ctl.signal, cache:"no-store"})
-    .then(function(r){ var rd = r.body.getReader(); function pump(){ return rd.read().then(function(x){ if (!x.done && bloat && bloat.phase === "down") return pump(); }); } return pump(); })
-    .catch(function(){});
-  setTimeout(function(){ if (bloat){ try{ ctl.abort(); }catch(e){} bloatUpload(); } }, 10000);
-}
-function bloatUpload(){
-  bloat.phase = "up"; $("bbPhase").innerHTML = 'Uploading at full speed, watching what it does to your ping';
-  var blob = new Uint8Array(8*1024*1024), ctl = new AbortController(), stop = false;
-  function push(){ if (stop || !bloat) return; fetch("https://speed.cloudflare.com/__up", {method:"POST", body:blob, signal:ctl.signal, cache:"no-store"}).then(function(){ if (!stop) push(); }).catch(function(){}); }
-  push();
-  setTimeout(function(){ stop = true; try{ ctl.abort(); }catch(e){} if (bloat) bloatFinish(); }, 10000);
-}
-function med(a){ if (!a.length) return 0; var b = a.slice().sort(function(x,y){ return x-y; }); return b[Math.floor(b.length/2)]; }
-function bloatFinish(){
-  bloat.phase = "done"; bloat.running = false;
-  $("bbPhase").textContent = "done"; $("bbBar").style.width = "100%";
-  var base = med(bloat.idle), dn = med(bloat.down), up = med(bloat.up);
-  var riseD = Math.max(0, dn - base), riseU = Math.max(0, up - base), rise = Math.max(riseD, riseU);
-  var grade = rise < 5 ? "A+" : rise < 30 ? "A" : rise < 60 ? "B" : rise < 200 ? "C" : rise < 400 ? "D" : "F";
-  var col = rise < 30 ? "var(--fastInk)" : rise < 200 ? "var(--slowInk)" : "var(--badInk)";
-  var msg = rise < 30 ? "Your connection holds its latency under load. Background downloads will not wreck your game."
-    : rise < 60 ? "Mild bufferbloat. You would notice it only if something big is downloading."
-    : rise < 200 ? "Real bufferbloat. A download or upload while you play will cause visible lag. Turn on QoS / Smart Queue in your router and cap it slightly below your real speed."
-    : "Severe bufferbloat. Any background traffic will make the game unplayable. QoS / SQM in the router is the fix - cap download and upload to about 90% of your measured speed.";
-  $("bbOut").innerHTML =
-    '<div class="bbrow"><div class="bbgrade" style="color:' + col + '">' + grade + '</div>' +
-    '<div class="bigstats"><div><span>IDLE PING</span><b>' + base + 'ms</b></div>' +
-    '<div><span>WHILE DOWNLOADING</span><b style="color:' + (riseD > 60 ? "var(--badInk)" : "var(--fastInk)") + '">' + dn + 'ms (+' + riseD + ')</b></div>' +
-    '<div><span>WHILE UPLOADING</span><b style="color:' + (riseU > 60 ? "var(--badInk)" : "var(--fastInk)") + '">' + up + 'ms (+' + riseU + ')</b></div></div></div>' +
-    '<div class="note">' + msg + '</div>';
-  $("bbStart").disabled = false; $("bbStart").textContent = "Run again";
-}
-
 /* ============ stopping ============ */
 /* asked at the top of the window, rather than a dialog appearing over the app */
 function askReset(){
@@ -3021,7 +2960,7 @@ $("bPin").addEventListener("click", function(){
 $("rail").addEventListener("click", function(ev){
   var btn = ev.target.closest ? ev.target.closest("[data-a]") : null; if (!btn) return;
   var a = btn.dataset.a;
-  if (a === "bloat") openBloat();
+  if (a === "speed") openSpeed();
   else if (a === "mtu") openMtu();
   else if (a === "heat") openHeat();
   else if (a === "conns") openConns();
@@ -3107,6 +3046,8 @@ $("eSave").addEventListener("click", saveEdit); $("eDelete").addEventListener("c
 $("dRaw").addEventListener("click", openRaw);
 $("dTrace").addEventListener("click", runTrace); $("dPath").addEventListener("click", openPath); $("dMtu").addEventListener("click", openMtu);
 $("tClose").addEventListener("click", closeTool);
+$("spClose").addEventListener("click", function(){ closeSpeed(); });
+$("ovSpeed").addEventListener("click", function(ev){ if (ev.target === this) closeSpeed(); });
 $("ovDetail").addEventListener("click", function(ev){ if (ev.target === this) closeDetail(); });
 $("ovEdit").addEventListener("click", function(ev){ if (ev.target === this) closeEdit(); });
 $("aClose").addEventListener("click", closeAdd);
@@ -3163,6 +3104,7 @@ paintPin();
 $("bAlerts").className = "hicon" + (bell ? " on" : " off");
 iconLabel($("bAlerts"), bell ? "Alerts are on" : "Alerts are off");
 setInterval(rawPoll, 1000);
+fetch("/monitor.json").then(function(r){ return r.json(); }).then(function(m){ paintMonDot(m.on); }).catch(function(){});
 
 /* Right click explains nothing; text fields and copyable text keep the
    system menu, for copy. */

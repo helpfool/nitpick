@@ -84,7 +84,7 @@ jobs:
             try { Invoke-WebRequest "http://127.0.0.1:8787/" -UseBasicParsing -TimeoutSec 3 | Out-Null; $ok = $true; break } catch {}
           }
           if (-not $ok) { throw "the packed app never started" }
-          foreach ($f in "style.css", "tokens.css", "app.js", "motion.js", "export.js", "catalog.js", "logo.svg", "icon.svg") {
+          foreach ($f in "style.css", "tokens.css", "app.js", "motion.js", "export.js", "catalog.js", "flags.js", "welcome.js", "speed.js", "img/planets/earth.webp", "logo.svg", "icon.svg") {
             $r = Invoke-WebRequest "http://127.0.0.1:8787/$f" -UseBasicParsing -TimeoutSec 5
             if ($r.StatusCode -ne 200) { throw "bundled $f not found at runtime" }
             Write-Host "$f served, $($r.RawContentLength) bytes"

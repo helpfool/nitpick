@@ -261,7 +261,7 @@ function drawProduct(){
 var ROLES = [
   ["wordmark",    "Wordmark",       "Nit",                      null],
   ["metric-xl",   "Hero metric",    "81",                       ".now"],
-  ["display",     "Display number", "0.42",                     ".bbgrade"],
+  ["display",     "Display number", "0.42",                     ".spval b"],
   ["metric-lg",   "Large metric",   "148",                      ".now"],
   ["verdict",     "Verdict",        "Your router is the problem", ".mbub .lead"],
   ["heading",     "Heading",        "Steam CM #1",              ".nm"],

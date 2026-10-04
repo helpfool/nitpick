@@ -17,7 +17,7 @@
     <button class="rchev" id="bPin" title="Keep the sidebar open" aria-label="Keep the sidebar open" data-lead="Keeps the sidebar open." data-tip="Pins the sidebar open. Otherwise it stays as a thin strip and slides out when your mouse gets near it."><i class="icn" data-ic="chevronRight"></i></button>
   </div>
   <hr>
-  <button class="ri" data-a="bloat" data-lead="Tests whether a busy line wrecks your ping." data-tip="Floods your connection for 20 seconds and watches your ping while it does. If ping explodes under load, that is bufferbloat, and it is why you lag when someone else streams."><i class="icn" data-ic="bloat"></i><span>Lag under load</span></button>
+  <button class="ri" data-a="speed" data-lead="How fast your line is, and what it is good for." data-tip="Download, upload and ping, measured against Cloudflare's free speed test, and whether your line stays usable while something else downloads. Or leave it watching quietly in the background."><i class="icn" data-ic="speed"></i><span>Speed test</span></button>
   <button class="ri" data-a="mtu" data-lead="Finds the biggest packet your line can carry." data-tip="Finds the biggest packet that can reach a server without being chopped up. Too small usually means a VPN or PPPoE is in the way."><i class="icn" data-ic="mtu"></i><span>Packet size test</span></button>
   <button class="ri" data-a="heat" data-lead="A whole day, hour by hour." data-tip="Every hour of the last day, coloured by how your connection behaved. Great for proving to your ISP that it is always bad at 9pm."><i class="icn" data-ic="heat"></i><span>Your last 24 hours</span></button>
   <button class="ri" data-a="conns" data-lead="What your games are talking to right now." data-tip="Shows what Steam and your game are actually connected to right now, and lets you start watching any of those addresses."><i class="icn" data-ic="conns"></i><span>Game connections</span></button>
@@ -266,6 +266,16 @@
   </div>
 </div></div>
 
+<div class="ov" id="ovSpeed"><div class="mo fixed speed">
+  <h2><span class="ttl">Speed test</span>
+    <div class="seg spseg" id="spSeg"><button class="on" data-v="test">Test now</button><button data-v="watch">Keep watching</button></div>
+    <button class="x" id="spClose" title="Close" aria-label="Close"></button></h2>
+  <div class="spbody" id="spBody">
+    <section class="sppane on" id="spTest"></section>
+    <section class="sppane" id="spWatch"></section>
+  </div>
+</div></div>
+
 <div class="ov" id="ovTool"><div class="mo">
   <h2><span class="ttl" id="tTitle"></span><button class="x" id="tClose" title="Close" aria-label="Close"></button></h2>
   <div id="tBody"></div>
@@ -277,5 +287,6 @@
 <script src="export.js"></script>
 <script src="flags.js"></script>
 <script src="welcome.js"></script>
+<script src="speed.js"></script>
 </body>
 </html>
