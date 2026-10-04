@@ -282,7 +282,9 @@ table.t.conns .act{width:1%;white-space:nowrap;padding-right:0}   /* no dead spa
 .evts li:hover{background:var(--ctl)}
 .evts .head{display:flex;gap:var(--sp-8);align-items:center;padding:var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-8);cursor:pointer;min-height:32px}
 .evts time{color:var(--dim);flex:none}
-.evts .msg{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evts .msg{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* how many times the line above said the same thing */
+.evts .evn{font-style:normal;color:var(--dim);flex:none;margin-right:auto}
 .evts .evopen{flex:none;width:28px;height:28px;border-radius:var(--r-sm);color:var(--dim);display:flex;align-items:center;justify-content:center;
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .evts .evopen:hover{background:var(--line2);color:var(--txt)}
@@ -818,7 +820,7 @@ body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select,.about p
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 
 /* Inline metric */
-.unit,.trend,.meta,.evts time,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
+.unit,.trend,.meta,.evts time,.evts .evn,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
 .ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rval,.rticks button,.hop .node,.relhead span,.notice .xn{
   font-size:calc(var(--t-metric-size) * var(--fontSize));
   font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));
