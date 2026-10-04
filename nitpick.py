@@ -1770,6 +1770,7 @@ def payload():
         "diag": diagnose(),
         "targets": targets,
         "events": list(S.events),
+        "defaults": ["%s|%s|%s" % (t["host"], t["probe"], t.get("port", 0) if t["probe"] == "tcp" else 0) for t in DEFAULT_TARGETS],
         "link": S.link,
         "dns": S.dns,
         "dnsRace": S.dns_race,

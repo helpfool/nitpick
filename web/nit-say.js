@@ -217,7 +217,8 @@ var NITMAP = [
   ["#swCompact", "Compact cards.", "Hides the row of statistics so the big ping number and the graph get more room."],
   ["#swBell", "The master switch for alerts.", "Off means nothing interrupts you at all. Anything you do yourself is still confirmed."],
   ["#alertList .sw2", "One kind of alert.", "Whether this particular kind of change is worth me saying something about."],
-  ["#sClear", "Remove every box.", "Including the ones Nitpick came with. Useful if none of them are near where you actually play."],
+  [".drow .dgo", "Something that cannot be undone.", "Nothing happens on the first click. It says exactly what it will remove, by name, and waits for you to confirm."],
+  [".dbox", "A box you might remove.", "Tick the ones you want gone. Nothing is removed until you press the button underneath."],
   [".sechead", "A section heading.", "It groups the settings underneath it. Nothing to click."],
   [".ov", "The dimmed background.", "The panel in front is what matters. Clicking out here closes it."],
 
