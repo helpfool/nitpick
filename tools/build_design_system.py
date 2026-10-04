@@ -58,7 +58,8 @@ def data_uri(path, mime, b64=True):
     if b64:
         return "data:%s;base64,%s" % (mime, base64.b64encode(raw).decode("ascii"))
     import urllib.parse
-    return "data:%s,%s" % (mime, urllib.parse.quote(raw.decode("utf-8"), safe=""))
+    # text is inlined as LF whatever the checkout wrote, so every machine builds the same page
+    return "data:%s,%s" % (mime, urllib.parse.quote(raw.decode("utf-8").replace("\r\n", "\n"), safe=""))
 
 
 def inline_fonts(css):
