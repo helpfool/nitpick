@@ -438,7 +438,8 @@ class Target:
 
     def __init__(self, cfg):
         self.cfg = cfg
-        self.samples = deque(maxlen=3600)      # -1 means lost
+        self.samples = deque(maxlen=3600)      # -1 means lost; the statistics read this hour
+        self.long = deque(maxlen=14400)        # the same, four hours, for the chart
         self.history = deque(maxlen=60)
         self.raw = deque(maxlen=RAW_KEEP)
         self.inflight = deque()                # [seq, sent, ms or None, outcome]
@@ -523,6 +524,7 @@ class Target:
 
     def add(self, v):
         self.samples.append(v)
+        self.long.append(v)
         self.history.append(v)
         hr = datetime.now().hour
         b = self.hourly.setdefault(hr, {"sum": 0, "n": 0, "lost": 0, "tot": 0})
@@ -3329,11 +3331,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(json.dumps({"version": VERSION, "exe": os.path.abspath(sys.executable)}))
         if p == "/history.json":
             key = (q.get("key") or [""])[0]
-            mins = int((q.get("mins") or ["10"])[0])
+            mins = min(240, int((q.get("mins") or ["10"])[0]))
             with S.lock:
                 for t in S.targets:
                     if t.key == key:
-                        return self.send(json.dumps({"values": list(t.samples)[-mins * 60:]}))
+                        return self.send(json.dumps({"values": list(t.long)[-mins * 60:]}))
             return self.send(json.dumps({"values": []}))
         if p == "/raw.json":
             key = (q.get("key") or [""])[0]
@@ -3434,7 +3436,7 @@ class Handler(BaseHTTPRequestHandler):
             elif a == "reset":
                 with S.lock:
                     for t in S.targets:
-                        t.samples.clear(); t.history.clear(); t.hourly.clear(); t.raw.clear()
+                        t.samples.clear(); t.long.clear(); t.history.clear(); t.hourly.clear(); t.raw.clear()
                         t.timeouts = 0; t.misses = 0; t.now = None
                     S.sample = 0
                     S.started = time.time()

@@ -160,7 +160,8 @@ body.arrange .card.lifted{border-style:solid}
 .sub{display:flex;flex-wrap:wrap;gap:var(--sp-24) var(--sp-4);align-items:center;min-width:0;flex:none;height:20px;overflow:hidden}
 .sub .tags{display:contents}
 .sub .badge{margin-right:var(--sp-4)}
-.tag{border:var(--bw-1) solid var(--line2);color:var(--mute)}
+.tag{border:var(--bw-1) solid var(--line2);color:var(--mute);background:var(--panel)}
+.card.open .tag{background:var(--elev);color:var(--txt)}
 .addr{display:flex;min-width:0}
 .addr .ip{color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .readout{display:flex;flex-direction:column;align-items:flex-end;gap:var(--sp-4);flex:none;min-width:0}
@@ -174,7 +175,7 @@ body.arrange .card.lifted{border-style:solid}
 /* the last minute as one connected line, the same chart the detail grows */
 .spark{flex:1;min-height:0;margin-top:var(--sp-8);overflow:hidden;position:relative}
 body.detail .spark{min-height:var(--sp-24)}
-.spark canvas.line{position:absolute;left:0;top:0;height:100%;display:block;will-change:transform}
+.spark canvas.line{position:absolute;left:0;top:0;display:block;will-change:transform}
 /* the extra statistics: label on the left in the muted step, the number on
    the right at full strength, one hairline between rows */
 /* the statistics open to their own height and the graph gives way in step */
@@ -216,15 +217,30 @@ body.detail .stats{opacity:1}
 /* the sheet has taken over its outline: same place, same surface, so this is invisible */
 .card.open.skinless{background:transparent;border-color:transparent}
 .card.open.skinless::before{opacity:0}
-.card.open .top{padding-right:calc(var(--sp-32) + var(--sp-8))}
+.card.open .top{padding-right:calc(var(--sp-32) + var(--sp-16));align-items:center}
+.card.open .who{gap:var(--sp-8)}
+.card.open .readout{gap:0}
+.card.open .trend{color:var(--mute)}
 .card > .dclose{position:absolute;top:var(--sp-8);right:var(--sp-8)}
 .xtra{height:0;overflow:hidden;flex:none}
 .card.open .xtra{height:auto}
 .dwhat{margin:var(--sp-8) 0 0}
 .dtools .row{margin:var(--sp-16) 0 0}
+.card.open .tb{background:var(--panel);border-color:var(--line2);color:var(--txt)}
+.card.open .tb:hover{background:var(--ctl)}
+.card.open.k-warn .tb{border-color:color-mix(in srgb,var(--slow) 30%,var(--line2))}
+.card.open.k-bad .tb{border-color:color-mix(in srgb,var(--bad) 30%,var(--line2))}
 .card.open .spark{margin-top:var(--sp-8);cursor:ns-resize}
 .card.open .statwrap{grid-template-rows:1fr}
-.card.open .stats{opacity:1;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));column-gap:var(--sp-32)}
+.card.open .stats{opacity:1;grid-template-columns:repeat(5,minmax(0,1fr));column-gap:var(--sp-24);row-gap:var(--sp-8)}
+.card.open .stats div{flex-direction:column-reverse;align-items:flex-start;justify-content:flex-end;gap:var(--sp-4);padding:var(--sp-8) 0 0}
+.card.open .stats::before{height:var(--sp-4)}
+/* how fast first, then how steady and how lossy */
+.card.open .stats > div:nth-child(1){order:1} .card.open .stats > div:nth-child(2){order:2}
+.card.open .stats > div:nth-child(7){order:3} .card.open .stats > div:nth-child(3){order:4}
+.card.open .stats > div:nth-child(8){order:5} .card.open .stats > div:nth-child(4){order:6}
+.card.open .stats > div:nth-child(5){order:7} .card.open .stats > div:nth-child(9){order:8}
+.card.open .stats > div:nth-child(6){order:9} .card.open .stats > div:nth-child(10){order:10}
 /* travelling statistics are clipped by the card, never by their own grid */
 .card.growing .stats{overflow:visible;position:relative}
 .card.open .statwrap,.card.open .stats,.card.growing .statwrap,.card.growing .stats{transition:none}
@@ -1174,6 +1190,11 @@ body.nitout .nithome{opacity:.5}
 .rail .brandmini,.wbrand,.mtx b,.wboxes b,.thead b,.relhead b,.hname b,.akind .atx b,.askq b,.dtx b,.loctitle,.ftcardh,.an,.font .fname{
   font-size:calc(var(--t-subheading-size) * var(--fontSize));
   font-weight:var(--t-subheading-weight);line-height:var(--t-subheading-line);letter-spacing:calc(var(--t-subheading-track) + var(--fontTrack))}
+
+/* open, the name takes the Verdict size and the ping is a third larger than its cap */
+.card.open .nm{font-size:calc(var(--t-verdict-size) * var(--fontSize))}
+.card.open .now{font-size:calc(var(--t-metric-xl-size) * 1.33 * var(--fontSize))}
+.card.open .stats dd{font-size:calc(var(--t-metric-lg-size) * 0.8 * var(--fontSize));line-height:1;font-weight:var(--t-metric-lg-weight)}
 
 /* a card's name on a very narrow card takes the Subheading role */
 @container card (max-width:200px){
