@@ -658,7 +658,7 @@ function render(d){
   $("runtime").textContent = runFor(d.runtime);
   $("upd").textContent = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
   var lk = d.link || {};
-  $("linkTxt").textContent = lk.type ? (lk.type === "Cable" ? "cable" : lk.type + (lk.signal >= 0 ? ", signal " + lk.signal + "%" : "")) : "-";
+  $("linkTxt").textContent = lk.type ? (lk.type === "Cable" ? "cable" : lk.type + (lk.signal >= 0 ? ", signal " + lk.signal + "%" : "")) + (lk.vpn ? ", through a VPN" : "") : "-";
   $("sessTxt").textContent = d.session && d.session.active && d.session.game ? ("Playing " + d.session.game) : "";
   paintPause(showPaused);
   queueEvents(d.events);
@@ -774,6 +774,12 @@ function thead(glyph, title, sub, right){
          (right ? '<div class="tright">' + right + '</div>' : '') + '</div>';
 }
 
+/* "1 Gbps", "866.7 Mbps", "1000baseT" -> megabits a second, or 0 */
+function linkMbps(t){
+  var m = String(t || "").match(/([\d.]+)\s*(G|M)/i) || String(t || "").match(/(\d+)base/i);
+  if (!m) return 0;
+  return parseFloat(m[1]) * (m[2] && m[2].toUpperCase() === "G" ? 1000 : 1);
+}
 /* What each tab would say if you opened it: a level, and how many problems. */
 function tabStates(d){
   var st = {}, i;
@@ -822,15 +828,21 @@ function tabStates(d){
   return st;
 }
 
+function tabLabel(b, s2){
+  return '<i class="tdot ' + s2.level + '"></i>' + esc(b.dataset.label) +
+    (s2.n ? '<em class="tcount' + (s2.level === "bad" ? "" : " warn") + '">' + s2.n + '</em>' : "");
+}
+var tabSt = {};
 function renderTab(d){
-  var st = tabStates(d);
-  Array.prototype.forEach.call($("tabs").querySelectorAll(":scope > button"), function(b){
+  var st = tabSt = tabStates(d), sig = "";
+  Array.prototype.forEach.call($("tabs").querySelectorAll(":scope > button[data-t]"), function(b){
     if (!b.dataset.label) b.dataset.label = b.textContent.trim();
-    var s2 = st[b.dataset.t] || {level:"idle", n:0};
-    b.className = b.dataset.t === tab ? "on" : "";
-    b.innerHTML = '<i class="tdot ' + s2.level + '"></i>' + esc(b.dataset.label) +
-      (s2.n ? '<em class="tcount' + (s2.level === "bad" ? "" : " warn") + '">' + s2.n + '</em>' : "");
+    var s2 = st[b.dataset.t] || {level:"idle", n:0}, h = tabLabel(b, s2);
+    sig += h;
+    if (b.dataset.h !== h){ b.dataset.h = h; b.innerHTML = h; }
+    b.classList.toggle("on", b.dataset.t === tab);
   });
+  if ($("tabs").dataset.sig !== sig){ $("tabs").dataset.sig = sig; fitTabs(); }
   var b = $("tabbody"), html = "";
 
   if (tab === "dns"){
@@ -982,20 +994,36 @@ function renderTab(d){
     if (!l.type) html = thead(GLYPH.cable, "This PC's connection", "reading how you are connected",
       '') + skTable(3, 2);
     else {
-      var wifi = l.type === "Wi-Fi", sig = l.signal;
-      html = thead(wifi ? GLYPH.wifi : GLYPH.cable, esc(l.type), esc(l.name || ""));
-      html += '<div class="tiles">' +
-        '<div class="tile"><span>TYPE</span><b style="color:' + (wifi ? "var(--slowInk)" : "var(--fastInk)") + '">' + esc(l.type) + '</b><i>' + (wifi ? "radio" : "copper") + '</i></div>' +
-        '<div class="tile"><span>LINK SPEED</span><b>' + esc(l.speed || "--") + '</b><i>negotiated</i></div>' +
-        (sig >= 0 ? '<div class="tile"><span>SIGNAL</span><b style="color:' + (sig < 60 ? "var(--badInk)" : sig < 75 ? "var(--slowInk)" : "var(--fastInk)") + '">' + sig + '%</b><i>' + esc(l.band || "") + '</i></div>' : '') +
-        '</div>';
-      if (sig >= 0)
-        html += '<div class="srow" style="grid-template-columns:auto 1fr auto"><span class="scap" style="text-align:left">SIGNAL</span>' +
-                meter(sig, sig < 60 ? "var(--bad)" : sig < 75 ? "var(--slow)" : "var(--fast)") +
-                '<span class="scap">' + (sig < 60 ? "WEAK" : sig < 75 ? "PATCHY" : "STRONG") + '</span></div>';
-      html += verdict(wifi ? (sig >= 0 && sig < 75 ? "bad" : "warn") : "ok",
-        wifi ? "You are on Wi-Fi. It is the most common cause of random spikes and loss - a cable removes the whole question."
-             : "Wired. Good: that rules out Wi-Fi as the cause of spikes.");
+      var wifi = l.type === "Wi-Fi", sig = l.signal, mb = linkMbps(l.speed);
+      /* one line each, and only what is known: what it is, how it says so, what it means */
+      var row = function(lvl, label, value, say){
+        return '<div class="srow">' + mark(lvl) + '<div class="sname">' + label + '</div>' +
+               '<div class="sval">' + value + '</div><div class="smute">' + say + '</div></div>';
+      };
+      html = thead(wifi ? GLYPH.wifi : GLYPH.cable, wifi ? "Wi-Fi" : "Cable", esc(wifi && l.ssid ? l.ssid : l.name || ""));
+      html += '<div class="rows c-link">';
+      if (wifi && sig >= 0)
+        html += row(sig < 60 ? "bad" : sig < 75 ? "warn" : "ok", "Signal", sig + "%",
+          sig < 60 ? "Weak. Expect spikes and lost checks." : sig < 75 ? "Patchy. Fine most of the time, spiky some of it." : "Strong.");
+      if (wifi && l.band)
+        html += row(/^2/.test(l.band) ? "warn" : "ok", "Band", esc(l.band),
+          /^2/.test(l.band) ? "Reaches further, but crowded: neighbours' Wi-Fi shares it." : "The faster, less crowded one.");
+      if (l.speed)
+        html += row(mb && mb < 100 ? "warn" : "ok", "Link speed", esc(l.speed),
+          wifi ? "Between this PC and your router, right now. It drops as the signal does."
+               : mb && mb < 100 ? "Slow for a cable. Usually a damaged cable or a plug not fully in."
+                                : "Between this PC and your router. More than any game needs.");
+      if (l.vpn !== undefined)
+        html += row(l.vpn ? "warn" : "ok", "VPN", l.vpn ? "On" : "Off",
+          l.vpn ? "Everything goes through " + esc(l.vpn) + " first, a detour that adds ping."
+                : "Nothing is taking your games the long way round.");
+      html += '</div>';
+      var weak = wifi && sig >= 0 && sig < 75;
+      html += verdict(weak ? "bad" : wifi ? "warn" : l.vpn ? "warn" : "ok",
+        (wifi ? (weak ? "Your Wi-Fi signal is weak, which is the most common cause of random spikes. A cable removes the whole question."
+                      : "You are on Wi-Fi. It is the most common cause of random spikes and loss - a cable removes the whole question.")
+              : "Wired. Good: that rules out Wi-Fi as the cause of spikes.") +
+        (l.vpn ? " A VPN is on: if ping is high, try a game with it switched off." : ""));
     }
   }
 
@@ -2835,10 +2863,47 @@ $("sTry").addEventListener("click", function(){
   if (alertPrefs.down.snd) beep("bad");
 });
 $("ovSet").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovSet"); });
+function pickTab(t){
+  if (!t || t === tab) return;
+  tab = t; localStorage.setItem("nit.tab", t);
+  fitTabs();
+  if (lastData){ $("tabbody").dataset.k = ""; renderTab(lastData); }
+}
 $("tabs").addEventListener("click", function(ev){
-  var t = ev.target.dataset ? ev.target.dataset.t : null; if (!t) return;
-  tab = t; localStorage.setItem("nit.tab", t); if (lastData){ $("tabbody").dataset.k = ""; renderTab(lastData); }
+  var b = ev.target.closest ? ev.target.closest("button") : null; if (!b) return;
+  if (b.id === "tMore") return openTabMenu();
+  pickTab(b.dataset.t);
 });
+/* ---- the tabs stay on one line ----
+   Every tab that fits is shown, in order. The rest go behind the last button,
+   which opens a menu of them; when the open tab is one of those, that button
+   wears its name, so the open tab is always visible and always marked. */
+function fitTabs(){
+  var row = $("tabs"), more = $("tMore"), tabs = Array.prototype.slice.call(row.querySelectorAll(":scope > button[data-t]"));
+  if (!row.offsetWidth) return;
+  tabs.forEach(function(b){ b.hidden = false; });
+  more.hidden = true;
+  var gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+  var room = row.clientWidth, used = 0, widths = tabs.map(function(b){ return b.offsetWidth; });
+  widths.forEach(function(w){ used += w + gap; });
+  if (used - gap <= room) return;
+  more.hidden = false;
+  var hidden = [], active = null;
+  var fits = function(){ var u = more.offsetWidth; tabs.forEach(function(b, i){ if (!b.hidden) u += widths[i] + gap; }); return u <= room; };
+  for (var i = tabs.length - 1; i >= 0 && !fits(); i--){ tabs[i].hidden = true; hidden.unshift(tabs[i]); }
+  hidden.forEach(function(b){ if (b.dataset.t === tab) active = b; });
+  more.classList.toggle("on", !!active);
+  more.innerHTML = (active ? active.innerHTML : "More") + icon("chevronDown", 14);
+  /* the active tab's name can be wider than "More": hide one more if it no longer fits */
+  for (var j = tabs.length - 1; j >= 0 && !fits(); j--){ if (!tabs[j].hidden){ tabs[j].hidden = true; hidden.unshift(tabs[j]); } }
+  more._hidden = hidden;
+}
+function openTabMenu(){
+  var more = $("tMore"), list = more._hidden || [];
+  morphMenu(more, list.map(function(b){ return {html:b.innerHTML, value:b.dataset.t, on:b.dataset.t === tab}; }),
+            function(v){ pickTab(v); }, "tabmenu");
+}
+try { new ResizeObserver(function(){ fitTabs(); }).observe($("panelLeft")); } catch(e){}
 $("dClose").addEventListener("click", function(){ closeDetail(); }); $("eClose").addEventListener("click", closeEdit); $("eCancel").addEventListener("click", closeEdit);
 $("eSave").addEventListener("click", saveEdit); $("eDelete").addEventListener("click", deleteEdit);
 $("dRaw").addEventListener("click", openRaw);
