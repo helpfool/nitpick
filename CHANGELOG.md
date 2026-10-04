@@ -7,6 +7,23 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 1.5.1 — Updates that finish
+
+- Fixed: choosing to restart into a new version closed Nitpick and nothing
+  came back. The step that swaps the program file stopped before it did
+  anything, every time, so the new version was never put in place.
+- The new version now puts itself in place. It waits for the old one to
+  close, swaps the file, starts, and checks that it is running before it
+  calls the update done.
+- If an update cannot finish, you stay on the version you had, it opens
+  again, and Nit tells you why in plain words. When another program, like
+  antivirus, is holding the file, it keeps trying for half a minute first.
+- Every step of an update is written to update.log in the Nitpick folder in
+  your app data, so a problem can be looked into later.
+- On 1.5.0 or older, download this version from the site once. Those
+  versions cannot install an update themselves. From 1.5.1 on, updating
+  from inside the app works.
+
 ## 1.5.0 — Boxes that open up, and a chart you can send
 
 - New colours for how things are going: cyan is fine, gold is slow, red is
