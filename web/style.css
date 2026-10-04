@@ -63,7 +63,7 @@ a:focus-visible,[tabindex]:focus-visible{
 
 /* ---------------- layout ---------------- */
 .app{height:100vh;margin-left:var(--railw);display:grid;grid-template-columns:minmax(0,1fr);
-  grid-template-rows:auto minmax(0,1fr) minmax(0,.46fr);gap:var(--sp-8);
+  grid-template-rows:auto minmax(0,1fr) minmax(0,.46fr);gap:var(--sp-16);
   padding:var(--sp-16);transition:margin-left var(--dur-move) var(--ease)}
 body.pinned .app{margin-left:var(--railOpen)}
 header{display:flex;align-items:center;gap:var(--sp-16);min-height:0;min-width:0;container:hdr / inline-size}
@@ -98,7 +98,7 @@ header{display:flex;align-items:center;gap:var(--sp-16);min-height:0;min-width:0
 #bAlerts.off .ic-bellx{display:block}
 
 /* ---------------- cards ---------------- */
-.grid{display:grid;gap:var(--sp-8);min-height:0;position:relative}
+.grid{display:grid;gap:var(--sp-16);min-height:0;position:relative}
 .card{position:relative;overflow:hidden;min-height:0;display:flex;flex-direction:column;
   padding:var(--sp-8) var(--sp-16);
   border-radius:var(--r-lg);background:var(--panel);border:var(--bw-1) solid var(--line);
@@ -113,35 +113,51 @@ header{display:flex;align-items:center;gap:var(--sp-16);min-height:0;min-width:0
 .card > *{position:relative}
 /* picked up: a little larger, on a very soft shadow, above everything */
 .card.lifted{z-index:40;box-shadow:var(--lift);border-color:var(--line2)}
-.card.carried{cursor:grabbing}
+
 .card.leaving{z-index:0;pointer-events:none}
-/* arranging: every card can be picked up, and says so without moving */
-body.arrange .card{cursor:grab;border-style:dashed;border-color:var(--line2)}
+/* unlocked: every card can be picked up, and says so without moving */
+body.arrange .card{border-style:dashed;border-color:var(--line2)}
 body.arrange .card.lifted{border-style:solid}
 
 /* A card is a size container: what it shows follows the room it has. At
    rest it is the name, the address, the status and the number. */
 .card{container:card / size}
-.top{display:flex;align-items:center;gap:var(--sp-8);min-width:0;flex:none}
+/* the name and what describes it on the left, the ping on the right */
+.top{display:flex;align-items:flex-start;gap:var(--sp-8);min-width:0;flex:none}
+.who{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-4)}
+.nmrow{position:relative;display:flex;align-items:center;min-width:0}
+/* edit and remove take no room until they are wanted: on hover they sit over
+   the end of the name, on the card's own surface */
+.nmrow .edit{position:absolute;top:50%;transform:translateY(-50%);background:var(--panel)}
+.nmrow .edit:not(.rm){right:calc(24px + var(--sp-4))}  /* raw-ok: one 24px button over */
+.nmrow .rm{right:0}
+.card.open .nmrow .edit{position:static;transform:none;margin-left:var(--sp-8);background:transparent}
 .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
-.badge{margin-left:auto;flex:none;display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-4) var(--sp-8);border-radius:var(--r-sm);
+.badge{flex:none;display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-4) var(--sp-8);border-radius:var(--r-sm);
   color:var(--fastInk);background:var(--fastBg);transition:color var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
 .badge i{width:7px;height:7px;border-radius:var(--r-circle);background:currentColor}
 .k-warn .badge{color:var(--slowInk);background:var(--slowBg)}
 .k-bad .badge{color:var(--badInk);background:var(--badBg)}
 .edit{flex:none;width:24px;height:24px;border-radius:var(--r-sm);color:var(--dim);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity var(--dur-state) var(--ease),background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .card:hover .edit,.edit:focus-visible{opacity:1} .edit:hover{background:var(--ctl);color:var(--txt)}
+.edit.rm:hover{background:var(--badBg);color:var(--badInk)}
+.card.open .rm,.card.asking .edit{display:none}
 /* the address leads; the two tags are small and give way first */
-.sub{display:flex;gap:var(--sp-8);margin-top:var(--sp-4);align-items:center;min-width:0;flex:none}
-.sub .ip{color:var(--mute);min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sub .tags{display:flex;gap:var(--sp-4);flex:none}
+/* the status tag, then the small tags; one that does not fit drops out whole,
+   onto a second line that is never shown, and the status tag never does */
+.sub{display:flex;flex-wrap:wrap;gap:var(--sp-24) var(--sp-4);align-items:center;min-width:0;flex:none;max-height:var(--sp-24);overflow:hidden}
+.sub .tags{display:contents}
+.sub .badge{margin-right:var(--sp-4)}
+.addr{display:flex;min-width:0}
+.addr .ip{color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag{padding:0 var(--sp-4);border-radius:var(--r-xs);border:var(--bw-1) solid var(--line);color:var(--dim);white-space:nowrap}
-.readout{display:flex;align-items:baseline;gap:var(--sp-4);margin-top:var(--sp-4);min-width:0;flex:none}
+.readout{display:flex;flex-direction:column;align-items:flex-end;gap:var(--sp-4);flex:none;min-width:0}
+.readout .val{display:flex;align-items:baseline;gap:var(--sp-4)}
 .now{color:var(--fastInk);transition:color var(--dur-state) var(--ease)}
 .k-warn .now{color:var(--slowInk)}
 .k-bad .now{color:var(--badInk)}
 .unit{color:var(--dim)}
-.trend{margin-left:auto;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.trend{color:var(--dim);white-space:nowrap}
 /* the last minute as one connected line, the same chart the detail grows */
 .spark{flex:1;min-height:0;margin-top:var(--sp-8);overflow:hidden;position:relative}
 body.detail .spark{min-height:var(--sp-24)}
@@ -171,6 +187,13 @@ body.detail .stats{opacity:1}
 @container card (max-width:190px){ .card:not(.open) .trend{display:none} }
 /* the name matters more than the word in the badge: narrow, the badge is its dot */
 @container card (max-width:220px){ .card:not(.open) .badge span{display:none} .card:not(.open) .badge{padding:var(--sp-4)} }
+
+/* ---------------- removing a box, asked in its own card ---------------- */
+.card > .ask{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:var(--sp-16);
+  padding:var(--sp-16);border-radius:inherit;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(3px)}
+.askq b{display:block;color:var(--txt)}
+.askq small{display:block;color:var(--dim);margin-top:var(--sp-4)}
+.askb{display:flex;gap:var(--sp-8);flex-wrap:wrap}
 
 /* ---------------- a card, open ----------------
    The detail is the card itself on the lift layer, at full size. What only
@@ -204,7 +227,7 @@ body.paused .grid{
   --slowWash:var(--panel); --badWash:var(--panel)}
 
 /* ---------------- bottom panels ---------------- */
-.bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--sp-8);min-height:0}
+.bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--sp-16);min-height:0}
 .panel{position:relative;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:var(--sp-8) var(--sp-16);border-radius:var(--r-lg);background:var(--panel);border:var(--bw-1) solid var(--line)}
 .panel h3{color:var(--dim);margin-bottom:var(--sp-8);display:flex;align-items:center;gap:var(--sp-8)}
 .panel h3 small{margin-left:auto;color:var(--dim)}
@@ -872,7 +895,7 @@ body.nitout .nithome{opacity:.5}
   font-weight:var(--t-heading-weight);line-height:var(--t-heading-line);letter-spacing:calc(var(--t-heading-track) + var(--fontTrack))}
 
 /* Subheading */
-.rail .brandmini,.thead b,.relhead b,.hname b,.akind .atx b,.loctitle,.ftcardh,.an,.font .fname{
+.rail .brandmini,.thead b,.relhead b,.hname b,.akind .atx b,.askq b,.loctitle,.ftcardh,.an,.font .fname{
   font-size:calc(var(--t-subheading-size) * var(--fontSize));
   font-weight:var(--t-subheading-weight);line-height:var(--t-subheading-line);letter-spacing:calc(var(--t-subheading-track) + var(--fontTrack))}
 
@@ -898,9 +921,9 @@ body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select,.selbtn,
   font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
 
 /* Secondary body */
-.sub,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,
+.sub,.addr,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,
 .thead .tsub,.panel h3 small,.tile i,.ftstat i,.ftnow span,.acatb em,
-.sw2,.sw2 small,.mlist:not(.selmenu) .mopt,.clearrow div,.clearrow small,.form .help,
+.sw2,.sw2 small,.mlist:not(.selmenu) .mopt,.askq small,.clearrow div,.clearrow small,.form .help,
 .ahint,.aempty,.empty,.waiting,.note,.anote,.locsub,.locrow,.loccta,.lnote.dim,
 .fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.rel h4 i,.rel ul,.edit,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
@@ -919,7 +942,7 @@ body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select,.selbtn,
 /* Hero metric: the ping on a card. Twice the large metric, and never more;
    a narrow card takes it down with its width */
 .now{
-  font-size:min(calc(var(--t-metric-xl-size) * var(--fontSize)), 24cqi);
+  font-size:min(calc(var(--t-metric-xl-size) * var(--fontSize)), 18cqi);
   font-weight:var(--t-metric-xl-weight);line-height:var(--t-metric-xl-line);letter-spacing:calc(var(--t-metric-xl-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
 

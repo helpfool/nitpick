@@ -73,7 +73,9 @@ var ICONPATH = {
   compact:  '<path d="M4 9h16M4 15h16"/>',
   pause:    '<path d="M9 5v14M15 5v14"/>',
   play:     '<path d="M8 5.5v13l10.5-6.5z"/>',
-  arrange:  '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
+  lock:     '<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/>',
+  unlock:   '<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 6.8-1.2"/>',
+  trash:    '<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7"/>',
   add:      '<path d="M12 5v14M5 12h14"/>',
   minus:    '<path d="M5 12h14"/>',
   bell:     '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.5 20h3"/>',
@@ -108,13 +110,13 @@ function fillIcons(root){
     el.outerHTML = icon(el.dataset.ic).replace('class="ic"', 'class="ic' + (cls ? " " + cls : "") + '"');
   });
 }
-var ICON = { edit: icon("edit", 16) };
+var ICON = { edit: icon("edit", 16), trash: icon("trash", 16) };
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 function api(path, body){ return fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})}).then(function(r){ return r.json(); }); }
 function msTxt(v){ return v == null || v < 0 ? "--" : v + "ms"; }
 /* The once-a-second repaint rewrites card classes. Anything the drag owns has
    to survive it, or a held card drops back under its neighbours mid-drag. */
-var CARDKEEP = ["lifted", "carried", "moving", "leaving", "fl", "open", "growing", "skinless"];
+var CARDKEEP = ["lifted", "carried", "moving", "leaving", "fl", "open", "growing", "skinless", "asking"];
 function setCardClass(c, base){
   var keep = "";
   CARDKEEP.forEach(function(k){ if (c.classList.contains(k)) keep += " " + k; });
@@ -222,10 +224,15 @@ function makeCard(t){
   /* x-what and x-tools are empty on the board; the detail moves its own parts
      into them. The last four statistics belong to the detail only. */
   c.innerHTML =
-    '<div class="top"><div class="nm"></div><button class="edit" title="Edit this box" aria-label="Edit this box">' + ICON.edit + '</button><div class="badge"><i></i><span>-</span></div></div>' +
-    '<div class="sub"><span class="ip copy"></span><span class="tags"><span class="tag grp"></span><span class="tag pr"></span></span></div>' +
+    '<div class="top"><div class="who">' +
+      '<div class="nmrow"><div class="nm"></div>' +
+        '<button class="edit" title="Edit this box" aria-label="Edit this box">' + ICON.edit + '</button>' +
+        '<button class="edit rm" title="Remove this box" aria-label="Remove this box">' + ICON.trash + '</button></div>' +
+      '<div class="sub"><div class="badge"><i></i><span>-</span></div>' +
+        '<span class="tags"><span class="tag grp"></span><span class="tag pr"></span></span></div>' +
+      '<div class="addr"><span class="ip copy"></span></div></div>' +
+      '<div class="readout"><div class="val"><div class="now">--</div><div class="unit">ms</div></div><div class="trend"></div></div></div>' +
     '<div class="xtra x-what"></div>' +
-    '<div class="readout"><div class="now">--</div><div class="unit">ms</div><div class="trend"></div></div>' +
     '<div class="xtra x-tools"></div>' +
     '<div class="spark"><canvas class="line"></canvas></div>' +
     '<div class="statwrap"><dl class="stats">' +
@@ -235,7 +242,8 @@ function makeCard(t){
       '<div class="xs"><dt>Worst</dt><dd class="max">-</dd></div><div class="xs"><dt>99% under</dt><dd class="p99">-</dd></div>' +
       '<div class="xs"><dt>Lost, 1 hour</dt><dd class="lossh">-</dd></div><div class="xs"><dt>Missed checks</dt><dd class="tmo">-</dd></div>' +
     '</dl></div>';
-  c.querySelector(".edit").addEventListener("click", function(ev){ ev.stopPropagation(); openEdit(t.key); });
+  c.querySelector(".edit:not(.rm)").addEventListener("click", function(ev){ ev.stopPropagation(); openEdit(t.key); });
+  c.querySelector(".rm").addEventListener("click", function(ev){ ev.stopPropagation(); askRemove(c, t.key); });
   cardPointer(c, t.key);
   var q = function(s){ return c.querySelector(s); };
   var e = { card:c, spark:q(".spark"), cv:q("canvas.line"), buf:[], lastSample:-1,
@@ -346,8 +354,8 @@ function ensureLocCard(){
    its new place: the others make room for it, and it settles into its slot. */
 function cardPointer(card, key){
   card.addEventListener("pointerdown", function(e){
-    if (e.button !== 0 || (e.target.closest && e.target.closest(".edit"))) return;
-    if (card.classList.contains("open") || card.classList.contains("growing")) return;
+    if (e.button !== 0 || (e.target.closest && e.target.closest(".edit,.ask"))) return;
+    if (card.classList.contains("open") || card.classList.contains("growing") || card.classList.contains("asking")) return;
     if (arrange) return carry(card, e);
     var sx = e.clientX, sy = e.clientY, moved = false, x = 0, y = 0;
     if (card._spring){ card._spring.cancel(); card._spring = null; }
@@ -358,9 +366,9 @@ function cardPointer(card, key){
         moved = true; card.classList.add("lifted");
         try{ card.setPointerCapture(e.pointerId); }catch(err){}
       }
-      /* the further you pull, the more it resists */
-      x = Math.sign(dx) * Math.pow(Math.abs(dx), 0.8) * 0.5;
-      y = Math.sign(dy) * Math.pow(Math.abs(dy), 0.8) * 0.5;
+      /* the further you pull, the more it resists: a few pixels of give, no more */
+      x = Math.sign(dx) * Math.pow(Math.abs(dx), 0.6) * 0.35;
+      y = Math.sign(dy) * Math.pow(Math.abs(dy), 0.6) * 0.35;
       card.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) scale(" + MO.tok("--press") + ")";
     }
     function up(){
@@ -402,6 +410,8 @@ function carry(card, e){
     card.style.pointerEvents = "";
     over = hit && hit.closest ? hit.closest(".card") : null;
     if (!over || over === card || over.id === "loccard" || over.classList.contains("moving")) return;
+    var orr = over.getBoundingClientRect();
+    if (Math.abs(ev.clientX - (orr.left + orr.width / 2)) > orr.width * 0.3 || Math.abs(ev.clientY - (orr.top + orr.height / 2)) > orr.height * 0.3) return;
     var before = {}; wrap.querySelectorAll(":scope > .card").forEach(function(c){ if (c !== card) before[c.dataset.key || c.id] = c.getBoundingClientRect(); });
     var kids = Array.prototype.slice.call(wrap.children);
     if (kids.indexOf(card) < kids.indexOf(over)) wrap.insertBefore(card, over.nextSibling);
@@ -429,7 +439,7 @@ function slideOthers(before, skip){
     if (!dx && !dy) return;
     c.classList.add("moving");
     c.animate([{transform:"translate3d(" + dx + "px," + dy + "px,0)"}, {transform:"none"}],
-              {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease")}).onfinish = function(){ c.classList.remove("moving"); };
+              {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")}).onfinish = function(){ c.classList.remove("moving"); };
   });
 }
 
@@ -1341,17 +1351,57 @@ function setBell(on){
 }
 
 /* ============ arrange ============ */
+/* Locked is how the board normally is. Unlocked, the cards can be dragged. */
 function applyArrange(){
   document.body.classList.toggle("arrange", arrange);
-  $("bArrange").className = "hicon" + (arrange ? " on" : "");
-  iconLabel($("bArrange"), arrange ? "Save this layout" : "Rearrange the cards");
+  var b = $("bArrange"), want = arrange ? "unlock" : "lock";
+  if (b.dataset.ic !== want){ b.dataset.ic = want; b.innerHTML = icon(want); }
+  b.className = "hicon" + (arrange ? " on" : "");
+  iconLabel(b, arrange ? "The cards can be moved. Click to lock them" : "The cards are locked. Click to move them");
 }
 function currentList(){ return order.map(function(k){ return cfg[k]; }).filter(Boolean).map(function(t){ return {name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port}; }); }
 function saveOrder(){
   var keys = Array.prototype.map.call($("cards").querySelectorAll(".card"), function(c){ return c.dataset.key; });
   order = keys;
   return api("/targets", {targets: keys.map(function(k){ return cfg[k]; }).filter(Boolean).map(function(t){ return {name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port}; })})
-    .then(function(){ notifyConfirm("Layout saved.", "The boxes come back in this order next time."); });
+    .then(function(){ notifyConfirm("Locked.", "The boxes come back in this order next time."); });
+}
+
+/* ============ removing a box, from its card ============
+   The question is asked inside the card itself: its content steps back and
+   the question comes up in its place. Yes, and the card leaves the board the
+   way any card leaves, while the others close the gap. */
+function askRemove(c, key){
+  if (c.classList.contains("asking")) return;
+  var t = cfg[key]; if (!t) return;
+  var ask = document.createElement("div"); ask.className = "ask"; ask.setAttribute("role", "alertdialog");
+  ask.innerHTML = '<div class="askq"><b>Remove ' + esc(t.name) + '?</b><small>It stops being tested, and its history goes with it. Nothing else is touched.</small></div>' +
+    '<div class="askb"><button class="btn danger" data-a="yes">Remove</button><button class="btn" data-a="no">Keep it</button></div>';
+  c.appendChild(ask); c.classList.add("asking");
+  var opt = {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out"), fill:"backwards"};
+  ask.animate([{opacity:0, transform:"translate3d(0," + MO.px("--sink") + "px,0)"}, {opacity:1, transform:"none"}], opt);
+  var off = function(){
+    document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", key2, true);
+  };
+  var keep = function(){
+    off(); c.classList.remove("asking");
+    var a = ask.animate([{opacity:1}, {opacity:0}], {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"});
+    a.onfinish = function(){ ask.remove(); };
+  };
+  var away = function(ev){ if (!ask.contains(ev.target)) keep(); };
+  var key2 = function(ev){ if (ev.key === "Escape"){ ev.stopPropagation(); keep(); } };
+  setTimeout(function(){ document.addEventListener("pointerdown", away, true); document.addEventListener("keydown", key2, true); }, 0);
+  ask.querySelector('[data-a="no"]').addEventListener("click", keep);
+  ask.querySelector('[data-a="yes"]').addEventListener("click", function(){
+    off();
+    ask.querySelectorAll("button").forEach(function(b){ b.disabled = true; });
+    var list = boardList().filter(function(x){ return tkey(x.host, x.probe, x.port) !== key; });
+    api("/targets", {targets:list}).then(function(){
+      notifyConfirm("Removed " + t.name + ".", "Its history went with it. Nothing else was touched.");
+      tick();
+    });
+  });
+  try { ask.querySelector('[data-a="no"]').focus({preventScroll:true}); } catch(e){}
 }
 
 /* ============ edit ============ */
@@ -1922,7 +1972,7 @@ function cardMetrics(c){
     pad:getComputedStyle(c).padding, top:parseFloat(getComputedStyle(c.querySelector(".top")).paddingRight) || 0 };
 }
 /* the parts a small card hides for want of room, so they fade in instead of appearing */
-var SMALLHIDES = [".sub .tags", ".trend", ".badge span", ".readout"];
+var SMALLHIDES = [".sub .tags", ".trend", ".badge span"];
 function hiddenParts(c){ return SMALLHIDES.map(function(q){ return c.querySelector(q); }).filter(function(x){ return x && !x.offsetWidth; }); }
 
 function growCard(e, open, done){
@@ -2853,7 +2903,7 @@ function engineOffline(off){
 $("bTheme").addEventListener("click", lightLater);
 $("bPause").addEventListener("click", clickPause);
 $("bAlerts").addEventListener("click", function(){ setBell(!bell); });
-$("bArrange").addEventListener("click", function(){ arrange = !arrange; applyArrange(); if (!arrange) saveOrder(); else notify("Drag the cards into the order you want.", "info", "Press the same button again to save it."); });
+$("bArrange").addEventListener("click", function(){ arrange = !arrange; applyArrange(); if (!arrange) saveOrder(); else notify("Unlocked. Drag the cards into the order you want.", "info", "Lock them again and the order is kept."); });
 $("bAdd").addEventListener("click", openAdd);
 function paintPin(){
   /* the chevron points the way the sidebar will go when you click it */
