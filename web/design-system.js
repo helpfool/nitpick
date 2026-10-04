@@ -643,6 +643,7 @@ var REST = [
   ["Selection", ["--ctl", "--txt"],
    "::selection paints --ctl behind --txt. Select this line to see it."],
   ["Scrim", ["--ovBg"], "The only overlay backdrop in the product."],
+  ["Hover edge", ["--lineHover"], "A hovered field or tile: its edge goes one step up, never to a bright outline."],
   ["Game themes", ["--gt"],
    "One hue per game theme, used only for the faint light and pattern behind the board."],
   ["Nit", ["--robot", "--robotEdge","--robotEdge", "--robotEye", "--eye",

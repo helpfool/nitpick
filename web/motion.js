@@ -220,7 +220,8 @@ function indicator(row, sel){
     else timer = setTimeout(follow, 250);
   }
   function show(el){ cur = el; calm = 1; document.body.classList.add("ringed"); place(); follow(); }
-  function visible(el){ try { return el.matches(":focus-visible"); } catch(e){ return false; } }
+  /* a text field shows focus with its own edge, so the ring stays away from it */
+  function visible(el){ try { return el.matches(":focus-visible") && !el.matches("input:not([type]),input[type=text],input[type=number]"); } catch(e){ return false; } }
   document.addEventListener("focusin", function(e){ if (visible(e.target)) show(e.target); else hide(); });
   document.addEventListener("focusout", function(){ setTimeout(function(){ if (!document.activeElement || document.activeElement === document.body) hide(); }, 0); });
   document.addEventListener("pointerdown", function(){
