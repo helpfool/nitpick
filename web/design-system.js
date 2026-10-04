@@ -163,7 +163,9 @@ var JOBS = {
 /* Tokens shown outside the scales: the inset black, and the names the
    download page still reads. */
 var VIA = {};
-var EXTRA = ["--black", "--slate-3", "--slate-7", "--slate-8", "--slate-12"];
+var EXTRA = ["--black", "--slate-1", "--slate-2", "--slate-3", "--slate-5", "--slate-6", "--slate-7",
+             "--slate-8", "--slate-9", "--slate-11", "--slate-12", "--jade-9", "--jade-11",
+             "--amber-9", "--amber-11", "--red-11"];
 var SCALES = [
   ["gray",   "Gray",   "neutral",          [0,1,2,3,4,5,6,7,8,9]],
   ["green",  "Green",  "good",             [2,3,9]],
