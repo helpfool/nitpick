@@ -663,6 +663,29 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .gtheme small{color:var(--dim)}
 
 /* ---- about ---- */
+.mo.about{width:min(760px,94vw);height:min(760px,calc(100vh - var(--sp-32)))}
+.mo.notes{width:min(720px,94vw);height:min(720px,calc(100vh - var(--sp-32)))}
+.abhero{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:var(--sp-24);height:150px;padding:var(--sp-16);
+  border-radius:var(--r-lg);border:var(--bw-1) solid var(--line);background:var(--panel);overflow:hidden}
+.abline{position:absolute;left:0;top:0;pointer-events:none}
+.abid{position:relative;display:flex;align-items:center;gap:var(--sp-16)}
+.ablogo{width:56px;height:30px;color:var(--logoInk)}
+.abname{color:var(--txt)}
+.abtag{color:var(--mute)}
+.abnow{position:relative;display:flex;gap:var(--sp-24)}
+.abnow div{display:flex;flex-direction:column;align-items:flex-end}
+.abnow b{color:var(--txt)}
+.abnow span{color:var(--dim)}
+.abgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:var(--sp-16);margin-top:var(--sp-16)}
+.abcard{display:flex;flex-direction:column;gap:var(--sp-8);align-items:flex-start;padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line)}
+.abcard p{color:var(--mute);flex:1}
+.abcard .verrow{border:0;padding:0;align-self:stretch}
+.abfacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-24);margin-top:var(--sp-16)}
+.abfacts div{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line);min-width:0}
+.abfacts dt{color:var(--dim)}
+.abfacts dd{color:var(--txt);overflow-wrap:anywhere}
+.rinew{color:var(--txt)}
+.rinew[hidden]{display:none}
 .about p{margin-bottom:var(--sp-8)}
 .about .credits{list-style:none;margin:var(--sp-8) 0;display:flex;flex-direction:column;gap:var(--sp-4)}
 .about .credits b{color:var(--txt)}
@@ -1124,13 +1147,17 @@ body.nitout .nithome{opacity:.5}
 .dgone{margin-top:var(--sp-16);padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);background:var(--badBg);color:var(--badInk)}
 .dbtns{display:flex;gap:var(--sp-8);margin-top:var(--sp-16);flex-wrap:wrap}
 .btn[disabled]{opacity:.45;cursor:default;filter:none}
-.dpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--sp-4);margin-top:var(--sp-16)}
-.dbox{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8);border-radius:var(--r-md);border:var(--bw-1) solid var(--line);text-align:left;min-width:0;
+/* each box: its name whole and first, the address smaller underneath */
+.dpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--sp-4);margin-top:var(--sp-8)}
+.dbox{display:grid;grid-template-columns:16px minmax(0,1fr);grid-template-rows:auto auto;column-gap:var(--sp-8);row-gap:var(--sp-4);align-items:center;
+  padding:var(--sp-8);border-radius:var(--r-md);border:var(--bw-1) solid var(--line);text-align:left;min-width:0;
   transition:border-color var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
 .dbox:hover{border-color:var(--line2)}
 .dbox.on{border-color:var(--mute);background:var(--ctl)}
-.dbox span{color:var(--txt);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dbox em{font-style:normal;color:var(--dim);margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dbox span{grid-column:2;color:var(--txt);min-width:0;overflow-wrap:anywhere}
+.dbox em{grid-column:2;font-style:normal;color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dbox .dtick{grid-row:1}
+.dbox.dall{display:inline-grid;margin-top:var(--sp-16);border-color:var(--line2)}
 .dtick{flex:none;width:16px;height:16px;border-radius:var(--r-xs);border:var(--bw-1) solid var(--line2);display:flex;align-items:center;justify-content:center;color:transparent;
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .dbox.on .dtick{background:var(--txt);border-color:var(--txt);color:var(--invTxt)}
@@ -1218,7 +1245,7 @@ body.nitout .nithome{opacity:.5}
   font-weight:var(--t-verdict-weight);line-height:var(--t-verdict-line);letter-spacing:calc(var(--t-verdict-track) + var(--fontTrack))}
 
 /* Body / tagline */
-body,.diag,.blame,.lnote,.fnote,.wlead,.wsearch input,.planet b,.cty,.mbub,.asknote .aq b,.asearch,.form input,.form select,.selbtn,.mlist.selmenu .mopt,.about p{
+body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,.mbub,.asknote .aq b,.asearch,.form input,.form select,.selbtn,.mlist.selmenu .mopt,.about p{
   font-size:calc(var(--t-body-size) * var(--fontSize));
   font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 
@@ -1236,7 +1263,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.wsearch input,.planet b,.cty,.mbub,.askn
 .fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.rel h4 i,.rel ul,.edit,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td,.about .credits li,.about .fine,
-.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spprog span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
+.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spprog span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
 .gtheme small,.font small,.akind .atx small,.hname small,.setfoot small,.rel ul,.asknote .aq span{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
@@ -1256,13 +1283,13 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.wsearch input,.planet b,.cty,.mbub,.askn
   font-variant-numeric:tabular-nums}
 
 /* Large metric */
-.ftnow b,.tile b,.ftstat b,.bigstats b.big,.mct b{
+.ftnow b,.tile b,.ftstat b,.bigstats b.big,.mct b,.abnow b{
   font-size:calc(var(--t-metric-lg-size) * var(--fontSize));
   font-weight:var(--t-metric-lg-weight);line-height:var(--t-metric-lg-line);letter-spacing:calc(var(--t-metric-lg-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
 
 /* Display number */
-.wtitle,.spval b{
+.wtitle,.spval b,.abname{
   font-size:calc(var(--t-display-size) * var(--fontSize));
   font-weight:var(--t-display-weight);line-height:var(--t-display-line);letter-spacing:calc(var(--t-display-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
