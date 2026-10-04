@@ -470,7 +470,6 @@ canvas.chart{width:100%;height:230px;display:block;border-radius:var(--r-md);bor
 /* data-font on the span makes tokens.css resolve --font to that face */
 .font .fname{display:block;font-family:var(--font);color:var(--txt)}
 .font small{display:block;color:var(--dim);margin-top:var(--sp-4)}
-.font .fwarn{display:block;font-style:normal;color:var(--txt);margin-top:var(--sp-4)}  /* primary step, not a status colour */
 
 /* ---- about ---- */
 .about p{margin-bottom:var(--sp-8)}
@@ -814,7 +813,7 @@ body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select,.about p
 .fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.rel h4 i,.rel ul,.edit,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td,.about .credits li,.about .fine,
-.font small,.font .fwarn,.akind .atx small,.hname small,.range .rlabel,.setfoot small,.rel ul{
+.font small,.akind .atx small,.hname small,.range .rlabel,.setfoot small,.rel ul{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 

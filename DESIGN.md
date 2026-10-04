@@ -310,8 +310,9 @@ The exemption is narrow.
 designed — verdicts, buttons, labels, prose and every measured number — is set
 in Saira unless the user picks otherwise.
 
-**Three alternates are user selectable:** Exo 2, Comfortaa and Orbitron. They
-are a preference, not a design decision.
+**One alternate is user selectable:** Exo 2. It is a preference, not a design
+decision. A face only belongs in the picker if every digit is the same width
+with tabular figures on; Comfortaa and Orbitron were removed for failing that.
 
 **The active face is one token.** `--font` in `web/tokens.css` holds it, and
 every text style inherits it. **No font family is declared anywhere else in
@@ -319,7 +320,7 @@ the product.** A `data-font` attribute on the root element selects the face;
 with no attribute the token resolves to Saira, then Figtree. Adding a face is
 a change to this file and to `tokens.css`, and to nothing else.
 
-All four are self-hosted in `web/fonts/` as `woff2`, one variable file per
+Both are self-hosted in `web/fonts/` as `woff2`, one variable file per
 face, subset to latin and latin-ext, with the weight axis instanced to 400–700.
 Nothing requests an external server at runtime.
 
@@ -355,8 +356,6 @@ scale never changes:
 | Figtree | `1` | `0em` | the reference the sizes were drawn against |
 | Saira | `0.980` | `-0.007em` | the default |
 | Exo 2 | `1.027` | `-0.008em` | the only face with a smaller x-height than Figtree |
-| Comfortaa | `0.914` | `-0.005em` | the tallest x-height, and slightly wide |
-| Orbitron | `0.862` | `-0.020em` | very large x-height and a wide geometric fit |
 
 ### Tabular figures
 
@@ -371,20 +370,15 @@ number: live readings, timers and elapsed times, percentages, byte counts,
 frame times, latencies, and any column of figures in a table. Numbers inside
 running prose do not need it.
 
-**Only two of the four app faces can actually honour it.** The other two
-carry no `tnum` feature, so the request is silently ignored and their digits
-keep jittering:
+**Both app faces honour it**, measured in the browser at 60px:
 
-| Face | `tnum` | Digits hold steady |
-| --- | --- | --- |
-| Saira | yes | yes |
-| Exo 2 | yes | yes |
-| Comfortaa | **no** | **no** |
-| Orbitron | **no** | **no** |
+| Face | Digit widths with `tabular-nums` |
+| --- | --- |
+| Saira | identical at 400, 500 and 600 |
+| Exo 2 | identical except the 4: 0.30px narrower at 400, 0.06px at 500, 0.48px wider at 600 |
 
-Comfortaa and Orbitron **cannot hold digit widths steady.** Choosing either is
-choosing a dashboard whose numbers shift as they update. That is a real cost of
-the preference, and the font picker should say so rather than hide it.
+At the app's sizes Exo 2's 4 is off by under a tenth of a pixel, which does
+not show. A face whose digits differ visibly has no place in the picker.
 
 ### The card
 
@@ -864,7 +858,7 @@ non-scaling-stroke` so the stroke stays visually 2px rather than thinning out.
 
 ## Licensing
 
-All five faces (four in the app, Figtree on the download page) are under the
+All three faces (two in the app, Figtree on the download page) are under the
 **SIL Open Font License 1.1**. The licence
 permits bundling, subsetting and instancing, which is what the build does, on
 two conditions this product has to keep meeting.

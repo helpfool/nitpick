@@ -149,14 +149,11 @@ function skTable(rows, cols){
   return h;
 }
 /* ============ faces ============ */
-/* Names only. Every value lives in web/tokens.css.
-   steady:false means the face has no tabular-figure feature, so live
-   numbers change width as they tick. */
+/* Names only. Every value lives in web/tokens.css. Every face here holds
+   its digits at one width, or live numbers would shift as they tick. */
 var FONTLIST = [
-  {id:"saira",     name:"Saira",     note:"The default. Clear and even.",    steady:true},
-  {id:"exo2",      name:"Exo 2",     note:"Squared off, slightly athletic.", steady:true},
-  {id:"comfortaa", name:"Comfortaa", note:"Rounded and friendly.",           steady:false},
-  {id:"orbitron",  name:"Orbitron",  note:"Wide and technical.",             steady:false}
+  {id:"saira", name:"Saira", note:"The default. Clear and even."},
+  {id:"exo2",  name:"Exo 2", note:"Squared off, slightly athletic."}
 ];
 function setFont(id){
   var f = null; FONTLIST.forEach(function(x){ if (x.id === id) f = x; });
@@ -2404,8 +2401,7 @@ function buildSettings(){
     var b = document.createElement("button");
     b.className = "font" + (f.id === fontId ? " on" : ""); b.dataset.id = f.id;
     b.innerHTML = '<span class="fname" data-font="' + f.id + '">' + esc(f.name) + '</span>' +
-      '<small>' + esc(f.note) + '</small>' +
-      (f.steady ? '' : '<em class="fwarn">Numbers jump about as they change</em>');
+      '<small>' + esc(f.note) + '</small>';
     b.addEventListener("click", function(){ setFont(f.id); });
     fl.appendChild(b);
   });

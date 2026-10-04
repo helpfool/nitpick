@@ -180,12 +180,13 @@
 <div class="ov" id="ovFrames"><div class="mo" style="width:min(640px,94vw)">
   <h2><span class="ttl" id="fTitle">Before it starts</span><button class="x" id="fClose" title="Close" aria-label="Close"></button></h2>
   <p class="fnote">To measure frames, Nitpick runs one bundled program:</p>
-  <pre class="ftcmd" data-lead="The exact command that gets run." data-tip="Written out in full so you can see there is nothing else in it. Nitpick runs this one program and reads the file it writes.">tools\presentmon\PresentMon.exe
-    --output_file frametimes.csv
+  <pre class="ftcmd" data-lead="The exact command that gets run." data-tip="Written out in full so you can see there is nothing else in it. Nitpick runs this one program and reads what it prints.">tools\presentmon\PresentMon.exe
+    --output_stdout
     --process_name &lt;your game&gt;.exe
     --terminate_on_proc_exit</pre>
   <p class="fnote">That is <b>Intel PresentMon</b>, an open source tool from Intel. It asks Windows for
-  the frame events your graphics driver already publishes, and writes them to a file next to Nitpick.</p>
+  the frame events your graphics driver already publishes and hands them straight to Nitpick. Nothing is
+  written to your disk, and it stops when you stop it, when the game closes, or when Nitpick does.</p>
   <p class="fnote"><b>Windows will ask you for administrator rights.</b> Those events come from Windows
   event tracing, and Windows will not hand them to a normal program. There is no way around it and no
   lesser permission that works.</p>
@@ -228,7 +229,7 @@
       </section>
 
       <section class="setpage" data-page="look">
-        <div class="sechead" data-lead="Which typeface the whole app is set in." data-tip="Four typefaces, all bundled with Nitpick - nothing is fetched from the internet. Saira is the default; the rest are yours to pick from. Two of them cannot hold numbers at a steady width, and say so.">TYPEFACE</div>
+        <div class="sechead" data-lead="Which typeface the whole app is set in." data-tip="Two typefaces, both bundled with Nitpick - nothing is fetched from the internet. Saira is the default. Both keep every digit the same width, so live numbers never shift.">TYPEFACE</div>
         <div class="fonts" id="fontList"></div>
         <div class="sechead">COLOURS</div>
         <p class="fnote">Dark. A light mode is coming later.</p>
@@ -266,8 +267,6 @@
           <ul class="credits">
             <li><b>Saira</b> — The Saira Project Authors</li>
             <li><b>Exo 2</b> — The Exo 2 Project Authors</li>
-            <li><b>Comfortaa</b> — The Comfortaa Project Authors</li>
-            <li><b>Orbitron</b> — The Orbitron Project Authors</li>
           </ul>
           <p class="fine">The colours are GitHub's Primer palette, under the MIT licence. The full licence for each typeface is in <code>web/fonts/</code>, and ships inside the app.</p>
         </div>
