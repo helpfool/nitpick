@@ -20,16 +20,17 @@
   <button class="ri" data-a="bloat" data-lead="Tests whether a busy line wrecks your ping." data-tip="Floods your connection for 20 seconds and watches your ping while it does. If ping explodes under load, that is bufferbloat, and it is why you lag when someone else streams."><i class="icn" data-ic="bloat"></i><span>Lag under load</span></button>
   <button class="ri" data-a="mtu" data-lead="Finds the biggest packet your line can carry." data-tip="Finds the biggest packet that can reach a server without being chopped up. Too small usually means a VPN or PPPoE is in the way."><i class="icn" data-ic="mtu"></i><span>Packet size test</span></button>
   <button class="ri" data-a="heat" data-lead="A whole day, hour by hour." data-tip="Every hour of the last day, coloured by how your connection behaved. Great for proving to your ISP that it is always bad at 9pm."><i class="icn" data-ic="heat"></i><span>Your last 24 hours</span></button>
-  <button class="ri" data-a="conns" data-lead="What your games are talking to right now." data-tip="Shows what Steam and your game are actually connected to right now, and lets you start watching any of those addresses."><i class="icn" data-ic="conns"></i><span>Who your games talk to</span></button>
+  <button class="ri" data-a="conns" data-lead="What your games are talking to right now." data-tip="Shows what Steam and your game are actually connected to right now, and lets you start watching any of those addresses."><i class="icn" data-ic="conns"></i><span>Game connections</span></button>
   <div class="spacer"></div>
-  <button class="ri" data-a="settings" data-lead="Settings." data-tip="Typeface, alerts, and how the board behaves."><i class="icn" data-ic="settings"></i><span>Settings</span></button>
-  <button class="ri" data-a="reset" data-lead="Starts every number again from zero." data-tip="Wipes all counters back to zero. Averages, loss percentages and timeout counts restart from this moment."><i class="icn" data-ic="reset"></i><span>Reset the numbers</span></button>
+  <button class="ri" data-a="about" data-lead="Which version this is, and what is new." data-tip="Your version and whether a newer one is out, every release's notes, and what Nitpick is built from."><i class="icn" data-ic="info"></i><span>About</span></button>
+  <button class="ri" data-a="settings" data-lead="Settings." data-tip="Alerts, the font, Nit's sounds, and resetting or removing things."><i class="icn" data-ic="settings"></i><span>Settings</span></button>
+  <button class="ri" data-a="reset" data-lead="Starts every number again from zero." data-tip="Sets every average, best, worst, spike count and loss figure back to zero. Your boxes and their order stay exactly as they are."><i class="icn" data-ic="reset"></i><span>Reset stats</span></button>
   <button class="ri danger" data-a="quit" data-lead="Shuts Nitpick down completely." data-tip="Stops the background engine completely and closes the dashboard. Nothing keeps running after this."><i class="icn" data-ic="power"></i><span>Quit Nitpick</span></button>
 </aside>
 
 <div class="app">
   <header>
-    <div class="pill ok" id="health" data-lead="The one-word verdict for everything." data-tip="The overall verdict across every box. ALL CLEAR: everything answering normally. DEGRADED: something is slow or losing packets. OUTAGE: something has failed three checks in a row."><span class="dot"></span><span id="healthTxt">STARTING</span></div>
+    <div class="pill ok" id="health" data-lead="The verdict for everything, in two words." data-tip="The overall verdict across every box. ALL CLEAR: everything is answering normally. SOMETHING SLOW: a box is slow or missing checks. SOMETHING DOWN: a box has missed three checks in a row."><span class="dot"></span><span id="healthTxt">STARTING</span></div>
     <div class="diag" id="diag" data-lead="Which part of the chain is at fault." data-tip="Plain-English reading of which part of the chain is at fault, worked out by comparing your router, the wider internet, Steam and the domestic server against each other."><span id="diagTxt">connecting to engine...</span></div>
     <div class="meta">
       <div class="m-run" data-lead="How long this has been running." data-tip="The averages only start meaning anything after a few minutes. If this stops climbing, the engine died.">running for <b id="runtime">-</b></div>
@@ -42,7 +43,7 @@
       <button class="hicon" id="bDetail" title="Show more on each card" aria-label="Show more on each card" data-lead="More numbers on every card." data-tip="Shows the average, the best, the spikes and the rest under each ping. A card that is too small to fit them keeps to the ping alone."></button>
       <button class="hicon" id="bArrange" title="The cards are locked. Click to move them" aria-label="The cards are locked. Click to move them" data-lead="Locks the cards where they are." data-tip="Locked, the cards stay put. Unlock it and you can drag them into any order; lock it again and that order is kept.">
         <i class="icn" data-ic="lock"></i></button>
-      <button class="hicon" id="bAdd" title="Add a target" aria-label="Add a target" data-lead="Adds another address to watch." data-tip="Any IP or hostname, tested every second like the rest.">
+      <button class="hicon" id="bAdd" title="Add a box" aria-label="Add a box" data-lead="Adds another address to watch." data-tip="Any IP or hostname, tested every second like the rest.">
         <i class="icn" data-ic="add"></i></button>
       <span class="hsep"></span>
       <button class="hicon" id="bAlerts" title="Alerts" aria-label="Alerts" data-lead="The master switch for alerts." data-tip="With it off nothing announces itself, though confirmations of things you did yourself still appear.">
@@ -215,65 +216,60 @@
     <nav class="setnav" id="setNav">
       <button data-page="alerts" class="on">Alerts</button>
       <button data-page="look">Appearance</button>
-      <button data-page="nit">Nit</button>
-      <button data-page="boxes">Your boxes</button>
-      <button data-page="about">About and updates</button>
+      <button data-page="nit">Nit's sounds</button>
+      <button data-page="reset">Reset and remove</button>
     </nav>
     <div class="setpages" id="setPages" data-fit><div class="setinner" id="setInner">
 
       <section class="setpage on" data-page="alerts">
-        <div class="sechead" data-lead="Which changes are worth interrupting you for." data-tip="The bell in the header is the same switch as the one here. Confirmations of things you did yourself always appear, whatever is set here.">ALERTS</div>
-        <div class="akind master" id="swBell"><div class="atx"><b>All alerts</b><small>When something on the board changes, a short note slides in at the top of the window and leaves on its own a few seconds later. Nothing waits for you to close it. The bell in the header is the same switch.</small></div><button class="tgl" role="switch" aria-label="All alerts"><i class="tg"></i></button><span></span></div>
+        <div class="akind master" id="swBell"><div class="atx"><b>Tell me when something changes</b><small>A short note slides in at the top of the window and goes by itself a few seconds later. The bell in the header turns this on and off too.</small></div><button class="tgl" role="switch" aria-label="Tell me when something changes"><i class="tg"></i></button><span></span></div>
+        <div class="sechead" data-lead="Which changes get a note." data-tip="Each kind can be shown or not, with a sound or without. Things you did yourself, like adding a box, are always confirmed.">WHICH CHANGES</div>
         <div class="alerts" id="alertList"></div>
-        <div class="setfoot"><button class="btn" id="sTry">Show me an example</button>
-          <small>Things you did yourself, like adding a box, are confirmed whatever is set here.</small></div>
+        <div class="setfoot"><button class="btn" id="sTry">Show me one</button>
+          <small>Things you did yourself, like adding a box, are always confirmed.</small></div>
       </section>
 
       <section class="setpage" data-page="look">
-        <div class="sechead" data-lead="Which typeface the whole app is set in." data-tip="Two typefaces, both bundled with Nitpick - nothing is fetched from the internet. Saira is the default. Both keep every digit the same width, so live numbers never shift.">TYPEFACE</div>
+        <div class="sechead" data-lead="The font the whole app is set in." data-tip="Both are bundled with Nitpick - nothing is fetched from the internet. Saira is the default. Both keep every digit the same width, so live numbers never shift sideways.">FONT</div>
         <div class="fonts" id="fontList"></div>
-        <div class="sechead">COLOURS</div>
-        <p class="fnote">Dark. A light mode is coming later.</p>
-        <div class="sechead" data-lead="How much the board moves." data-tip="Twelve hours in front of something is a long time. Turn it off if movement at the edge of your eye bothers you while you play.">MOVEMENT</div>
-        <div class="sw2" id="swMotion"><div class="tg"></div><div>Springy cards<small>Grab a card and pull it: it follows a little, then eases back into place.</small></div></div>
+        <div class="sechead" data-lead="How much the board moves." data-tip="Twelve hours in front of something is a long time. Turn it off if movement at the edge of your eye bothers you while you play.">MOTION</div>
+        <div class="sw2" id="swMotion"><div class="tg"></div><div>Cards give when you pull them<small>Grab a card and pull: it comes a few pixels with you, then eases back.</small></div></div>
         <p class="fnote dim">If Windows is set to turn animations off, Nitpick does too: things fade instead of moving.</p>
       </section>
 
       <section class="setpage" data-page="nit">
-        <div class="sechead" data-lead="Me." data-tip="Whether I make noise. Everything else about me stays as it is - I am always here and always listening.">NIT</div>
-        <div class="sw2" id="swRobotSound"><div class="tg"></div><div>Nit's sounds<small>Each expression has its own tone. Struck glass, tuned so nothing lands sour.</small></div></div>
-        <div class="sw2" id="swRobotVoice"><div class="tg"></div><div>Nit's voice<small>He blips out every letter as he types it, pitched like speech. Not words - he does not have any. Needs his sounds on.</small></div></div>
+        <div class="sechead" data-lead="Whether I make noise." data-tip="Everything else about me stays as it is. Alert sounds are separate, under Alerts.">NIT, THE ROBOT IN THE CORNER</div>
+        <div class="sw2" id="swRobotSound"><div class="tg"></div><div>Sound effects<small>A soft tone for each of his expressions. Struck glass, tuned so nothing lands sour.</small></div></div>
+        <div class="sw2" id="swRobotVoice"><div class="tg"></div><div>Voice<small>He blips each letter as he types it, pitched like speech. Not words. Needs sound effects on.</small></div></div>
       </section>
 
-      <section class="setpage" data-page="boxes">
-        <div class="sechead" data-lead="The boxes themselves." data-tip="Nitpick ships with a sensible set for most people. If none of them are anywhere near where you play, start from nothing and pick your own.">YOUR BOXES</div>
-        <div class="clearrow">
-          <div>Start from nothing<small>Removes every box, including the ones Nitpick came with. Add whatever suits where you live.</small></div>
-          <button class="btn danger" id="sClear">Clear the board</button>
-        </div>
-      </section>
-
-      <section class="setpage" data-page="about">
-        <div class="sechead" data-lead="Which version you are on." data-tip="Nitpick asks the download site once, when it starts, whether there is a newer version. Never on a timer. You can also ask here whenever you like.">VERSION</div>
-        <div class="verrow" id="verRow"></div>
-        <div class="clearrow" style="margin-top:var(--sp-8)">
-          <div>What changed<small>Every release, newest first, all the way back.</small></div>
-          <button class="btn" id="sNotes">Release notes</button>
-        </div>
-        <div class="sechead" data-lead="What Nitpick is built from." data-tip="Nitpick is free and open source under the GPL-3.0. The typefaces it ships with are under the SIL Open Font License 1.1, which asks that they be credited. Same list as CREDITS.md at the root of the repository.">ABOUT NITPICK</div>
-        <div class="about">
-          <p>Nitpick is free and open source, under the GPL-3.0.</p>
-          <p>The typefaces are bundled with the app under the
-            <b>SIL Open Font License 1.1</b>. Nothing is fetched from the internet.</p>
-          <ul class="credits">
-            <li><b>Saira</b> — The Saira Project Authors</li>
-            <li><b>Exo 2</b> — The Exo 2 Project Authors</li>
-          </ul>
-          <p class="fine">The colours are GitHub's Primer palette, under the MIT licence. The full licence for each typeface is in <code>web/fonts/</code>, and ships inside the app.</p>
-        </div>
+      <section class="setpage" data-page="reset">
+        <div class="sechead" data-lead="Things that cannot be undone." data-tip="Each one says exactly what it will remove before it does anything, and asks first.">EACH ONE ASKS FIRST</div>
+        <div class="danger-list" id="dangerList"></div>
       </section>
 
     </div></div>
+  </div>
+</div></div>
+
+<div class="ov" id="ovAbout"><div class="mo" style="width:min(640px,94vw)">
+  <h2><span class="ttl">About Nitpick</span><button class="x" id="abClose" title="Close" aria-label="Close"></button></h2>
+  <div class="sechead" data-lead="Which version you are on." data-tip="Nitpick asks the download site once, when it starts, whether there is a newer version. Never on a timer. You can also ask here whenever you like.">VERSION</div>
+  <div class="verrow" id="verRow"></div>
+  <div class="clearrow" style="margin-top:var(--sp-8)">
+    <div>What changed<small>Every release, newest first, all the way back.</small></div>
+    <button class="btn" id="sNotes">Release notes</button>
+  </div>
+  <div class="sechead" data-lead="What Nitpick is built from." data-tip="Nitpick is free and open source under the GPL-3.0. The typefaces it ships with are under the SIL Open Font License 1.1, which asks that they be credited. Same list as CREDITS.md at the root of the repository.">MADE WITH</div>
+  <div class="about">
+    <p>Nitpick is free and open source, under the GPL-3.0.</p>
+    <p>The typefaces are bundled with the app under the
+      <b>SIL Open Font License 1.1</b>. Nothing is fetched from the internet.</p>
+    <ul class="credits">
+      <li><b>Saira</b> — The Saira Project Authors</li>
+      <li><b>Exo 2</b> — The Exo 2 Project Authors</li>
+    </ul>
+    <p class="fine">The colours are GitHub's Primer palette, under the MIT licence. The full licence for each typeface is in <code>web/fonts/</code>, and ships inside the app.</p>
   </div>
 </div></div>
 

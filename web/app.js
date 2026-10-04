@@ -96,7 +96,8 @@ var ICONPATH = {
   open:     '<path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
   sound:    '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>',
   soundOff: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 10l4 4M20 10l-4 4"/>',
-  pin:      '<path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/>'
+  pin:      '<path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/>',
+  info:     '<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2M12 7.8v.1"/>'
 };
 function icon(name, size){
   var n = size || 18;
@@ -553,14 +554,14 @@ function paintUpdate(u){
   var waiting = u.newer && !u.hidden;
   document.body.classList.toggle("hasnew", !!(waiting && u.state !== "downloading"));
   var ev = $("edgeVer"); if (ev) ev.textContent = u.latest ? u.latest : "";
-  /* a quiet dot on Settings so there is a reason to open it */
-  var sb = document.querySelector('.ri[data-a="settings"]');
+  /* a quiet dot on About so there is a reason to open it */
+  var sb = document.querySelector('.ri[data-a="about"]');
   if (sb){
     var dot = sb.querySelector(".newdot");
     if (waiting && !dot){ dot = document.createElement("i"); dot.className = "newdot"; sb.appendChild(dot); }
     else if (!waiting && dot) dot.remove();
   }
-  if ($("ovSet").classList.contains("show")) paintVerRow(u);
+  if ($("ovAbout").classList.contains("show")) paintVerRow(u);
   if (Date.now() - bootAt < 2500) return;
   if (u.newer && !u.hidden && !updOffered && u.state === "available") offerUpdate(u);
   if (u.state === "ready" && !restartOffered) offerRestart(u);
@@ -677,7 +678,7 @@ function render(d){
 
   var hk = d.health === "ALL CLEAR" ? "ok" : d.health === "OUTAGE" ? "bad" : "warn";
   $("health").className = "pill " + hk;
-  swapText($("healthTxt"), d.health);
+  swapText($("healthTxt"), {"ALL CLEAR":"ALL CLEAR", "DEGRADED":"SOMETHING SLOW", "OUTAGE":"SOMETHING DOWN"}[d.health] || d.health);
   swapText($("diagTxt"), d.diag.text); $("diag").className = "diag " + d.diag.level;
 
   ensureLocCard();
@@ -717,7 +718,7 @@ function render(d){
 
   renderTab(d);
   if (detailKey) refreshDetailStats();
-  if (toolMode === "Who your games talk to" && d.conns && d.conns.updated) renderConns(d.conns);
+  if (toolMode === CONNTITLE && d.conns && d.conns.updated) renderConns(d.conns);
   if (bloat && bloat.running) bloatSample(d);
 }
 
@@ -1414,7 +1415,7 @@ function groupOptions(sel, current){
 function syncProbe(){ $("portLabel").className = $("eProbe").value === "tcp" ? "" : "off"; }
 function openEdit(key){
   editingKey = key; var t = key ? cfg[key] : null;
-  $("eTitle").textContent = t ? "Edit target" : "Add target";
+  $("eTitle").textContent = t ? "Edit this box" : "Add a box";
   $("eName").value = t ? t.name : ""; $("eHost").value = t ? t.host : ""; $("eHigh").value = t ? t.highMs : 300;
   $("eProbe").value = t ? t.probe : "icmp"; $("ePort").value = t && t.port ? t.port : 443;
   groupOptions($("eGroup"), t ? t.group : "OTHER");
@@ -2277,7 +2278,7 @@ function rawPoll(){
 
 /* ============ settings pages ============ */
 var setPageId = "alerts";
-var SETORDER = ["alerts", "look", "nit", "boxes", "about"];
+var SETORDER = ["alerts", "look", "nit", "reset"];
 function setPage(id){
   if (id === setPageId) return;
   var pages = $("setPages"), out = pages.querySelector('.setpage[data-page="' + setPageId + '"]'),
@@ -2292,12 +2293,12 @@ function setPage(id){
 }
 function buildAlerts(){
   var al = $("alertList");
-  al.innerHTML = '<div class="ahead"><span></span><span>TELL ME</span><span>SOUND</span></div>' +
+  al.innerHTML = '<div class="ahead"><span></span><span>SHOW</span><span>SOUND</span></div>' +
     ALERTKINDS.map(function(k){
       var p = alertPrefs[k.id];
       return '<div class="akind' + (p.on ? "" : " quiet") + '" data-k="' + k.id + '">' +
         '<div class="atx"><b>' + esc(k.name) + '</b><small>' + esc(k.desc) + '</small></div>' +
-        '<button class="tgl' + (p.on ? " on" : "") + '" role="switch" aria-checked="' + (p.on ? "true" : "false") + '" aria-label="Tell me: ' + esc(k.name.toLowerCase()) + '"><i class="tg"></i></button>' +
+        '<button class="tgl' + (p.on ? " on" : "") + '" role="switch" aria-checked="' + (p.on ? "true" : "false") + '" aria-label="Show: ' + esc(k.name.toLowerCase()) + '"><i class="tg"></i></button>' +
         '<button class="snd' + (p.snd ? " on" : "") + '" aria-pressed="' + (p.snd ? "true" : "false") + '" title="' + (p.snd ? "With a sound" : "Silent") + '" aria-label="Sound: ' + esc(k.name.toLowerCase()) + '"' + (p.on ? "" : " disabled") + '>' + icon(p.snd ? "sound" : "soundOff") + '</button>' +
       '</div>';
     }).join("");
@@ -2344,7 +2345,7 @@ function bumpNotice(who){
    Opening one on top of another remembers what was underneath, so closing the
    top one goes back to it instead of dumping you on the dashboard. */
 var panels = [];
-var PANELNAME = { ovSet:"Settings", ovFrames:"Frametimes", ovReport:"Session report",
+var PANELNAME = { ovSet:"Settings", ovAbout:"About", ovFrames:"Frametimes", ovReport:"Session report",
                   ovAdd:"Add something to watch", ovEdit:"Edit", ovLoc:"Local servers" };
 function panelLabel(id){
   if (id === "ovTool") return $("tTitle").textContent || "back";
@@ -2678,8 +2679,9 @@ function openMtu(){
 }
 var connFilter = "games";       /* games and game services, or everything */
 
+var CONNTITLE = "Game connections";
 function openConns(){
-  openTool("Who your games talk to",
+  openTool(CONNTITLE,
     '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">Looking at what is connected right now</div>' + skTable(5, 4));
   if (lastData && lastData.conns) lastData.conns.updated = "";
   api("/conns", {});
@@ -2687,7 +2689,7 @@ function openConns(){
 function setConnFilter(f){ connFilter = f; if (lastData && lastData.conns) renderConns(lastData.conns); }
 
 function renderConns(c){
-  if (toolMode !== "Who your games talk to") return;
+  if (toolMode !== CONNTITLE) return;
   var rows = c.rows || [];
   var show = connFilter === "all" ? rows : rows.filter(function(r){ return !r.system; });
   var hidden = rows.length - (connFilter === "all" ? rows.length : show.length);
@@ -2837,16 +2839,95 @@ function bloatFinish(){
 /* ============ stopping ============ */
 /* Nit asks this one himself, rather than a dialog appearing over the app. */
 function askReset(){
-  nitAsk("Start every number again from zero?",
-         [{label:"Reset", value:true, go:true}, {label:"Leave it", value:false}],
-         "Averages, percentiles, loss and timeout counts all go back to zero. The boxes themselves are untouched.")
-    .then(function(yes){
-      if (!yes) return;
-      api("/control", {action:"reset"}).then(function(){
-        Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
-        notifyConfirm("Every number is back to zero.", "The averages start meaning something again after a minute or two."); setTimeout(tick, 1100);
+  nitAsk("Reset the stats for all " + order.length + " boxes?",
+         [{label:"Reset stats", value:true, go:true}, {label:"Leave them", value:false}],
+         STATSGONE)
+    .then(function(yes){ if (yes) resetStats(); });
+}
+
+var STATSGONE = "Every average, best, worst, spike count, loss figure and graph goes back to zero, and the last 24 hours start again. Your boxes and their order stay exactly as they are.";
+function resetStats(){
+  return api("/control", {action:"reset"}).then(function(){
+    Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
+    notifyConfirm("Stats reset.", "The averages start meaning something again after a minute or two."); setTimeout(tick, 1100);
+  });
+}
+
+/* ============ reset and remove ============
+   Four separate things, each named for what it does. Each one, when pressed,
+   turns its own row into the question: exactly what goes, by name and count,
+   and a button that says the same thing. Nothing happens on the first click. */
+function nameList(ts){
+  var n = ts.map(function(t){ return t.name; });
+  if (n.length <= 1) return n.join("");
+  if (n.length > 6) return n.slice(0, 5).join(", ") + " and " + (n.length - 5) + " more";
+  return n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
+}
+var DANGER = [
+  {id:"stats", title:"Reset stats", say:"Starts every number again from zero. Boxes stay.",
+   gone:function(){ return "For all " + order.length + " boxes: " + STATSGONE; }, go:"Reset stats",
+   act:function(){ return resetStats(); }},
+  {id:"layout", title:"Reset layout", say:"Puts the cards back in their first order. Nothing is removed.",
+   gone:function(){ return "Your " + order.length + " cards go back to the order Nitpick first showed them in, with yours after, and back to showing only the ping. No box is removed and no number is lost."; },
+   go:"Reset layout", act:function(){ return resetLayout(); }},
+  {id:"remove", title:"Remove boxes", say:"Choose which boxes to stop watching.", pick:true, go:"Remove",
+   gone:function(sel){ return sel.length ? nameList(sel) + (sel.length === 1 ? " stops" : " stop") + " being tested, and " + (sel.length === 1 ? "its" : "their") + " history goes too. Every other box stays." : "Choose at least one box."; },
+   act:function(sel){ var keys = sel.map(function(t){ return t.key; });
+     return api("/targets", {targets:boardList().filter(function(t){ return keys.indexOf(tkey(t.host, t.probe, t.port)) < 0; })})
+       .then(function(){ notifyConfirm("Removed " + nameList(sel) + ".", "Their history went with them."); setTimeout(tick, 400); }); }},
+  {id:"clear", title:"Clear the board", say:"Removes every box, including the ones Nitpick came with.",
+   gone:function(){ var all = order.map(function(k){ return cfg[k]; }).filter(Boolean); return "All " + all.length + " boxes are removed: " + nameList(all) + ". Their history goes with them, and the board is empty until you add something."; },
+   go:"Clear the board", act:function(){ hidePanel("ovSet"); clearAllTargets(); return Promise.resolve(); }}
+];
+function buildDanger(){
+  var box = $("dangerList");
+  box.innerHTML = DANGER.map(function(d){
+    return '<div class="drow" data-d="' + d.id + '"><div class="dhead"><div class="dtx"><b>' + esc(d.title) + '</b><small>' + esc(d.say) + '</small></div>' +
+      '<button class="btn danger dgo">' + esc(d.title) + '</button></div><div class="dask"><div class="daski"></div></div></div>';
+  }).join("");
+  box.querySelectorAll(".drow").forEach(function(row){
+    var d = DANGER.filter(function(x){ return x.id === row.dataset.d; })[0];
+    row.querySelector(".dgo").addEventListener("click", function(){ openDanger(row, d); });
+  });
+}
+function openDanger(row, d){
+  $("dangerList").querySelectorAll(".drow.open").forEach(function(r){ if (r !== row) r.classList.remove("open"); });
+  var inner = row.querySelector(".daski"), sel = [];
+  var paint = function(){
+    var list = order.map(function(k){ return cfg[k]; }).filter(Boolean);
+    inner.innerHTML = (d.pick ? '<div class="dpick">' + list.map(function(t){
+        var on = sel.some(function(x){ return x.key === t.key; });
+        return '<button class="dbox' + (on ? " on" : "") + '" data-k="' + esc(t.key) + '" role="checkbox" aria-checked="' + on + '"><i class="dtick">' + ico(GLYPH.check, 12) + '</i><span>' + esc(t.name) + '</span><em>' + esc(t.host) + '</em></button>';
+      }).join("") + '</div>' : '') +
+      '<p class="dgone">' + esc(d.gone(sel)) + '</p>' +
+      '<div class="dbtns"><button class="btn danger dyes"' + (d.pick && !sel.length ? " disabled" : "") + '>' +
+        esc(d.pick ? (sel.length ? d.go + " " + sel.length + (sel.length === 1 ? " box" : " boxes") : d.go) : d.go) + '</button>' +
+      '<button class="btn dno">Keep everything</button></div>';
+    inner.querySelectorAll(".dbox").forEach(function(b){
+      b.addEventListener("click", function(){
+        var t = cfg[b.dataset.k]; if (!t) return;
+        var i = -1; sel.forEach(function(x, j){ if (x.key === t.key) i = j; });
+        if (i >= 0) sel.splice(i, 1); else sel.push(t);
+        paint();
       });
     });
+    inner.querySelector(".dno").addEventListener("click", function(){ row.classList.remove("open"); });
+    inner.querySelector(".dyes").addEventListener("click", function(){
+      var b = this; b.disabled = true;
+      d.act(sel.slice()).then(function(){ row.classList.remove("open"); });
+    });
+  };
+  paint();
+  row.classList.add("open");
+}
+function resetLayout(){
+  var defs = (lastData && lastData.defaults) || [];
+  var list = boardList().slice().sort(function(a, b){
+    var ia = defs.indexOf(tkey(a.host, a.probe, a.port)), ib = defs.indexOf(tkey(b.host, b.probe, b.port));
+    return (ia < 0 ? 1e6 : ia) - (ib < 0 ? 1e6 : ib);
+  });
+  setDetail(false);
+  return api("/targets", {targets:list}).then(function(){ notifyConfirm("Layout reset.", "The cards are back in their first order."); setTimeout(tick, 400); });
 }
 
 var quitting = false;
@@ -2885,6 +2966,7 @@ function buildSettings(){
     fl.appendChild(b);
   });
   buildAlerts();
+  buildDanger();
   $("swRobotSound").className = "sw2" + (robotSound ? " on" : "");
   $("swRobotVoice").className = "sw2" + (robotVoice ? " on" : "");
   $("swMotion").className = "sw2" + (motion ? " on" : "");
@@ -2923,7 +3005,8 @@ $("rail").addEventListener("click", function(ev){
   else if (a === "mtu") openMtu();
   else if (a === "heat") openHeat();
   else if (a === "conns") openConns();
-  else if (a === "settings"){ buildSettings(); if (UPD) paintVerRow(UPD); showPanel("ovSet"); }
+  else if (a === "settings"){ buildSettings(); showPanel("ovSet"); }
+  else if (a === "about"){ if (UPD) paintVerRow(UPD); showPanel("ovAbout"); }
   else if (a === "reset") askReset();
   else if (a === "quit") askQuit();
 });
@@ -2949,7 +3032,9 @@ function setDetail(on){
   iconLabel(b, on ? "Show only the ping on each card" : "Show more on each card");
 }
 $("bDetail").addEventListener("click", function(){ setDetail(!detail); });
-$("sNotes").addEventListener("click", function(){ showNotes(); });   /* layers over Settings */
+$("sNotes").addEventListener("click", function(){ showNotes(); });   /* layers over About */
+$("abClose").addEventListener("click", function(){ hidePanel("ovAbout"); });
+$("ovAbout").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovAbout"); });
 $("bEdgeUp").addEventListener("click", function(){
   if (!UPD) return;
   if (UPD.state === "ready") updApi("apply");
@@ -2961,7 +3046,7 @@ $("setNav").addEventListener("click", function(ev){
   if (b) setPage(b.dataset.page);
 });
 $("sTry").addEventListener("click", function(){
-  showNotice("Example: Steam relay is down (3 in a row)", "bad", "this is what an alert looks like", "example");
+  showNotice("Example: Steam relay is down (3 in a row)", "bad", "this is what a note looks like", "example");
   if (alertPrefs.down.snd) beep("bad");
 });
 $("ovSet").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovSet"); });
@@ -3039,11 +3124,6 @@ $("fGo").addEventListener("click", confirmFrames);
 $("ovFrames").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovFrames"); });
 $("rpClose").addEventListener("click", function(){ hidePanel("ovReport"); });
 $("ovReport").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovReport"); });
-$("sClear").addEventListener("click", function(){
-  if ($("sClear").dataset.sure !== "1"){ $("sClear").dataset.sure = "1"; $("sClear").textContent = "Sure? Click again"; return; }
-  $("sClear").dataset.sure = ""; $("sClear").textContent = "Clear the board";
-  hidePanel("ovSet"); clearAllTargets();
-});
 $("ovTool").addEventListener("click", function(ev){ if (ev.target === this) closeTool(); });
 $("eProbe").addEventListener("change", syncProbe);
 document.addEventListener("keydown", function(ev){
