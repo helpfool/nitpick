@@ -1,11 +1,19 @@
 /* ============ 0. type ============ */
-/* Two faces offered in the app, self-hosted, latin + latin-ext, weight axis
+/* Three faces offered in the app, self-hosted, latin + latin-ext, weights
    400-700. Nothing here requests an external server. Saira is the default. */
 
 @font-face{font-family:"Saira";font-style:normal;font-weight:400 700;font-display:swap;
   src:url("fonts/saira.woff2") format("woff2")}
-@font-face{font-family:"Exo 2";font-style:normal;font-weight:400 700;font-display:swap;
-  src:url("fonts/exo2.woff2") format("woff2")}
+@font-face{font-family:"Barlow";font-style:normal;font-weight:400;font-display:swap;
+  src:url("fonts/barlow-400.woff2") format("woff2")}
+@font-face{font-family:"Barlow";font-style:normal;font-weight:500;font-display:swap;
+  src:url("fonts/barlow-500.woff2") format("woff2")}
+@font-face{font-family:"Barlow";font-style:normal;font-weight:600;font-display:swap;
+  src:url("fonts/barlow-600.woff2") format("woff2")}
+@font-face{font-family:"Barlow";font-style:normal;font-weight:700;font-display:swap;
+  src:url("fonts/barlow-700.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url("fonts/inter.woff2") format("woff2")}
 
 /* page-only: the download page is set in Figtree. build.py leaves it out of the app. */
 @font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;
@@ -109,8 +117,10 @@
 }
 :root[data-font="saira"],[data-font="saira"]{
   --font:"Saira",system-ui,sans-serif;     --fontSize:0.980; --fontTrack:-0.007em}
-:root[data-font="exo2"],[data-font="exo2"]{
-  --font:"Exo 2",system-ui,sans-serif;     --fontSize:1.027; --fontTrack:-0.008em}
+:root[data-font="barlow"],[data-font="barlow"]{
+  --font:"Barlow",system-ui,sans-serif;    --fontSize:0.988; --fontTrack:0.012em}
+:root[data-font="inter"],[data-font="inter"]{
+  --font:"Inter",system-ui,sans-serif;     --fontSize:0.916; --fontTrack:0.005em}
 
 /* Type scale. One row per role in DESIGN.md: size, weight, line height and
    tracking. Sizes are the uncorrected value — a component multiplies by

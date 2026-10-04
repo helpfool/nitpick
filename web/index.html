@@ -23,7 +23,7 @@
   <button class="ri" data-a="conns" data-lead="What your games are talking to right now." data-tip="Shows what Steam and your game are actually connected to right now, and lets you start watching any of those addresses."><i class="icn" data-ic="conns"></i><span>Game connections</span></button>
   <div class="spacer"></div>
   <button class="ri" data-a="about" data-lead="Which version this is, and what is new." data-tip="Your version and whether a newer one is out, every release's notes, and what Nitpick is built from."><i class="icn" data-ic="info"></i><span>About</span></button>
-  <button class="ri" data-a="settings" data-lead="Settings." data-tip="Alerts, the font, Nit's sounds, and resetting or removing things."><i class="icn" data-ic="settings"></i><span>Settings</span></button>
+  <button class="ri" data-a="settings" data-lead="Settings." data-tip="Alerts, the font, and removing things."><i class="icn" data-ic="settings"></i><span>Settings</span></button>
   <button class="ri" data-a="reset" data-lead="Starts every number again from zero." data-tip="Sets every average, best, worst, spike count and loss figure back to zero. Your boxes and their order stay exactly as they are."><i class="icn" data-ic="reset"></i><span>Reset stats</span></button>
   <button class="ri danger" data-a="quit" data-lead="Shuts Nitpick down completely." data-tip="Stops the background engine completely and closes the dashboard. Nothing keeps running after this."><i class="icn" data-ic="power"></i><span>Quit Nitpick</span></button>
 </aside>
@@ -41,8 +41,6 @@
       <button class="hicon" id="bPause" title="Pause testing" aria-label="Pause testing" data-lead="Freezes all testing." data-tip="Freezes everything instantly. Nothing is tested while paused, so gaps in the graphs are just you, not your connection.">
         <i class="icn" data-ic="pause"></i></button>
       <button class="hicon" id="bDetail" title="Show more on each card" aria-label="Show more on each card" data-lead="More numbers on every card." data-tip="Shows the average, the best, the spikes and the rest under each ping. A card that is too small to fit them keeps to the ping alone."></button>
-      <button class="hicon" id="bArrange" title="The cards are locked. Click to move them" aria-label="The cards are locked. Click to move them" data-lead="Locks the cards where they are." data-tip="Locked, the cards stay put. Unlock it and you can drag them into any order; lock it again and that order is kept.">
-        <i class="icn" data-ic="lock"></i></button>
       <button class="hicon" id="bAdd" title="Add a box" aria-label="Add a box" data-lead="Adds another address to watch." data-tip="Any IP or hostname, tested every second like the rest.">
         <i class="icn" data-ic="add"></i></button>
       <span class="hsep"></span>
@@ -80,12 +78,8 @@
 </div>
 
 <div class="scrim" id="scrim" aria-hidden="true"></div>
-<div class="nithome" id="nithome" aria-hidden="true"></div>
-<div class="robot" id="robot" title="Nit" role="button" aria-label="Nit" data-lead="That is me." data-tip="Nit. Right click anything in here and I tell you what it is, and everything the app has to say comes out of my mouth. Click me to come off the wall, drag me back into the dashed square to park me. The dotted circle beside me turns while I am working something out and breathes slowly while I am just watching - it never means anything is wrong, the colours on the boxes do that. You can switch it off in Settings.">
-  <canvas id="rcv"></canvas>
-</div>
-<div class="mbub" id="mbub"></div>
 <div class="notice" id="notice" role="status" aria-live="polite"></div>
+<div class="asknote" id="asknote" role="alertdialog" aria-live="polite"></div>
 
 
 <!-- A card's detail is the card itself, lifted onto this layer and grown. The
@@ -217,7 +211,6 @@
     <nav class="setnav" id="setNav">
       <button data-page="alerts" class="on">Alerts</button>
       <button data-page="look">Appearance</button>
-      <button data-page="nit">Nit's sounds</button>
       <button data-page="reset">Reset and remove</button>
     </nav>
     <div class="setpages" id="setPages" data-fit><div class="setinner" id="setInner">
@@ -231,18 +224,13 @@
       </section>
 
       <section class="setpage" data-page="look">
-        <div class="sechead" data-lead="The font the whole app is set in." data-tip="Both are bundled with Nitpick - nothing is fetched from the internet. Saira is the default. Both keep every digit the same width, so live numbers never shift sideways.">FONT</div>
+        <div class="sechead" data-lead="The font the whole app is set in." data-tip="All three are bundled with Nitpick - nothing is fetched from the internet. Saira is the default. Every one keeps each digit the same width, so live numbers never shift sideways.">FONT</div>
         <div class="fonts" id="fontList"></div>
         <div class="sechead" data-lead="How much the board moves." data-tip="Twelve hours in front of something is a long time. Turn it off if movement at the edge of your eye bothers you while you play.">MOTION</div>
         <div class="sw2" id="swMotion"><div class="tg"></div><div>Cards give when you pull them<small>Grab a card and pull: it comes a few pixels with you, then eases back.</small></div></div>
         <p class="fnote dim">If Windows is set to turn animations off, Nitpick does too: things fade instead of moving.</p>
       </section>
 
-      <section class="setpage" data-page="nit">
-        <div class="sechead" data-lead="Whether I make noise." data-tip="Everything else about me stays as it is. Alert sounds are separate, under Alerts.">NIT, THE ROBOT IN THE CORNER</div>
-        <div class="sw2" id="swRobotSound"><div class="tg"></div><div>Sound effects<small>A soft tone for each of his expressions. Struck glass, tuned so nothing lands sour.</small></div></div>
-        <div class="sw2" id="swRobotVoice"><div class="tg"></div><div>Voice<small>He blips each letter as he types it, pitched like speech. Not words. Needs sound effects on.</small></div></div>
-      </section>
 
       <section class="setpage" data-page="reset">
         <div class="sechead" data-lead="Things that cannot be undone." data-tip="Each one says exactly what it will remove before it does anything, and asks first.">EACH ONE ASKS FIRST</div>
@@ -268,7 +256,8 @@
       <b>SIL Open Font License 1.1</b>. Nothing is fetched from the internet.</p>
     <ul class="credits">
       <li><b>Saira</b> — The Saira Project Authors</li>
-      <li><b>Exo 2</b> — The Exo 2 Project Authors</li>
+      <li><b>Barlow</b> — The Barlow Project Authors</li>
+      <li><b>Inter</b> — The Inter Project Authors</li>
     </ul>
     <p class="fine">The colours are GitHub's Primer palette, under the MIT licence. The full licence for each typeface is in <code>web/fonts/</code>, and ships inside the app.</p>
   </div>
@@ -283,8 +272,5 @@
 <script src="motion.js"></script>
 <script src="app.js"></script>
 <script src="export.js"></script>
-<script src="nit-say.js"></script>
-<script src="nit-core.js"></script>
-<script src="robot.js"></script>
 </body>
 </html>

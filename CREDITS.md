@@ -11,14 +11,17 @@ License 1.1**, which asks that they be credited.
 | Family | Authors | Where |
 | --- | --- | --- |
 | Saira | The Saira Project Authors | the app's default |
-| Exo 2 | The Exo 2 Project Authors | the app |
+| Barlow | The Barlow Project Authors | the app |
+| Inter | The Inter Project Authors | the app |
 | Figtree | The Figtree Project Authors | the download page |
 
 The files shipped here are subset to latin and latin-ext and have their weight
-axis instanced to 400–700. Subsetting and instancing are permitted by the
-licence and do not change it. Each family's full licence text is in
-`web/fonts/` as `OFL-<family>.txt`, and the app's list appears in the app under
-Settings → About.
+axis instanced to 400–700. Barlow has no variable version, so it ships as four
+static weights, 400 to 700. Inter's optical size axis is pinned to its text
+size. Subsetting and instancing are permitted by the licence and do not change
+it, and none of these families declares a Reserved Font Name. Each family's
+full licence text is in `web/fonts/` as `OFL-<family>.txt`, and the app's list
+appears in the app under Settings → About.
 
 ## The window
 
@@ -52,4 +55,4 @@ an orb at all.
 The palette is the dark theme of GitHub's
 [Primer](https://primer.style/foundations/color) design system, from
 [`@primer/primitives`](https://github.com/primer/primitives) 7, under the MIT
-licence. Nit's own colours are his, unchanged.
+licence.
