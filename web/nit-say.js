@@ -141,7 +141,7 @@ var NITMAP = [
 
   /* --- the tabs, and what is in them --- */
   ["#tabs", "Eight deeper tests.", "The cards answer is it broken. These answer why. Click any tab and it starts working straight away."],
-  [".tdot", "How this test is doing.", "Green is fine, amber is worth a look, red is a real problem, grey means it has not run yet. The number beside it is how many rows need attention."],
+  [".tdot", "How this test is doing.", "Cyan is fine, gold is worth a look, red is a real problem, grey means it has not run yet. The number beside it is how many rows need attention."],
   [".tcount", "How many rows need attention.", "Open the tab and the marked rows are the ones it means."],
   [".thead", "What this test is and what it found.", "The title says what is being measured, the line under it says the state of it right now."],
   [".tsub", "The state of this test right now.", "How many things it looked at, or when it last ran."],
@@ -150,7 +150,7 @@ var NITMAP = [
   [".tverd,.verdict,.blame", "The plain reading of all of it.", "What the numbers above add up to, said in one line, so you do not have to work it out yourself."],
   [".scap", "A column heading.", "It names what is underneath it."],
   [".meter", "How bad this one is against the worst on screen.", "A full bar is the slowest thing in the list. It is a shape to compare at a glance, not a number to read."],
-  [".mark", "Whether this row is fine.", "Green is fine, amber is worth a look, red needs doing something about."],
+  [".mark", "Whether this row is fine.", "Cyan is fine, gold is worth a look, red needs doing something about."],
   /* DNS */
   [".c-dns .sname", "One address book.", "Five of them are asked the same question at once, so you can see whether they agree.", "dns"],
   [".c-dns .sval,.c-dns .smute", "How long that one took to answer.", "Under about 30ms is normal. A slow address book delays every single thing you open."],
@@ -176,7 +176,7 @@ var NITMAP = [
   [".c-rig .sname", "One thing about your PC.", "Something known to cause stutter in games. Click the row for what was found and the exact steps to fix it."],
   [".c-rig .smute", "What it is set to on this machine.", "The value that was found. Whether that is good or bad is the word on the right."],
   [".c-rig .srow", "One thing about your PC.", "Click it for the reason and the exact steps. Nitpick never changes anything on your PC for you."],
-  [".fixline", "What to do about it.", "Follow it exactly and this row goes green. Nitpick never changes anything on your PC by itself."],
+  [".fixline", "What to do about it.", "Follow it exactly and this row comes up fine. Nitpick never changes anything on your PC by itself."],
   [".whylink", "Why this matters.", "The reason it is on the list at all, rather than just what it is set to."],
   /* link and frametimes */
   [".tile", "One measured fact.", "The big number, what it is, and the unit. All three matter - a number with no unit means nothing."],

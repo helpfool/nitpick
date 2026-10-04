@@ -147,31 +147,31 @@ var JOBS = {
   "gray-7":"Subtle border and control surface. Card edges, separators, chips, buttons.",
   "gray-8":"Raised surface. Dialogs and Nit's bubble.",
   "gray-9":"Card surface. Cards and panels.",
-  "green-2":"Good text: a status word, a number that is fine.",
-  "green-3":"Good fill: status dots, graph bars, meters.",
-  "green-9":"Good badge and pill background.",
+  "cyan-2":"Good text: a status word, a number that is fine. Cyan 3 lifted toward Gray 0.",
+  "cyan-3":"Good fill: status dots, graph lines, meters. The source.",
+  "cyan-9":"Good badge and pill background. Cyan 3 sunk into Gray 9.",
   "blue-3":"Informational text: an event that is news, not a problem.",
   "blue-4":"Informational fill.",
   "blue-9":"Informational badge and pill background.",
-  "yellow-2":"Slow text.",
-  "yellow-3":"Slow fill: dots, bars, meters.",
-  "yellow-9":"Slow badge background, and the tint on a slow card.",
-  "red-3":"Broken text, and the ping number of a box that is down.",
-  "red-4":"Broken fill: dots, bars, a lost check on a graph.",
-  "red-9":"Broken badge background, and the tint on a down card."
+  "gold-2":"Slow text. Gold 3 lifted toward Gray 0.",
+  "gold-3":"Slow fill: dots, graph lines, meters. The source.",
+  "gold-9":"Slow badge background, and the tint on a slow card. Gold 3 sunk into Gray 9.",
+  "crimson-2":"Broken text, and the ping number of a box that is down. Crimson 3 lifted toward Gray 0.",
+  "crimson-3":"Broken fill: dots, a lost check on a graph. The source.",
+  "crimson-9":"Broken badge background, and the tint on a down card. Crimson 3 sunk into Gray 9."
 };
 /* Tokens shown outside the scales: the inset black, and the names the
    download page still reads. */
 var VIA = {};
 var EXTRA = ["--black", "--slate-1", "--slate-2", "--slate-3", "--slate-5", "--slate-6", "--slate-7",
              "--slate-8", "--slate-9", "--slate-11", "--slate-12", "--jade-9", "--jade-11",
-             "--amber-9", "--amber-11", "--red-11"];
+             "--amber-9", "--amber-11", "--red-9", "--red-11"];
 var SCALES = [
   ["gray",   "Gray",   "neutral",          [0,1,2,3,4,5,6,7,8,9]],
-  ["green",  "Green",  "good",             [2,3,9]],
-  ["blue",   "Blue",   "informational",    [3,4,9]],
-  ["yellow", "Yellow", "slow or degraded", [2,3,9]],
-  ["red",    "Red",    "broken",           [3,4,9]]
+  ["cyan",    "Cyan",    "good",             [2,3,9]],
+  ["blue",    "Blue",    "informational",    [3,4,9]],
+  ["gold",    "Gold",    "slow or degraded", [2,3,9]],
+  ["crimson", "Crimson", "broken",           [2,3,9]]
 ];
 var PRODUCT = [
   ["Surfaces, darkest to lightest", ["--bg","--rail","--panel","--elev","--ctl"]],
