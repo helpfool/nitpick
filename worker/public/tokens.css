@@ -1,5 +1,5 @@
 /* ============ 0. type ============ */
-/* Two faces offered in the app, self-hosted, latin + latin-ext, weight axis
+/* Three faces offered in the app, self-hosted, latin + latin-ext, weights
    400-700. Nothing here requests an external server. Saira is the default. */
 
 /* page-only: the download page is set in Figtree. build.py leaves it out of the app. */
@@ -104,8 +104,10 @@
 }
 :root[data-font="saira"],[data-font="saira"]{
   --font:"Saira",system-ui,sans-serif;     --fontSize:0.980; --fontTrack:-0.007em}
-:root[data-font="exo2"],[data-font="exo2"]{
-  --font:"Exo 2",system-ui,sans-serif;     --fontSize:1.027; --fontTrack:-0.008em}
+:root[data-font="barlow"],[data-font="barlow"]{
+  --font:"Barlow",system-ui,sans-serif;    --fontSize:0.988; --fontTrack:0.012em}
+:root[data-font="inter"],[data-font="inter"]{
+  --font:"Inter",system-ui,sans-serif;     --fontSize:0.916; --fontTrack:0.005em}
 
 /* Type scale. One row per role in DESIGN.md: size, weight, line height and
    tracking. Sizes are the uncorrected value — a component multiplies by

@@ -157,8 +157,9 @@ function skTable(rows, cols){
 /* Names only. Every value lives in web/tokens.css. Every face here holds
    its digits at one width, or live numbers would shift as they tick. */
 var FONTLIST = [
-  {id:"saira", name:"Saira", note:"The default. Clear and even."},
-  {id:"exo2",  name:"Exo 2", note:"Squared off, slightly athletic."}
+  {id:"saira",  name:"Saira", note:"The default. Clear and even."},
+  {id:"barlow", name:"Barlow", note:"Plain and slightly rounded, like a road sign."},
+  {id:"inter",  name:"Inter", note:"Neutral, made for screens full of numbers."}
 ];
 function setFont(id){
   var f = null; FONTLIST.forEach(function(x){ if (x.id === id) f = x; });
@@ -533,8 +534,8 @@ function paintLine(e, k){
 
 /* ============ updating ============
    The engine asks the download site once, at startup. Everything here just
-   reflects what it found. Nothing installs, restarts or nags on its own: Nit
-   asks once per launch, and the Settings row is always there either way. */
+   reflects what it found. Nothing installs, restarts or nags on its own: it
+   asks once per launch, and the About row is always there either way. */
 var UPD = null, updOffered = false, restartOffered = false, notesOffered = false, failSaid = "";
 var bootAt = Date.now();   /* let the dashboard arrive before he says anything */
 
@@ -604,10 +605,10 @@ function startDownload(){
                 "It downloads in the background. Carry on - nothing restarts until you say so.");
 }
 
-/* Nit is the only thing that brings this up. No toast, no banner, no modal. */
+/* asked once, at the top of the window. No banner, no modal. */
 function offerUpdate(u){
   updOffered = true;
-  nitAsk("Version " + u.latest + " is out. Want it?",
+  ask("Version " + u.latest + " is out. Want it?",
          [{label:"Update now", value:"go", go:true}, {label:"Skip this one", value:"skip"}],
          "You are on " + u.version + ". It is " + (u.size || "a small download") +
          " and it happens in the background - nothing restarts until you say so.")
@@ -615,14 +616,14 @@ function offerUpdate(u){
       if (v === "go") startDownload();
       else if (v === "skip") updApi("skip").then(function(){
         notifyConfirm("Skipped version " + u.latest + ".",
-                      "I will not mention it again. The next one after it, I will.");
+                      "It will not come up again. The next one after it will.");
       });
       /* dismissed rather than answered: leave it, and ask again next launch */
     });
 }
 function offerRestart(u){
   restartOffered = true;
-  nitAsk("Version " + u.latest + " is ready. Restart into it?",
+  ask("Version " + u.latest + " is ready. Restart into it?",
          [{label:"Restart now", value:"go", go:true}, {label:"Later", value:"no"}],
          "It takes a couple of seconds. Nothing you have set up is touched.")
     .then(function(v){ if (v === "go") updApi("apply"); });
@@ -631,13 +632,13 @@ function offerRestart(u){
 function sayFailed(u){
   failSaid = u.failed;
   updOffered = restartOffered = true;
-  nitAsk("The update did not go through.", [{label:"OK", value:"ok", go:true}],
+  ask("The update did not go through.", [{label:"OK", value:"ok", go:true}],
          u.failed + " Each step is written to update.log in the Nitpick folder in your app data.")
     .then(function(){ updApi("failseen"); });
 }
 function offerNotes(){
   notesOffered = true;
-  nitAsk("You are on " + UPD.version + " now. Want to see what changed?",
+  ask("You are on " + UPD.version + " now. Want to see what changed?",
          [{label:"Show me", value:"go", go:true}, {label:"No thanks", value:"no"}])
     .then(function(v){ updApi("seen"); if (v === "go") showNotes(); });
 }
@@ -1245,16 +1246,6 @@ function flashEl(el, kind){
   setTimeout(function(){ el.classList.remove("fl"); }, 900);
 }
 function popEl(el){ if (!el) return; el.classList.remove("fl"); void el.offsetWidth; el.classList.add("fl"); setTimeout(function(){ el.classList.remove("fl"); }, 900); }
-function robotReact(ev, el){
-  if (!rbox) return;
-  if (/is down \(3 in a row\)/.test(ev.m)) { robot("lost"); }
-  else if (/recovered after/.test(ev.m))    { robot("back"); }
-  else if (/timeout$/.test(ev.m))           { robot("alert"); }
-  else if (/DNS answer changed|New Steam IP/.test(ev.m)) { robot("surprised"); }
-  else return;
-  /* he looks at whatever it happened to - expression, not an alert */
-  if (el && typeof robotGlanceAt === "function") robotGlanceAt(el.getBoundingClientRect());
-}
 /* ---- how many alerts are too many ----
    A bad line produces an event every second or two. Showing all of them is how
    a useful app turns into one you close. The rules, in order:
@@ -1304,8 +1295,6 @@ function announce(ev, key){
   var who = key || (/dns|steam ip/i.test(ev.m) ? "dns" : "app");
   var gate = alerty ? alertGate(who, kind) : "show";
   if (gate === "drop") return;
-  /* his face is expression, not an alert, so it happens with alerts switched off */
-  robotReact(ev, e ? e.card : (/dns|steam ip/i.test(ev.m) ? $("panelLeft") : $("panelRight")));
   if (!bell) return;                                   /* the master switch */
   var pref = alertPrefs[kind] || {on:true, snd:false};
   if (!pref.on) return;
@@ -1329,19 +1318,38 @@ function announce(ev, key){
   try{ if (window.Notification && Notification.permission === "granted") new Notification("Nitpick", {body:msg, silent:true}); }catch(e2){}
 }
 
-/* ============ Nit's messages ============
-   There is no toast, no snackbar and no banner in Nitpick. Anything the app
-   has to say is handed to Nit and he says it, in his own bubble, one at a
-   time. notify() is the only door. */
-function notify(msg, kind, sub, group, art){
-  if (typeof nitTell !== "function") return;
-  nitTell({ lead:msg, text:sub || "", kind:(kind || "info"), group:group, art:art });
+/* ============ messages ============
+   Anything the app has to say is the one line at the top of the window: an
+   alert, or the confirmation of something you did. notify() is the only door. */
+function notify(msg, kind, sub, group){
+  showNotice(msg, kind === "good" || kind === "bad" ? kind : "info", sub, group || null);
 }
 /* Confirmations of things you did yourself. Never an alert, so never gated. */
 function notifyConfirm(msg, sub){ notify(msg, "good", sub); }
+/* A question: the same place at the top, with its answers, until one is
+   picked or it is dismissed (null). One at a time. */
+var asking = null;
+function ask(question, choices, detail){
+  if (asking) asking.settle(null);
+  return new Promise(function(res){
+    var n = $("asknote");
+    n.innerHTML = '<div class="aq"><b>' + esc(question) + '</b>' + (detail ? '<span>' + esc(detail) + '</span>' : '') + '</div>' +
+      '<div class="aqb">' + choices.map(function(c, i){
+        return '<button class="btn' + (c.go ? " primary" : "") + '" data-i="' + i + '">' + esc(c.label) + '</button>';
+      }).join("") + '</div>';
+    var me = {settle:function(v){
+      if (asking !== me) return;
+      asking = null; n.classList.remove("on"); placeNotice(); res(v);
+    }};
+    asking = me;
+    n.querySelectorAll("button").forEach(function(b){
+      b.addEventListener("click", function(){ me.settle(choices[+b.dataset.i].value); });
+    });
+    void n.offsetWidth; n.classList.add("on"); placeNotice();
+  });
+}
 
 function beep(kind){
-  if (typeof vDuck === "function") vDuck(600);   /* his voice steps back for an alert */
   try{
     if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
     var t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
@@ -1358,7 +1366,7 @@ function setBell(on){
   iconLabel($("bAlerts"), on ? "Alerts are on" : "Alerts are off");
   $("swBell").querySelector(".tgl").classList.toggle("on", on);
   $("alertList").classList.toggle("off", !on);
-  if (on){ if (alertPrefs.back.snd) beep("good"); notifyConfirm("Alerts on.", "I will speak up when something drops or comes back. Nothing else will."); }
+  if (on){ if (alertPrefs.back.snd) beep("good"); notifyConfirm("Alerts on.", "A note appears when something drops or comes back. Nothing else."); }
   else notifyConfirm("Alerts off.", "Nothing will interrupt you. Anything you do yourself is still confirmed.");
   if (on){ try{ if (window.Notification && Notification.permission === "default") Notification.requestPermission(); }catch(e){} }
 }
@@ -1367,17 +1375,13 @@ function setBell(on){
 /* Locked is how the board normally is. Unlocked, the cards can be dragged. */
 function applyArrange(){
   document.body.classList.toggle("arrange", arrange);
-  var b = $("bArrange"), want = arrange ? "unlock" : "lock";
-  if (b.dataset.ic !== want){ b.dataset.ic = want; b.innerHTML = icon(want); }
-  b.className = "hicon" + (arrange ? " on" : "");
-  iconLabel(b, arrange ? "The cards can be moved. Click to lock them" : "The cards are locked. Click to move them");
 }
 function currentList(){ return order.map(function(k){ return cfg[k]; }).filter(Boolean).map(function(t){ return {name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port}; }); }
 function saveOrder(){
   var keys = Array.prototype.map.call($("cards").querySelectorAll(".card"), function(c){ return c.dataset.key; });
   order = keys;
   return api("/targets", {targets: keys.map(function(k){ return cfg[k]; }).filter(Boolean).map(function(t){ return {name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port}; })})
-    .then(function(){ notifyConfirm("Locked.", "The boxes come back in this order next time."); });
+    .then(function(){ notifyConfirm("Order saved.", "The boxes come back in this order next time."); });
 }
 
 /* ============ removing a box, from its card ============
@@ -1777,7 +1781,7 @@ function askLocation(){
 function clearAllTargets(){
   pendingAdds = [];
   api("/targets", {targets:[]}).then(function(){
-    nitAsk("Board cleared. Want to put something on it?",
+    ask("Board cleared. Want to put something on it?",
            [{label:"Show me the list", value:true, go:true}, {label:"Later", value:false}],
            "There is nothing being watched now. The list knows the addresses for most games and services, so you do not have to.")
       .then(function(yes){ if (yes) openAdd(); });
@@ -1791,7 +1795,7 @@ var framesAsked = false, lastFrameState = "";
 function watchFrameState(f){
   if (!f) return;
   if (lastFrameState === "live" && f.state === "stopped" && f.total > 200){
-    nitAsk((f.game || "That session") + " finished. Want the report?",
+    ask((f.game || "That session") + " finished. Want the report?",
            [{label:"Show me", value:true, go:true}, {label:"Not now", value:false}],
            "How many frames it drew, how steady they were, and every stutter, for the whole session.")
       .then(function(yes){ if (yes) openReport(); });
@@ -2290,7 +2294,7 @@ function rawPoll(){
 
 /* ============ settings pages ============ */
 var setPageId = "alerts";
-var SETORDER = ["alerts", "look", "nit", "reset"];
+var SETORDER = ["alerts", "look", "reset"];
 function setPage(id){
   if (id === setPageId) return;
   var pages = $("setPages"), out = pages.querySelector('.setpage[data-page="' + setPageId + '"]'),
@@ -2338,9 +2342,15 @@ function showNotice(msg, kind, sub, who){
   noticeWho = who || null; noticeN = 1;
   n.className = "notice k-" + (kind === "good" ? "ok" : kind === "bad" ? "bad" : "info");
   n.innerHTML = '<i class="dot"></i><b>' + esc(msg) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '<em class="xn"></em>';
+  placeNotice();
   void n.offsetWidth;
   n.classList.add("on");
   noticeTimer = setTimeout(hideNotice, NOTICE_MS);
+}
+/* a question that is up keeps its place; a note arriving meanwhile sits under it */
+function placeNotice(){
+  var q = $("asknote"), n = $("notice");
+  n.style.top = asking ? (q.offsetTop + q.offsetHeight + MO.px("--sp-8")) + "px" : "";
 }
 function hideNotice(){ $("notice").classList.remove("on"); noticeWho = null; noticeTimer = null; }
 function bumpNotice(who){
@@ -2849,9 +2859,9 @@ function bloatFinish(){
 }
 
 /* ============ stopping ============ */
-/* Nit asks this one himself, rather than a dialog appearing over the app. */
+/* asked at the top of the window, rather than a dialog appearing over the app */
 function askReset(){
-  nitAsk("Reset the stats for all " + order.length + " boxes?",
+  ask("Reset the stats for all " + order.length + " boxes?",
          [{label:"Reset stats", value:true, go:true}, {label:"Leave them", value:false}],
          STATSGONE)
     .then(function(yes){ if (yes) resetStats(); });
@@ -2879,9 +2889,6 @@ var DANGER = [
   {id:"stats", title:"Reset stats", say:"Starts every number again from zero. Boxes stay.",
    gone:function(){ return "For all " + order.length + " boxes: " + STATSGONE; }, go:"Reset stats",
    act:function(){ return resetStats(); }},
-  {id:"layout", title:"Reset layout", say:"Puts the cards back in their first order. Nothing is removed.",
-   gone:function(){ return "Your " + order.length + " cards go back to the order Nitpick first showed them in, with yours after, and back to showing only the ping. No box is removed and no number is lost."; },
-   go:"Reset layout", act:function(){ return resetLayout(); }},
   {id:"remove", title:"Remove boxes", say:"Choose which boxes to stop watching.", pick:true, go:"Remove",
    gone:function(sel){ return sel.length ? nameList(sel) + (sel.length === 1 ? " stops" : " stop") + " being tested, and " + (sel.length === 1 ? "its" : "their") + " history goes too. Every other box stays." : "Choose at least one box."; },
    act:function(sel){ var keys = sel.map(function(t){ return t.key; });
@@ -2932,15 +2939,6 @@ function openDanger(row, d){
   paint();
   row.classList.add("open");
 }
-function resetLayout(){
-  var defs = (lastData && lastData.defaults) || [];
-  var list = boardList().slice().sort(function(a, b){
-    var ia = defs.indexOf(tkey(a.host, a.probe, a.port)), ib = defs.indexOf(tkey(b.host, b.probe, b.port));
-    return (ia < 0 ? 1e6 : ia) - (ib < 0 ? 1e6 : ib);
-  });
-  setDetail(false);
-  return api("/targets", {targets:list}).then(function(){ notifyConfirm("Layout reset.", "The cards are back in their first order."); setTimeout(tick, 400); });
-}
 
 var quitting = false;
 function askQuit(){
@@ -2979,8 +2977,6 @@ function buildSettings(){
   });
   buildAlerts();
   buildDanger();
-  $("swRobotSound").className = "sw2" + (robotSound ? " on" : "");
-  $("swRobotVoice").className = "sw2" + (robotVoice ? " on" : "");
   $("swMotion").className = "sw2" + (motion ? " on" : "");
   $("swBell").querySelector(".tgl").classList.toggle("on", bell);
 }
@@ -2997,7 +2993,6 @@ function engineOffline(off){
 $("bTheme").addEventListener("click", lightLater);
 $("bPause").addEventListener("click", clickPause);
 $("bAlerts").addEventListener("click", function(){ setBell(!bell); });
-$("bArrange").addEventListener("click", function(){ arrange = !arrange; applyArrange(); if (!arrange) saveOrder(); else notify("Unlocked. Drag the cards into the order you want.", "info", "Lock them again and the order is kept."); });
 $("bAdd").addEventListener("click", openAdd);
 function paintPin(){
   /* the chevron points the way the sidebar will go when you click it */
@@ -3021,16 +3016,6 @@ $("rail").addEventListener("click", function(ev){
   else if (a === "about"){ if (UPD) paintVerRow(UPD); showPanel("ovAbout"); }
   else if (a === "reset") askReset();
   else if (a === "quit") askQuit();
-});
-$("swRobotSound").addEventListener("click", function(){
-  robotSound = !robotSound; localStorage.setItem("nit.rsnd", robotSound ? "1" : "0");
-  $("swRobotSound").className = "sw2" + (robotSound ? " on" : "");
-  if (robotSound){ rAudio(); rPlaySound("greet"); }
-});
-$("swRobotVoice").addEventListener("click", function(){
-  robotVoice = !robotVoice; localStorage.setItem("nit.rvoice", robotVoice ? "1" : "0");
-  $("swRobotVoice").className = "sw2" + (robotVoice ? " on" : "");
-  if (robotVoice && robotSound) vDemo("Oh good, you turned me on!", "happy");
 });
 $("swMotion").addEventListener("click", function(){ motion = !motion; localStorage.setItem("nit.motion", motion ? "1" : "0"); document.body.classList.toggle("nomotion", !motion); $("swMotion").className = "sw2" + (motion ? " on" : ""); });
 $("swBell").querySelector(".tgl").addEventListener("click", function(){ setBell(!bell); });
@@ -3140,15 +3125,15 @@ $("ovTool").addEventListener("click", function(ev){ if (ev.target === this) clos
 $("eProbe").addEventListener("change", syncProbe);
 document.addEventListener("keydown", function(ev){
   if (ev.key === "Escape"){
-    /* while Nit is asking something, Escape answers him, even mid-sentence */
-    if (typeof asking !== "undefined" && asking){ asking.settle(null); return; }
+    /* while a question is up, Escape dismisses it first */
+    if (asking){ asking.settle(null); return; }
     closeTopPanel();                             /* one step back, not everything */
   }
   /* Enter saves once: not on key repeat, and not on a button, which clicks itself */
   if (ev.key === "Enter" && !ev.repeat && topPanel() === "ovEdit" &&
       !(ev.target.closest && ev.target.closest("button,select"))) saveEdit();
 });
-window.addEventListener("resize", function(){ Object.keys(els).forEach(function(k){ els[k].lastSample = -1; }); if (riveOk && riveInst){ try{ riveInst.resizeDrawingSurfaceToCanvas(); }catch(e){} } });
+window.addEventListener("resize", function(){ Object.keys(els).forEach(function(k){ els[k].lastSample = -1; }); });
 
 fillIcons(); enhanceNumbers(); enhanceSelects(); shapeModals(); fitScrolls(); watchSheet();
 indicator($("tabs"), "button.on");
@@ -3165,4 +3150,32 @@ $("bAlerts").className = "hicon" + (bell ? " on" : " off");
 iconLabel($("bAlerts"), bell ? "Alerts are on" : "Alerts are off");
 setInterval(rawPoll, 1000);
 
+/* Right click explains nothing; text fields and copyable text keep the
+   system menu, for copy. */
+document.addEventListener("contextmenu", function(e){
+  if (e.target.closest && e.target.closest("input,textarea,.copy")) return;
+  e.preventDefault();
+});
 
+/* ---- heartbeat ----
+   The engine stays up for as long as this page keeps asking for data, and
+   is told directly when the window goes away. */
+var PAGEID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+function beacon(path, extra){
+  var body = JSON.stringify(Object.assign({id:PAGEID}, extra || {}));
+  try { if (navigator.sendBeacon && navigator.sendBeacon(path, new Blob([body], {type:"application/json"}))) return; } catch(e){}
+  try { fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:body, keepalive:true}); } catch(e2){}
+}
+function tick(){
+  fetch("/data.json?id=" + PAGEID + "&t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); })
+    .then(function(d){ document.body.classList.remove("offline"); engineOffline(false); render(d); })
+    .catch(function(){ document.body.classList.add("offline"); engineOffline(true); $("healthTxt").textContent = "ENGINE NOT RESPONDING"; });
+}
+window.addEventListener("pagehide", function(){ beacon("/bye"); });
+document.addEventListener("visibilitychange", function(){
+  beacon("/away", {hidden: document.hidden});
+  if (!document.hidden) tick();          /* fresh numbers the moment you come back */
+});
+setInterval(tick, 1000); tick();
+setInterval(function(){ if (detailKey) loadHistory(); }, 5000);
+setInterval(pathPoll, 1000);

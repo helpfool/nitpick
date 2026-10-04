@@ -224,7 +224,7 @@ function saveChart(kind){
   api("/export", {name:name, kind:kind, data:data}).then(function(r){
     if (!r || r.cancelled) return;
     if (!r.ok){ notify("That could not be saved.", "info", r && r.error ? r.error : "Nothing was written."); return; }
-    nitAsk("Saved " + r.file + ".",
+    ask("Saved " + r.file + ".",
            [{label:"Show me the file", value:true, go:true}, {label:"Fine", value:false}],
            "It is in " + r.folder + ". It explains itself, so you can send it as it is.")
       .then(function(yes){ if (yes) api("/reveal", {path:r.path}); });

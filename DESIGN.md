@@ -318,9 +318,11 @@ The exemption is narrow.
 designed — verdicts, buttons, labels, prose and every measured number — is set
 in Saira unless the user picks otherwise.
 
-**One alternate is user selectable:** Exo 2. It is a preference, not a design
-decision. A face only belongs in the picker if every digit is the same width
-with tabular figures on; Comfortaa and Orbitron were removed for failing that.
+**Two alternates are user selectable**, in this order after Saira: Barlow
+and Inter. They are a preference, not a design decision. A face only belongs
+in the picker if every digit is the same width with tabular figures on;
+Comfortaa, Orbitron and Exo 2 were removed for failing that, and Atkinson
+Hyperlegible Next after its trial.
 
 **The active face is one token.** `--font` in `web/tokens.css` holds it, and
 every text style inherits it. **No font family is declared anywhere else in
@@ -328,9 +330,11 @@ the product.** A `data-font` attribute on the root element selects the face;
 with no attribute the token resolves to Saira, then Figtree. Adding a face is
 a change to this file and to `tokens.css`, and to nothing else.
 
-Both are self-hosted in `web/fonts/` as `woff2`, one variable file per
-face, subset to latin and latin-ext, with the weight axis instanced to 400–700.
-Nothing requests an external server at runtime.
+All three are self-hosted in `web/fonts/` as `woff2`, subset to latin and
+latin-ext, with the weight axis instanced to 400–700. Each is one variable
+file except Barlow, which has no variable version and ships as four static
+files, one per weight. Inter's optical size axis is pinned to 14, its text
+size. Nothing requests an external server at runtime.
 
 **Figtree is the download page's face only.** Its file and `@font-face` stay
 in `web/fonts/` and `tokens.css` because `worker/build.py` builds the page's
@@ -339,7 +343,8 @@ of the packed app.
 
 **Weights: 400 for body, 500 for labels, 600 for section titles, 700 for
 headings.** No light weights (100–300) and nothing above 700. All four are real
-instances in every shipped face.
+instances in every shipped face: the variable faces cover 400–700 continuously,
+and Barlow has a file for each.
 
 **700 is the Wordmark and Heading roles only**, on both surfaces, and
 **Subheading is 600.** Nothing else in the scale reaches 700 — not a button,
@@ -363,7 +368,12 @@ scale never changes:
 | --- | --- | --- | --- |
 | Figtree | `1` | `0em` | the reference the sizes were drawn against |
 | Saira | `0.980` | `-0.007em` | the default |
-| Exo 2 | `1.027` | `-0.008em` | the only face with a smaller x-height than Figtree |
+| Barlow | `0.988` | `0.012em` | narrow, DIN-like; opened a little, not widened to match |
+| Inter | `0.916` | `0.005em` | the tallest x-height of the three |
+
+Barlow and Inter were measured from the shipped files at 400: the size from
+the height of `x`, the tracking from one sentence of running text after the
+size correction. Saira's tracking predates that rule and is kept.
 
 ### Tabular figures
 
@@ -378,15 +388,17 @@ number: live readings, timers and elapsed times, percentages, byte counts,
 frame times, latencies, and any column of figures in a table. Numbers inside
 running prose do not need it.
 
-**Both app faces honour it**, measured in the browser at 60px:
+**All three app faces hold every digit at one width.** Measured two ways: the shipped files shaped
+with HarfBuzz at 400, 500, 600 and 700, and every number on the running board
+measured in the browser in its own element and style.
 
 | Face | Digit widths with `tabular-nums` |
 | --- | --- |
-| Saira | identical at 400, 500 and 600 |
-| Exo 2 | identical except the 4: 0.30px narrower at 400, 0.06px at 500, 0.48px wider at 600 |
-
-At the app's sizes Exo 2's 4 is off by under a tenth of a pixel, which does
-not show. A face whose digits differ visibly has no place in the picker.
+| Saira | identical at 400, 500, 600 and 700 |
+| Barlow | identical at 400, 500, 600 and 700 |
+| Inter | identical at 400, 500, 600 and 700 |
+A face whose digits differ at all has no place in the picker; Exo 2 was
+removed because its 4 was a fraction of a pixel narrower.
 
 ### The card
 
@@ -896,8 +908,8 @@ something to grab.
 
 ## Licensing
 
-All three faces (two in the app, Figtree on the download page) are under the
-**SIL Open Font License 1.1**. The licence
+All four faces (three in the app, Figtree on the download page) are under the
+**SIL Open Font License 1.1**, and none declares a Reserved Font Name. The licence
 permits bundling, subsetting and instancing, which is what the build does, on
 two conditions this product has to keep meeting.
 
@@ -950,7 +962,7 @@ closed and removed as they are fixed; what remains is the open list.
 
 ### Fonts
 
-Done. `web/tokens.css:1-42` carries the seven faces, self-hosted from
+Done. `web/tokens.css:1-42` carries the faces, self-hosted from
 `web/fonts/`, and the `--font` / `--fontSize` / `--fontTrack` tokens with a
 block per face keyed off `data-font`. `web/style.css:10` sets
 `font-family:var(--font)` and `letter-spacing:var(--fontTrack)` on `body`, and
@@ -958,7 +970,7 @@ declares no family anywhere else. `nitpick.py:1932` serves `/fonts/` by
 prefix, so a new font file needs no code change, and `build.py:53` inlines
 every `.woff2` in `web/fonts/` as a data URI for the single-file build.
 Nothing requests an external server: verified by loading the app and watching
-the network through all seven faces.
+the network through every face.
 
 Instrument Sans is gone from `web/` entirely.
 
@@ -986,8 +998,6 @@ The blanket rule is gone. `web/style.css` no longer sets
 declared once per metric role in the type scale block at the foot of the file
 and nowhere else.
 
-- Three of the seven faces carry no `tnum` feature, so the declaration does
-  nothing for them. See the table in Typography.
 - The download page carries it on its inline-metric role
   (`worker/public/index.html:34`), which is what its file size is set in.
 

@@ -607,7 +607,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .skrow{display:grid;grid-template-columns:1.6fr .7fr .8fr 1fr;gap:var(--sp-8);margin-bottom:var(--sp-8);align-items:center}
 .skline{display:flex;gap:var(--sp-8);margin-bottom:var(--sp-8)}
 .sk.big-sk{width:160px;height:30px;margin-top:var(--sp-4)}
-/* ---------------- the robot ---------------- */
+/* ---------------- the robot ----------------
+   Nit is not on screen for now. His styles stay, with his code, for later. */
 .robot{position:fixed;left:0;top:0;z-index:120;width:var(--rsize);height:var(--rsize);cursor:pointer;
   transition:filter .25s,width .3s cubic-bezier(.2,.9,.25,1),height .3s cubic-bezier(.2,.9,.25,1);will-change:transform}  /* raw-ok: Nit's own timing, character not chrome */
 /* The canvas overhangs the box on every side, so his glow and drop shadow
@@ -694,14 +695,26 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--r-pill);
   background:var(--elev);border:var(--bw-1) solid var(--line2);color:var(--mute);white-space:nowrap;pointer-events:none;
   opacity:0;transform:translate(-50%,calc(var(--sp-16) * -1));
-  transition:opacity var(--dur-move) var(--ease-in),transform var(--dur-move) var(--ease-in)}
-.notice.on{opacity:1;transform:translate(-50%,0);transition:opacity var(--dur-enter) var(--ease-out),transform var(--dur-enter) var(--ease-out)}
+  transition:opacity var(--dur-move) var(--ease-in),transform var(--dur-move) var(--ease-in),top var(--dur-move) var(--ease)}
+.notice.on{opacity:1;transform:translate(-50%,0);transition:opacity var(--dur-enter) var(--ease-out),transform var(--dur-enter) var(--ease-out),top var(--dur-move) var(--ease)}
 .notice .dot{width:8px;height:8px;border-radius:var(--r-circle);flex:none;background:var(--info)}
 .notice.k-ok .dot{background:var(--fast)} .notice.k-bad .dot{background:var(--bad)}
 .notice b{color:var(--txt);overflow:hidden;text-overflow:ellipsis;min-width:0}
 .notice span{color:var(--dim);overflow:hidden;text-overflow:ellipsis;min-width:0}
 .notice .xn{font-style:normal;color:var(--dim)}
 .notice .xn:empty{display:none}
+/* a question, in the same place, with its answers; it stays until answered */
+.asknote{position:fixed;top:var(--sp-16);left:50%;z-index:91;width:max-content;max-width:min(680px,calc(100vw - var(--sp-64)));
+  display:flex;align-items:center;gap:var(--sp-16);padding:var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16);border-radius:var(--r-lg);
+  background:var(--elev);border:var(--bw-1) solid var(--line2);color:var(--mute);pointer-events:none;
+  opacity:0;transform:translate(-50%,calc(var(--sp-16) * -1));
+  transition:opacity var(--dur-exit) var(--ease-in),transform var(--dur-exit) var(--ease-in)}
+.asknote.on{opacity:1;transform:translate(-50%,0);pointer-events:auto;
+  transition:opacity var(--dur-enter) var(--ease-out),transform var(--dur-enter) var(--ease-out)}
+.asknote .aq{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
+.asknote .aq b{color:var(--txt)}
+.asknote .aq span{color:var(--dim)}
+.asknote .aqb{display:flex;gap:var(--sp-8);flex:none}
 
 /* ---------------- something new is waiting ----------------
    One colour, used by nothing else in the product, so it never reads as a
@@ -940,7 +953,7 @@ body.nitout .nithome{opacity:.5}
   font-weight:var(--t-verdict-weight);line-height:var(--t-verdict-line);letter-spacing:calc(var(--t-verdict-track) + var(--fontTrack))}
 
 /* Body / tagline */
-body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select,.selbtn,.mlist.selmenu .mopt,.about p{
+body,.diag,.blame,.lnote,.fnote,.mbub,.asknote .aq b,.asearch,.form input,.form select,.selbtn,.mlist.selmenu .mopt,.about p{
   font-size:calc(var(--t-body-size) * var(--fontSize));
   font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 
@@ -958,7 +971,7 @@ body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select,.selbtn,
 .fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.rel h4 i,.rel ul,.edit,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td,.about .credits li,.about .fine,
-.font small,.akind .atx small,.hname small,.setfoot small,.rel ul{
+.font small,.akind .atx small,.hname small,.setfoot small,.rel ul,.asknote .aq span{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 

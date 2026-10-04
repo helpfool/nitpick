@@ -587,8 +587,8 @@ var COMPONENTS = [
     ["disabled", '<div class="form" style="grid-template-columns:1fr;margin:0"><label class="off"><span>Host</span><input value="off" disabled></label></div>']
   ]],
   ["Toggle", ["sw2"], [
-    ["off", '<div class="sw2"><div class="tg"></div><div>Nit\'s sounds</div></div>'],
-    ["on",  '<div class="sw2 on"><div class="tg"></div><div>Nit\'s sounds</div></div>']
+    ["off", '<div class="sw2"><div class="tg"></div><div>Cards give when you pull them</div></div>'],
+    ["on",  '<div class="sw2 on"><div class="tg"></div><div>Cards give when you pull them</div></div>']
   ]],
   ["Option card", ["opt"], [
     ["default",  '<button class="opt">Falls over<small>The card tips backwards.</small></button>'],
