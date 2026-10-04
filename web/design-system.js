@@ -643,6 +643,8 @@ var REST = [
   ["Selection", ["--ctl", "--txt"],
    "::selection paints --ctl behind --txt. Select this line to see it."],
   ["Scrim", ["--ovBg"], "The only overlay backdrop in the product."],
+  ["Grain", ["--grain"], "A 4% monochrome grain over a shallow gradient, so it never bands into lines."],
+  ["Holding", ["--hold"], "How long a card is held before it lifts out to be moved."],
   ["Hover edge", ["--lineHover"], "A hovered field or tile: its edge goes one step up, never to a bright outline."],
   ["Game themes", ["--gt"],
    "One hue per game theme, used only for the faint light and pattern behind the board."],
