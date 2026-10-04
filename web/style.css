@@ -30,6 +30,8 @@ svg{display:block;flex:none}
 button:focus-visible,input:focus-visible,select:focus-visible,
 a:focus-visible,[tabindex]:focus-visible{
   outline:var(--bw-2) solid var(--txt);outline-offset:var(--bw-2)}
+/* a text field shows focus with its own edge and caret, not a bright ring */
+input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number]:focus-visible{outline:none}
 
 /* ---------------- sidebar ---------------- */
 .rail{position:fixed;left:0;top:0;bottom:0;width:var(--railw);z-index:60;background:var(--rail);border-right:var(--bw-1) solid var(--line);
@@ -498,7 +500,8 @@ canvas.chart{width:100%;height:230px;display:block;border-radius:var(--r-md);bor
 .form .lb{display:flex;align-items:center}
 .form input,.form select{padding:var(--sp-8) var(--sp-8);border-radius:var(--r-md);border:var(--bw-1) solid var(--line2);background:var(--bg);color:var(--txt)}
 .form select option{background:var(--elev)}
-.form input:focus,.form select:focus{border-color:var(--mute)}
+.form input:hover,.form select:hover{border-color:var(--lineHover)}
+.form input:focus,.form select:focus{border-color:var(--off)}
 /* the label above is set as a label; what helps under it is a sentence */
 .form .help{color:var(--dim);text-transform:none}
 /* number fields: no Windows spinner, the product's own minus and plus */
@@ -518,7 +521,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   padding:var(--sp-8) calc(var(--sp-32) + var(--sp-8)) var(--sp-8) var(--sp-8);
   border-radius:var(--r-md);border:var(--bw-1) solid var(--line2);background:var(--bg);color:var(--txt);
   transition:border-color var(--dur-state) var(--ease)}
-.selbtn:hover{border-color:var(--mute)}
+.selbtn:hover{border-color:var(--lineHover)}
 .selbtn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .selbtn .ic{position:absolute;right:var(--sp-16);top:50%;transform:translateY(-50%);color:var(--dim)}
 .mlist.selmenu .mopt{padding-left:var(--sp-4)}
@@ -616,7 +619,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .gthemes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--sp-8)}
 .gtheme{display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-8);border-radius:var(--r-md);border:var(--bw-1) solid var(--line2);
   text-align:left;color:var(--mute);transition:color var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease),box-shadow var(--dur-state) var(--ease)}
-.gtheme:hover{color:var(--txt);border-color:var(--off)}
+.gtheme:hover{color:var(--txt);border-color:var(--lineHover)}
 .gtheme.on{border-color:var(--txt);color:var(--txt);box-shadow:0 0 0 var(--bw-1) var(--txt)}
 .gtheme .gtswatch:not([data-gtheme]){--gtbg:none}
 .gtheme .gtswatch{height:48px;border-radius:var(--r-sm);background:var(--gtbg,none),var(--bg);border:var(--bw-1) solid var(--line)}
@@ -766,8 +769,8 @@ body.booting .app,body.booting .rail,body.welcoming .app,body.welcoming .rail{vi
 .wsearch{width:min(560px,100%);flex:none}
 .wsearch input{width:100%;padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line2);background:var(--panel);color:var(--txt);
   transition:border-color var(--dur-state) var(--ease)}
-.wsearch input:hover{border-color:var(--off)}
-.wsearch input:focus{border-color:var(--mute);outline:none}
+.wsearch input:hover{border-color:var(--lineHover)}
+.wsearch input:focus{border-color:var(--off)}
 .clist{width:min(1040px,100%);flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));grid-auto-rows:min-content;gap:var(--sp-4);align-content:start}
 .cty{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8);border-radius:var(--r-md);color:var(--mute);text-align:left;min-width:0;
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
@@ -1001,12 +1004,18 @@ body.nitout .nithome{opacity:.5}
 .mopt.on{color:var(--txt)}
 
 /* ---------------- add target: search, paste, browse ---------------- */
-.addseg{width:max-content;margin:var(--sp-16) 0 var(--sp-4)}
-.apane{display:none;padding-top:var(--sp-8)}
-.apane.on{display:block}
+/* one height for every tab, set by the tallest; the lists scroll inside it */
+.mo.addmo{width:min(820px,94vw);height:min(720px,calc(100vh - var(--sp-32)));padding:0 var(--sp-24) var(--sp-24)}
+.mo.addmo h2{margin:0 calc(var(--sp-24) * -1)}
+.addseg{width:max-content;margin:var(--sp-8) 0 var(--sp-8);flex:none}
+.apanes{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.apane{display:none;padding-top:var(--sp-8);flex:1;min-height:0;flex-direction:column}
+.apane.on{display:flex}
+.apane > .alist{flex:1;min-height:0;max-height:none}
 .asearch{width:100%;padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line2);background:var(--bg);
   color:var(--txt)}
-.asearch:focus{border-color:var(--mute)}
+.asearch:hover{border-color:var(--lineHover)}
+.asearch:focus{border-color:var(--off)}
 .alist{max-height:min(52vh,460px);margin-top:var(--sp-8);display:flex;flex-direction:column;gap:var(--sp-8)}
 .alist.scrolls{padding-right:var(--sp-4);margin-right:calc(var(--sp-16) * -1)}
 .ahint{color:var(--dim);padding:var(--sp-4) var(--sp-4) var(--sp-4)}
@@ -1033,10 +1042,10 @@ body.nitout .nithome{opacity:.5}
 .achip:hover{background:var(--btnFill);color:var(--btnTxt)}
 .achip em{font-style:normal;opacity:.75}
 .achip.got{color:var(--mute);background:var(--ctl)}
-.acats{display:flex;flex-wrap:wrap;gap:var(--sp-8)}
-.acatb{padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);color:var(--mute);
+.acats{display:flex;flex-wrap:nowrap;gap:var(--sp-4);flex:none}
+.acatb{padding:var(--sp-8) var(--sp-8);flex:1 1 auto;justify-content:center;white-space:nowrap;border-radius:var(--r-md);color:var(--mute);
   display:inline-flex;align-items:center;gap:var(--sp-8);border:var(--bw-1) solid var(--line);transition:color var(--dur-state) var(--ease),background var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease)}
-.acatb:hover{color:var(--txt);border-color:var(--line2)}
+.acatb:hover{color:var(--txt);border-color:var(--lineHover)}
 .acatb.on{background:var(--ctl);color:var(--txt)}
 .acatb em{font-style:normal;color:var(--dim)}
 
@@ -1044,7 +1053,7 @@ body.nitout .nithome{opacity:.5}
 .loccard{cursor:pointer}
 .loccard.empty{align-items:center;justify-content:center;text-align:center;
   border:var(--bw-1) dashed var(--line2);background:transparent}
-.loccard.empty:hover{border-color:var(--mute)}
+.loccard.empty:hover{border-color:var(--lineHover)}
 .locmid{display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);padding:var(--sp-8)}
 .locicon{color:var(--dim);margin-bottom:var(--sp-4)}
 .loccard.empty:hover .locicon{color:var(--txt)}

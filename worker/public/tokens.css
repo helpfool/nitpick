@@ -204,6 +204,7 @@
   /* hairlines */
   --line:var(--gray-7);
   --line2:var(--gray-6);
+  --lineHover:var(--gray-5);  /* a hovered edge: one step up, never a bright outline */
 
   /* text: three steps, all of them comfortably readable on every surface */
   --txt:var(--gray-0);        /* full strength */

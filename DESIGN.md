@@ -855,6 +855,11 @@ Same ring, same offset, a box that can actually show it. This is the approved
 pattern, not a workaround — the download page's button needs it and the app
 will the first time it clips a control.
 
+**Hover is a step, not a light.** A hovered field or tile takes
+`--lineHover` (Gray 5) on its edge, one step up from its resting Gray 6. A
+text field shows focus with its own edge (Gray 4) and the caret, not with the
+2px ring, which is for everything else.
+
 **Selection.** Selected text takes a Gray 7 background and Gray 0 text,
 declared once in `tokens.css` so both surfaces get it. Left to the browser it
 is a colour from outside this system, on a surface the system chose.
