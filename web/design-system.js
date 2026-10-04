@@ -643,7 +643,9 @@ var REST = [
   ["Selection", ["--ctl", "--txt"],
    "::selection paints --ctl behind --txt. Select this line to see it."],
   ["Scrim", ["--ovBg"], "The only overlay backdrop in the product."],
-  ["Nit", ["--robot", "--robotEdge", "--robotEye", "--eye",
+  ["Game themes", ["--gt"],
+   "One hue per game theme, used only for the faint light and pattern behind the board."],
+  ["Nit", ["--robot", "--robotEdge","--robotEdge", "--robotEye", "--eye",
            "--robotGlowIn", "--robotGlowOut", "--robotGlow", "--shadow"],
    "Nit's own tokens, kept exactly as they were, and --shadow is the "
    + "one shadow in the product: robot.js paints it on his canvas."]

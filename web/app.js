@@ -171,6 +171,32 @@ function setFont(id){
   document.querySelectorAll(".font").forEach(function(b){ b.className = "font" + (b.dataset.id === fontId ? " on" : ""); });
   Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
 }
+/* ============ game themes ============
+   Names only; each hue and pattern lives in tokens.css and style.css. */
+var GTHEMES = [
+  {id:"",       name:"None",                 say:"Just Nitpick."},
+  {id:"halo",   name:"Halo",                 say:"Shield-light teal, a lattice like an energy shield."},
+  {id:"tww2",   name:"Warhammer II",         say:"Old gold, with the slant of a war banner."},
+  {id:"gow",    name:"God of War",           say:"Leviathan frost, in fine crossed lines."},
+  {id:"cp77",   name:"Cyberpunk",            say:"Night City yellow, behind faint scanlines."},
+  {id:"doom",   name:"Doom",                 say:"A low glow of hellfire from below."},
+  {id:"rdr2",   name:"Red Dead Redemption",  say:"Dust at sundown, on a long horizon."},
+  {id:"cs2",    name:"Counter-Strike",       say:"Map-overlay orange, on a callout grid."},
+  {id:"dota2",  name:"Dota 2",               say:"The Dire's red, along the lanes."},
+  {id:"apex",   name:"Apex Legends",         say:"Apex red, in faint chevrons."},
+  {id:"rust",   name:"Rust",                 say:"Corrugated iron, gone rusty."},
+  {id:"pubg",   name:"PUBG",                 say:"Map khaki, in contour lines."},
+  {id:"rivals", name:"Marvel Rivals",        say:"Comic-book violet, in halftone."}
+];
+var gtheme = "";
+try { gtheme = localStorage.getItem("nit.gtheme") || ""; } catch(e){}
+function setGTheme(id){
+  var ok = GTHEMES.some(function(t){ return t.id === id; });
+  gtheme = ok ? id : "";
+  try { localStorage.setItem("nit.gtheme", gtheme); } catch(e){}
+  if (gtheme) document.documentElement.dataset.gtheme = gtheme; else delete document.documentElement.dataset.gtheme;
+  document.querySelectorAll(".gtheme").forEach(function(b){ b.classList.toggle("on", b.dataset.id === gtheme); });
+}
 /* The switch stays in the header, but there is only the dark theme for now. */
 function lightLater(){
   notify("Light mode is coming later.", "info", "For now Nitpick is dark only. Nothing changed.");
@@ -2927,6 +2953,14 @@ function buildSettings(){
     b.addEventListener("click", function(){ setFont(f.id); });
     fl.appendChild(b);
   });
+  var gl = $("gthemeList"); gl.innerHTML = "";
+  GTHEMES.forEach(function(t){
+    var b = document.createElement("button");
+    b.className = "gtheme" + (t.id === gtheme ? " on" : ""); b.dataset.id = t.id;
+    b.innerHTML = '<span class="gtswatch"' + (t.id ? ' data-gtheme="' + t.id + '"' : '') + '></span><b>' + esc(t.name) + '</b><small>' + esc(t.say) + '</small>';
+    b.addEventListener("click", function(){ setGTheme(t.id); });
+    gl.appendChild(b);
+  });
   buildAlerts();
   buildDanger();
   $("swMotion").className = "sw2" + (motion ? " on" : "");
@@ -3097,6 +3131,7 @@ indicator($("aTabs"), "button.on");
 document.documentElement.dataset.theme = "dark";
 try { localStorage.removeItem("nit.theme"); localStorage.removeItem("nit.down"); localStorage.removeItem("nit.idleorb"); } catch(e){}
 setFont(fontId);
+setGTheme(gtheme);
 setDetail(detail);
 document.body.classList.toggle("pinned", pinned);
 document.body.classList.toggle("nomotion", !motion);
