@@ -15,7 +15,16 @@ input,textarea,select,.copy,.copy *{user-select:text;-webkit-user-select:text}
 .copy{cursor:text}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input,select{font:inherit}
-::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--ctl);border-radius:var(--r-pill)}
+/* one scrollbar everywhere: a transparent track as wide as the gap it keeps
+   from the content, and a thumb inset inside it that widens and brightens
+   under the pointer */
+::-webkit-scrollbar{width:var(--sb);height:var(--sb);background:transparent}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--sbThumb) padding-box;border:var(--sb-in) solid transparent;border-radius:var(--r-pill);min-height:var(--sp-32)}
+::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-thumb:active{background-color:var(--sbThumbHover);border-width:var(--sb-in-hover)}
+/* a box scrolls only when its content is clearly taller than it; see fitScroll */
+[data-fit]{overflow:hidden}
+[data-fit].scrolls{overflow-y:auto}
 svg{display:block;flex:none}
 /* the focus ring: never removed, only replaced */
 button:focus-visible,input:focus-visible,select:focus-visible,
@@ -185,7 +194,13 @@ body.paused .grid{
 .tcount{font-style:normal;padding:var(--sp-4) var(--sp-4);border-radius:var(--r-pill);flex:none;
   background:var(--badBg);color:var(--badInk)}
 .tcount.warn{background:var(--slowBg);color:var(--slowInk)}
-.tabbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.tabbody{flex:1;min-height:0;display:flex;flex-direction:column}
+.tabbody.scrolls{padding-right:var(--sp-4);margin-right:calc(var(--sp-8) * -1)}
+/* a few pixels over: the rows tighten instead of scrolling */
+.tabbody.snug .thead{padding-bottom:var(--sp-4);margin-bottom:var(--sp-4)}
+.tabbody.snug .srow{padding-top:2px;padding-bottom:2px}  /* raw-ok: half the 4px half-step, only to avoid a scrollbar */
+.tabbody.snug .tverd{padding-top:var(--sp-4)}
+.tabbody.snug .tiles{margin-bottom:var(--sp-4)}
 
 /* a travelling indicator: the selected item's surface moves to the next one */
 .has-ind{position:relative}
@@ -277,7 +292,8 @@ table.t.conns .act{width:1%;white-space:nowrap;padding-right:0}   /* no dead spa
 .note{color:var(--dim);margin-top:var(--sp-4)}
 
 /* live events */
-.evts{list-style:none;overflow:auto;display:flex;flex-direction:column;gap:var(--sp-4)}
+.evts{list-style:none;display:flex;flex-direction:column;gap:var(--sp-4);min-height:0;flex:1}
+.evts.scrolls{padding-right:var(--sp-4);margin-right:calc(var(--sp-8) * -1)}
 .evts li{border-radius:var(--r-md);overflow:hidden;flex:none;transition:background var(--dur-state) var(--ease)}
 .evts li:hover{background:var(--ctl)}
 .evts .head{display:flex;gap:var(--sp-8);align-items:center;padding:var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-8);cursor:pointer;min-height:32px}
@@ -329,13 +345,16 @@ body.modal .app{transform:scale(var(--recede));transition:margin-left var(--dur-
 .ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:70}
 .ov.show{display:flex}
 .ov.leaving{pointer-events:none}
-.mo{width:min(980px,93vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;
+.mo{width:min(980px,93vw);max-height:calc(100vh - var(--sp-32));display:flex;flex-direction:column;overflow:hidden;
   background:var(--elev);border:var(--bw-1) solid var(--line2);border-radius:var(--r-lg)}
 .mo h2{display:flex;align-items:center;gap:var(--sp-8);flex:none;padding:var(--sp-16) var(--sp-16) var(--sp-8) var(--sp-24)}
-.mo .mb{flex:1;min-height:0;overflow:auto;padding:var(--sp-8) var(--sp-24) var(--sp-24);scrollbar-gutter:stable}
+.mo .mb{flex:1;min-height:0;padding:var(--sp-8) var(--sp-24) var(--sp-24)}
+.mo .mb.scrolls{padding-right:var(--sp-8)}
+/* holds its children's margins, so what is measured is what is shown */
+.mo .mbi{display:flow-root}
 .mo.novf,.mo.novf .mb{overflow:visible}
 /* the scrollbar sits inside the body, clear of the rounded corners */
-.mo .mb::-webkit-scrollbar-track,.setpages::-webkit-scrollbar-track{margin:var(--sp-16) 0}
+.mo .mb::-webkit-scrollbar-track,.setpages::-webkit-scrollbar-track{margin:var(--sp-8) 0 var(--sp-16)}
 .mo .mb,.setpages{margin-right:var(--sp-4)}
 .mo h2 .badge{margin-left:0}
 .mo h2 .ttl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -427,7 +446,8 @@ canvas.chart{width:100%;height:230px;display:block;border-radius:var(--r-md);bor
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .setnav button:hover{background:var(--ctl);color:var(--txt)}
 .setnav button.on{background:var(--ctl);color:var(--txt)}
-.setpages{position:relative;overflow:auto;min-height:0;padding:0 var(--sp-24) var(--sp-24);scrollbar-gutter:stable}
+.setpages{position:relative;min-height:0;padding:0 var(--sp-24) var(--sp-24)}
+.setpages.scrolls{padding-right:var(--sp-8)}
 .setpage{display:none}
 .setpage.on{display:block}
 .setpage > .sechead:first-child{margin-top:var(--sp-8)}
@@ -663,7 +683,8 @@ body.nitout .nithome{opacity:.5}
 .asearch{width:100%;padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line2);background:var(--bg);
   color:var(--txt)}
 .asearch:focus{border-color:var(--mute)}
-.alist{max-height:min(52vh,460px);overflow:auto;margin-top:var(--sp-8);display:flex;flex-direction:column;gap:var(--sp-8)}
+.alist{max-height:min(52vh,460px);margin-top:var(--sp-8);display:flex;flex-direction:column;gap:var(--sp-8)}
+.alist.scrolls{padding-right:var(--sp-4);margin-right:calc(var(--sp-16) * -1)}
 .ahint{color:var(--dim);padding:var(--sp-4) var(--sp-4) var(--sp-4)}
 .aempty{padding:var(--sp-24) var(--sp-16);text-align:center;color:var(--dim)}
 .arow{display:flex;align-items:flex-start;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);

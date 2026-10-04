@@ -864,6 +864,20 @@ non-scaling-stroke` so the stroke stays visually 2px rather than thinning out.
 
 ---
 
+
+### Scrolling
+
+**A box scrolls only when it has to.** A container marked `data-fit` shows no
+scrollbar while its content fits. A few pixels over (up to 24) are taken back
+instead: a dialog grows past its cap while the window has room, and a bottom
+tab closes up its rows. Only content clearly taller than its box scrolls.
+
+**One scrollbar.** A transparent track `--sb` wide, which is also the gap
+between the content and the thumb, so a hovered row never touches it. The
+thumb is inset `--sb-in` in `--sbThumb`; under the pointer it is inset
+`--sb-in-hover` in `--sbThumbHover`, a step wider and brighter, so it reads as
+something to grab.
+
 ## Licensing
 
 All three faces (two in the app, Figtree on the download page) are under the

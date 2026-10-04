@@ -68,11 +68,11 @@
         <button data-t="rig" data-lead="Checks your PC for the usual stutter causes." data-tip="Checks your PC itself for the things that cause stutter: memory running below its rated speed, too many game overlays, power plan, shader cache and free space. Each row tells you what is wrong and exactly how to fix it yourself.">YOUR PC</button>
         <button data-t="link" data-lead="How your PC is connected." data-tip="What your PC is physically connected with: Wi-Fi or cable, link speed, and signal strength. Wi-Fi is the single most common cause of random lag spikes.">CONNECTION</button>
       </div>
-      <div class="tabbody" id="tabbody"></div>
+      <div class="tabbody" id="tabbody" data-fit="snug"></div>
     </div>
     <div class="panel" id="panelRight">
       <h3 data-lead="Everything that changed, newest first." data-tip="Every moment something changed state: a box stopped answering, came back, or your DNS gave a different answer. Click any line to see what it means and jump to the box it came from.">LIVE EVENTS<small id="sessTxt"></small></h3>
-      <ul class="evts" id="events"><li class="empty">Nothing yet.</li></ul>
+      <ul class="evts" id="events" data-fit><li class="empty">Nothing yet.</li></ul>
     </div>
   </footer>
 </div>
@@ -136,7 +136,7 @@
 
   <div class="apane on" id="apSearch">
     <input class="asearch" id="aQ" placeholder="Search games, platforms, DNS, streaming...">
-    <div class="alist" id="aResults"></div>
+    <div class="alist" id="aResults" data-fit></div>
   </div>
 
   <div class="apane" id="apPaste">
@@ -153,7 +153,7 @@
 
   <div class="apane" id="apBrowse">
     <div class="acats" id="aCats"></div>
-    <div class="alist" id="aBrowse"></div>
+    <div class="alist" id="aBrowse" data-fit></div>
   </div>
 </div></div>
 
@@ -173,7 +173,7 @@
   </div>
   <div id="lSug" style="display:none">
     <p class="fnote"><b id="lWhere">-</b><button class="btn tiny" id="lChange">Change region</button></p>
-    <div class="alist" id="lList"></div>
+    <div class="alist" id="lList" data-fit></div>
   </div>
 </div></div>
 
@@ -218,7 +218,7 @@
       <button data-page="boxes">Your boxes</button>
       <button data-page="about">About and updates</button>
     </nav>
-    <div class="setpages" id="setPages">
+    <div class="setpages" id="setPages" data-fit>
 
       <section class="setpage on" data-page="alerts">
         <div class="sechead" data-lead="Which changes are worth interrupting you for." data-tip="The bell in the header is the same switch as the one here. Confirmations of things you did yourself always appear, whatever is set here.">ALERTS</div>
