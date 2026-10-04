@@ -22,6 +22,7 @@
   <button class="ri" data-a="heat" data-lead="A whole day, hour by hour." data-tip="Every hour of the last day, coloured by how your connection behaved. Great for proving to your ISP that it is always bad at 9pm."><i class="icn" data-ic="heat"></i><span>Your last 24 hours</span></button>
   <button class="ri" data-a="conns" data-lead="What your games are talking to right now." data-tip="Shows what Steam and your game are actually connected to right now, and lets you start watching any of those addresses."><i class="icn" data-ic="conns"></i><span>Game connections</span></button>
   <div class="spacer"></div>
+  <button class="ri rinew" data-a="notes" id="riNew" hidden data-lead="What is new in this version." data-tip="Nitpick updated itself. Click to read what changed; this goes away once you have."><i class="icn" data-ic="sparkle"></i><span id="riNewTxt">What's new</span><i class="newdot"></i></button>
   <button class="ri" data-a="about" data-lead="Which version this is, and what is new." data-tip="Your version and whether a newer one is out, every release's notes, and what Nitpick is built from."><i class="icn" data-ic="info"></i><span>About</span></button>
   <button class="ri" data-a="settings" data-lead="Settings." data-tip="Alerts, the font, and removing things."><i class="icn" data-ic="settings"></i><span>Settings</span></button>
   <button class="ri" data-a="reset" data-lead="Starts every number again from zero." data-tip="Sets every average, best, worst, spike count and loss figure back to zero. Your boxes and their order stay exactly as they are."><i class="icn" data-ic="reset"></i><span>Reset stats</span></button>
@@ -212,7 +213,7 @@
     <nav class="setnav" id="setNav">
       <button data-page="alerts" class="on">Alerts</button>
       <button data-page="look">Appearance</button>
-      <button data-page="reset">Reset and remove</button>
+      <button data-page="reset">Your boxes</button>
     </nav>
     <div class="setpages" id="setPages" data-fit><div class="setinner" id="setInner">
 
@@ -247,17 +248,29 @@
   </div>
 </div></div>
 
-<div class="ov" id="ovAbout"><div class="mo" style="width:min(640px,94vw)">
+<div class="ov" id="ovAbout"><div class="mo about fixedh">
   <h2><span class="ttl">About Nitpick</span><button class="x" id="abClose" title="Close" aria-label="Close"></button></h2>
-  <div class="sechead" data-lead="Which version you are on." data-tip="Nitpick asks the download site once, when it starts, whether there is a newer version. Never on a timer. You can also ask here whenever you like.">VERSION</div>
-  <div class="verrow" id="verRow"></div>
-  <div class="clearrow" style="margin-top:var(--sp-8)">
-    <div>What changed<small>Every release, newest first, all the way back.</small></div>
-    <button class="btn" id="sNotes">Release notes</button>
+  <div class="abhero">
+    <canvas class="abline" id="abLine" aria-hidden="true"></canvas>
+    <div class="abid"><i class="logo ablogo" aria-hidden="true"></i>
+      <div><div class="abname">Nitpick</div><p class="abtag">Is it you, or is it the game?</p></div></div>
+    <div class="abnow" id="abNow"></div>
   </div>
+  <div class="abgrid">
+    <div class="abcard abver" data-lead="Which version you are on." data-tip="Nitpick asks the download site once, when it starts, whether there is a newer version. Never on a timer. You can also ask here whenever you like.">
+      <span class="splab">YOUR VERSION</span><div class="verrow" id="verRow"></div></div>
+    <div class="abcard"><span class="splab">WHAT CHANGED</span>
+      <p>Every release in plain words, newest first, all the way back.</p>
+      <button class="btn" id="sNotes">Release notes</button></div>
+  </div>
+  <dl class="abfacts">
+    <div><dt>Website</dt><dd class="copy">nitpick.helpfool.dev</dd></div>
+    <div><dt>Source code</dt><dd class="copy">github.com/helpfool/nitpick</dd></div>
+    <div><dt>Licence</dt><dd>Free and open source, GPL-3.0</dd></div>
+    <div><dt>If something goes wrong</dt><dd>Nitpick writes what happened to the Nitpick folder in your app data</dd></div>
+  </dl>
   <div class="sechead" data-lead="What Nitpick is built from." data-tip="Nitpick is free and open source under the GPL-3.0. The typefaces it ships with are under the SIL Open Font License 1.1, which asks that they be credited. Same list as CREDITS.md at the root of the repository.">MADE WITH</div>
   <div class="about">
-    <p>Nitpick is free and open source, under the GPL-3.0.</p>
     <p>The typefaces are bundled with the app under the
       <b>SIL Open Font License 1.1</b>. Nothing is fetched from the internet.</p>
     <ul class="credits">
@@ -265,8 +278,14 @@
       <li><b>Barlow</b> — The Barlow Project Authors</li>
       <li><b>Inter</b> — The Inter Project Authors</li>
     </ul>
-    <p class="fine">The colours are GitHub's Primer palette, under the MIT licence. The full licence for each typeface is in <code>web/fonts/</code>, and ships inside the app.</p>
+    <p class="fine">The colours are GitHub's Primer palette, under the MIT licence. The full licence for each typeface is in <code>web/fonts/</code>, and ships inside the app.
+      The planets are NASA photographs, in the public domain; the flags are flag-icons, under the MIT licence. The window is drawn by pywebview and Microsoft Edge WebView2.</p>
   </div>
+</div></div>
+
+<div class="ov" id="ovNotes"><div class="mo notes fixedh">
+  <h2><span class="ttl">Release notes</span><button class="x" id="nClose" title="Close" aria-label="Close"></button></h2>
+  <div id="nBody"></div>
 </div></div>
 
 <div class="ov" id="ovSpeed"><div class="mo fixed speed">

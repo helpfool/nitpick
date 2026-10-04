@@ -106,7 +106,8 @@ var ICONPATH = {
   sound:    '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>',
   soundOff: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 10l4 4M20 10l-4 4"/>',
   pin:      '<path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/>',
-  info:     '<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2M12 7.8v.1"/>'
+  info:     '<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2M12 7.8v.1"/>',
+  sparkle:  '<path d="M12 4v4M12 16v4M4 12h4M16 12h4M7 7l2.2 2.2M14.8 14.8L17 17M17 7l-2.2 2.2M9.2 14.8L7 17"/>'
 };
 function icon(name, size){
   var n = size || 18;
@@ -702,12 +703,15 @@ function paintUpdate(u){
     else if (!waiting && dot) dot.remove();
   }
   if ($("ovAbout").classList.contains("show")) paintVerRow(u);
+  /* just updated: a quiet item in the sidebar until the notes have been read */
+  var fresh = !!u.fresh && !notesOffered;
+  $("riNew").hidden = !fresh;
+  if (fresh) $("riNewTxt").textContent = "What's new in " + u.version;
   if (Date.now() - bootAt < 2500) return;
   if (!u.failed) failSaid = "";
   else if (u.failed !== failSaid) return sayFailed(u);
   if (u.newer && !u.hidden && !updOffered && u.state === "available") offerUpdate(u);
   if (u.state === "ready" && !restartOffered) offerRestart(u);
-  if (u.fresh && !notesOffered) offerNotes();
 }
 
 function paintVerRow(u){
@@ -773,38 +777,69 @@ function sayFailed(u){
          u.failed + " Each step is written to update.log in the Nitpick folder in your app data.")
     .then(function(){ updApi("failseen"); });
 }
-function offerNotes(){
-  notesOffered = true;
-  ask("You are on " + UPD.version + " now. Want to see what changed?",
-         [{label:"Show me", value:"go", go:true}, {label:"No thanks", value:"no"}])
-    .then(function(v){ updApi("seen"); if (v === "go") showNotes(); });
+function notesRead(){
+  notesOffered = true; $("riNew").hidden = true;
+  updApi("seen");
 }
 
 function vnum(v){ return String(v || "").split(".").map(function(x){ return parseInt(x, 10) || 0; }); }
 function vcmp(a, b){ var x = vnum(a), y = vnum(b); for (var i = 0; i < 3; i++){ if ((x[i]||0) !== (y[i]||0)) return (y[i]||0) - (x[i]||0); } return 0; }
-function showNotes(){
-  openTool("Release notes", '<div class="sk" style="height:var(--sp-48)"></div>');
+/* Release notes have their own window. Each version opens and closes, and
+   opening one closes whichever was open, so only one is ever open. */
+function showNotes(ver){
+  var box = $("nBody");
+  box.innerHTML = '<div class="sk" style="height:var(--sp-48)"></div>';
+  showPanel("ovNotes");
   fetch("/notes.json").then(function(r){ return r.json(); }).then(function(d){
     var rel = ((d && d.releases) || []).slice().sort(function(a, b){ return vcmp(a.v, b.v); });
-    if (!rel.length) return setBody($("tBody"), '<p class="fnote">No notes here yet. They arrive with the next version.</p>');
-    setBody($("tBody"), '<div class="rels">' + rel.map(function(r, i){
-      var mine = UPD && r.v === UPD.version;
-      return '<section class="rel' + (i === 0 ? " open" : "") + '">' +
-        '<button class="relhead" aria-expanded="' + (i === 0 ? "true" : "false") + '">' +
+    if (!rel.length){ box.innerHTML = '<p class="fnote">No notes here yet. They arrive with the next version.</p>'; return; }
+    var want = ver || rel[0].v;
+    box.innerHTML = '<div class="rels">' + rel.map(function(r){
+      var mine = UPD && r.v === UPD.version, on = r.v === want;
+      return '<section class="rel' + (on ? " open" : "") + '">' +
+        '<button class="relhead" aria-expanded="' + (on ? "true" : "false") + '">' +
           '<b>' + esc(r.v) + '</b>' + (r.title ? '<span>' + esc(r.title) + '</span>' : '') +
           (mine ? '<em>YOURS</em>' : '') + '<i class="chev">' + icon("chevronDown", 18) + '</i></button>' +
         '<div class="relbody"><div><ul>' + (r.items || []).map(function(x){ return '<li>' + esc(x) + '</li>'; }).join("") + '</ul></div></div>' +
         '</section>';
-    }).join("") + '</div>');
-    $("tBody").querySelectorAll(".relhead").forEach(function(h){
+    }).join("") + '</div>';
+    box.querySelectorAll(".relhead").forEach(function(h){
       h.addEventListener("click", function(){
         var sec = h.parentNode, on = !sec.classList.contains("open");
+        box.querySelectorAll(".rel.open").forEach(function(o){ if (o !== sec){ o.classList.remove("open"); o.querySelector(".relhead").setAttribute("aria-expanded", "false"); } });
         sec.classList.toggle("open", on); h.setAttribute("aria-expanded", on ? "true" : "false");
       });
     });
   }).catch(function(){
-    setBody($("tBody"), '<p class="fnote">The notes could not be loaded.</p>');
+    box.innerHTML = '<p class="fnote">The notes could not be loaded.</p>';
   });
+}
+/* About: who and what, with the line of your own connection drawn under it */
+function openAbout(){
+  if (UPD) paintVerRow(UPD);
+  var d = lastData, n = d ? d.targets.length : 0;
+  $("abNow").innerHTML = d ? '<div><b>' + n + '</b><span>' + (n === 1 ? "box" : "boxes") + ' watched</span></div>' +
+    '<div><b>' + esc(runFor(d.runtime)) + '</b><span>running</span></div>' +
+    '<div><b>' + (d.sample * n).toLocaleString() + '</b><span>checks so far</span></div>' : "";
+  showPanel("ovAbout");
+  requestAnimationFrame(aboutLine);
+}
+function aboutLine(){
+  var cv = $("abLine"), box = cv.parentNode, W = box.clientWidth, H = box.clientHeight;
+  if (!W || !H) return;
+  var dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + "px"; cv.style.height = H + "px";
+  var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  /* the liveliest line on the board, from somewhere past the router */
+  var t = lastData && lastData.targets.filter(function(x){ return x.group !== "LOCAL" && x.history && x.history.some(function(v){ return v >= 0; }); })[0];
+  var vals = t ? t.history.slice(-60) : [];
+  if (vals.length < 2) return;
+  var S = chartScale(vals, t.highMs), xs = function(i){ return W * i / (vals.length - 1); }, ys = function(v){ return H - 8 - scaleY(S, v) * (H * 0.55); };
+  g.beginPath(); var on = false;
+  vals.forEach(function(v, i){ if (v < 0){ on = false; return; } if (on) g.lineTo(xs(i), ys(v)); else { g.moveTo(xs(i), ys(v)); on = true; } });
+  g.strokeStyle = cssVar("--off"); g.globalAlpha = .6; g.lineWidth = 1.5; g.lineJoin = "round"; g.stroke(); g.globalAlpha = 1;
+  if (!MO.still()) cv.animate([{clipPath:"inset(0 100% 0 0)"}, {clipPath:"inset(0 0 0 0)"}],
+                              {duration:MO.ms("--dur-open"), easing:MO.tok("--ease-out")});
 }
 
 var booted = false;
@@ -1928,18 +1963,6 @@ function askLocation(){
   }, {timeout:9000, maximumAge:600000});
 }
 
-/* ============ clearing the board ============ */
-function clearAllTargets(){
-  pendingAdds = [];
-  api("/targets", {targets:[]}).then(function(){
-    ask("Board cleared. Want to put something on it?",
-           [{label:"Show me the list", value:true, go:true}, {label:"Later", value:false}],
-           "There is nothing being watched now. The list knows the addresses for most games and services, so you do not have to.")
-      .then(function(yes){ if (yes) openAdd(); });
-    setTimeout(tick, 900);
-  });
-}
-
 /* ============ frametime ============ */
 var framesAsked = false, lastFrameState = "";
 
@@ -2546,7 +2569,7 @@ function bumpNotice(who){
    Opening one on top of another remembers what was underneath, so closing the
    top one goes back to it instead of dumping you on the dashboard. */
 var panels = [];
-var PANELNAME = { ovSet:"Settings", ovAbout:"About", ovFrames:"Frametimes", ovReport:"Session report",
+var PANELNAME = { ovSet:"Settings", ovAbout:"About", ovNotes:"Release notes", ovFrames:"Frametimes", ovReport:"Session report",
                   ovAdd:"Add something to watch", ovEdit:"Edit", ovLoc:"Local servers", ovSpeed:"Speed test" };
 function panelLabel(id){
   if (id === "ovTool") return $("tTitle").textContent || "back";
@@ -3023,14 +3046,13 @@ var DANGER = [
   {id:"stats", title:"Reset stats", say:"Starts every number again from zero. Boxes stay.",
    gone:function(){ return "For all " + order.length + " boxes: " + STATSGONE; }, go:"Reset stats",
    act:function(){ return resetStats(); }},
-  {id:"remove", title:"Remove boxes", say:"Choose which boxes to stop watching.", pick:true, go:"Remove",
-   gone:function(sel){ return sel.length ? nameList(sel) + (sel.length === 1 ? " stops" : " stop") + " being tested, and " + (sel.length === 1 ? "its" : "their") + " history goes too. Every other box stays." : "Choose at least one box."; },
+  {id:"remove", title:"Remove boxes", say:"Choose which boxes to stop watching, or all of them.", pick:true, go:"Remove",
+   gone:function(sel){ var all = sel.length && sel.length === order.length;
+     return !sel.length ? "Choose at least one box." : all ? "Every box is removed and the board is empty until you add something. Their history goes with them."
+       : nameList(sel) + (sel.length === 1 ? " stops" : " stop") + " being tested, and " + (sel.length === 1 ? "its" : "their") + " history goes too. Every other box stays."; },
    act:function(sel){ var keys = sel.map(function(t){ return t.key; });
      return api("/targets", {targets:boardList().filter(function(t){ return keys.indexOf(tkey(t.host, t.probe, t.port, t.dyn)) < 0; })})
        .then(function(){ notifyConfirm("Removed " + nameList(sel) + ".", "Their history went with them."); setTimeout(tick, 400); }); }},
-  {id:"clear", title:"Clear the board", say:"Removes every box, including the ones Nitpick came with.",
-   gone:function(){ var all = order.map(function(k){ return cfg[k]; }).filter(Boolean); return "All " + all.length + " boxes are removed: " + nameList(all) + ". Their history goes with them, and the board is empty until you add something."; },
-   go:"Clear the board", act:function(){ hidePanel("ovSet"); clearAllTargets(); return Promise.resolve(); }}
 ];
 function buildDanger(){
   var box = $("dangerList");
@@ -3048,15 +3070,19 @@ function openDanger(row, d){
   var inner = row.querySelector(".daski"), sel = [];
   var paint = function(){
     var list = order.map(function(k){ return cfg[k]; }).filter(Boolean);
-    inner.innerHTML = (d.pick ? '<div class="dpick">' + list.map(function(t){
+    var every = sel.length && sel.length === list.length;
+    inner.innerHTML = (d.pick ? '<button class="dbox dall' + (every ? " on" : "") + '" role="checkbox" aria-checked="' + !!every + '"><i class="dtick">' + ico(GLYPH.check, 12) + '</i><span>Select all ' + list.length + '</span></button>' +
+      '<div class="dpick">' + list.map(function(t){
         var on = sel.some(function(x){ return x.key === t.key; });
-        return '<button class="dbox' + (on ? " on" : "") + '" data-k="' + esc(t.key) + '" role="checkbox" aria-checked="' + on + '"><i class="dtick">' + ico(GLYPH.check, 12) + '</i><span>' + esc(t.name) + '</span><em>' + esc(t.host) + '</em></button>';
+        return '<button class="dbox' + (on ? " on" : "") + '" data-k="' + esc(t.key) + '" role="checkbox" aria-checked="' + on + '"><i class="dtick">' + ico(GLYPH.check, 12) + '</i><span>' + esc(t.name) + '</span><em>' + esc(t.host || "finding its address") + '</em></button>';
       }).join("") + '</div>' : '') +
       '<p class="dgone">' + esc(d.gone(sel)) + '</p>' +
       '<div class="dbtns"><button class="btn danger dyes"' + (d.pick && !sel.length ? " disabled" : "") + '>' +
         esc(d.pick ? (sel.length ? d.go + " " + sel.length + (sel.length === 1 ? " box" : " boxes") : d.go) : d.go) + '</button>' +
       '<button class="btn dno">Keep everything</button></div>';
-    inner.querySelectorAll(".dbox").forEach(function(b){
+    var all = inner.querySelector(".dall");
+    if (all) all.addEventListener("click", function(){ sel = every ? [] : list.slice(); paint(); });
+    inner.querySelectorAll(".dbox[data-k]").forEach(function(b){
       b.addEventListener("click", function(){
         var t = cfg[b.dataset.k]; if (!t) return;
         var i = -1; sel.forEach(function(x, j){ if (x.key === t.key) i = j; });
@@ -3154,7 +3180,8 @@ $("rail").addEventListener("click", function(ev){
   else if (a === "heat") openHeat();
   else if (a === "conns") openConns();
   else if (a === "settings"){ buildSettings(); $("ovSet").classList.add("show"); sizeSettings(); $("ovSet").classList.remove("show"); showPanel("ovSet"); }
-  else if (a === "about"){ if (UPD) paintVerRow(UPD); showPanel("ovAbout"); }
+  else if (a === "about") openAbout();
+  else if (a === "notes"){ showNotes(UPD && UPD.version); notesRead(); }
   else if (a === "reset") askReset();
   else if (a === "quit") askQuit();
 });
@@ -3170,6 +3197,8 @@ function setDetail(on){
 }
 $("bDetail").addEventListener("click", function(){ setDetail(!detail); });
 $("sNotes").addEventListener("click", function(){ showNotes(); });   /* layers over About */
+$("nClose").addEventListener("click", function(){ hidePanel("ovNotes"); });
+$("ovNotes").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovNotes"); });
 $("abClose").addEventListener("click", function(){ hidePanel("ovAbout"); });
 $("ovAbout").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovAbout"); });
 $("bEdgeUp").addEventListener("click", function(){
