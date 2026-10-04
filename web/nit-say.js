@@ -32,17 +32,19 @@ ART.states = '<svg viewBox="0 0 300 76" class="nart" aria-hidden="true">' +
   '</g></svg>';
 
 ART.spark = (function(){
-  var h = [26,30,24,28,32,26,30,27,25,29,58,31,0,28,24,30,27,31,29,26], s = "";
+  var h = [26,30,24,28,32,26,30,27,25,29,58,31,-1,28,24,30,27,31,29,26], runs = [[]], band = "";
   for (var i = 0; i < h.length; i++){
-    var v = h[i], bad = v === 0, tall = v > 45;
-    s += '<rect x="' + (i * 14) + '" y="' + (bad ? 6 : 64 - v) + '" width="10" height="' +
-         (bad ? 58 : v) + '" rx="2" fill="' + (bad ? "var(--bad)" : tall ? "var(--slow)" : "var(--mid)") + '"/>';
+    var x = i * 15;
+    if (h[i] < 0){ band = '<rect x="' + (x - 7) + '" y="6" width="14" height="58" fill="var(--bad)" opacity=".35"/>'; runs.push([]); continue; }
+    runs[runs.length - 1].push(x + " " + (64 - h[i]));
   }
-  return '<svg viewBox="0 0 288 98" class="nart" aria-hidden="true">' + s +
+  var d = runs.filter(function(r){ return r.length; }).map(function(r){ return "M" + r.join(" L"); }).join(" ");
+  return '<svg viewBox="0 0 288 98" class="nart" aria-hidden="true">' + band +
+    '<path d="' + d + '" fill="none" stroke="var(--fast)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' +
     '<g font-size="10" font-weight="600">' +
     '<text x="0" y="80" fill="var(--dim)">a minute ago</text>' +
     '<text x="288" y="80" fill="var(--dim)" text-anchor="end">now</text>' +
-    '<text x="0" y="96" fill="var(--badInk)">a full red bar = nothing came back that second</text>' +
+    '<text x="0" y="96" fill="var(--badInk)">a red band = nothing came back that second</text>' +
     '</g></svg>';
 })();
 
@@ -118,7 +120,9 @@ var NITMAP = [
   [".card .trend", "Which way it is heading.", "Compared with a minute ago. Up is getting worse, down is getting better, flat is the one you want."],
   [".card .badge", "The verdict for this one box.", "Four things it can say, and each one means something different.", "states"],
   [".card .track", "How close this is to counting as slow.", "The bar fills up towards the limit you set for this box. Full means it has reached it."],
-  [".card .spark,.card .strip", "One bar for every second.", "Newest on the right, oldest on the left. Tall means slow. A full red bar means nothing came back at all.", "spark"],
+  [".card.open .spark", "The ping over the range you picked.", "One point a second. Flat and low is what you want. A red band is a second that got no answer. Scroll over it to look further back."],
+  [".card.open .stats", "Everything counted for this box.", "Since you started, or since you last reset. Right click any single number and I will tell you what it means on its own."],
+  [".card .spark", "The last minute, one point a second.", "Newest on the right, oldest on the left. Higher means slower. A red band means nothing came back at all that second.", "spark"],
   [".card .stats", "The numbers for this one box.", "All of them counted since you started, or since you last reset. They are evidence, not the point - the point is whether it is you or the game."],
   [".card .sub .ip", "The address being tested.", "Where the message is actually sent. You never have to type one of these unless you want to."],
   [".card .sub .grp", "Which part of the chain this belongs to.", "Your house, the wider internet, Steam, or a second path to somewhere distant. It is how the app works out whose fault a problem is.", "chain"],
@@ -192,14 +196,12 @@ var NITMAP = [
   [".connseg", "How much of the list to show.", "By default you see games and game services only. Everything on this PC adds Windows and your browser, which is most of the list and almost never the problem."],
 
   /* --- the box detail --- */
-  ["#dChart", "The last stretch, drawn out.", "Every ping in the window you picked. Flat and low is what you want. Gaps are tests that got no answer."],
   [".bigstats div", "One counted number for this box.", "The small grey word is what it is. Right click it on its own and I will say what it means."],
-  ["#dStats", "Everything counted for this box.", "Since you started, or since you last reset. Right click any single number and I will tell you what it means on its own."],
   ["#dPath", "Watch every step on the way.", "Pings each router between you and this address, continuously, so you can see exactly which step starts failing."],
   ["#dTrace", "List the route once.", "A single pass that names every step between here and there. Slower than the live version, and easier to read."],
   ["#dMtu", "Find the biggest packet that fits.", "If something in the way is chopping your traffic up, this finds it. A small answer usually means a VPN."],
   ["#dTraceOut", "The route, step by step.", "Each line is one machine your message passed through on its way out."],
-  ["#ovDetail .seg", "How far back to look.", "Ten minutes catches what just happened. An hour shows whether it has been going on all evening."],
+  ["#dRange", "How far back to look.", "Ten minutes catches what just happened. An hour shows whether it has been going on all evening."],
 
   /* --- panels, tools, settings --- */
   [".goback", "Back to where you came from.", "This opened on top of something else. This takes you back to it rather than closing everything."],
