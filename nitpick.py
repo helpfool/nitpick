@@ -52,16 +52,17 @@ def _data_dir():
 DATA = _data_dir()
 SETTINGS = os.path.join(DATA, "settings.json")
 
+# What a stranger gets when the welcome is skipped. Nothing here is anyone's own
+# address: the router and the provider are found on the machine itself ("dyn"),
+# and the rest answer from everywhere through anycast.
 DEFAULT_TARGETS = [
-    {"name": "Gateway",     "host": "192.168.0.1",          "group": "LOCAL",    "highMs": 50,  "probe": "icmp", "port": 0},
-    {"name": "Google DNS",  "host": "8.8.8.8",              "group": "INTERNET", "highMs": 250, "probe": "icmp", "port": 0},
-    {"name": "Cloudflare",  "host": "1.1.1.1",              "group": "INTERNET", "highMs": 250, "probe": "icmp", "port": 0},
-    {"name": "Steam web",   "host": "api.steampowered.com", "group": "INTERNET", "highMs": 400, "probe": "tcp",  "port": 443},
-    {"name": "Steam CM #1", "host": "162.254.195.44",       "group": "STEAM",    "highMs": 400, "probe": "icmp", "port": 0},
-    {"name": "Steam CM #2", "host": "162.254.193.6",        "group": "STEAM",    "highMs": 400, "probe": "icmp", "port": 0},
-    {"name": "Quad9",       "host": "9.9.9.9",              "group": "INTERNET", "highMs": 250, "probe": "icmp", "port": 0},
-    {"name": "OpenDNS",     "host": "208.67.222.222",       "group": "ROUTE",    "highMs": 300, "probe": "icmp", "port": 0},
+    {"name": "Your router",            "host": "", "dyn": "gateway", "group": "LOCAL",    "highMs": 50,  "probe": "icmp", "port": 0},
+    {"name": "Your internet provider", "host": "", "dyn": "isp",     "group": "NEARBY",   "highMs": 150, "probe": "icmp", "port": 0},
+    {"name": "Cloudflare",             "host": "1.1.1.1",            "group": "INTERNET", "highMs": 250, "probe": "icmp", "port": 0},
+    {"name": "Google",                 "host": "8.8.8.8",            "group": "INTERNET", "highMs": 250, "probe": "icmp", "port": 0},
+    {"name": "Steam",                  "host": "api.steampowered.com", "group": "STEAM",  "highMs": 400, "probe": "tcp",  "port": 443},
 ]
+NEVER_AFTER = 10        # probes with no answer at all before a box is "never answered", not down
 
 SITE = "https://nitpick.helpfool.dev"   # where the download page lives
 # --site <url> points the updater somewhere else. Only for testing a release
@@ -419,7 +420,7 @@ RESOLVERS = [
     ("Cloudflare", "1.1.1.1"),
     ("Google",     "8.8.8.8"),
     ("Quad9",      "9.9.9.9"),
-    ("OpenDNS",    "208.67.222.222"),
+    ("AdGuard",    "94.140.14.14"),
 ]
 
 
@@ -451,11 +452,13 @@ class Target:
         self.down_since = None
         self.ip = ""
         self.ip_at = 0.0
+        self.ever = False                      # has it answered even once
 
     @property
     def key(self):
         c = self.cfg
-        return "%s|%s|%s" % (c["host"], c.get("probe", "icmp"), c.get("port", 0))
+        host = c["host"] or "@" + c.get("dyn", "")
+        return "%s|%s|%s" % (host, c.get("probe", "icmp"), c.get("port", 0))
 
     def address(self):
         """The name looked up at most once a minute, never on every probe."""
@@ -468,7 +471,10 @@ class Target:
         return self.ip
 
     def send(self):
-        """Called with S.lock held, once a second."""
+        """Called with S.lock held, once a second. A box still waiting to learn
+        its address sends nothing."""
+        if not self.cfg["host"]:
+            return
         slot = [self.seq, time.time(), None, ""]
         self.seq += 1
         self.inflight.append(slot)
@@ -505,6 +511,8 @@ class Target:
         self.raw.append((sent, v, how))
         self.stat()
         name = self.cfg["name"]
+        if not self.ever:          # never answered: blocked or wrong, not an outage
+            return
         if v < 0 and was_misses == 0:
             S.event("%s timeout" % name, "bad")
         if self.misses == 3:
@@ -525,6 +533,8 @@ class Target:
             b["sum"] += v
             b["n"] += 1
         self.now = None if v < 0 else v
+        if v >= 0:
+            self.ever = True
         if v < 0:
             self.misses += 1
             self.timeouts += 1
@@ -564,7 +574,11 @@ class Target:
         # HIGH: the last three answers all over the line, so one slow reply
         # is a spike on the graph, not a change of state.
         last3 = list(self.samples)[-3:]
-        if self.misses >= 3:
+        if not self.cfg["host"] or (not self.ever and self.n < NEVER_AFTER):
+            st = "WAITING"
+        elif not self.ever:
+            st = "UNREACHABLE"
+        elif self.misses >= 3:
             st = "DOWN"
         elif self.now is None and self.n:
             st = "TIMEOUT"
@@ -577,7 +591,7 @@ class Target:
         self.status = st
         c = self.cfg
         return {
-            "key": self.key, "name": c["name"], "host": c["host"], "group": c["group"],
+            "key": self.key, "name": c["name"], "host": c["host"], "group": c["group"], "dyn": c.get("dyn", ""),
             "highMs": hi, "probe": c.get("probe", "icmp"), "port": c.get("port", 0),
             "status": st, "now": self.now, "avg": avg,
             "min": good_s[0] if n else -1, "max": good_s[-1] if n else -1,
@@ -626,7 +640,9 @@ class State:
         except Exception:
             pass
         cfg = cfg or {}
-        items = cfg.get("targets") or DEFAULT_TARGETS
+        # an emptied board stays empty; only a first run gets the defaults
+        self.fresh = "targets" not in cfg
+        items = cfg["targets"] if not self.fresh else DEFAULT_TARGETS
         self.targets = [Target(dict(t)) for t in items]
         self.meta = cfg.get("meta") or {}
 
@@ -1236,9 +1252,11 @@ def steam_probe(name, url):
     try:
         req = Request(url, headers={"User-Agent": "Mozilla/5.0"})
         r = urlopen(req, timeout=6)
-        body = r.read(2048).decode("utf-8", "ignore").lower()
+        body = r.read(4096).decode("utf-8", "ignore").lower()
         ms = int((time.time() - t0) * 1000)
-        if "access denied" in body or "blocked" in body or "filter" in body:
+        title = re.search(r"<title>(.*?)</title>", body, re.S)
+        title = title.group(1) if title else ""
+        if re.search(r"access denied|blocked|forbidden|filtered", title):
             return {"name": name, "state": "filtered", "code": r.status, "ms": ms}
         return {"name": name, "state": "ok", "code": r.status, "ms": ms}
     except Exception as e:
@@ -1496,7 +1514,10 @@ def worker():
 
             # dns, every 5s
             if tick % 5 == 2:
-                ms, ips = dns_query(S.dns["host"], "8.8.8.8")
+                try:
+                    ips = sorted({ai[4][0] for ai in socket.getaddrinfo(S.dns["host"], None, socket.AF_INET)})
+                except Exception:
+                    ips = []
                 if ips:
                     if S.dns["current"] and set(ips) != set(S.dns["current"]):
                         S.event("DNS answer changed for %s" % S.dns["host"], "info")
@@ -1548,9 +1569,13 @@ def worker():
                     verdict = "Some Steam services did not answer at all. That is a routing problem between you and Steam."
                 S.blocks = {"rows": rows, "verdict": verdict}
 
-            # router, resolver and ISP edge, once at startup
+            # the router at once, then resolver and ISP edge
+            if tick == 1:
+                S.netinfo["gateway"] = default_gateway()
+                fill_dyn()
             if tick == 4:
                 scan_netinfo()
+                fill_dyn()
 
             # relays, on demand and once at startup
             if S.cmd["relayscan"] or tick == 12:
@@ -1888,6 +1913,23 @@ def scan_netinfo():
                  "isp": isp_gateway(), "ready": True}
 
 
+def fill_dyn():
+    """Boxes that stand for this machine's own router or provider learn their
+    address here, the moment it is known."""
+    found = {"gateway": S.netinfo.get("gateway"), "isp": S.netinfo.get("isp"),
+             "resolver": (S.netinfo.get("resolvers") or [""])[0]}
+    changed = False
+    with S.lock:
+        for t in S.targets:
+            d = t.cfg.get("dyn")
+            if d in found and found[d] and not t.cfg["host"]:
+                t.cfg["host"] = found[d]
+                t.ip = ""
+                changed = True
+        if changed:
+            S.save()
+
+
 MAX_TTL = 24
 
 
@@ -2029,6 +2071,10 @@ def diagnose():
     by_group = {}
     for t in S.targets:
         by_group.setdefault(t.cfg["group"], []).append(t.status)
+    for t in S.targets:
+        if t.status in ("WAITING", "UNREACHABLE"):     # no say in the verdict
+            by_group[t.cfg["group"]].remove(t.status)
+    by_group["NEARBY"] = by_group.get("NEARBY", []) + by_group.pop("DOMESTIC", [])
     def bad(g):
         v = by_group.get(g, [])
         return bool(v) and all(s in ("DOWN", "TIMEOUT") for s in v)
@@ -2040,7 +2086,7 @@ def diagnose():
         return {"text": "Nothing outside your house is reachable. The line itself is down.", "level": "bad"}
     if bad("STEAM") and not bad("INTERNET"):
         return {"text": "The internet is fine but Steam is unreachable - the fault is between you and Steam.", "level": "bad"}
-    if bad("INTERNET") and by_group.get("DOMESTIC") and not bad("DOMESTIC"):
+    if bad("INTERNET") and by_group.get("NEARBY") and not bad("NEARBY"):
         return {"text": "Servers near you answer but distant ones do not. That is the long path out, not your line.", "level": "bad"}
     # nothing above catches a dead internet on its own, and the board no longer
     # ships a nearby server to contrast it against
@@ -2056,6 +2102,10 @@ def diagnose():
         return {"text": "%d boxes are not answering. The rest are fine." % len(down), "level": "bad"}
     if any(t.status in ("UNSTABLE", "HIGH", "TIMEOUT") for t in S.targets):
         return {"text": "Something is slow or dropping a few checks. The rest is fine.", "level": "warn"}
+    never = [t.cfg["name"] for t in S.targets if t.status == "UNREACHABLE"]
+    if never:
+        return {"text": "Everything is answering, except %s, which has never answered from here - it may be blocked "
+                        "where you are." % (never[0] if len(never) == 1 else "%d boxes" % len(never)), "level": "ok"}
     return {"text": "Everything is answering normally.", "level": "ok"}
 
 
@@ -2078,7 +2128,7 @@ def payload():
         "diag": diagnose(),
         "targets": targets,
         "events": list(S.events),
-        "defaults": ["%s|%s|%s" % (t["host"], t["probe"], t.get("port", 0) if t["probe"] == "tcp" else 0) for t in DEFAULT_TARGETS],
+        "fresh": S.fresh,
         "link": S.link,
         "dns": S.dns,
         "dnsRace": S.dns_race,
@@ -2841,6 +2891,7 @@ class Handler(BaseHTTPRequestHandler):
                         t.cfg = dict(cfg)
                     fresh.append(t)
                 S.targets = fresh
+                S.fresh = False
                 S.save()
             # a rename or a new order is not news; a box coming or going is
             if seen != before:

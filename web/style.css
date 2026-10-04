@@ -138,6 +138,7 @@ body.arrange .card.lifted{border-style:solid}
 .badge i{width:7px;height:7px;border-radius:var(--r-circle);background:currentColor}
 .k-warn .badge{color:var(--slowInk);background:var(--slowBg)}
 .k-bad .badge{color:var(--badInk);background:var(--badBg)}
+.k-idle .badge{color:var(--mute);background:var(--ctl)}
 .edit{flex:none;width:24px;height:24px;border-radius:var(--r-sm);color:var(--dim);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity var(--dur-state) var(--ease),background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .card:hover .edit,.edit:focus-visible{opacity:1} .edit:hover{background:var(--ctl);color:var(--txt)}
 .edit.rm:hover{background:var(--badBg);color:var(--badInk)}
@@ -156,6 +157,7 @@ body.arrange .card.lifted{border-style:solid}
 .now{color:var(--fastInk);transition:color var(--dur-state) var(--ease)}
 .k-warn .now{color:var(--slowInk)}
 .k-bad .now{color:var(--badInk)}
+.k-idle .now{color:var(--dim)}
 .unit{color:var(--dim)}
 .trend{color:var(--dim);white-space:nowrap}
 /* the last minute as one connected line, the same chart the detail grows */
