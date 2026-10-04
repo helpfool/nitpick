@@ -39,9 +39,9 @@ var MO = {
    measured and taken back, so it leaves from precisely where it was. */
 function freeze(el){
   var ref = el.firstElementChild || el, before = ref.getBoundingClientRect();
-  var l = el.offsetLeft, t = el.offsetTop, w = el.offsetWidth;
+  var l = el.offsetLeft, t = el.offsetTop, w = el.offsetWidth, h = el.offsetHeight;
   el.style.position = "absolute"; el.style.left = l + "px"; el.style.top = t + "px";
-  el.style.width = w + "px"; el.style.pointerEvents = "none"; el.dataset.frozen = "1";
+  el.style.width = w + "px"; el.style.height = h + "px"; el.style.pointerEvents = "none"; el.dataset.frozen = "1";
   var after = ref.getBoundingClientRect();
   el.style.left = (l + before.left - after.left) + "px"; el.style.top = (t + before.top - after.top) + "px";
 }
@@ -212,3 +212,83 @@ function indicator(row, sel){
   window.addEventListener("scroll", place, true);
   window.addEventListener("resize", place);
 })();
+
+/* ---- a menu that grows out of its control ----
+   The control's own surface expands into the menu: it starts as the control,
+   same place, same size, same surface, and opens out; the options arrive
+   inside it as it does. Choosing one, the others leave, the chosen option
+   travels to where the control shows its value, and the surface closes back
+   around it into the control. Dismissed, it simply closes back. */
+var openMenu = null;
+function morphMenu(trigger, opts, onPick, cls){
+  if (openMenu) openMenu.close(null);
+  var r = trigger.getBoundingClientRect(), cs = getComputedStyle(trigger);
+  var m = document.createElement("div"); m.className = "mmenu" + (cls ? " " + cls : ""); m.setAttribute("role", "listbox");
+  m.innerHTML = '<div class="mlist">' + opts.map(function(o, i){
+    return '<button type="button" role="option" class="mopt' + (o.on ? " on" : "") + '" data-i="' + i + '" aria-selected="' + (o.on ? "true" : "false") + '">' + o.html + '</button>';
+  }).join("") + '</div>';
+  document.body.appendChild(m);
+  var gap = MO.px("--sp-4"), edge = MO.px("--sp-8");
+  var W = Math.max(r.width, m.offsetWidth), H = m.offsetHeight;
+  var left = Math.min(Math.max(edge, r.left), window.innerWidth - W - edge);
+  var below = window.innerHeight - r.bottom - edge, top;
+  if (H + gap <= below || below >= r.top) top = r.bottom + gap;
+  else top = Math.max(edge, r.top - gap - H);
+  if (top + H > window.innerHeight - edge){ H = window.innerHeight - edge - top; m.classList.add("scrolls"); }
+  var from = {left:r.left + "px", top:r.top + "px", width:r.width + "px", height:r.height + "px",
+              backgroundColor:cs.backgroundColor, borderColor:cs.borderTopColor, borderRadius:cs.borderTopLeftRadius};
+  var to = {left:left + "px", top:top + "px", width:W + "px", height:H + "px",
+            backgroundColor:getComputedStyle(m).backgroundColor, borderColor:getComputedStyle(m).borderTopColor, borderRadius:getComputedStyle(m).borderTopLeftRadius};
+  m.style.left = to.left; m.style.top = to.top; m.style.width = to.width; m.style.height = to.height;
+  var list = m.querySelector(".mlist"), still = MO.still();
+  var dur = MO.ms("--dur-move"), opt = {duration:dur, easing:MO.tok("--ease-out")};
+  if (!still) m.animate([from, to], opt);
+  list.animate([{opacity:0}, {opacity:0, offset:.3}, {opacity:1}], opt);
+  trigger.classList.add("menuon");
+  var done = false;
+  var close = function(pick){
+    if (done) return; done = true; openMenu = null;
+    document.removeEventListener("pointerdown", away, true);
+    document.removeEventListener("keydown", key, true);
+    var now = {left:m.style.left, top:m.style.top, width:m.style.width, height:m.style.height,
+               backgroundColor:to.backgroundColor, borderColor:to.borderColor, borderRadius:to.borderRadius};
+    var o2 = {duration:MO.ms("--dur-move"), easing:MO.tok("--ease"), fill:"forwards"};
+    var chosen = pick != null ? m.querySelector('.mopt[data-i="' + pick + '"]') : null;
+    m.querySelectorAll(".mopt").forEach(function(b){
+      if (b !== chosen) b.animate([{opacity:1}, {opacity:0}], {duration:MO.ms("--dur-exit") * .6, easing:MO.tok("--ease-in"), fill:"forwards"});
+    });
+    if (chosen && !still){
+      /* the chosen option settles to where the control shows its value */
+      var cr = chosen.getBoundingClientRect(), lab = trigger.querySelector("[data-val]") || trigger;
+      var lr = lab.getBoundingClientRect(), pl = parseFloat(getComputedStyle(trigger).paddingLeft) || 0;
+      var dx = (lab === trigger ? r.left + pl : lr.left) - cr.left - (parseFloat(getComputedStyle(chosen).paddingLeft) || 0);
+      var dy = (r.top + r.height / 2) - (cr.top + cr.height / 2);
+      chosen.classList.remove("on");
+      chosen.animate([{transform:"none"}, {transform:"translate3d(" + dx + "px," + dy + "px,0)"}], o2);
+    }
+    var a = still ? m.animate([{opacity:1}, {opacity:0}], o2) : m.animate([now, from], o2);
+    a.onfinish = function(){
+      trigger.classList.remove("menuon");
+      if (pick != null && onPick) onPick(opts[pick].value);
+      m.remove();
+    };
+  };
+  var away = function(ev){ if (!m.contains(ev.target) && ev.target !== trigger && !trigger.contains(ev.target)) close(null); else if (ev.target === trigger || trigger.contains(ev.target)){ ev.preventDefault(); ev.stopPropagation(); close(null); } };
+  var key = function(ev){
+    var items = Array.prototype.slice.call(m.querySelectorAll(".mopt")), i = items.indexOf(document.activeElement);
+    if (ev.key === "Escape"){ ev.stopPropagation(); ev.preventDefault(); close(null); trigger.focus(); }
+    else if (ev.key === "ArrowDown"){ ev.preventDefault(); (items[i + 1] || items[0]).focus(); }
+    else if (ev.key === "ArrowUp"){ ev.preventDefault(); (items[i - 1] || items[items.length - 1]).focus(); }
+  };
+  m.addEventListener("click", function(ev){
+    var b = ev.target.closest(".mopt"); if (b) close(+b.dataset.i);
+  });
+  setTimeout(function(){
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", key, true);
+  }, 0);
+  var on = m.querySelector(".mopt.on") || m.querySelector(".mopt");
+  if (on){ try { on.focus({preventScroll:true}); } catch(e){} if (m.classList.contains("scrolls")) on.scrollIntoView({block:"nearest"}); }
+  openMenu = {close:close, el:m};
+  return openMenu;
+}

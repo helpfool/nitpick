@@ -24,7 +24,7 @@ input,select{font:inherit}
 ::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-thumb:active{background-color:var(--sbThumbHover);border-width:var(--sb-in-hover)}
 /* a box scrolls only when its content is clearly taller than it; see fitScroll */
 [data-fit]{overflow:hidden}
-[data-fit].scrolls{overflow-y:auto}
+[data-fit].scrolls{overflow-y:auto;overflow-x:hidden}
 svg{display:block;flex:none}
 /* the focus ring: never removed, only replaced */
 button:focus-visible,input:focus-visible,select:focus-visible,
@@ -208,8 +208,12 @@ body.paused .grid{
 .panel{position:relative;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:var(--sp-8) var(--sp-16);border-radius:var(--r-lg);background:var(--panel);border:var(--bw-1) solid var(--line)}
 .panel h3{color:var(--dim);margin-bottom:var(--sp-8);display:flex;align-items:center;gap:var(--sp-8)}
 .panel h3 small{margin-left:auto;color:var(--dim)}
-.tabs{display:flex;gap:var(--sp-4);margin-bottom:var(--sp-8);flex:none;flex-wrap:wrap;align-items:center}
-.tabs button{position:relative;display:inline-flex;align-items:center;gap:var(--sp-4);padding:var(--sp-4) var(--sp-8);border-radius:var(--r-sm);color:var(--dim)}
+/* one line, always: what does not fit waits behind the last button (fitTabs) */
+.tabs{display:flex;gap:var(--sp-4);margin-bottom:var(--sp-8);flex:none;flex-wrap:nowrap;align-items:center;overflow:hidden;min-width:0}
+.tabs button{position:relative;display:inline-flex;align-items:center;gap:var(--sp-4);padding:var(--sp-4) var(--sp-8);border-radius:var(--r-sm);color:var(--dim);white-space:nowrap;flex:none}
+.tabs button[hidden]{display:none}
+.tabs .tmore .ic{margin-left:calc(var(--sp-4) * -1);transition:transform var(--dur-move) var(--ease)}
+.tabs .tmore.menuon .ic{transform:rotate(180deg)}
 .tabs button:hover{color:var(--mute)}
 .tabs button.on{background:var(--ctl);color:var(--txt)}
 /* each tab says how it is doing without being opened */
@@ -237,6 +241,9 @@ body.paused .grid{
 /* a hand-off happens inside a box that keeps its place */
 .tabbody,.setpages,#tBody{position:relative}
 .swap-old,.swap-new{min-width:0}
+/* in a column box, the incoming content is laid out exactly as it will be once
+   it has landed, so nothing moves at the end of the hand-off */
+.tabbody > .swap-new,.tabbody > .swap-old{display:flex;flex-direction:column;flex:1 0 auto}
 /* the keyboard focus ring, travelling between targets */
 .focusring{position:fixed;left:0;top:0;z-index:200;pointer-events:none;opacity:0;
   border:var(--bw-2) solid var(--txt);
@@ -274,7 +281,8 @@ body.ringed :focus-visible{outline:none}
 .tile span{color:var(--dim)}
 .tile i{font-style:normal;color:var(--dim)}
 .tverd{margin-top:auto;padding-top:var(--sp-8);display:flex;align-items:flex-start;gap:var(--sp-8);color:var(--mute);flex:none}
-.tverd .ti{flex:none;margin-top:var(--sp-4)}
+/* an icon beside text sits on the centre of the first line, however many lines follow */
+.tverd .ti,.lnote .ic{flex:none;margin-top:calc((1lh - 16px) / 2)}  /* raw-ok: 16px is the icon, not spacing */
 .tverd.ok{color:var(--fastInk)} .tverd.warn{color:var(--slowInk)} .tverd.bad{color:var(--badInk)}
 .tverd.top{margin:0 0 var(--sp-8);padding-top:0}
 /* column shapes, one per tab */
@@ -285,6 +293,9 @@ body.ringed :focus-visible{outline:none}
 .c-rig .srow{grid-template-columns:16px minmax(88px,1.1fr) minmax(52px,1fr) 98px}
 .c-rig .sval{display:flex;align-items:center;justify-content:flex-end;gap:var(--sp-4)}
 .c-hop .srow{grid-template-columns:22px minmax(80px,1fr) 46px 48px 42px minmax(58px,1.2fr)}
+.c-link .srow{grid-template-columns:16px 88px minmax(56px,auto) minmax(0,1fr)}
+.c-link .sval{text-align:left}
+.c-link .smute{white-space:normal}
 .hopbar{display:flex;align-items:flex-end;gap:1.5px;height:20px;min-width:56px}  /* raw-ok: graph bar gap */
 .kv{display:flex;gap:var(--sp-8);align-items:baseline;margin-bottom:var(--sp-4)}
 .kv span{color:var(--dim);min-width:70px;flex:none}
@@ -704,6 +715,15 @@ body.nitout .nithome{opacity:.5}
 .nithome.near{border-color:var(--txt);background:color-mix(in srgb,var(--txt) 12%,transparent);opacity:1}
 .robot.held{cursor:grabbing}
 
+/* ---------------- a menu grown out of its control (morphMenu) ---------------- */
+.mmenu{position:fixed;z-index:150;overflow:hidden;background:var(--elev);border:var(--bw-1) solid var(--line2);border-radius:var(--r-md);padding:var(--sp-4)}
+.mmenu.scrolls{overflow-y:auto}
+.mlist{display:flex;flex-direction:column;gap:2px}  /* raw-ok: hairline rhythm between options */
+.mopt{display:flex;align-items:center;gap:var(--sp-8);width:100%;text-align:left;white-space:nowrap;padding:var(--sp-8) var(--sp-8);border-radius:var(--r-sm);color:var(--mute);
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+.mopt:hover,.mopt:focus-visible{background:var(--ctl);color:var(--txt)}
+.mopt.on{color:var(--txt)}
+
 /* ---------------- add target: search, paste, browse ---------------- */
 .addseg{width:max-content;margin:var(--sp-16) 0 var(--sp-4)}
 .apane{display:none;padding-top:var(--sp-8)}
@@ -760,7 +780,7 @@ body.nitout .nithome{opacity:.5}
 .locrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .locrow em{font-style:normal;color:var(--dim)}
 .locrow.on span{color:var(--txt)}
-.lnote{color:var(--mute);margin:var(--sp-8) 0 0;display:flex;align-items:center;gap:var(--sp-8)}
+.lnote{color:var(--mute);margin:var(--sp-8) 0 0;display:flex;align-items:flex-start;gap:var(--sp-8)}
 .lnote.dim{color:var(--dim)}
 .lregions{display:flex;flex-wrap:wrap;gap:var(--sp-8);margin-top:var(--sp-16)}
 .lreg{padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);color:var(--mute);
@@ -859,7 +879,7 @@ body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select,.about p
 /* Secondary body */
 .sub,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,
 .thead .tsub,.panel h3 small,.tile i,.ftstat i,.ftnow span,.acatb em,
-.sw2,.sw2 small,.clearrow div,.clearrow small,.form .help,
+.sw2,.sw2 small,.mopt,.clearrow div,.clearrow small,.form .help,
 .ahint,.aempty,.empty,.waiting,.note,.anote,.locsub,.locrow,.loccta,.lnote.dim,
 .fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.rel h4 i,.rel ul,.edit,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
@@ -895,7 +915,7 @@ body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select,.about p
   font-variant-numeric:tabular-nums}
 
 /* Label (uppercase) */
-.panel h3,.sechead,.acat,.kv span,.form label,.badge,.pill,.tabs button,
+.panel h3,.sechead,.acat,.kv span,.form label,.badge,.pill,.tabs button,.mmenu.tabmenu .mopt,
 .mbub .roast,.mbub .qcap{
   font-size:calc(var(--t-label-size) * var(--fontSize));
   font-weight:var(--t-label-weight);line-height:var(--t-label-line);letter-spacing:calc(var(--t-label-track) + var(--fontTrack));

@@ -980,19 +980,86 @@ def mac_link():
     return info
 
 
+# Which adapter the internet actually goes through, and the real one under it
+# when that is a VPN. PowerShell is slow to start, so this runs every couple
+# of minutes; the Wi-Fi signal is read every time, from netsh, which is quick.
+WINLINK_PS = r"""
+$ErrorActionPreference = 'SilentlyContinue'
+$hop = (Find-NetRoute -RemoteIPAddress 1.1.1.1 | Where-Object InterfaceIndex | Select-Object -First 1).InterfaceIndex
+$up = Get-NetAdapter | Where-Object Status -eq 'Up'
+$use = $up | Where-Object ifIndex -eq $hop | Select-Object -First 1
+$phys = $up | Where-Object { $_.PhysicalMediaType -match '802' -and (Get-NetRoute -InterfaceIndex $_.ifIndex -DestinationPrefix '0.0.0.0/0') } |
+  Sort-Object { (Get-NetRoute -InterfaceIndex $_.ifIndex -DestinationPrefix '0.0.0.0/0' | Select-Object -First 1).RouteMetric } | Select-Object -First 1
+foreach ($a in @($use, $phys)) { if ($a) { '{0}|{1}|{2}' -f $a.InterfaceDescription, $a.LinkSpeed, $a.PhysicalMediaType } else { '-' } }
+"""
+VPN_NAMES = re.compile(r"tap-windows|wintun|wireguard|openvpn|tailscale|zerotier|vpn|anyconnect|fortinet|"
+                       r"nordlynx|proton|mullvad|expressvpn|surfshark|\btun\b", re.I)
+_WINLINK = {"at": 0.0, "phys": None, "vpn": "", "busy": False}
+VPN_BRANDS = [("openvpn", "OpenVPN"), ("wireguard", "WireGuard"), ("tailscale", "Tailscale"), ("zerotier", "ZeroTier"),
+              ("nordlynx", "NordVPN"), ("nordvpn", "NordVPN"), ("proton", "Proton VPN"), ("mullvad", "Mullvad"),
+              ("expressvpn", "ExpressVPN"), ("surfshark", "Surfshark"), ("anyconnect", "Cisco AnyConnect"),
+              ("fortinet", "FortiClient"), ("wintun", "a VPN"), ("tap-windows", "a VPN")]
+
+
+def vpn_brand(desc):
+    """'TAP-Windows Adapter V9 for OpenVPN Connect' -> 'OpenVPN'"""
+    d = desc.lower()
+    for key, name in VPN_BRANDS:
+        if key in d:
+            return name
+    return "a VPN"
+
+
+def _win_adapters():
+    out = run(["powershell", "-NoProfile", "-NonInteractive", "-Command", WINLINK_PS], 20)
+    rows = []
+    for line in out.splitlines()[:2]:
+        p = line.strip().split("|")
+        rows.append({"desc": p[0].strip(), "speed": p[1].strip(), "media": p[2].strip()} if len(p) == 3 else None)
+    while len(rows) < 2:
+        rows.append(None)
+    use, phys = rows
+    vpn = ""
+    if use and (use["media"].lower() == "unspecified" or VPN_NAMES.search(use["desc"])):
+        vpn = use["desc"]
+    elif use:
+        phys = use
+    _WINLINK.update(at=time.time(), phys=phys, vpn=vpn_brand(vpn) if vpn else "", busy=False)
+
+
 def win_link():
-    info = {"type": "", "name": "", "speed": "", "signal": -1, "band": ""}
-    out = run(["netsh", "wlan", "show", "interfaces"], 5)
-    if "SSID" in out:
-        info["type"] = "Wi-Fi"
-        m = re.search(r"Signal\s*:\s*(\d+)%", out)
-        if m:
-            info["signal"] = int(m.group(1))
-        m = re.search(r"Name\s*:\s*(.+)", out)
-        if m:
-            info["name"] = m.group(1).strip()
-    else:
-        info["type"] = "Cable"
+    if not _WINLINK["at"]:
+        _win_adapters()                    # the first time, wait for it
+    elif time.time() - _WINLINK["at"] > 120 and not _WINLINK["busy"]:
+        _WINLINK["busy"] = True            # after that, never hold up the engine for it
+        threading.Thread(target=_win_adapters, daemon=True).start()
+    phys = _WINLINK["phys"] or {}
+    media = phys.get("media", "").lower()
+    wifi = "802.11" in media or "wireless" in media
+    info = {"type": "Wi-Fi" if wifi else ("Cable" if phys else ""), "name": phys.get("desc", ""),
+            "speed": phys.get("speed", ""), "signal": -1, "band": "", "ssid": "", "vpn": _WINLINK["vpn"]}
+    if wifi or not phys:
+        out = run(["netsh", "wlan", "show", "interfaces"], 5)
+        if "SSID" in out:
+            info["type"] = "Wi-Fi"
+            m = re.search(r"Signal\s*:\s*(\d+)%", out)
+            if m:
+                info["signal"] = int(m.group(1))
+            m = re.search(r"^\s*SSID\s*:\s*(.+)$", out, re.M)
+            if m:
+                info["ssid"] = m.group(1).strip()
+            m = re.search(r"Band\s*:\s*([\d.]+\s*GHz)", out)
+            ch = re.search(r"Channel\s*:\s*(\d+)", out)
+            if m:
+                info["band"] = m.group(1)
+            elif ch:
+                info["band"] = "5 GHz" if int(ch.group(1)) > 14 else "2.4 GHz"
+            if not info["speed"]:
+                m = re.search(r"Receive rate \(Mbps\)\s*:\s*([\d.]+)", out)
+                if m:
+                    info["speed"] = m.group(1) + " Mbps"
+        elif not phys:
+            info["type"] = "Cable"
     return info
 
 
