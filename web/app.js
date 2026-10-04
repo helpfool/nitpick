@@ -75,6 +75,7 @@ var ICONPATH = {
   play:     '<path d="M8 5.5v13l10.5-6.5z"/>',
   arrange:  '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
   add:      '<path d="M12 5v14M5 12h14"/>',
+  minus:    '<path d="M5 12h14"/>',
   bell:     '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.5 20h3"/>',
   bellOff:  '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.5 20h3M4 3l16 18"/>',
   sun:      '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/>',
@@ -1368,7 +1369,7 @@ function openEdit(key){
   $("eProbe").value = t ? t.probe : "icmp"; $("ePort").value = t && t.port ? t.port : 443;
   groupOptions($("eGroup"), t ? t.group : "OTHER");
   $("eDelete").style.display = t ? "" : "none";
-  syncProbe(); showPanel("ovEdit"); setTimeout(function(){ $("eName").focus(); }, 50);
+  syncProbe(); syncSelects(); showPanel("ovEdit"); setTimeout(function(){ $("eName").focus(); }, 50);
 }
 function closeEdit(){ hidePanel("ovEdit"); editingKey = null; }
 /* one save at a time: a held Enter or a double click must not send the list
@@ -1563,6 +1564,7 @@ function openAdd(){
   if (!browseCat) browseCat = CATALOG[0].id;
   $("aQ").value = ""; $("aHost").value = ""; $("aName").value = "";
   groupOptions($("aGroup"), "OTHER");
+  syncSelects();
   setAddPane("search", true);
   showPanel("ovAdd");
 }
@@ -2488,6 +2490,56 @@ function paintBack(){
   if (t) t.dataset.from = panelLabel(under);
   h.classList.add("layered");
 }
+/* ---- number fields: the product's own stepper, not Windows' ----
+   Minus and plus inside the field, the same quiet squares as every other
+   small control. Held, they repeat. The keyboard arrows still work. */
+function enhanceNumbers(){
+  document.querySelectorAll(".form input[type=number]").forEach(function(inp){
+    if (inp.parentNode.classList.contains("num")) return;
+    var w = document.createElement("span"); w.className = "num";
+    inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+    w.insertAdjacentHTML("beforeend",
+      '<button type="button" class="nstep" data-d="-1" tabindex="-1" aria-label="Less">' + icon("minus", 16) + '</button>' +
+      '<button type="button" class="nstep" data-d="1" tabindex="-1" aria-label="More">' + icon("add", 16) + '</button>');
+    w.querySelectorAll(".nstep").forEach(function(b){
+      var hold = 0, rep = 0;
+      var step = function(){
+        var st = parseFloat(inp.step) || 1, min = inp.min !== "" ? +inp.min : -Infinity, max = inp.max !== "" ? +inp.max : Infinity;
+        var v = Math.round(((parseFloat(inp.value) || 0) + st * +b.dataset.d) / st) * st;
+        inp.value = Math.max(min, Math.min(max, v));
+        inp.dispatchEvent(new Event("input", {bubbles:true}));
+      };
+      var stop = function(){ clearTimeout(hold); clearInterval(rep); };
+      b.addEventListener("pointerdown", function(e){
+        if (e.button !== 0) return;
+        e.preventDefault(); step();
+        hold = setTimeout(function(){ rep = setInterval(step, 70); }, 420);
+      });
+      b.addEventListener("pointerup", stop); b.addEventListener("pointerleave", stop); b.addEventListener("pointercancel", stop);
+    });
+  });
+}
+/* ---- dropdowns: the control grows into its menu (morphMenu) ----
+   The <select> stays as the value's home and is hidden; a button in its
+   place shows the value and opens the menu. */
+function syncSelect(sel){ if (!sel._btn) return; var o = sel.options[sel.selectedIndex]; sel._btn.querySelector("[data-val]").textContent = o ? o.textContent : ""; }
+function syncSelects(){ document.querySelectorAll(".form select").forEach(syncSelect); }
+function enhanceSelects(){
+  document.querySelectorAll(".form select").forEach(function(sel){
+    if (sel._btn) return;
+    var b = document.createElement("button"); b.type = "button"; b.className = "selbtn";
+    b.setAttribute("aria-haspopup", "listbox");
+    b.innerHTML = '<span data-val></span>' + icon("chevronDown", 16);
+    sel.parentNode.insertBefore(b, sel); sel.classList.add("selhid"); sel.tabIndex = -1; sel._btn = b;
+    var open = function(){
+      morphMenu(b, Array.prototype.map.call(sel.options, function(o){ return {html:esc(o.textContent), value:o.value, on:o.value === sel.value}; }),
+        function(v){ sel.value = v; syncSelect(sel); sel.dispatchEvent(new Event("change", {bubbles:true})); }, "selmenu");
+    };
+    b.addEventListener("click", open);
+    b.addEventListener("keydown", function(e){ if (e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); open(); } });
+    syncSelect(sel);
+  });
+}
 /* every dialog: a fixed title row and one scrolling body inside the
    rounded edge, so the scrollbar never runs past the corners */
 function shapeModals(){
@@ -2952,7 +3004,7 @@ document.addEventListener("keydown", function(ev){
 });
 window.addEventListener("resize", function(){ Object.keys(els).forEach(function(k){ els[k].lastSample = -1; }); if (riveOk && riveInst){ try{ riveInst.resizeDrawingSurfaceToCanvas(); }catch(e){} } });
 
-fillIcons(); shapeModals(); fitScrolls(); watchSheet();
+fillIcons(); enhanceNumbers(); enhanceSelects(); shapeModals(); fitScrolls(); watchSheet();
 indicator($("tabs"), "button.on");
 indicator($("setNav"), "button.on");
 indicator($("aTabs"), "button.on");
