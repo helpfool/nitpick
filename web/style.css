@@ -142,10 +142,10 @@ body.arrange .card.lifted{border-style:solid}
 .k-bad .now{color:var(--badInk)}
 .unit{color:var(--dim)}
 .trend{margin-left:auto;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* the last minute as one connected line, the same chart the detail grows */
 .spark{flex:1;min-height:0;margin-top:var(--sp-8);overflow:hidden;position:relative}
 body.detail .spark{min-height:var(--sp-24)}
-.strip{position:absolute;left:0;bottom:0;height:100%;display:flex;align-items:flex-end;gap:2px;will-change:transform}  /* raw-ok: graph bar gap */
-.strip i{flex:none;border-radius:var(--r-xs) var(--r-xs) 0 0;height:4%;background:var(--ctl);transition:height var(--dur-data) var(--ease),background var(--dur-state) var(--ease)}
+.spark canvas.line{position:absolute;left:0;top:0;height:100%;display:block;will-change:transform}
 /* the extra statistics: label on the left in the muted step, the number on
    the right at full strength, one hairline between rows */
 /* the statistics open to their own height and the graph gives way in step */
@@ -160,16 +160,37 @@ body.detail .stats{opacity:1}
 .stats dt{color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stats dd{color:var(--txt);flex:none}
 .stats dd.warn{color:var(--slowInk)} .stats dd.bad{color:var(--badInk)}
-/* not enough room: the statistics go first, then the tags, then the graph */
-@container card (max-width:230px){ .stats{grid-template-columns:minmax(0,1fr)} }
-@container card (max-width:230px) and (max-height:300px){ body.detail .statwrap{grid-template-rows:0fr} body.detail .stats{opacity:0} }
-@container card (max-height:215px){ body.detail .statwrap{grid-template-rows:0fr} body.detail .stats{opacity:0} }
-@container card (max-width:180px){ body.detail .statwrap{grid-template-rows:0fr} body.detail .stats{opacity:0} }
-@container card (max-width:200px){ .sub .tags{display:none} }
-@container card (max-height:150px){ .spark{display:none} }
-@container card (max-width:190px){ .trend{display:none} }
+/* not enough room: the statistics go first, then the tags, then the graph.
+   Only on the board: an open card is growing through these sizes, not sitting at them. */
+@container card (max-width:230px){ .card:not(.open) .stats{grid-template-columns:minmax(0,1fr)} }
+@container card (max-width:230px) and (max-height:300px){ body.detail .card:not(.open) .statwrap{grid-template-rows:0fr} body.detail .card:not(.open) .stats{opacity:0} }
+@container card (max-height:215px){ body.detail .card:not(.open) .statwrap{grid-template-rows:0fr} body.detail .card:not(.open) .stats{opacity:0} }
+@container card (max-width:180px){ body.detail .card:not(.open) .statwrap{grid-template-rows:0fr} body.detail .card:not(.open) .stats{opacity:0} }
+@container card (max-width:200px){ .card:not(.open) .sub .tags{display:none} }
+@container card (max-height:150px){ .card:not(.open) .spark{display:none} }
+@container card (max-width:190px){ .card:not(.open) .trend{display:none} }
 /* the name matters more than the word in the badge: narrow, the badge is its dot */
-@container card (max-width:220px){ .badge span{display:none} .badge{padding:var(--sp-4)} }
+@container card (max-width:220px){ .card:not(.open) .badge span{display:none} .card:not(.open) .badge{padding:var(--sp-4)} }
+
+/* ---------------- a card, open ----------------
+   The detail is the card itself on the lift layer, at full size. What only
+   this state has sits in the x- slots, which are empty and closed on the board. */
+.cardslot{min-width:0;min-height:0}
+.card.open{position:fixed;margin:0;padding:var(--sp-16) var(--sp-24);cursor:default;border-color:var(--line2)}
+.card.open .top{padding-right:calc(var(--sp-32) + var(--sp-8))}
+.card > .dclose{position:absolute;top:var(--sp-8);right:var(--sp-8)}
+.xtra{height:0;overflow:hidden;flex:none}
+.card.open .xtra{height:auto}
+.dwhat{margin:var(--sp-8) 0 0}
+.dtools .row{margin:var(--sp-16) 0 0}
+.card.open .spark{margin-top:var(--sp-8);cursor:ns-resize}
+.card.open .statwrap{grid-template-rows:1fr}
+.card.open .stats{opacity:1;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));column-gap:var(--sp-32)}
+/* travelling statistics are clipped by the card, never by their own grid */
+.card.growing .stats{overflow:visible;position:relative}
+.card.open .statwrap,.card.open .stats,.card.growing .statwrap,.card.growing .stats{transition:none}
+.stats .xs{display:none}
+.card.open .stats .xs{display:flex}
 @container card (max-height:200px){ .loccard .locicon,.loccard .locsub{display:none} }
 @container card (max-height:120px){ .loccard .loctitle{display:none} }
 /* paused: nothing is measured, so nothing reports a status */
@@ -359,11 +380,11 @@ body.modal .app{transform:scale(var(--recede));transition:margin-left var(--dur-
 .mo h2 .badge{margin-left:0}
 .mo h2 .ttl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* close: a quiet square that lights up under the pointer */
-.mo .x{margin-left:auto;flex:none;width:36px;height:36px;border-radius:var(--r-md);color:var(--dim);
+.mo .x,.dclose{margin-left:auto;flex:none;width:36px;height:36px;border-radius:var(--r-md);color:var(--dim);
   display:flex;align-items:center;justify-content:center;
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
-.mo .x:hover{background:var(--ctl);color:var(--txt)}
-.mo .x:active{background:var(--line2)}
+.mo .x:hover,.dclose:hover{background:var(--ctl);color:var(--txt)}
+.mo .x:active,.dclose:active{background:var(--line2)}
 /* back: a full-size control on the title line, with where it goes above the title */
 .mo h2 .goback{flex:none;width:36px;height:36px;margin-left:calc(var(--sp-8) * -1);border-radius:var(--r-md);color:var(--mute);
   display:flex;align-items:center;justify-content:center;
@@ -382,9 +403,7 @@ body.modal .app{transform:scale(var(--recede));transition:margin-left var(--dur-
 .tb:hover{color:var(--txt)} .tb[disabled]{opacity:.55;cursor:default}
 canvas.chart{width:100%;height:230px;display:block;border-radius:var(--r-md);border:var(--bw-1) solid var(--line);cursor:ns-resize}
 /* how far back the graph goes: a slider over milestones, and the wheel */
-.range{display:flex;align-items:center;gap:var(--sp-16);margin:var(--sp-16) 0 var(--sp-8)}
-.range .rlabel{color:var(--dim);flex:none}
-.range .rval{color:var(--txt);flex:none;min-width:110px;text-align:right}
+.range{display:flex;align-items:center;gap:var(--sp-16);margin:var(--sp-16) 0 0}
 .rbody{flex:1;min-width:0;padding:0 var(--sp-8)}
 .rtrack{position:relative;height:var(--sp-24);cursor:pointer;touch-action:none}
 .rtrack::before{content:"";position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:var(--r-pill);background:var(--ctl)}
@@ -809,7 +828,7 @@ body.nitout .nithome{opacity:.5}
 
 /* a card's name on a very narrow card takes the Subheading role */
 @container card (max-width:200px){
-  .nm{font-size:calc(var(--t-subheading-size) * var(--fontSize));font-weight:var(--t-subheading-weight)}
+  .card:not(.open) .nm{font-size:calc(var(--t-subheading-size) * var(--fontSize));font-weight:var(--t-subheading-weight)}
 }
 
 /* Verdict */
@@ -836,13 +855,13 @@ body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select,.about p
 .fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.rel h4 i,.rel ul,.edit,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td,.about .credits li,.about .fine,
-.font small,.akind .atx small,.hname small,.range .rlabel,.setfoot small,.rel ul{
+.font small,.akind .atx small,.hname small,.setfoot small,.rel ul{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 
 /* Inline metric */
 .unit,.trend,.meta,.evts time,.evts .evn,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
-.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rval,.rticks button,.hop .node,.relhead span,.notice .xn{
+.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn{
   font-size:calc(var(--t-metric-size) * var(--fontSize));
   font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}

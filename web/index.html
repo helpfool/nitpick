@@ -86,28 +86,28 @@
 <div class="notice" id="notice" role="status" aria-live="polite"></div>
 
 
-<div class="ov" id="ovDetail"><div class="mo">
-  <h2><span class="ttl" id="dTitle">-</span><span class="badge" id="dBadge"></span><button class="x" id="dClose" title="Close" aria-label="Close"></button></h2>
-  <div class="sub"><span id="dHost" class="copy"></span><b id="dGroup"></b></div>
-  <div class="note" id="dWhat" style="margin:0 0 var(--sp-8)"></div>
-  <div class="row">
-    <button class="tb" id="dPath">Watch each step live</button>
-    <button class="tb" id="dTrace">Show the route</button>
-    <button class="tb" id="dMtu">Packet size test</button>
-    <button class="tb" id="dRaw">See every check</button>
-  </div>
-  <div class="range" id="dRange">
-    <span class="rlabel">How far back</span>
-    <div class="rbody">
-      <div class="rtrack" id="dRangeTrack"><i class="rfill" id="dRangeFill"></i><span class="rthumb" id="dRangeThumb" role="slider" tabindex="0"
-        aria-label="How far back the graph goes" aria-valuemin="1" aria-valuemax="60" aria-valuenow="10"></span></div>
-      <div class="rticks" id="dRangeTicks"></div>
+<!-- A card's detail is the card itself, lifted onto this layer and grown. The
+     parts only the large state has wait here and are moved into it. -->
+<div class="ov lift" id="ovDetail"></div>
+<div class="dparts" id="dParts" hidden>
+  <button class="x dclose" id="dClose" title="Close" aria-label="Close"></button>
+  <div class="note dwhat" id="dWhat"></div>
+  <div class="dtools" id="dTools">
+    <div class="row">
+      <button class="tb" id="dPath">Watch each step live</button>
+      <button class="tb" id="dTrace">Show the route</button>
+      <button class="tb" id="dMtu">Packet size test</button>
+      <button class="tb" id="dRaw">See every check</button>
     </div>
-    <output class="rval" id="dRangeVal">10 minutes</output>
+    <div class="range" id="dRange">
+      <div class="rbody">
+        <div class="rtrack" id="dRangeTrack"><i class="rfill" id="dRangeFill"></i><span class="rthumb" id="dRangeThumb" role="slider" tabindex="0"
+          aria-label="How far back the graph goes" aria-valuemin="1" aria-valuemax="60" aria-valuenow="1"></span></div>
+        <div class="rticks" id="dRangeTicks"></div>
+      </div>
+    </div>
   </div>
-  <canvas class="chart" id="dChart"></canvas>
-  <div class="bigstats" id="dStats"></div>
-</div></div>
+</div>
 
 <div class="ov" id="ovEdit"><div class="mo novf" style="width:min(620px,93vw)">
   <h2><span class="ttl" id="eTitle">Edit this box</span><button class="x" id="eClose" title="Close" aria-label="Close"></button></h2>

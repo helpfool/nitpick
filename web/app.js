@@ -58,7 +58,7 @@ var alertPrefs = loadAlertPrefs();
 var pinned = localStorage.getItem("nit.pin") !== "0";   /* open unless collapsed */
 var motion = localStorage.getItem("nit.motion") !== "0";
 var fontId = localStorage.getItem("nit.font") || "saira";
-var editingKey = null, detailKey = null, detailMins = 10, traceTimer = null, audio = null;
+var editingKey = null, detailKey = null, detailMins = 1, traceTimer = null, audio = null;
 var tab = localStorage.getItem("nit.tab") || "dns", toolMode = null, bloat = null;
 var uiPaused = false, waitingResume = false, resumeFrom = -1;
 
@@ -113,7 +113,7 @@ function api(path, body){ return fetch(path, {method:"POST", headers:{"Content-T
 function msTxt(v){ return v == null || v < 0 ? "--" : v + "ms"; }
 /* The once-a-second repaint rewrites card classes. Anything the drag owns has
    to survive it, or a held card drops back under its neighbours mid-drag. */
-var CARDKEEP = ["lifted", "carried", "moving", "leaving", "fl"];
+var CARDKEEP = ["lifted", "carried", "moving", "leaving", "fl", "open", "growing"];
 function setCardClass(c, base){
   var keep = "";
   CARDKEEP.forEach(function(k){ if (c.classList.contains(k)) keep += " " + k; });
@@ -218,23 +218,34 @@ function layout(n){
 function makeCard(t){
   var c = document.createElement("div");
   c.className = "card"; c.dataset.key = t.key;
+  /* x-what and x-tools are empty on the board; the detail moves its own parts
+     into them. The last four statistics belong to the detail only. */
   c.innerHTML =
     '<div class="top"><div class="nm"></div><button class="edit" title="Edit this box" aria-label="Edit this box">' + ICON.edit + '</button><div class="badge"><i></i><span>-</span></div></div>' +
     '<div class="sub"><span class="ip copy"></span><span class="tags"><span class="tag grp"></span><span class="tag pr"></span></span></div>' +
+    '<div class="xtra x-what"></div>' +
     '<div class="readout"><div class="now">--</div><div class="unit">ms</div><div class="trend"></div></div>' +
-    '<div class="spark"><div class="strip"></div></div>' +
+    '<div class="xtra x-tools"></div>' +
+    '<div class="spark"><canvas class="line"></canvas></div>' +
     '<div class="statwrap"><dl class="stats">' +
       '<div><dt>Average</dt><dd class="avg">-</dd></div><div><dt>Best</dt><dd class="min">-</dd></div>' +
       '<div><dt>95% under</dt><dd class="p95">-</dd></div><div><dt>Varies by</dt><dd class="jit">-</dd></div>' +
       '<div><dt>Lost, 1 min</dt><dd class="loss">-</dd></div><div><dt>Spikes, 10 min</dt><dd class="spk">-</dd></div>' +
+      '<div class="xs"><dt>Worst</dt><dd class="max">-</dd></div><div class="xs"><dt>99% under</dt><dd class="p99">-</dd></div>' +
+      '<div class="xs"><dt>Lost, 1 hour</dt><dd class="lossh">-</dd></div><div class="xs"><dt>Missed checks</dt><dd class="tmo">-</dd></div>' +
     '</dl></div>';
   c.querySelector(".edit").addEventListener("click", function(ev){ ev.stopPropagation(); openEdit(t.key); });
   cardPointer(c, t.key);
-  return { card:c, strip:c.querySelector(".strip"), spark:c.querySelector(".spark"), lastSample:-1, anim:false, peak:0, w:0,
-    badge:c.querySelector(".badge"), now:c.querySelector(".now"), trend:c.querySelector(".trend"),
-    avg:c.querySelector(".avg"), min:c.querySelector(".min"), p95:c.querySelector(".p95"), jit:c.querySelector(".jit"),
-    loss:c.querySelector(".loss"), spk:c.querySelector(".spk"), nm:c.querySelector(".nm"), ip:c.querySelector(".ip"),
-    grp:c.querySelector(".grp"), pr:c.querySelector(".pr") };
+  var q = function(s){ return c.querySelector(s); };
+  var e = { card:c, spark:q(".spark"), cv:q("canvas.line"), buf:[], lastSample:-1,
+    badge:q(".badge"), now:q(".now"), trend:q(".trend"),
+    avg:q(".avg"), min:q(".min"), p95:q(".p95"), jit:q(".jit"), loss:q(".loss"), spk:q(".spk"),
+    max:q(".max"), p99:q(".p99"), lossh:q(".lossh"), tmo:q(".tmo"),
+    nm:q(".nm"), ip:q(".ip"), grp:q(".grp"), pr:q(".pr") };
+  /* the chart is re-drawn at whatever size the card is, never stretched */
+  try { new ResizeObserver(function(){ paintLine(e, 0); }).observe(e.spark); } catch(err){}
+  e.cv.addEventListener("wheel", function(ev){ if (c.classList.contains("open")) rangeWheel(ev); }, {passive:false});
+  return e;
 }
 function cardRects(){
   var g = $("cards").getBoundingClientRect(), m = {};
@@ -245,6 +256,7 @@ function cardRects(){
   return m;
 }
 function build(list){
+  if (detailKey) closeDetail(true);
   var wrap = $("cards"), first = !built;
   var before = first ? null : cardRects();
   var w = $("waiting"); if (w) w.remove();
@@ -334,6 +346,7 @@ function ensureLocCard(){
 function cardPointer(card, key){
   card.addEventListener("pointerdown", function(e){
     if (e.button !== 0 || (e.target.closest && e.target.closest(".edit"))) return;
+    if (card.classList.contains("open") || card.classList.contains("growing")) return;
     if (arrange) return carry(card, e);
     var sx = e.clientX, sy = e.clientY, moved = false, x = 0, y = 0;
     if (card._spring){ card._spring.cancel(); card._spring = null; }
@@ -352,7 +365,7 @@ function cardPointer(card, key){
     function up(){
       document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerup", up);
-      if (!moved){ openDetail(key, card); return; }
+      if (!moved){ openDetail(key); return; }
       settle(card);
     }
     document.addEventListener("pointermove", move);
@@ -419,41 +432,91 @@ function slideOthers(before, skip){
   });
 }
 
-function barW(e){ return Math.max(2, (e.spark.clientWidth - 2*(SLOTS-1)) / SLOTS); }
-function mkBar(v, t, peak, w){ var b = document.createElement("i"); b.style.width = w + "px"; styleBar(b, v, t, peak); return b; }
-function styleBar(b, v, t, peak){
-  if (v === undefined || v === null){ b.style.height = "4%"; b.style.background = "var(--line2)"; return; }
-  if (v < 0){ b.style.height = "100%"; b.style.background = "var(--bad)"; return; }
-  b.style.height = Math.max(6, (v/peak)*100) + "%"; b.style.background = colorFor(v, t);
-}
-function peakOf(h){ var p = 10; for (var i=0;i<h.length;i++) if (h[i] > p) p = h[i]; return p*1.12; }
-function fillStrip(e, hist, t){
-  var s = e.strip; s.innerHTML = ""; s.style.transition = "none"; s.style.transform = "translateX(0)";
-  var w = barW(e), peak = peakOf(hist), off = SLOTS - hist.length;
-  for (var i=0;i<SLOTS;i++){ var idx = i - off; s.appendChild(mkBar(idx < 0 ? null : hist[idx], t, peak, w)); }
-  e.peak = peak; e.w = w; e.anim = false;
-}
-function shiftStrip(e, newVals, hist, t){
-  var s = e.strip, w = barW(e), gap = 2, k = newVals.length;
-  if (e.anim) finishShift(e);
-  var peak = peakOf(hist);
-  if (Math.abs(peak - e.peak) > 0.01 || Math.abs(w - e.w) > 0.5){
-    e.peak = peak; e.w = w;
-    var kids = s.children, oldLen = hist.length - k, off = kids.length - oldLen;
-    for (var i=0;i<kids.length;i++){ kids[i].style.width = w + "px"; var idx = i - off; if (idx >= 0 && idx < oldLen) styleBar(kids[i], hist[idx], t, peak); }
+/* ============ the line ============
+   One chart, drawn the same way on a card and in its detail, on the card's
+   own canvas: the last minute on the board, any range up to an hour open.
+   It scales to the highest reply in view, so a quiet line is never flat. */
+function lineKind(v, hi){ return v >= hi * 1.35 ? "bad" : v >= hi ? "slow" : "fast"; }
+function drawLine(cv, vals, t, o){
+  var W = parseFloat(cv.style.width) || cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  var dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  var a = o.axes || 0, hi = t ? t.highMs : 300, n = Math.max(2, o.n);
+  var pad = {l:44 * a, r:14 * a, t:6 + 8 * a, b:2 + 20 * a}, iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  vals = vals.slice(-n);
+  var off = n - vals.length, peak = 10;
+  for (var i = 0; i < vals.length; i++) if (vals[i] > peak) peak = vals[i];
+  peak *= 1.25;
+  var xs = function(i){ return pad.l + ((i + off) / (n - 1)) * iw; }, ys = function(v){ return pad.t + ih - (v / peak) * ih; };
+  var C = {fast:cssVar("--fast"), slow:cssVar("--slow"), bad:cssVar("--bad")}, cLine = cssVar("--line2"), cDim = cssVar("--dim");
+  g.lineWidth = 1;
+  if (a > 0){
+    /* the axes belong to the large state, and arrive with it */
+    g.globalAlpha = a; g.strokeStyle = cLine; g.fillStyle = cDim;
+    g.font = "600 10px " + cssVar("--font"); g.textAlign = "right";
+    for (var s2 = 0; s2 <= 4; s2++){ var v2 = peak * s2 / 4, y2 = ys(v2); g.beginPath(); g.moveTo(pad.l, y2); g.lineTo(W - pad.r, y2); g.stroke(); g.fillText(Math.round(v2) + "ms", pad.l - 6, y2 + 3); }
+    g.textAlign = "left"; g.fillText(rangeWords(o.mins || 1) + " ago", pad.l, H - 6);
+    g.textAlign = "right"; g.fillText("now", W - pad.r, H - 6);
+    g.globalAlpha = 1;
   }
-  for (var j=0;j<k;j++) s.appendChild(mkBar(newVals[j], t, peak, w));
-  e.anim = true; e.pendingRemove = k;
-  requestAnimationFrame(function(){ s.style.transition = "transform var(--dur-data) var(--ease)"; s.style.transform = "translateX(-" + (k*(w+gap)) + "px)"; });
-  var done = function(){ if (e.anim) finishShift(e); s.removeEventListener("transitionend", done); };
-  s.addEventListener("transitionend", done); setTimeout(done, 900);
+  if (hi < peak){
+    g.strokeStyle = C.slow; g.globalAlpha = .5; g.setLineDash([4, 4]);
+    g.beginPath(); g.moveTo(pad.l, ys(hi)); g.lineTo(W - pad.r, ys(hi)); g.stroke();
+    g.setLineDash([]); g.globalAlpha = 1;
+  }
+  if (!vals.length){
+    if (a > 0){ g.globalAlpha = a; g.fillStyle = cDim; g.textAlign = "center"; g.fillText("no data yet", W / 2, H / 2); g.globalAlpha = 1; }
+    return;
+  }
+  /* a second with no answer is a band the full height of the chart */
+  var stepW = iw / (n - 1);
+  g.fillStyle = C.bad; g.globalAlpha = .32;
+  for (var j = 0; j < vals.length; j++) if (vals[j] < 0) g.fillRect(xs(j) - stepW / 2, pad.t, Math.max(1, stepW), ih);
+  g.globalAlpha = 1;
+  /* the area under the line, then the line, coloured by how each stretch did */
+  var ok = function(v){ return v != null && v >= 0; };
+  g.beginPath(); var open = false, first = 0;
+  for (var k = 0; k < vals.length; k++){
+    if (!ok(vals[k])){ if (open){ g.lineTo(xs(k - 1), pad.t + ih); g.lineTo(xs(first), pad.t + ih); g.closePath(); open = false; } continue; }
+    if (!open){ g.moveTo(xs(k), ys(vals[k])); first = k; open = true; } else g.lineTo(xs(k), ys(vals[k]));
+  }
+  if (open){ g.lineTo(xs(vals.length - 1), pad.t + ih); g.lineTo(xs(first), pad.t + ih); g.closePath(); }
+  g.fillStyle = C.fast; g.globalAlpha = .12; g.fill(); g.globalAlpha = 1;
+  g.lineWidth = 1.6; g.lineJoin = "round"; g.lineCap = "round";
+  ["fast", "slow", "bad"].forEach(function(kind){
+    g.strokeStyle = C[kind]; g.beginPath();
+    for (var m = 1; m < vals.length; m++){
+      if (!ok(vals[m]) || !ok(vals[m - 1])) continue;
+      if (lineKind(Math.max(vals[m], vals[m - 1]), hi) !== kind) continue;
+      g.moveTo(xs(m - 1), ys(vals[m - 1])); g.lineTo(xs(m), ys(vals[m]));
+    }
+    g.stroke();
+  });
+  /* a lone reading between two gaps still shows */
+  for (var p = 0; p < vals.length; p++){
+    if (ok(vals[p]) && !ok(vals[p - 1]) && !ok(vals[p + 1])){ g.fillStyle = C[lineKind(vals[p], hi)]; g.beginPath(); g.arc(xs(p), ys(vals[p]), 1.6, 0, 7); g.fill(); }
+  }
 }
-function finishShift(e){
-  var s = e.strip, k = e.pendingRemove || 0;
-  for (var i=0;i<k && s.firstChild;i++) s.removeChild(s.firstChild);
-  s.style.transition = "none"; s.style.transform = "translateX(0)"; void s.offsetWidth; e.anim = false; e.pendingRemove = 0;
+/* On the board: the last minute, sliding left as each second lands. The
+   canvas is drawn one step wider than the card and eased across, so the
+   slide is the compositor's work, not a redraw a frame. */
+function paintLine(e, k){
+  var t = cfg[e.card.dataset.key]; if (!t) return;
+  if (e.card.classList.contains("open")) return drawDetail();
+  var W = e.spark.clientWidth; if (!W || !e.spark.clientHeight) return;
+  var step = W / (SLOTS - 1), slide = k > 0 && k <= 10 && !MO.still();
+  var extra = slide ? k : 0, cv = e.cv;
+  cv.style.transition = "none"; cv.style.transform = "none";
+  cv.style.width = (W + extra * step) + "px";
+  drawLine(cv, e.buf, t, {n:SLOTS + extra});
+  if (slide){
+    void cv.offsetWidth;
+    cv.style.transition = "transform var(--dur-data) var(--ease)";
+    cv.style.transform = "translate3d(" + (-extra * step).toFixed(2) + "px,0,0)";
+  }
 }
-
 
 /* ============ updating ============
    The engine asks the download site once, at startup. Everything here just
@@ -626,13 +689,17 @@ function render(d){
     e.jit.textContent = t.jitter + "ms"; e.loss.textContent = t.loss60 + "%"; e.spk.textContent = t.spikes10;
     e.loss.className = "loss " + (t.loss60 >= 20 ? "bad" : t.loss60 > 0 ? "warn" : "");
     e.spk.className = "spk " + (t.spikes10 >= 10 ? "bad" : t.spikes10 > 0 ? "warn" : "");
+    e.max.textContent = msTxt(t.max); e.p99.textContent = msTxt(t.p99);
+    e.lossh.textContent = t.lossHour + "%"; e.tmo.textContent = t.timeouts;
+    e.lossh.className = "lossh " + (t.lossHour >= 2 ? "bad" : t.lossHour > 0 ? "warn" : "");
     /* t.n counts this card's settled probes; a slow reply settles late but in order */
-    var h = t.history;
-    if (e.lastSample < 0 || t.n < e.lastSample) fillStrip(e, h, t);
-    else {
-      var k2 = t.n - e.lastSample;
-      if (k2 > 0 && k2 <= 10 && h.length >= k2) shiftStrip(e, h.slice(h.length - k2), h, t);
-      else if (k2 > 10) fillStrip(e, h, t);
+    var h = t.history, k2 = t.n - e.lastSample;
+    if (e.lastSample < 0 || k2 < 0 || k2 > 10 || h.length < k2){ e.buf = h.slice(); paintLine(e, 0); }
+    else if (k2 > 0){
+      var fresh2 = h.slice(h.length - k2);
+      e.buf = e.buf.concat(fresh2).slice(-(SLOTS + 10));
+      if (detailKey === t.key && detailHist) detailHist = detailHist.concat(fresh2).slice(-3600);
+      paintLine(e, k2);
     }
     e.lastSample = t.n;
   });
@@ -1102,7 +1169,7 @@ function addEventRow(item){
     e.stopPropagation();
     var k = ob.dataset.open, c = els[k];
     if (!cfg[k] || !c){ notify("That box is not on the board any more.", "info", "It was removed after this happened."); return; }
-    openDetail(k, c.card);
+    openDetail(k);
   });
   ul.insertBefore(li, ul.firstChild);
   if (!item.silent && !MO.still()){
@@ -1773,28 +1840,178 @@ function openReport(){
   });
 }
 
-/* ============ detail ============ */
-function openDetail(key, from){
-  detailKey = key; detailHist = null; detailFrom = from || null;
-  setRange(10, false);
-  if (traceTimer){ clearInterval(traceTimer); traceTimer = null; }
-  showPanel("ovDetail"); refreshDetailStats(); loadHistory();
+/* ============ detail ============
+   A card's detail is the card. It is lifted off the board onto its own layer
+   and grows into the large state: everything it showed small moves to its
+   place in the large one, and what only the large state has (what the box is,
+   the tools, the range) opens out of nothing in the same motion. Closing is
+   the same motion backwards, into the slot it left. One clock, one curve for
+   every part, so nothing arrives early or late. */
+var detailSlot = null, detailGrow = null;
+function detailRect(){
+  var gap = MO.px("--sp-32");
+  var W = Math.min(1040, window.innerWidth - gap * 2), H = Math.min(760, window.innerHeight - gap * 2);
+  return {l:(window.innerWidth - W) / 2, t:(window.innerHeight - H) / 2, w:W, h:H};
 }
-function closeDetail(){ hidePanel("ovDetail"); detailKey = null; if (traceTimer){ clearInterval(traceTimer); traceTimer = null; } }
+/* the slot's place with the board at full size, even while it recedes */
+function slotRect(){
+  var r = detailSlot.getBoundingClientRect(), app = document.querySelector(".app");
+  var ar = app.getBoundingClientRect(), k = ar.width / app.offsetWidth;
+  if (!k || Math.abs(k - 1) < 0.0005) return {l:r.left, t:r.top, w:r.width, h:r.height};
+  var ox = ar.left + ar.width * 0.5, oy = ar.top + ar.height * 0.4;
+  return {l:ox + (r.left - ox) / k, t:oy + (r.top - oy) / k, w:r.width / k, h:r.height / k};
+}
+function placeCard(c, r){ c.style.left = r.l + "px"; c.style.top = r.t + "px"; c.style.width = r.w + "px"; c.style.height = r.h + "px"; }
+/* where each statistic sits, and how tall the parts that change are */
+function cardMetrics(c){
+  var dl = c.querySelector(".stats"), d0 = dl.getBoundingClientRect(), cells = [];
+  dl.querySelectorAll(":scope > div").forEach(function(d){
+    var r = d.getBoundingClientRect();
+    cells.push(d.offsetWidth && getComputedStyle(dl).opacity > 0.5 ? {x:r.left - d0.left, y:r.top - d0.top, w:r.width} : null);
+  });
+  return { cells:cells, dlW:d0.width,
+    stat:c.querySelector(".statwrap").offsetHeight, chart:c.querySelector(".spark").offsetHeight,
+    what:c.querySelector(".x-what").scrollHeight, tools:c.querySelector(".x-tools").scrollHeight,
+    pad:getComputedStyle(c).padding, top:parseFloat(getComputedStyle(c.querySelector(".top")).paddingRight) || 0 };
+}
+/* the parts a small card hides for want of room, so they fade in instead of appearing */
+var SMALLHIDES = [".sub .tags", ".trend", ".badge span", ".readout"];
+function hiddenParts(c){ return SMALLHIDES.map(function(q){ return c.querySelector(q); }).filter(function(x){ return x && !x.offsetWidth; }); }
+
+function growCard(e, open, done){
+  var c = e.card, lay = $("ovDetail");
+  if (detailGrow){ detailGrow.forEach(function(a){ a.finish(); }); detailGrow = null; }
+  var dur = MO.ms(open ? "--dur-open" : "--dur-expand"), ease = MO.tok(open ? "--ease-open" : "--ease");
+  var from, to, m0, m1, hid = [], dl = c.querySelector(".stats");
+  c.classList.add("growing");                   /* no CSS transition may run under a measurement */
+  if (open){
+    from = (function(r){ return {l:r.left, t:r.top, w:r.width, h:r.height}; })(c.getBoundingClientRect());
+    m0 = cardMetrics(c); hid = hiddenParts(c);
+    detailSlot = document.createElement("div"); detailSlot.className = "cardslot";
+    c.parentNode.insertBefore(detailSlot, c);
+    lay.classList.add("show");
+    c.querySelector(".x-what").appendChild($("dWhat"));
+    c.querySelector(".x-tools").appendChild($("dTools"));
+    c.appendChild($("dClose"));
+    lay.appendChild(c);
+    c.classList.add("open");
+    to = detailRect(); placeCard(c, to);
+    m1 = cardMetrics(c);
+  } else {
+    from = (function(r){ return {l:r.left, t:r.top, w:r.width, h:r.height}; })(c.getBoundingClientRect());
+    m0 = cardMetrics(c);
+    /* measure the small state once, in this same frame, then put the large one back */
+    to = slotRect();
+    c.classList.remove("open"); placeCard(c, to);
+    var parts = [$("dWhat"), $("dTools")]; parts.forEach(function(x){ $("dParts").appendChild(x); });
+    m1 = cardMetrics(c); hid = hiddenParts(c);
+    c.querySelector(".x-what").appendChild(parts[0]); c.querySelector(".x-tools").appendChild(parts[1]);
+    c.classList.add("open"); placeCard(c, from);
+    m1.what = 0; m1.tools = 0; m1.top = 0;
+  }
+  e.chartFrom = open ? m0.chart : m1.chart; e.chartTo = open ? m1.chart : m0.chart;
+  if (MO.still()){
+    placeCard(c, to);
+    var a0 = c.animate([{opacity:open ? 0 : 1}, {opacity:open ? 1 : 0}], {duration:dur, easing:ease});
+    a0.onfinish = function(){ detailGrow = null; c.classList.remove("growing"); if (done) done(); };
+    detailGrow = [a0];
+    return;
+  }
+  var opt = {duration:dur, easing:ease}, anims = [];
+  var R = function(r){ return {left:r.l + "px", top:r.t + "px", width:r.w + "px", height:r.h + "px"}; };
+  var k0 = R(from), k1 = R(to); k0.padding = m0.pad; k1.padding = m1.pad;
+  placeCard(c, to);
+  anims.push(c.animate([k0, k1], opt));
+  anims.push(c.querySelector(".statwrap").animate([{height:m0.stat + "px"}, {height:m1.stat + "px"}], opt));
+  anims.push(c.querySelector(".x-what").animate([{height:m0.what + "px"}, {height:m1.what + "px"}], opt));
+  anims.push(c.querySelector(".x-tools").animate([{height:m0.tools + "px"}, {height:m1.tools + "px"}], opt));
+  anims.push(c.querySelector(".top").animate([{paddingRight:m0.top + "px"}, {paddingRight:m1.top + "px"}], opt));
+  /* what only the large state has: in over the second half going out, out
+     over the first half coming back */
+  var extras = [$("dWhat"), $("dTools"), $("dClose")];
+  extras.forEach(function(x){
+    anims.push(x.animate(open ? [{opacity:0}, {opacity:0, offset:.35}, {opacity:1}] : [{opacity:1}, {opacity:0, offset:.6}, {opacity:0}], opt));
+  });
+  hid.forEach(function(x){
+    anims.push(x.animate(open ? [{opacity:0}, {opacity:1}] : [{opacity:1}, {opacity:0}], opt));
+  });
+  /* every statistic travels from where it was to where it goes, at its own
+     width on the way, so its label and number re-lay out rather than overlap */
+  dl.querySelectorAll(":scope > div").forEach(function(d, i){
+    var a = m0.cells[i], b = m1.cells[i];
+    if (!a && !b) return;
+    var p = b || a, q = a || b;
+    d.style.position = "absolute"; d.style.left = p.x + "px"; d.style.top = p.y + "px"; d.style.width = p.w + "px";
+    var K = function(r){ return {left:r.x + "px", top:r.y + "px", width:r.w + "px"}; };
+    if (a && b) anims.push(d.animate([K(a), K(b)], opt));
+    else anims.push(d.animate(b ? [{opacity:0}, {opacity:0, offset:.35}, {opacity:1}] : [{opacity:1}, {opacity:0, offset:.6}, {opacity:0}], opt));
+    d._held = true;
+  });
+  detailGrow = anims;
+  anims[0].onfinish = function(){
+    detailGrow = null;
+    anims.forEach(function(x){ x.cancel(); });
+    dl.querySelectorAll(":scope > div").forEach(function(d){ if (d._held){ d.style.position = d.style.left = d.style.top = d.style.width = ""; d._held = false; } });
+    c.classList.remove("growing");
+    if (done) done();
+  };
+}
+
+function openDetail(key){
+  var e = els[key]; if (!e || detailKey) return;
+  detailKey = key; detailHist = null;
+  if (traceTimer){ clearInterval(traceTimer); traceTimer = null; }
+  setRange(1, false);
+  refreshDetailStats();
+  growCard(e, true);
+  showPanel("ovDetail");
+  loadHistory();
+}
+/* instant: the card is going away under it, so it goes straight back */
+function closeDetail(instant){
+  if (!detailKey) return;
+  var key = detailKey, e = els[key];
+  if (traceTimer){ clearInterval(traceTimer); traceTimer = null; }
+  detailKey = null;
+  hidePanel("ovDetail");
+  var land = function(){
+    var c = e && e.card;
+    if (c){
+      c.classList.remove("open", "growing");
+      c.style.left = c.style.top = c.style.width = c.style.height = "";
+      $("dParts").appendChild($("dWhat")); $("dParts").appendChild($("dTools")); $("dParts").appendChild($("dClose"));
+      if (detailSlot && detailSlot.parentNode) detailSlot.parentNode.replaceChild(c, detailSlot);
+      e.buf = (cfg[key] && cfg[key].history || []).slice(); e.lastSample = -1;
+    }
+    detailSlot = null;
+    $("ovDetail").classList.remove("show");
+    if (e) paintLine(e, 0);
+  };
+  if (instant || !e || !detailSlot) return land();
+  growCard(e, false, land);
+}
 function refreshDetailStats(){
   var t = cfg[detailKey]; if (!t) return;
-  var k = statusKind(t.status);
-  $("dTitle").textContent = t.name; $("dHost").textContent = t.host + (t.probe === "tcp" ? " (TCP " + t.port + ")" : ""); $("dGroup").textContent = t.group;
   $("dWhat").textContent = describeTarget(t);
-  var b = $("dBadge"); b.innerHTML = '<i></i><span>' + esc(t.status) + '</span>'; b.style.color = kindColor(k); b.style.background = kindBg(k);
-  setBody($("dStats"), [["Now", msTxt(t.now)],["Average", t.min < 0 ? "--" : t.avg + "ms"],["Best", msTxt(t.min)],["Worst", msTxt(t.max)],["95% under", msTxt(t.p95)],["99% under", msTxt(t.p99)],["Varies by", t.jitter + "ms"],["Spikes, 10 min", t.spikes10],["Lost, 1 min", t.loss60 + "%"],["Lost, 1 hour", t.lossHour + "%"],["Missed checks", t.timeouts]]
-    .map(function(p){ return "<div><span>" + p[0] + "</span><b>" + p[1] + "</b></div>"; }).join(""));
 }
+function drawDetail(){
+  var e = els[detailKey]; if (!e) return;
+  var box = e.spark, W = box.clientWidth; if (!W) return;
+  var span = e.chartTo - e.chartFrom, a = span > 1 ? (box.clientHeight - e.chartFrom) / span : 1;
+  e.cv.style.transition = "none"; e.cv.style.transform = "none"; e.cv.style.width = W + "px";
+  drawLine(e.cv, detailHist || e.buf, cfg[detailKey], {n:Math.round(detailMins * 60), axes:Math.max(0, Math.min(1, a)), mins:detailMins});
+}
+window.addEventListener("resize", function(){
+  var e = detailKey && els[detailKey];
+  if (e && e.card.classList.contains("open") && !detailGrow){ placeCard(e.card, detailRect()); }
+});
+
 /* ---- how far back the graph goes ----
-   A slider that snaps to milestones when dragged, and a wheel over the graph
-   that moves through everything in between. The graph follows both live:
-   the whole hour is fetched once and sliced here. */
-var RANGES = [1, 2, 5, 10, 15, 30, 60], detailHist = null, rangeTween = 0, detailFrom = null;
+   Whole minutes, from one to an hour. The slider snaps to milestones, the
+   wheel over the graph to any minute, the arrow keys step between
+   milestones, and every one of them eases the graph to its new range in the
+   same way. The whole hour is fetched once and sliced here. */
+var RANGES = [1, 2, 5, 10, 15, 30, 60], detailHist = null, rangeTween = 0, rangeTarget = 1;
 function rangePos(m){            /* minutes -> 0..1, milestones evenly spaced */
   m = Math.max(RANGES[0], Math.min(RANGES[RANGES.length - 1], m));
   for (var i = 1; i < RANGES.length; i++){
@@ -1807,12 +2024,9 @@ function rangeMins(p){           /* 0..1 -> minutes */
   return RANGES[i] * Math.pow(RANGES[i+1] / RANGES[i], f - i);
 }
 function rangeWords(m){
-  if (m >= 59.5) return "1 hour";
-  var whole = Math.round(m);
-  if (Math.abs(m - whole) < 0.05) return whole + (whole === 1 ? " minute" : " minutes");
-  var mm = Math.floor(m), ss = Math.round((m - mm) * 60);
-  if (ss === 60){ mm++; ss = 0; }
-  return mm + " min " + (ss < 10 ? "0" : "") + ss + " s";
+  var whole = Math.max(1, Math.round(m));
+  if (whole >= 60) return "1 hour";
+  return whole + (whole === 1 ? " minute" : " minutes");
 }
 function buildTicks(){
   var t = $("dRangeTicks"); if (t.childNodes.length) return;
@@ -1823,9 +2037,12 @@ function buildTicks(){
     var b = ev.target.closest("button"); if (b) setRange(+b.dataset.m, true);
   });
 }
-/* animate: tween the range itself, so the graph eases between the two */
+/* tween the range itself, from wherever it is now, so the graph eases between
+   the two; a new target mid-way picks up from the current value */
 function setRange(m, animate){
   buildTicks();
+  m = Math.max(RANGES[0], Math.min(RANGES[RANGES.length - 1], Math.round(m)));
+  rangeTarget = m;
   cancelAnimationFrame(rangeTween);
   if (!animate || reduced()){ paintRange(m); return; }
   var from = detailMins, t0 = performance.now(), dur = msVar("--dur-enter");
@@ -1839,77 +2056,45 @@ function paintRange(m){
   detailMins = Math.max(RANGES[0], Math.min(RANGES[RANGES.length - 1], m));
   var p = rangePos(detailMins) * 100;
   $("dRangeThumb").style.left = p + "%"; $("dRangeFill").style.width = p + "%";
-  $("dRangeThumb").setAttribute("aria-valuenow", detailMins.toFixed(1));
-  $("dRangeVal").textContent = rangeWords(detailMins);
-  $("dRangeTicks").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", Math.abs(+b.dataset.m - detailMins) < 0.01); });
-  if (detailHist) drawChart(detailHist, cfg[detailKey], detailMins);
+  $("dRangeThumb").setAttribute("aria-valuenow", String(Math.round(detailMins)));
+  $("dRangeThumb").setAttribute("aria-valuetext", rangeWords(detailMins));
+  $("dRangeTicks").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", +b.dataset.m === rangeTarget); });
+  if (detailKey) drawDetail();
 }
 function nearestRange(m){
   var best = RANGES[0];
   RANGES.forEach(function(r){ if (Math.abs(Math.log(r / m)) < Math.abs(Math.log(best / m))) best = r; });
   return best;
 }
+/* the wheel moves a minute at a time near the short end and faster further out */
+function rangeWheel(ev){
+  ev.preventDefault();
+  var steps = ev.deltaMode === 1 ? ev.deltaY / 3 : ev.deltaY / 100;
+  var next = Math.round(rangeTarget * Math.pow(1.12, steps));
+  if (next === rangeTarget) next += steps > 0 ? 1 : -1;
+  setRange(next, true);
+}
 (function wireRange(){
   var track = $("dRangeTrack"), thumb = $("dRangeThumb"), drag = false;
-  function at(ev){ var r = track.getBoundingClientRect(); return rangeMins((ev.clientX - r.left) / r.width); }
+  function at(ev){ var r = track.getBoundingClientRect(); return nearestRange(rangeMins((ev.clientX - r.left) / r.width)); }
   track.addEventListener("pointerdown", function(ev){
     drag = true; track.setPointerCapture(ev.pointerId); thumb.classList.add("held");
-    cancelAnimationFrame(rangeTween); paintRange(nearestRange(at(ev)));
+    setRange(at(ev), true);
   });
-  track.addEventListener("pointermove", function(ev){ if (drag) paintRange(nearestRange(at(ev))); });
+  track.addEventListener("pointermove", function(ev){ if (drag && at(ev) !== rangeTarget) setRange(at(ev), true); });
   function up(){ drag = false; thumb.classList.remove("held"); }
   track.addEventListener("pointerup", up); track.addEventListener("pointercancel", up);
   thumb.addEventListener("keydown", function(ev){
-    var i = RANGES.indexOf(nearestRange(detailMins));
+    var i = RANGES.indexOf(nearestRange(rangeTarget));
     if (ev.key === "ArrowRight" || ev.key === "ArrowUp"){ setRange(RANGES[Math.min(RANGES.length - 1, i + 1)], true); ev.preventDefault(); }
     if (ev.key === "ArrowLeft" || ev.key === "ArrowDown"){ setRange(RANGES[Math.max(0, i - 1)], true); ev.preventDefault(); }
   });
-  /* the wheel lands anywhere, not only on milestones */
-  $("dChart").addEventListener("wheel", function(ev){
-    ev.preventDefault();
-    cancelAnimationFrame(rangeTween);
-    var steps = ev.deltaMode === 1 ? ev.deltaY / 3 : ev.deltaY / 100;
-    paintRange(detailMins * Math.pow(1.12, steps));
-  }, {passive:false});
 })();
 function loadHistory(){
   var key = detailKey;
   fetch("/history.json?key=" + encodeURIComponent(key) + "&mins=60&t=" + Date.now(), {cache:"no-store"})
     .then(function(r){ return r.json(); })
-    .then(function(h){ if (detailKey !== key) return; detailHist = h.values || []; drawChart(detailHist, cfg[key], detailMins); }).catch(function(){});
-}
-function drawChart(vals, t, mins){
-  var hi = t ? t.highMs : 300;
-  var cv = $("dChart"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
-  cv.width = W*dpr; cv.height = H*dpr; var g = cv.getContext("2d"); g.scale(dpr,dpr); g.clearRect(0,0,W,H);
-  var pad = {l:44,r:14,t:14,b:22}, iw = W-pad.l-pad.r, ih = H-pad.t-pad.b;
-  var peak = hi; for (var i=0;i<vals.length;i++) if (vals[i] > peak) peak = vals[i]; peak *= 1.1;
-  var n = Math.max(2, Math.round(mins*60));
-  vals = vals.slice(-n);
-  var off = n - vals.length;
-  var xs = function(i){ return pad.l + ((i+off)/(n-1))*iw; }, ys = function(v){ return pad.t + ih - (v/peak)*ih; };
-  var cLine = cssVar("--line2"), cDim = cssVar("--dim"), cMid = cssVar("--fast"), cSlow = cssVar("--slow"), cBad = cssVar("--bad");
-  g.strokeStyle = cLine; g.fillStyle = cDim; g.font = "600 10px system-ui, sans-serif"; g.textAlign = "right";
-  for (var s=0;s<=4;s++){ var v = peak*s/4, y = ys(v); g.beginPath(); g.moveTo(pad.l,y); g.lineTo(W-pad.r,y); g.stroke(); g.fillText(Math.round(v)+"ms", pad.l-6, y+3); }
-  g.strokeStyle = cSlow; g.globalAlpha = .55; g.setLineDash([4,4]); g.beginPath(); g.moveTo(pad.l, ys(hi)); g.lineTo(W-pad.r, ys(hi)); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
-  g.textAlign = "left"; g.fillText(rangeWords(mins) + " ago", pad.l, H-6); g.textAlign = "right"; g.fillText("now", W-pad.r, H-6);
-  if (!vals.length){ g.textAlign = "center"; g.fillText("no data yet", W/2, H/2); return; }
-  g.fillStyle = cBad; g.globalAlpha = .4;
-  for (var i2=0;i2<vals.length;i2++) if (vals[i2] < 0) g.fillRect(xs(i2)-.5, pad.t, Math.max(1, iw/n), ih);
-  g.globalAlpha = 1;
-  g.beginPath(); var started = false, lastX = xs(0);
-  for (var i3=0;i3<vals.length;i3++){ if (vals[i3] < 0) continue; var x = xs(i3), y = ys(vals[i3]); lastX = x; if (!started){ g.moveTo(x,y); started = true; } else g.lineTo(x,y); }
-  if (!started) return;
-  g.strokeStyle = cMid; g.lineWidth = 1.6; g.lineJoin = "round"; g.stroke();
-  g.lineTo(lastX, pad.t+ih); g.lineTo(xs(0), pad.t+ih); g.closePath();
-  g.globalAlpha = .22; g.fillStyle = cMid; g.fill(); g.globalAlpha = 1;
-  /* the stretches over the slow line, in the slow colour */
-  g.strokeStyle = cSlow; g.beginPath();
-  for (var i4=1;i4<vals.length;i4++){
-    if (vals[i4] < 0 || vals[i4-1] < 0 || (vals[i4] < hi && vals[i4-1] < hi)) continue;
-    g.moveTo(xs(i4-1), ys(vals[i4-1])); g.lineTo(xs(i4), ys(vals[i4]));
-  }
-  g.stroke();
+    .then(function(h){ if (detailKey !== key) return; detailHist = h.values || []; drawDetail(); }).catch(function(){});
 }
 var ROUTETITLE = "The route";
 function runTrace(){
@@ -2064,33 +2249,32 @@ var PANELNAME = { ovSet:"Settings", ovFrames:"Frametimes", ovReport:"Session rep
                   ovAdd:"Add something to watch", ovEdit:"Edit", ovLoc:"Local servers" };
 function panelLabel(id){
   if (id === "ovTool") return $("tTitle").textContent || "back";
-  if (id === "ovDetail") return $("dTitle") ? $("dTitle").textContent : "the box";
+  if (id === "ovDetail") return detailKey && cfg[detailKey] ? cfg[detailKey].name : "the box";
   return PANELNAME[id] || "back";
 }
 /* Dialogs enter and leave; they never cut. The scrim is one surface shared by
    every dialog, so moving between layers changes the content, never the dim.
    Forward: the old one leaves to the left as the new one arrives from the
    right. Back: the other way. */
-function moOf(id){ return $(id).querySelector(".mo"); }
+function moOf(id){
+  if (id === "ovDetail") return detailKey && els[detailKey] ? els[detailKey].card : $(id);
+  return $(id).querySelector(".mo");
+}
 function panelIn(id, dir, delay){
   var ov = $(id), mo = moOf(id);
   if (ov._leaving){ ov._leaving.cancel(); ov._leaving = null; }
   ov.classList.add("show");
+  if (id === "ovDetail" && !dir) return;          /* it grows out of its card instead */
   if (mo._fit) mo._fit(true);
   var r = MO.still() ? 0 : MO.px("--rise");
   var from = dir ? "translate3d(" + (dir * r) + "px,0,0)" : "translate3d(0," + r + "px,0) scale(.98)";
-  /* item to detail: the dialog comes out of the card it belongs to */
-  if (!dir && id === "ovDetail" && detailFrom && !MO.still()){
-    var c = detailFrom.getBoundingClientRect(), m = mo.getBoundingClientRect();
-    var dx = (c.left + c.width / 2) - (m.left + m.width / 2), dy = (c.top + c.height / 2) - (m.top + m.height / 2);
-    from = "translate3d(" + (dx * 0.25).toFixed(1) + "px," + (dy * 0.25).toFixed(1) + "px,0) scale(.96)";
-  }
   mo.animate([{opacity:0, transform:from}, {opacity:1, transform:"none"}],
              {duration:MO.ms("--dur-enter"), delay:delay || 0, easing:MO.tok("--ease-out"), fill:"backwards"});
 }
 function panelOut(id, dir){
   var ov = $(id), mo = moOf(id);
   if (!ov.classList.contains("show")) return;
+  if (id === "ovDetail" && !dir) return;          /* it shrinks back into its slot instead */
   var k = MO.still() ? 0 : MO.px("--sink");
   var to = dir ? "translate3d(" + (dir * k) + "px,0,0)" : "translate3d(0," + k + "px,0) scale(.98)";
   var a = mo.animate([{opacity:1, transform:"none"}, {opacity:0, transform:to}],
@@ -2170,7 +2354,7 @@ function shapeModals(){
     };
     mo._fit = followHeight(mo, mbi, function(){ return window.innerHeight * 0.92; });
   });
-  document.querySelectorAll(".mo .x").forEach(function(x){ x.innerHTML = icon("close", 18); });
+  document.querySelectorAll(".mo .x,.dclose").forEach(function(x){ x.innerHTML = icon("close", 18); });
 }
 /* one step back, whatever is on top */
 function closeTopPanel(){
@@ -2523,7 +2707,7 @@ $("tabs").addEventListener("click", function(ev){
   var t = ev.target.dataset ? ev.target.dataset.t : null; if (!t) return;
   tab = t; localStorage.setItem("nit.tab", t); if (lastData){ $("tabbody").dataset.k = ""; renderTab(lastData); }
 });
-$("dClose").addEventListener("click", closeDetail); $("eClose").addEventListener("click", closeEdit); $("eCancel").addEventListener("click", closeEdit);
+$("dClose").addEventListener("click", function(){ closeDetail(); }); $("eClose").addEventListener("click", closeEdit); $("eCancel").addEventListener("click", closeEdit);
 $("eSave").addEventListener("click", saveEdit); $("eDelete").addEventListener("click", deleteEdit);
 $("dRaw").addEventListener("click", openRaw);
 $("dTrace").addEventListener("click", runTrace); $("dPath").addEventListener("click", openPath); $("dMtu").addEventListener("click", openMtu);
