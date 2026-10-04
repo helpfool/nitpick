@@ -238,11 +238,19 @@
   /* scrim */
   --ovBg:color-mix(in srgb,var(--black) 72%,transparent);
 
-  /* the download page still names these Radix steps */
-  --slate-3:var(--gray-7);
-  --slate-7:var(--gray-6);
-  --slate-8:var(--gray-5);
+}
+
+/* The download page has no data-theme and still reads the old Radix names,
+   in its CSS and its scripts. Each is the nearest Primer step. Scoped to it,
+   because red-9 means the bright red there and the deepest one here. */
+:root:not([data-theme]){
+  --slate-1:var(--black);   --slate-2:var(--gray-9);  --slate-3:var(--gray-7);
+  --slate-5:var(--gray-6);  --slate-6:var(--gray-6);  --slate-7:var(--gray-5);
+  --slate-8:var(--gray-4);  --slate-9:var(--gray-4);  --slate-11:var(--gray-2);
   --slate-12:var(--gray-0);
+  --jade-9:var(--green-3);  --jade-11:var(--green-2);
+  --amber-9:var(--yellow-3); --amber-11:var(--yellow-2);
+  --red-9:var(--red-4);     --red-11:var(--red-3);
 }
 
 /* Nit is left exactly as he was: his own colours, not the palette's. */
