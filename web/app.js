@@ -2159,14 +2159,14 @@ function paintBack(){
 function shapeModals(){
   document.querySelectorAll(".mo").forEach(function(mo){
     if (mo.querySelector(":scope > .mb") || mo.classList.contains("set")) return;
-    var mb = document.createElement("div"); mb.className = "mb";
+    var mb = document.createElement("div"); mb.className = "mb"; mb.dataset.fit = "";
     var mbi = document.createElement("div"); mbi.className = "mbi";
     Array.prototype.slice.call(mo.children).forEach(function(c){ if (c.tagName !== "H2") mbi.appendChild(c); });
     mb.appendChild(mbi); mo.appendChild(mb);
     var h2 = mo.querySelector("h2");
     mo._extra = function(){
       var cs = getComputedStyle(mb);
-      return h2.getBoundingClientRect().height + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 2;
+      return h2.offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 2 * MO.px("--bw-1");
     };
     mo._fit = followHeight(mo, mbi, function(){ return window.innerHeight * 0.92; });
   });
@@ -2571,7 +2571,7 @@ document.addEventListener("keydown", function(ev){
 });
 window.addEventListener("resize", function(){ Object.keys(els).forEach(function(k){ els[k].lastSample = -1; }); if (riveOk && riveInst){ try{ riveInst.resizeDrawingSurfaceToCanvas(); }catch(e){} } });
 
-fillIcons(); shapeModals();
+fillIcons(); shapeModals(); fitScrolls();
 indicator($("tabs"), "button.on");
 indicator($("setNav"), "button.on");
 indicator($("aTabs"), "button.on");

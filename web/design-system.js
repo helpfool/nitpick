@@ -396,6 +396,12 @@ function drawBorders(){
   ring.appendChild(rb);
   ring.appendChild(el("span", "job", "--bw-2 again, as the focus ring and its offset"));
   row.appendChild(ring);
+  /* the scrollbar: an inset thumb in its own track, a step wider and brighter under the pointer */
+  var sb = el("div", "state");
+  var sbox = el("div", "sbbox"); sbox.appendChild(el("div", "sbfill"));
+  sb.appendChild(sbox);
+  ["--sb", "--sb-in", "--sb-in-hover", "--sbThumb", "--sbThumbHover"].forEach(function(t){ claim(t); sb.appendChild(tokName(t)); });
+  row.appendChild(sb);
   host.appendChild(row);
 }
 function drawRadii(){

@@ -69,6 +69,32 @@ function swapText(el, text){
   };
 }
 
+/* ---- scrolling only when it has to ----
+   A box marked data-fit scrolls only when its content is clearly taller than
+   it. A box that can tighten (data-fit="snug") takes back a few pixels by
+   closing up its rows before it would ever show a scrollbar that moves three
+   pixels. Dialogs grow instead; see followHeight. */
+var SLACK = 24;
+function fitScroll(el){
+  var snug = el.dataset.fit === "snug", queued = false;
+  var run = function(){
+    queued = false;
+    if (!el.offsetParent) return;
+    el.classList.remove("scrolls", "snug");
+    var over = el.scrollHeight - el.clientHeight;
+    if (over > 0 && snug && over <= SLACK){ el.classList.add("snug"); over = el.scrollHeight - el.clientHeight; }
+    if (over > 1) el.classList.add("scrolls");
+  };
+  var soon = function(){ if (!queued){ queued = true; requestAnimationFrame(run); } };
+  try { new ResizeObserver(soon).observe(el); } catch(e){}
+  new MutationObserver(soon).observe(el, {childList:true, subtree:true, characterData:true});
+  el._fitScroll = run;
+  run();
+}
+function fitScrolls(root){
+  (root || document).querySelectorAll("[data-fit]").forEach(function(el){ if (!el._fitScroll) fitScroll(el); });
+}
+
 /* ---- a container follows the height of what is inside it ----
    Content that grows or shrinks never makes its panel jump: the panel eases
    from its old height to the new one. */
@@ -76,12 +102,19 @@ function followHeight(box, inner, cap){
   var last = -1, anim = null;
   var fit = function(instant){
     if (!box.offsetParent){ last = -1; return; }      /* hidden: measure again when shown */
-    var want = inner.getBoundingClientRect().height + (box._extra ? box._extra() : 0);
-    if (cap) want = Math.min(want, cap());
+    /* layout sizes, never getBoundingClientRect: a dialog is measured while it
+       is still scaling in, and a scaled box measures short */
+    var want = inner.offsetHeight + (box._extra ? box._extra() : 0);
+    if (cap){
+      /* a few pixels over the cap: grow past it while the window has room */
+      var c = cap();
+      if (want > c && want - c <= SLACK) c = Math.min(want, window.innerHeight - 2 * MO.px("--sp-16"));
+      want = Math.min(want, c);
+    }
     want = Math.round(want);
     if (last < 0 || instant || MO.still()){ box.style.height = want + "px"; last = want; return; }
     if (Math.abs(want - last) < 1) return;
-    var from = box.getBoundingClientRect().height;
+    var from = box.offsetHeight;
     if (anim) anim.cancel();
     box.style.height = want + "px";
     anim = box.animate([{height:from + "px"}, {height:want + "px"}],
@@ -89,6 +122,12 @@ function followHeight(box, inner, cap){
     last = want;
   };
   try { new ResizeObserver(function(){ fit(false); }).observe(inner); } catch(e){}
+  /* content swapped while hidden or mid-open is not always a resize: look again */
+  var queued = false;
+  new MutationObserver(function(){
+    if (queued) return; queued = true;
+    requestAnimationFrame(function(){ queued = false; fit(false); });
+  }).observe(inner, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:["class","style"]});
   window.addEventListener("resize", function(){ fit(true); });
   box._fit = fit;
   return fit;
