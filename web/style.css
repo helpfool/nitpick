@@ -22,9 +22,23 @@ input,select{font:inherit}
 ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
 ::-webkit-scrollbar-thumb{background:var(--sbThumb) padding-box;border:var(--sb-in) solid transparent;border-radius:var(--r-pill);min-height:var(--sp-32)}
 ::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-thumb:active{background-color:var(--sbThumbHover);border-width:var(--sb-in-hover)}
-/* a box scrolls only when its content is clearly taller than it; see fitScroll */
-[data-fit]{overflow:hidden}
-[data-fit].scrolls{overflow-y:auto;overflow-x:hidden}
+/* A box scrolls only when its content is taller than it (fitScroll). Its
+   scrollbar's room is kept on both sides at all times, so nothing moves when
+   one appears and the two sides stay even. The thumb shows only while the
+   pointer is over the box, and fades as it leaves. The ends of a list that
+   runs on fade out rather than stop at an edge; the scrollbar's own column
+   never fades. */
+@property --sbc{syntax:"<color>";inherits:true;initial-value:transparent}
+@property --ft{syntax:"<length>";inherits:false;initial-value:0px}
+@property --fb{syntax:"<length>";inherits:false;initial-value:0px}
+[data-fit]{overflow:hidden;scrollbar-gutter:stable both-edges;--sbc:transparent;
+  transition:--sbc var(--dur-move) var(--ease),--ft var(--dur-state) var(--ease),--fb var(--dur-state) var(--ease)}
+[data-fit].scrolls{overflow-y:auto;overflow-x:hidden;
+  -webkit-mask-image:linear-gradient(to bottom,transparent,black var(--ft),black calc(100% - var(--fb)),transparent),linear-gradient(black,black);
+  -webkit-mask-size:100% 100%,var(--sb) 100%;-webkit-mask-position:0 0,100% 0;-webkit-mask-repeat:no-repeat}
+[data-fit]:hover{--sbc:var(--sbThumb)}
+[data-fit]::-webkit-scrollbar-thumb{background-color:var(--sbc)}
+[data-fit]::-webkit-scrollbar-thumb:hover,[data-fit]::-webkit-scrollbar-thumb:active{background-color:var(--sbThumbHover)}
 svg{display:block;flex:none}
 /* the focus ring: never removed, only replaced */
 button:focus-visible,input:focus-visible,select:focus-visible,
@@ -280,7 +294,6 @@ body.paused .grid{
 .tstate{display:inline-flex;align-items:center;gap:var(--sp-4);color:var(--dim);white-space:nowrap}
 .tstate.ok{color:var(--fastInk)} .tstate.warn{color:var(--slowInk)} .tstate.bad{color:var(--badInk)}
 .tabbody{flex:1;min-height:0;display:flex;flex-direction:column}
-.tabbody.scrolls{padding-right:var(--sp-4);margin-right:calc(var(--sp-8) * -1)}
 /* a few pixels over: the rows tighten instead of scrolling */
 
 /* a travelling indicator: the selected item's surface moves to the next one */
@@ -386,15 +399,14 @@ table.t.conns .act{width:1%;white-space:nowrap;padding-right:0}   /* no dead spa
 
 /* live events */
 .evts{list-style:none;display:flex;flex-direction:column;gap:var(--sp-4);min-height:0;flex:1}
-.evts.scrolls{padding-right:var(--sp-4);margin-right:calc(var(--sp-8) * -1)}
 .evts li{border-radius:var(--r-md);overflow:hidden;flex:none;transition:background var(--dur-state) var(--ease)}
 .evts li:hover{background:var(--ctl)}
-.evts .head{display:flex;gap:var(--sp-8);align-items:center;padding:var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-8);cursor:pointer;min-height:32px}
+.evts .head{display:flex;gap:var(--sp-8);align-items:center;padding:0 var(--sp-4) 0 var(--sp-8);cursor:pointer;min-height:28px}
 .evts time{color:var(--dim);flex:none}
 .evts .msg{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* how many times the line above said the same thing */
 .evts .evn{font-style:normal;color:var(--dim);flex:none;margin-right:auto}
-.evts .evopen{flex:none;width:28px;height:28px;border-radius:var(--r-sm);color:var(--dim);display:flex;align-items:center;justify-content:center;
+.evts .evopen{flex:none;width:24px;height:24px;border-radius:var(--r-sm);color:var(--dim);display:flex;align-items:center;justify-content:center;
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .evts .evopen:hover{background:var(--line2);color:var(--txt)}
 .evts .chev{color:var(--dim);flex:none;display:flex;width:20px;justify-content:center;transition:transform var(--dur-expand) var(--ease)}
@@ -445,8 +457,7 @@ body.modal .app{transform:scale(var(--recede));transition:margin-left var(--dur-
 .mo{width:min(980px,93vw);max-height:calc(100vh - var(--sp-32));display:flex;flex-direction:column;overflow:hidden;
   background:transparent;border:var(--bw-1) solid transparent;border-radius:var(--r-lg)}
 .mo h2{display:flex;align-items:center;gap:var(--sp-8);flex:none;padding:var(--sp-16) var(--sp-16) var(--sp-8) var(--sp-24)}
-.mo .mb{flex:1;min-height:0;padding:var(--sp-8) var(--sp-24) var(--sp-24)}
-.mo .mb.scrolls{padding-right:var(--sp-8)}
+.mo .mb{flex:1;min-height:0;padding:var(--sp-8) var(--sp-8) var(--sp-24)}
 /* holds its children's margins, so what is measured is what is shown */
 .mo .mbi{display:flow-root;position:relative}
 .mo.novf,.mo.novf .mb{overflow:visible}
@@ -562,6 +573,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* ---------------- settings ----------------
    As tall as the group showing, so the window reshapes between groups. */
 .mo.set{width:min(860px,94vw)}
+/* a window that keeps one height: what is inside scrolls, the window never moves */
+.mo.fixedh .mb{flex:1;min-height:0}
 .setwrap{flex:1;min-height:0;display:grid;grid-template-columns:200px minmax(0,1fr);align-items:start}
 .setwrap > .setpages{align-self:stretch}
 .setinner{position:relative;display:flow-root}
@@ -570,8 +583,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .setnav button:hover{background:var(--ctl);color:var(--txt)}
 .setnav button.on{background:var(--ctl);color:var(--txt)}
-.setpages{position:relative;min-height:0;padding:0 var(--sp-24) var(--sp-24)}
-.setpages.scrolls{padding-right:var(--sp-8)}
+.setpages{position:relative;min-height:0;padding:0 var(--sp-8) var(--sp-24)}
 .setpage{display:none}
 .setpage.on{display:block}
 .setpage > .sechead:first-child{margin-top:var(--sp-8)}
@@ -1041,7 +1053,6 @@ body.nitout .nithome{opacity:.5}
 .asearch:hover{border-color:var(--lineHover)}
 .asearch:focus{border-color:var(--off)}
 .alist{max-height:min(52vh,460px);margin-top:var(--sp-8);display:flex;flex-direction:column;gap:var(--sp-8)}
-.alist.scrolls{padding-right:var(--sp-4);margin-right:calc(var(--sp-16) * -1)}
 .ahint{color:var(--dim);padding:var(--sp-4) var(--sp-4) var(--sp-4)}
 .aempty{padding:var(--sp-24) var(--sp-16);text-align:center;color:var(--dim)}
 .arow{display:flex;align-items:flex-start;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);

@@ -96,23 +96,29 @@ function swapText(el, text){
 }
 
 /* ---- scrolling only when it has to ----
-   A box marked data-fit scrolls only when its content is clearly taller than
-   it. A box that can tighten (data-fit="snug") takes back a few pixels by
-   closing up its rows before it would ever show a scrollbar that moves three
-   pixels. Dialogs grow instead; see followHeight. */
+   A box marked data-fit scrolls only when its content is taller than it.
+   Its scrollbar's room is always kept (style.css), so this only says
+   whether there is anything to scroll, and never touches the box while it
+   is being scrolled or dragged. Dialogs grow instead; see followHeight. */
 var SLACK = 24;
 function fitScroll(el){
-  var snug = el.dataset.fit === "snug", queued = false;
+  var queued = false;
+  /* the ends fade where there is more to see past them */
+  var edges = function(){
+    var f = MO.px("--sp-24"), on = el.classList.contains("scrolls");
+    el.style.setProperty("--ft", on && el.scrollTop > 1 ? f + "px" : "0px");
+    el.style.setProperty("--fb", on && el.scrollTop + el.clientHeight < el.scrollHeight - 1 ? f + "px" : "0px");
+  };
   var run = function(){
     queued = false;
     if (!el.offsetParent) return;
     /* content on its way out is not content: look again once it has gone */
     if (el.querySelector("[data-frozen]")){ setTimeout(soon, MO.ms("--dur-exit")); return; }
-    el.classList.remove("scrolls", "snug");
     var over = el.scrollHeight - el.clientHeight;
-    if (over > 0 && snug && over <= SLACK){ el.classList.add("snug"); over = el.scrollHeight - el.clientHeight; }
-    if (over > 1) el.classList.add("scrolls");
+    if (el.classList.contains("scrolls") !== (over > 1)) el.classList.toggle("scrolls", over > 1);
+    edges();
   };
+  el.addEventListener("scroll", edges, {passive:true});
   var soon = function(){ if (!queued){ queued = true; requestAnimationFrame(run); } };
   try { new ResizeObserver(soon).observe(el); } catch(e){}
   new MutationObserver(soon).observe(el, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:["class", "data-frozen"]});
@@ -129,6 +135,7 @@ function fitScrolls(root){
 function followHeight(box, inner, cap){
   var last = -1, anim = null;
   var fit = function(instant){
+    if (box.classList.contains("fixedh")){ last = -1; return; }   /* it keeps the height it was given */
     if (!box.offsetParent){ last = -1; return; }      /* hidden: measure again when shown */
     /* layout sizes, never getBoundingClientRect: a dialog is measured while it
        is still scaling in, and a scaled box measures short */
