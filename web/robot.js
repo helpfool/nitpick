@@ -549,7 +549,8 @@ function armAsk(){
   if (go) go.focus();
   /* a right click is a question for him, not a dismissal */
   var away = function(ev){ if (ev.button !== 2 && !bubEl.contains(ev.target)) a.settle(null); };
-  var key = function(ev){ if (ev.key === "Escape") a.settle(null); };
+  /* Escape answers him, and only him: the panel under him stays open */
+  var key = function(ev){ if (ev.key === "Escape"){ ev.stopPropagation(); a.settle(null); } };
   setTimeout(function(){                       /* not the click that opened it */
     document.addEventListener("pointerdown", away, true);
     document.addEventListener("keydown", key, true);
@@ -648,7 +649,7 @@ function armRetire(){
 function armSticky(){
   dropSticky();
   var away = function(ev){ if (ev.button !== 2 && !bubEl.contains(ev.target)){ hush(); setTimeout(drain, 200); } };
-  var key = function(ev){ if (ev.key === "Escape"){ hush(); setTimeout(drain, 200); } };
+  var key = function(ev){ if (ev.key === "Escape"){ ev.stopPropagation(); hush(); setTimeout(drain, 200); } };
   setTimeout(function(){
     document.addEventListener("pointerdown", away, true);
     document.addEventListener("keydown", key, true);

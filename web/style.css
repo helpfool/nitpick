@@ -512,6 +512,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .selbtn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .selbtn .ic{position:absolute;right:var(--sp-16);top:50%;transform:translateY(-50%);color:var(--dim)}
 .mlist.selmenu .mopt{padding-left:var(--sp-4)}
+.dtools .row .dsave{margin-left:auto}
+.mlist.savemenu .mopt{flex-direction:column;align-items:flex-start;gap:var(--sp-4)}
+.mlist.savemenu .mopt b{color:var(--txt)}
+.mlist.savemenu .mopt small{color:var(--dim)}
 .form label.off{opacity:.4}
 .actions{display:flex;gap:var(--sp-8);margin-top:var(--sp-16)}
 .btn{padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);background:var(--ctl);color:var(--txt)}
@@ -941,7 +945,7 @@ body,.diag,.blame,.lnote,.fnote,.mbub,.asearch,.form input,.form select,.selbtn,
   font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 
 /* Button */
-.btn,.aadd,.tb,.minibtn,.seg button,.acatb,.lreg,.achip,.edgeup,.setnav button,
+.mlist.savemenu .mopt b,.btn,.aadd,.tb,.minibtn,.seg button,.acatb,.lreg,.achip,.edgeup,.setnav button,
 .mbub .asks button{
   font-size:calc(var(--t-button-size) * var(--fontSize));
   font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
