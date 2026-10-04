@@ -23,7 +23,7 @@ DIST = os.path.join(HERE, "dist")
 
 TOKENS_TAG = '<link rel="stylesheet" href="tokens.css">\n'
 CSS_TAG = '<link rel="stylesheet" href="style.css">\n'
-JS_FILES = ("catalog.js", "motion.js", "app.js", "export.js", "flags.js", "welcome.js")
+JS_FILES = ("catalog.js", "motion.js", "app.js", "export.js", "flags.js", "welcome.js", "speed.js")
 JS_TAGS = "".join('<script src="%s"></script>\n' % f for f in JS_FILES)
 
 

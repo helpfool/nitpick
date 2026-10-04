@@ -1230,7 +1230,7 @@ eight `transition: all` declarations name their properties.
 
 - **`--dur-data` is on nine things**, all of them in one of the two cases the
   rule allows. Tracking data: the sparkline scroll (`web/app.js`), the
-  sparkline bar heights, the latency fill, the meter fill, the bufferbloat bar
+  sparkline bar heights, the latency fill, the meter fill, the speed test bars
   and the download progress bar. Catching the eye: the card swell on a value
   change (`web/app.js`), the alert wash and the badge pop.
 - **Nothing else got it.** Every hover, focus, selection, colour and border

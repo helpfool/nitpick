@@ -594,9 +594,6 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .blame.ok{background:var(--fastBg);color:var(--fastInk)}
 .blame.warn{background:var(--slowBg);color:var(--slowInk)}
 .blame.bad{background:var(--badBg);color:var(--badInk)}
-.bbrow{display:flex;gap:var(--sp-24);align-items:center;margin:var(--sp-16) 0;flex-wrap:wrap}
-.bar2{height:9px;border-radius:var(--r-pill);background:var(--ctl);overflow:hidden;flex:1;min-width:180px}
-.bar2 i{display:block;height:100%;border-radius:var(--r-pill);background:linear-gradient(90deg,var(--fast),var(--slow),var(--bad));width:0%;transition:width var(--dur-data) var(--ease)}
 .heat{display:grid;gap:var(--sp-4);margin-top:var(--sp-4)}
 .heat .lbl{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .heatrow{display:grid;grid-template-columns:110px 1fr;gap:var(--sp-8);align-items:center}
@@ -609,6 +606,72 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .skrow{display:grid;grid-template-columns:1.6fr .7fr .8fr 1fr;gap:var(--sp-8);margin-bottom:var(--sp-8);align-items:center}
 .skline{display:flex;gap:var(--sp-8);margin-bottom:var(--sp-8)}
 .sk.big-sk{width:160px;height:30px;margin-top:var(--sp-4)}
+/* ---------------- the speed test ----------------
+   One height from the moment it opens: every number, grade and bar has its
+   place before there is anything to put in it. */
+.mo.speed{width:min(1080px,94vw);height:min(800px,calc(100vh - var(--sp-32)))}
+.mo.speed h2 .ttl{flex:none}
+.spseg{margin-left:var(--sp-16)}
+.spbody{flex:1;min-height:0;position:relative;padding:var(--sp-8) var(--sp-24) var(--sp-24)}
+.sppane{display:none;position:absolute;inset:var(--sp-8) var(--sp-24) var(--sp-24);flex-direction:column;gap:var(--sp-16)}
+.sppane.on{display:flex}
+.splab{color:var(--dim)}
+.sphero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-16);flex:none}
+.spnum{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) 0}
+.spval{display:flex;align-items:baseline;gap:var(--sp-8)}
+.spval b{color:var(--txt);transition:color var(--dur-state) var(--ease)}
+.spval i{font-style:normal;color:var(--dim)}
+.spnum small{color:var(--dim)}
+.spnum.dim .spval b{color:var(--off)}
+.spnum.now .splab{color:var(--txt)}
+.spchart{flex:1;min-height:150px;border-radius:var(--r-md);border:var(--bw-1) solid var(--line);background:var(--panel);position:relative;overflow:hidden}
+.spchart canvas,.mbig canvas,.mcell canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.splower{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--sp-24);flex:none;height:264px}
+.spgrades{display:grid;grid-template-rows:repeat(3,minmax(0,1fr))}
+.spgrade{display:grid;grid-template-columns:150px minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:var(--sp-16);align-items:start;
+  padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
+.spgrade .splab{grid-column:1}
+.spgrade b{grid-column:1;color:var(--off);transition:color var(--dur-state) var(--ease)}
+.spgrade p{grid-column:2;grid-row:1/3;align-self:center;color:var(--mute)}
+.spgrade.k-ok b{color:var(--fastInk)} .spgrade.k-warn b{color:var(--slowInk)} .spgrade.k-bad b{color:var(--badInk)}
+.spload{display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-8) 0 0;border-top:var(--bw-1) solid var(--line);min-width:0}
+.sprows{display:flex;flex-direction:column;gap:var(--sp-4)}
+.sprow{display:grid;grid-template-columns:130px minmax(0,1fr) 56px;align-items:center;gap:var(--sp-8)}
+.sprow span{color:var(--mute)}
+.sprow b{text-align:right;color:var(--txt)}
+.sprow .meter i{width:0;transition:width var(--dur-data) var(--ease)}
+.spsay{color:var(--mute)}
+.spsay.ok{color:var(--fastInk)} .spsay.warn{color:var(--slowInk)} .spsay.bad{color:var(--badInk)}
+.spfacts{display:grid;grid-template-columns:minmax(0,1fr);margin-top:auto}
+.spfacts div{display:flex;justify-content:space-between;gap:var(--sp-8);padding:var(--sp-4) 0;border-top:var(--bw-1) solid var(--line);min-width:0}
+.spfacts dt{color:var(--dim);white-space:nowrap}
+.spfacts dd{color:var(--txt);text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spfoot{display:flex;align-items:center;gap:var(--sp-16);flex:none;padding-top:var(--sp-16);border-top:var(--bw-1) solid var(--line)}
+.spdur.locked button{color:var(--off);cursor:default}
+.spprog{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-4)}
+.spbar{height:4px;border-radius:var(--r-pill);background:var(--ctl);overflow:hidden}
+.spbar i{display:block;height:100%;width:0;border-radius:var(--r-pill);background:var(--txt);transition:width var(--dur-data) var(--ease)}
+.spprog span{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spgo{flex:none;min-width:150px}
+/* keep watching */
+.mhead{display:flex;align-items:center;gap:var(--sp-16);flex:none}
+.mhead .tgl{justify-self:auto;flex:none}
+.mtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-4)}
+.mtx b{color:var(--txt)}
+.mtx small{color:var(--dim)}
+.mscore{display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--sp-24);flex:none;height:200px}
+.mnow{display:flex;flex-direction:column;gap:var(--sp-8);justify-content:center}
+.mnow p{color:var(--mute)}
+.mbig{position:relative;border-radius:var(--r-md);border:var(--bw-1) solid var(--line);background:var(--panel);overflow:hidden}
+.mgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:var(--sp-16)}
+.mcell{display:flex;flex-direction:column;gap:var(--sp-4);min-height:0;padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line);background:var(--panel)}
+.mct{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-8);flex:none}
+.mct b{color:var(--txt)}
+.mct b i{font-style:normal;color:var(--dim);margin-left:var(--sp-4)}
+.mcell > canvas{position:relative;flex:1;min-height:0;height:auto}
+.mnote{color:var(--dim);flex:none}
+.ri .mondot{position:absolute;left:23px;top:7px;width:7px;height:7px;border-radius:var(--r-circle);background:var(--mute)}
+
 /* ---------------- the welcome ----------------
    Shown once, before the dashboard. One surface the size of the window, so
    nothing changes size as the steps go by. */
@@ -1032,10 +1095,10 @@ body.nitout .nithome{opacity:.5}
 @supports (corner-shape: squircle){
   *,*::before,*::after{ corner-shape:squircle }
   /* circles, not rounded corners */
-  .pill .dot,.badge i,.tdot,.mark,.planet .pimg,.gtick,.gchip button,.hop .node,.rthumb,.sw2 .tg::after,.ri .newdot{ corner-shape:round }
+  .pill .dot,.badge i,.tdot,.mark,.ri .mondot,.planet .pimg,.gtick,.gchip button,.hop .node,.rthumb,.sw2 .tg::after,.ri .newdot{ corner-shape:round }
   /* pills keep their flat sides */
-  .pill,.chip,.meter,.notice,.notice .dot,.tgl .tg,.tgl .tg::after,.meter i,.bar2,.bar2 i,.sw2 .tg,
-  .verbar,.verbar i,.tcount,.wsteps li,.gchip,.mbub .xn,.relhead em,
+  .pill,.chip,.meter,.notice,.notice .dot,.tgl .tg,.tgl .tg::after,.meter i,.sw2 .tg,
+  .verbar,.verbar i,.tcount,.spbar,.spbar i,.wsteps li,.gchip,.mbub .xn,.relhead em,
   ::-webkit-scrollbar-thumb{ corner-shape:round }
 }
 
@@ -1050,7 +1113,7 @@ body.nitout .nithome{opacity:.5}
   font-weight:var(--t-heading-weight);line-height:var(--t-heading-line);letter-spacing:calc(var(--t-heading-track) + var(--fontTrack))}
 
 /* Subheading */
-.rail .brandmini,.wbrand,.wboxes b,.thead b,.relhead b,.hname b,.akind .atx b,.askq b,.dtx b,.loctitle,.ftcardh,.an,.font .fname{
+.rail .brandmini,.wbrand,.mtx b,.wboxes b,.thead b,.relhead b,.hname b,.akind .atx b,.askq b,.dtx b,.loctitle,.ftcardh,.an,.font .fname{
   font-size:calc(var(--t-subheading-size) * var(--fontSize));
   font-weight:var(--t-subheading-weight);line-height:var(--t-subheading-line);letter-spacing:calc(var(--t-subheading-track) + var(--fontTrack))}
 
@@ -1060,7 +1123,7 @@ body.nitout .nithome{opacity:.5}
 }
 
 /* Verdict */
-.mbub .lead{
+.mbub .lead,.spgrade b{
   font-size:calc(var(--t-verdict-size) * var(--fontSize));
   font-weight:var(--t-verdict-weight);line-height:var(--t-verdict-line);letter-spacing:calc(var(--t-verdict-track) + var(--fontTrack))}
 
@@ -1083,13 +1146,13 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.wsearch input,.planet b,.cty,.mbub,.askn
 .fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.rel h4 i,.rel ul,.edit,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td,.about .credits li,.about .fine,
-.wsay,.wboxes span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
+.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spprog span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
 .font small,.akind .atx small,.hname small,.setfoot small,.rel ul,.asknote .aq span{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 
 /* Inline metric */
-.unit,.trend,.meta,.evts time,.evts .evn,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
+.unit,.trend,.meta,.spval i,.sprow b,.mct b i,.evts time,.evts .evn,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
 .ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn{
   font-size:calc(var(--t-metric-size) * var(--fontSize));
   font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));
@@ -1103,13 +1166,13 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.wsearch input,.planet b,.cty,.mbub,.askn
   font-variant-numeric:tabular-nums}
 
 /* Large metric */
-.ftnow b,.tile b,.ftstat b,.bigstats b.big{
+.ftnow b,.tile b,.ftstat b,.bigstats b.big,.mct b{
   font-size:calc(var(--t-metric-lg-size) * var(--fontSize));
   font-weight:var(--t-metric-lg-weight);line-height:var(--t-metric-lg-line);letter-spacing:calc(var(--t-metric-lg-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
 
 /* Display number */
-.bbgrade,.wtitle{
+.wtitle,.spval b{
   font-size:calc(var(--t-display-size) * var(--fontSize));
   font-weight:var(--t-display-weight);line-height:var(--t-display-line);letter-spacing:calc(var(--t-display-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
@@ -1128,7 +1191,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.wsearch input,.planet b,.cty,.mbub,.askn
   text-transform:uppercase}
 
 /* Micro label (uppercase) */
-table.t th,.planet em,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
+table.t th,.planet em,.splab,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
 .verrow .vnums span,.heatax .cells,.relhead em,.ahead,.tcount{
   font-size:calc(var(--t-label-micro-size) * var(--fontSize));
   font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));

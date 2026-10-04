@@ -2721,6 +2721,509 @@ def shutdown(code=0):
 
 
 # ---------------------------------------------------------------------------
+# the speed test, and the quiet monitor
+#
+# Throughput and latency come from Cloudflare's public speed test at
+# speed.cloudflare.com, which needs no account. Latency is the time to the
+# first byte of an empty download, less the time Cloudflare's own server says
+# it spent (Server-Timing), as Cloudflare's own test does.
+#
+# Packet loss: Cloudflare's public TURN server, which its test used for this,
+# is being retired. Instead two public STUN servers are asked "who am I" -
+# they answer every request, so a request with no answer is a packet lost,
+# on the way out or on the way back. No free public server can say which.
+# Each direction on its own comes from TCP: how much Cloudflare had to resend
+# to this PC (the cfL4 counters it reports on every answer) and how much this
+# PC had to resend to Cloudflare (Windows' TCP_INFO for the connection).
+# ---------------------------------------------------------------------------
+import http.client
+SPEED_HOST = "speed.cloudflare.com"
+SPEED_HDR = {"User-Agent": "Nitpick/%s" % VERSION, "Referer": "https://speed.cloudflare.com/",
+             "Cache-Control": "no-cache"}
+STUNS = [("stun.cloudflare.com", 3478), ("stun.l.google.com", 19302)]
+
+
+def server_timing(resp):
+    """(ms Cloudflare spent, {cfL4 counters}) from a response's Server-Timing."""
+    spent, l4 = 0.0, {}
+    for h in resp.msg.get_all("Server-Timing") or []:
+        for part in h.split(","):
+            part = part.strip()
+            name = part.split(";")[0]
+            m = re.search(r"dur=([\d.]+)", part)
+            if m and (name.startswith("cfSpeed") or re.match(r"cfReq(uest)?Dur", name)):
+                spent += float(m.group(1))
+            if name == "cfL4":
+                for k, v in re.findall(r"(\w+)=([\w.]+)", part.split("desc=", 1)[-1]):
+                    l4[k] = v
+    return spent, l4
+
+
+def speed_conn():
+    c = http.client.HTTPSConnection(SPEED_HOST, timeout=15)
+    c.connect()
+    return c
+
+
+def speed_ping(conn):
+    """One empty download: milliseconds, less the server's own time. (Adding
+    Cloudflare's own during= tag makes it close the connection every time.)"""
+    t0 = time.perf_counter()
+    conn.request("GET", "/__down?bytes=0", headers=SPEED_HDR)
+    r = conn.getresponse()
+    t1 = time.perf_counter()
+    r.read()
+    spent, _ = server_timing(r)
+    return max(0.5, (t1 - t0) * 1000 - spent), r
+
+
+if IS_WIN:
+    class _TcpInfo0(ctypes.Structure):
+        _fields_ = [("State", ctypes.c_int), ("Mss", ctypes.c_ulong), ("ConnectionTimeMs", ctypes.c_uint64),
+                    ("TimestampsEnabled", ctypes.c_ubyte), ("RttUs", ctypes.c_ulong), ("MinRttUs", ctypes.c_ulong),
+                    ("BytesInFlight", ctypes.c_ulong), ("Cwnd", ctypes.c_ulong), ("SndWnd", ctypes.c_ulong),
+                    ("RcvWnd", ctypes.c_ulong), ("RcvBuf", ctypes.c_ulong), ("BytesOut", ctypes.c_uint64),
+                    ("BytesIn", ctypes.c_uint64), ("BytesReordered", ctypes.c_ulong), ("BytesRetrans", ctypes.c_ulong),
+                    ("FastRetrans", ctypes.c_ulong), ("DupAcksIn", ctypes.c_ulong), ("TimeoutEpisodes", ctypes.c_ulong),
+                    ("SynRetrans", ctypes.c_ubyte)]
+    _ws2 = ctypes.WinDLL("ws2_32")
+    _ws2.WSAIoctl.argtypes = [ctypes.c_size_t, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p,
+                              wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p, ctypes.c_void_p]
+
+
+def sent_resent(sock):
+    """(bytes this PC sent, bytes it had to send again) on one connection, or None."""
+    if not IS_WIN or sock is None:
+        return None
+    try:
+        ver, out, got = wintypes.DWORD(0), _TcpInfo0(), wintypes.DWORD(0)
+        if _ws2.WSAIoctl(sock.fileno(), 0xD8000027, ctypes.byref(ver), 4, ctypes.byref(out),
+                         ctypes.sizeof(out), ctypes.byref(got), None, None) == 0:
+            return out.BytesOut, out.BytesRetrans
+    except Exception:
+        pass
+    return None
+
+
+class Stun:
+    """Asks the STUN servers in turn, at a steady rate, and counts the answers."""
+
+    def __init__(self, rate):
+        self.gap = 1.0 / rate
+        self.sent = self.got = 0
+        self.rtts = []
+        self.stop = threading.Event()
+        self.th = None
+
+    def start(self):
+        self.th = threading.Thread(target=self._run, daemon=True)
+        self.th.start()
+
+    def _run(self):
+        import select
+        addrs = []
+        for h, p in STUNS:
+            try:
+                addrs.append((socket.gethostbyname(h), p))
+            except OSError:
+                pass
+        if not addrs:
+            return
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        pending, i, nxt, tail = {}, 0, time.perf_counter(), None
+        try:
+            while True:
+                now = time.perf_counter()
+                if self.stop.is_set() and tail is None:
+                    tail = now + 1.5                      # wait for stragglers
+                if tail is not None and now > tail:
+                    break
+                if tail is None and now >= nxt:
+                    tid = os.urandom(12)
+                    s.sendto(struct.pack("!HHI", 1, 0, 0x2112A442) + tid, addrs[i % len(addrs)])
+                    pending[tid] = now
+                    self.sent += 1
+                    i += 1
+                    nxt += self.gap
+                    if nxt < now:
+                        nxt = now + self.gap
+                wait = max(0.0, min((nxt if tail is None else tail) - time.perf_counter(), 0.25))
+                if select.select([s], [], [], wait)[0]:
+                    d = s.recv(2048)
+                    t = pending.pop(d[8:20], None)
+                    if t is not None:
+                        self.got += 1
+                        self.rtts.append((time.perf_counter() - t) * 1000)
+        finally:
+            s.close()
+
+    def finish(self):
+        self.stop.set()
+        if self.th:
+            self.th.join(3)
+        return self.sent, self.got
+
+
+def median(v):
+    v = sorted(v)
+    return v[len(v) // 2] if v else -1
+
+
+def jitter_of(v):
+    return sum(abs(v[i] - v[i - 1]) for i in range(1, len(v))) / (len(v) - 1) if len(v) > 1 else 0
+
+
+class SpeedTest:
+    """One test, start to finish, in the background. The page reads state()."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.st = {"state": "idle"}
+        self.cancel = threading.Event()
+
+    def state(self):
+        with self.lock:
+            return dict(self.st)
+
+    def _set(self, **kw):
+        with self.lock:
+            self.st.update(kw)
+
+    def start(self, seconds):
+        if self.st.get("state") == "running":
+            return
+        seconds = seconds if seconds in (10, 20, 30, 60) else 10
+        self.cancel.clear()
+        self.st = {"state": "running", "phase": "latency", "seconds": seconds, "started": time.time(),
+                   "progress": 0.0, "idle": [], "down": [], "up": [], "pingDown": [], "pingUp": []}
+        threading.Thread(target=self._run, args=(seconds,), daemon=True).start()
+
+    def stop(self):
+        self.cancel.set()
+
+    def _run(self, seconds):
+        stun = Stun(20)
+        try:
+            stun.start()
+            self._latency(seconds)
+            rest = max(6.0, seconds - (time.time() - self.st["started"]))
+            if not self.cancel.is_set():
+                self._phase("download", rest / 2.0, seconds)
+            if not self.cancel.is_set():
+                self._phase("upload", max(3.0, self.st["started"] + seconds - time.time()), seconds)
+            sent, got = stun.finish()
+            if self.cancel.is_set():
+                return self._set(state="idle", phase="")
+            s = self.state()
+            idle = s["idle"]
+            self._set(state="done", phase="done", progress=1.0, finished=time.time(),
+                      pingIdle=round(median(idle), 1), jitterIdle=round(jitter_of(idle), 1),
+                      pingDownMs=round(median(s["pingDown"]), 1), pingUpMs=round(median(s["pingUp"]), 1),
+                      jitterLoaded=round(jitter_of(s["pingDown"] + s["pingUp"]), 1),
+                      lossSent=sent, lossGot=got,
+                      loss=round((sent - got) * 100.0 / sent, 2) if sent else -1)
+        except Exception as e:
+            stun.finish()
+            log("speed test: %s" % e)
+            self._set(state="error", phase="", error="The test could not reach Cloudflare's speed test. "
+                      "Check that the internet works, then try again.")
+
+    def _latency(self, seconds):
+        c = speed_conn()
+        try:
+            speed_ping(c)                                   # opens the connection; not counted
+            try:
+                c.request("GET", "/meta", headers=SPEED_HDR)
+                m = json.loads(c.getresponse().read().decode("utf-8", "replace"))
+                self._set(colo=(m.get("colo") or {}).get("iata", ""), city=(m.get("colo") or {}).get("city", "") or m.get("city", ""))
+            except Exception:
+                c.close()
+                c = speed_conn()
+            for i in range(20):
+                if self.cancel.is_set():
+                    return
+                ms, r = speed_ping(c)
+                with self.lock:
+                    self.st["idle"].append(round(ms, 1))
+                    self.st["progress"] = (i + 1) / 20.0 * 0.12
+        finally:
+            c.close()
+
+    def _phase(self, kind, secs, total):
+        self._set(**{"phase": kind, kind + "Secs": round(secs, 2)})
+        end = time.time() + secs
+        moved = [0]
+        mlock = threading.Lock()
+        resent = {"a": 0, "b": 0}          # segments sent and resent (down) or bytes (up)
+        lat = "pingDown" if kind == "download" else "pingUp"
+        base = 0.12 if kind == "download" else 0.56
+
+        def worker():
+            size = 100000
+            try:
+                c = speed_conn()
+            except Exception:
+                return
+            first = None
+            try:
+                while time.time() < end and not self.cancel.is_set():
+                    t0 = time.perf_counter()
+                    if kind == "download":
+                        c.request("GET", "/__down?bytes=%d" % size, headers=SPEED_HDR)
+                        r = c.getresponse()
+                        _, l4 = server_timing(r)
+                        if l4.get("sent"):
+                            now = (int(l4["sent"]), int(l4.get("retrans", 0)))
+                            first = first or now
+                            last = now
+                        while True:
+                            b = r.read(65536)
+                            if not b:
+                                break
+                            with mlock:
+                                moved[0] += len(b)
+                            if time.time() > end + 0.5 or self.cancel.is_set():
+                                c.close()
+                                raise EOFError
+                    else:
+                        c.putrequest("POST", "/__up")
+                        for k, v in SPEED_HDR.items():
+                            c.putheader(k, v)
+                        c.putheader("Content-Type", "text/plain;charset=UTF-8")
+                        c.putheader("Content-Length", str(size))
+                        c.endheaders()
+                        chunk, left = b"0" * 65536, size
+                        while left > 0:
+                            n = min(left, 65536)
+                            c.send(chunk[:n])
+                            left -= n
+                            with mlock:
+                                moved[0] += n
+                            if time.time() > end + 0.5 or self.cancel.is_set():
+                                c.close()
+                                raise EOFError
+                        r = c.getresponse()
+                        r.read()
+                        now = sent_resent(c.sock)
+                        if now:
+                            first = first or now
+                            last = now
+                    took = time.perf_counter() - t0
+                    if took < 0.3:
+                        size = min(size * 2, 100000000 if kind == "download" else 50000000)
+            except Exception:
+                pass
+            finally:
+                try:
+                    if first:
+                        with mlock:
+                            resent["a"] += last[0] - first[0]
+                            resent["b"] += last[1] - first[1]
+                except Exception:
+                    pass
+                c.close()
+
+        def pinger():
+            try:
+                c = speed_conn()
+                speed_ping(c)
+                while time.time() < end and not self.cancel.is_set():
+                    t0 = time.time()
+                    ms, _ = speed_ping(c)
+                    with self.lock:
+                        self.st[lat].append(round(ms, 1))
+                    time.sleep(max(0.0, 0.4 - (time.time() - t0)))
+                c.close()
+            except Exception:
+                pass
+
+        ths = [threading.Thread(target=worker, daemon=True) for _ in range(4)] + [threading.Thread(target=pinger, daemon=True)]
+        for t in ths:
+            t.start()
+        series, last, t_last, t_start = [], 0, time.time(), time.time()
+        while time.time() < end and not self.cancel.is_set():
+            time.sleep(0.25)
+            with mlock:
+                got = moved[0]
+            now = time.time()
+            mbps = (got - last) * 8 / (now - t_last) / 1e6
+            last, t_last = got, now
+            series.append(round(mbps, 2))
+            with self.lock:
+                self.st["down" if kind == "download" else "up"] = list(series)
+                self.st["progress"] = base + 0.44 * min(1.0, (now - t_start) / secs)
+        # a request still running is left to finish on its own; it no longer counts
+        stop_at = time.time() + 0.6
+        for t in ths:
+            t.join(max(0.0, stop_at - time.time()))
+        steady = sorted(series[4:] or series)          # the first second is the ramp
+        rate = steady[int(len(steady) * 0.9)] if steady else 0
+        ratio = round(resent["b"] * 100.0 / resent["a"], 2) if resent["a"] else -1
+        if kind == "download":
+            self._set(downMbps=round(rate, 1), resentDown=ratio)
+        else:
+            self._set(upMbps=round(rate, 1), resentUp=ratio)
+
+
+SPEED = SpeedTest()
+
+
+def aim_points(lat, jit, loss):
+    """Cloudflare's AIM bands for gaming, with jitter standing in for the
+    loaded-latency rise a quiet monitor cannot measure. 0 to 100."""
+    def band(v, edges, pts):
+        for e, p in zip(edges, pts):
+            if v < e:
+                return p
+        return pts[-1]
+    p = band(lat, [10, 20, 50, 100, 500], [20, 10, 5, 0, -10, -20])
+    p += band(jit, [10, 20, 100, 500], [10, 5, 0, -10, -20])
+    p += band(loss / 100.0, [0.01, 0.05, 0.25, 0.5], [10, 5, 0, -10, -20])
+    return max(0, min(100, int(round(p * 2.5))))
+
+
+class Monitor:
+    """Measures all the time, on almost nothing: one tiny question a second,
+    and one 14 KB download and one 14 KB upload every six seconds, each small
+    enough to go out in a single burst and never queue behind a game."""
+    TINY = 14000
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.on = False
+        self.since = 0.0
+        self.raw = deque(maxlen=600)             # (t, ms or -1), the last ten minutes
+        self.buckets = deque(maxlen=1440)        # ten seconds each, four hours
+        self.cur = None
+        self.down = deque(maxlen=60)             # (segments sent, resent) per probe
+        self.up = deque(maxlen=60)               # (bytes sent, resent) per probe
+        self.th = None
+
+    def set(self, on):
+        with self.lock:
+            if on and not self.on:
+                self.on, self.since = True, time.time()
+                self.th = threading.Thread(target=self._run, daemon=True)
+                self.th.start()
+            elif not on:
+                self.on = False
+        S.meta["monitor"] = bool(on)
+        S.save()
+
+    def _bucket(self, t):
+        k = int(t // 10) * 10
+        if not self.cur or self.cur["t"] != k:
+            if self.cur:
+                self._close(self.cur)
+            self.cur = {"t": k, "ms": [], "lost": 0, "n": 0}
+        return self.cur
+
+    def _close(self, b):
+        good = [x for x in b["ms"]]
+        recent = [ms for t, ms in list(self.raw)[-60:]]
+        rg = [x for x in recent if x >= 0]
+        loss = (len(recent) - len(rg)) * 100.0 / len(recent) if recent else 0
+        dn = self._ratio(self.down)
+        up = self._ratio(self.up)
+        self.buckets.append({"t": b["t"], "delay": round(median(good), 1) if good else -1,
+                             "jitter": round(jitter_of(good), 1), "loss": round(b["lost"] * 100.0 / max(1, b["n"]), 1),
+                             "down": dn, "up": up,
+                             "score": aim_points(median(rg) if rg else 999, jitter_of(rg), loss) if rg else 0})
+
+    def _ratio(self, q):
+        rows = list(q)[-10:]
+        a, b = sum(r[0] for r in rows), sum(r[1] for r in rows)
+        return round(b * 100.0 / a, 2) if a else -1
+
+    def _run(self):
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(1.0)
+        addrs, dc, uc, i, l4 = [], None, None, 0, None
+        while self.on:
+            t0 = time.time()
+            if not addrs:
+                for h, p in STUNS:
+                    try:
+                        addrs.append((socket.gethostbyname(h), p))
+                    except OSError:
+                        pass
+            ms = -1
+            if addrs:
+                tid = os.urandom(12)
+                try:
+                    p0 = time.perf_counter()
+                    s.sendto(struct.pack("!HHI", 1, 0, 0x2112A442) + tid, addrs[i % len(addrs)])
+                    while True:
+                        d = s.recv(2048)
+                        if d[8:20] == tid:
+                            ms = round((time.perf_counter() - p0) * 1000, 1)
+                            break
+                except OSError:
+                    ms = -1
+            with self.lock:
+                self.raw.append((t0, ms))
+                b = self._bucket(t0)
+                b["n"] += 1
+                if ms >= 0:
+                    b["ms"].append(ms)
+                else:
+                    b["lost"] += 1
+            if i % 6 == 2:                                       # down: what Cloudflare resent
+                try:
+                    dc = dc or speed_conn()
+                    dc.request("GET", "/__down?bytes=%d" % self.TINY, headers=SPEED_HDR)
+                    r = dc.getresponse()
+                    _, now = server_timing(r)
+                    r.read()
+                    if now.get("sent") and l4 and l4.get("cid") == now.get("cid"):
+                        ds = int(now["sent"]) - int(l4["sent"])
+                        dr = int(now.get("retrans", 0)) - int(l4.get("retrans", 0))
+                        if ds > 0:
+                            with self.lock:
+                                self.down.append((ds, max(0, dr)))
+                    l4 = now
+                except Exception:
+                    dc, l4 = None, None
+            if i % 6 == 5 and IS_WIN:                           # up: what this PC resent
+                try:
+                    uc = uc or speed_conn()
+                    before = sent_resent(uc.sock)
+                    uc.request("POST", "/__up", body=b"0" * self.TINY,
+                               headers=dict(SPEED_HDR, **{"Content-Type": "text/plain;charset=UTF-8"}))
+                    uc.getresponse().read()
+                    after = sent_resent(uc.sock)
+                    if before and after and after[0] > before[0]:
+                        with self.lock:
+                            self.up.append((after[0] - before[0], max(0, after[1] - before[1])))
+                except Exception:
+                    uc = None
+            i += 1
+            time.sleep(max(0.0, 1.0 - (time.time() - t0)))
+        for c in (dc, uc):
+            try:
+                c and c.close()
+            except Exception:
+                pass
+        s.close()
+
+    def payload(self):
+        with self.lock:
+            raw = list(self.raw)
+            buckets = list(self.buckets)
+            recent = [ms for t, ms in raw[-60:]]
+            rg = [x for x in recent if x >= 0]
+            loss = (len(recent) - len(rg)) * 100.0 / len(recent) if recent else -1
+            now = {"delay": round(median(rg), 1) if rg else -1, "jitter": round(jitter_of(rg), 1),
+                   "loss": round(loss, 1), "down": self._ratio(self.down), "up": self._ratio(self.up),
+                   "score": aim_points(median(rg), jitter_of(rg), loss) if rg else (0 if recent else -1)}
+            return {"on": self.on, "since": self.since, "win": IS_WIN, "now": now,
+                    "raw": [[round(t, 1), ms] for t, ms in raw], "buckets": buckets}
+
+
+MON = Monitor()
+
+
+# ---------------------------------------------------------------------------
 # http
 # ---------------------------------------------------------------------------
 # --- static files (build.py swaps this region for the embedded UI) ---
@@ -2746,6 +3249,7 @@ STATIC = {
     "/export.js":   ("export.js",  "application/javascript; charset=utf-8"),
     "/flags.js":    ("flags.js",   "application/javascript; charset=utf-8"),
     "/welcome.js":  ("welcome.js", "application/javascript; charset=utf-8"),
+    "/speed.js":    ("speed.js",   "application/javascript; charset=utf-8"),
     "/logo.svg":    ("logo.svg",   "image/svg+xml"),
     "/icon.svg":    ("icon.svg",   "image/svg+xml"),
 }
@@ -2863,6 +3367,10 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/trace.json":
             host = (q.get("host") or [""])[0]
             return self.send(json.dumps(S.trace.get(host, {"running": False, "hops": [], "round": 0, "rounds": 3})))
+        if p == "/speed.json":
+            return self.send(json.dumps(SPEED.state()))
+        if p == "/monitor.json":
+            return self.send(json.dumps(MON.payload()))
         if p == "/gamesearch":
             return self.send(json.dumps({"items": game_search((q.get("q") or [""])[0])}))
         if p == "/notes.json":
@@ -2951,6 +3459,15 @@ class Handler(BaseHTTPRequestHandler):
             elif a == "failseen":
                 UP.failed = ""
             return self.send(json.dumps({"ok": True, "update": UP.payload()}))
+        if p == "/speed":
+            if body.get("action") == "start":
+                SPEED.start(int(body.get("seconds") or 10))
+            else:
+                SPEED.stop()
+            return self.send(json.dumps(SPEED.state()))
+        if p == "/monitor":
+            MON.set(bool(body.get("on")))
+            return self.send(json.dumps({"ok": True}))
         if p == "/export":
             return self.send(json.dumps(save_export(body)))
         if p == "/reveal":
@@ -3368,6 +3885,8 @@ def main():
     threading.Thread(target=ping_loop, daemon=True).start()
     threading.Thread(target=worker, daemon=True).start()
     UP.start()                       # once, now, in the background. never again
+    if S.meta.get("monitor"):        # it was left watching: carry on
+        MON.set(True)
     try:
         srv = Server(("127.0.0.1", PORT), Handler)
     except OSError:

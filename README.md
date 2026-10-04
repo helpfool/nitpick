@@ -53,8 +53,10 @@ worldwide, and ranks them.
 memory running below its rated speed, stacked game overlays, power plan, shader cache,
 free disk space.
 
-**Bufferbloat.** Fills your connection for 20 seconds and measures what happens to your
-ping, then grades it A+ to F and tells you what to do about it.
+**Speed test.** Download, upload, ping and packet loss against Cloudflare's free speed
+test, graded for gaming, streams and video calls in plain words, and whether your line
+stays usable while something else downloads. It can also keep watching quietly, for hours,
+on almost no data.
 
 ## Install
 
