@@ -535,11 +535,12 @@ function paintLine(e, k){
    The engine asks the download site once, at startup. Everything here just
    reflects what it found. Nothing installs, restarts or nags on its own: Nit
    asks once per launch, and the Settings row is always there either way. */
-var UPD = null, updOffered = false, restartOffered = false, notesOffered = false;
+var UPD = null, updOffered = false, restartOffered = false, notesOffered = false, failSaid = "";
 var bootAt = Date.now();   /* let the dashboard arrive before he says anything */
 
 function updSay(u){
   if (u.state === "downloading") return "Getting it, " + u.pct + "%";
+  if (u.state === "installing") return "Restarting into version " + u.latest + "...";
   if (u.state === "ready") return "Ready to install";
   if (u.state === "checking") return "Asking the site...";
   if (u.state === "error") return u.error || "Could not check.";
@@ -564,6 +565,8 @@ function paintUpdate(u){
   }
   if ($("ovAbout").classList.contains("show")) paintVerRow(u);
   if (Date.now() - bootAt < 2500) return;
+  if (!u.failed) failSaid = "";
+  else if (u.failed !== failSaid) return sayFailed(u);
   if (u.newer && !u.hidden && !updOffered && u.state === "available") offerUpdate(u);
   if (u.state === "ready" && !restartOffered) offerRestart(u);
   if (u.fresh && !notesOffered) offerNotes();
@@ -571,7 +574,7 @@ function paintUpdate(u){
 
 function paintVerRow(u){
   var r = $("verRow"); if (!r) return;
-  var busy = u.state === "downloading", ready = u.state === "ready";
+  var busy = u.state === "downloading" || u.state === "installing", ready = u.state === "ready";
   var btn = "";
   if (ready) btn = '<button class="btn new" id="vGo">Restart into it</button>';
   else if (busy) btn = "";
@@ -623,6 +626,14 @@ function offerRestart(u){
          [{label:"Restart now", value:"go", go:true}, {label:"Later", value:"no"}],
          "It takes a couple of seconds. Nothing you have set up is touched.")
     .then(function(v){ if (v === "go") updApi("apply"); });
+}
+/* the swap did not happen: say why, once, and that this version still works */
+function sayFailed(u){
+  failSaid = u.failed;
+  updOffered = restartOffered = true;
+  nitAsk("The update did not go through.", [{label:"OK", value:"ok", go:true}],
+         u.failed + " Each step is written to update.log in the Nitpick folder in your app data.")
+    .then(function(){ updApi("failseen"); });
 }
 function offerNotes(){
   notesOffered = true;
@@ -3037,7 +3048,7 @@ $("sNotes").addEventListener("click", function(){ showNotes(); });   /* layers o
 $("abClose").addEventListener("click", function(){ hidePanel("ovAbout"); });
 $("ovAbout").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovAbout"); });
 $("bEdgeUp").addEventListener("click", function(){
-  if (!UPD) return;
+  if (!UPD || UPD.state === "installing") return;
   if (UPD.state === "ready") updApi("apply");
   else if (UPD.newer) startDownload();
 });

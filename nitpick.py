@@ -667,8 +667,112 @@ def _get(url, timeout=12):
     return urlopen(req, timeout=timeout)
 
 
+UPLOG = os.path.join(DATA, "update.log")
+JOB = os.path.join(UPDIR, "swap.json")         # what the old version asks the new one to do
+STATUS = os.path.join(UPDIR, "swap-status.json")
+RESULT = os.path.join(UPDIR, "swap-result.json")
+
+
+def ulog(msg):
+    """Every step of an update, from both sides of the swap, in one file."""
+    line = "%s  [%s pid %d]  %s\n" % (datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3],
+                                      VERSION, os.getpid(), msg)
+    try:
+        if os.path.exists(UPLOG) and os.path.getsize(UPLOG) > 256 * 1024:
+            os.replace(UPLOG, UPLOG + ".1")
+        with open(UPLOG, "a", encoding="utf-8") as f:
+            f.write(line)
+    except Exception:
+        pass
+
+
+def _jwrite(path, data):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    os.replace(tmp, path)
+
+
+def _jread(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def _rm(path):
+    try:
+        os.remove(path)
+        return True
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+
+
+def _win_image(pid):
+    """Full path of a running process's exe, or ''."""
+    import ctypes
+    k = ctypes.windll.kernel32
+    k.OpenProcess.restype = ctypes.c_void_p
+    k.CloseHandle.argtypes = (ctypes.c_void_p,)
+    k.QueryFullProcessImageNameW.argtypes = (ctypes.c_void_p, ctypes.c_ulong, ctypes.c_wchar_p,
+                                             ctypes.POINTER(ctypes.c_ulong))
+    h = k.OpenProcess(0x1000, False, pid)
+    if not h:
+        return ""
+    try:
+        buf = ctypes.create_unicode_buffer(32768)
+        n = ctypes.c_ulong(len(buf))
+        return buf.value if k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)) else ""
+    finally:
+        k.CloseHandle(h)
+
+
+def _my_pids():
+    """Us, and the one-file launcher above us that holds the exe open until we exit."""
+    pids = [os.getpid()]
+    if IS_WIN and getattr(sys, "frozen", False):
+        pp = os.getppid()
+        if os.path.normcase(_win_image(pp)) == os.path.normcase(os.path.abspath(sys.executable)):
+            pids.append(pp)
+    return pids
+
+
+def _job_flags():
+    """Limit flags of the Windows job we run in, 0 if none."""
+    if not IS_WIN:
+        return 0
+    try:
+        import ctypes
+        buf = (ctypes.c_byte * 144)()                    # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        if not ctypes.windll.kernel32.QueryInformationJobObject(None, 9, buf, 144, None):
+            return 0
+        flags = int.from_bytes(bytes(buf[16:20]), "little")
+        ulog("job limits 0x%x" % flags)
+        return flags
+    except Exception as e:
+        ulog("could not read job limits: %s" % e)
+        return 0
+
+
+def _breakaway():
+    """CREATE_BREAKAWAY_FROM_JOB when our job would kill a child the moment we exit."""
+    f = _job_flags()
+    return 0x01000000 if f & 0x2000 and f & 0x1800 else 0
+
+
+def _spawn(args, cwd):
+    """Starts a process that must outlive us: no console, no handles of ours."""
+    flags = 0x00000200 | _breakaway() if IS_WIN else 0   # CREATE_NEW_PROCESS_GROUP
+    kw = {"creationflags": flags} if IS_WIN else {"start_new_session": True}
+    return subprocess.Popen(args, cwd=cwd, close_fds=True, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
+
+
 class Updater:
-    """state: idle | checking | available | downloading | ready | error | current"""
+    """state: idle | checking | available | downloading | ready | installing | error | current"""
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -681,6 +785,7 @@ class Updater:
         self.pct = 0
         self.file = ""
         self.checked = False
+        self.failed = ""                  # why the last swap did not happen, said once
         self.notes = self._cached_notes()
 
     # ---- what the dashboard sees ----
@@ -699,6 +804,7 @@ class Updater:
             "error": self.error,
             "can": bool(getattr(sys, "frozen", False)),
             "fresh": S.meta.get("seen") not in ("", None, VERSION),
+            "failed": self.failed,
         }
 
     # ---- once, at startup ----
@@ -706,7 +812,40 @@ class Updater:
         if self.checked:
             return
         self.checked = True
+        self._after_swap()
         threading.Thread(target=self._check, daemon=True).start()
+
+    def _after_swap(self):
+        """Reads how the last swap ended, then clears what it left behind."""
+        r = _jread(RESULT)
+        if r:
+            ulog("started from %s after a swap %s -> %s: %s" % (
+                sys.executable, r.get("from"), r.get("to"), "ok" if r.get("ok") else r.get("message")))
+            if not r.get("ok"):
+                self.failed = r.get("message") or "The update did not go through."
+            _rm(RESULT)
+
+        old = [os.path.join(UPDIR, f) for f in (os.listdir(UPDIR) if os.path.isdir(UPDIR) else [])
+               if f.endswith((".exe", ".part", ".cmd", ".sh", ".tmp")) or f in ("swap.json", "swap-status.json")]
+        if getattr(sys, "frozen", False):
+            old.append(sys.executable + ".old")
+
+        def tidy():
+            for i in range(30):                          # a swap still running needs its backup
+                try:
+                    if time.time() - os.path.getmtime(JOB) > 600:
+                        break
+                except OSError:
+                    break
+                time.sleep(10)
+            left = old
+            for i in range(12):                          # the new copy may still be on its way out
+                left = [f for f in left if not _rm(f)]
+                if not left:
+                    return
+                time.sleep(10)
+            ulog("could not clear %s" % ", ".join(left))
+        threading.Thread(target=tidy, daemon=True).start()
 
     def _check(self):
         self.state = "checking"
@@ -716,6 +855,7 @@ class Updater:
             self.state = "error"
             self.error = self._why(e)
             log("update check failed: %s" % e)
+            ulog("check %s failed: %s" % (SITE, e))
             return
         m = re.search(r'NIT_VERSION\s*=\s*"([^"]+)"', raw)
         if not m:
@@ -730,6 +870,8 @@ class Updater:
         sz = re.search(r'NIT_SIZE\s*=\s*"([^"]+)"', raw)
         self.size = sz.group(1) if sz else ""
         self.state = "available" if vkey(self.latest) > vkey(VERSION) else "current"
+        ulog("check %s: latest %s (%d bytes), this is %s, %s" % (
+            SITE, self.latest, self.bytes, VERSION, self.state))
         self._fetch_notes()
 
     def _why(self, e):
@@ -779,6 +921,7 @@ class Updater:
             part = os.path.join(UPDIR, "Nitpick-%s.part" % self.latest)
             out = os.path.join(UPDIR, "Nitpick-%s.exe" % self.latest)
             got, h = 0, hashlib.sha256()
+            ulog("download %s/download to %s" % (SITE, out))
             with _get(SITE + "/download", timeout=30) as r, open(part, "wb") as f:
                 total = self.bytes or int(r.headers.get("Content-Length") or 0)
                 while True:
@@ -802,10 +945,12 @@ class Updater:
             self.file = out
             self.pct = 100
             self.state = "ready"
+            ulog("downloaded %d bytes, sha256 %s, matches the site" % (got, h.hexdigest()))
         except Exception as e:
             self.state = "error"
             self.error = self._dlwhy(e)
             log("update download failed: %s" % e)
+            ulog("download failed: %s" % e)
             try:
                 os.remove(part)
             except Exception:
@@ -820,6 +965,9 @@ class Updater:
         return "The download stopped partway. Nothing was changed."
 
     # ---- swap and restart ----
+    # The new download does the swap itself (finish_update). A script cannot:
+    # started without a console, cmd.exe quits at its first pipe, which is how
+    # 1.5.0 and earlier vanish without updating.
     def apply(self):
         if self.state != "ready" or not self.file:
             return False
@@ -828,58 +976,67 @@ class Updater:
             self.error = "This copy runs from source, so there is no program file to replace."
             return False
         cur = os.path.abspath(sys.executable)
+        ulog("restart into %s asked: replace %s with %s" % (self.latest, cur, self.file))
+        folder = os.path.dirname(cur)
+        probe = os.path.join(folder, ".nitpick-write-test")
         try:
-            script = self._helper(cur, self.file)
-        except Exception as e:
-            self.state = "error"
-            self.error = "Could not prepare the swap. Nothing was changed."
-            log("update helper failed: %s" % e)
-            return False
-        S.meta["seen"] = VERSION
-        S.save()
-        try:
-            if IS_WIN:
-                subprocess.Popen(["cmd", "/c", script], creationflags=NOFLASH | 0x00000008,
-                                 close_fds=True)
-            else:
-                subprocess.Popen(["/bin/sh", script], start_new_session=True,
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except Exception as e:
-            self.state = "error"
-            self.error = "Could not start the swap. Nothing was changed."
-            log("update spawn failed: %s" % e)
-            return False
-        threading.Thread(target=lambda: (time.sleep(0.4), shutdown(0)), daemon=True).start()
+            with open(probe, "w") as f:
+                f.write("x")
+            os.remove(probe)
+        except OSError as e:
+            return self._fail("Windows will not let Nitpick change files in %s, so it cannot replace "
+                              "itself there. You are still on %s. Download version %s from %s and put "
+                              "it there yourself, or keep Nitpick in a folder of your own, like Desktop "
+                              "or Documents." % (folder, VERSION, self.latest, SITE), e)
+        f = _job_flags()
+        if f & 0x2000 and not f & 0x1800:                # kill on close, no way out
+            return self._fail("Nitpick was opened by another program that closes everything Nitpick "
+                              "starts, so the update could not finish. You are still on %s. Open "
+                              "Nitpick from its own icon and try again." % VERSION, "job 0x%x" % f)
+        self.state = "installing"
+        self.error = self.failed = ""
+        threading.Thread(target=self._handover, args=(cur,), daemon=True).start()
         return True
 
-    def _helper(self, cur, new):
-        """Waits for us to exit, replaces the program, starts it, deletes itself."""
-        pid = os.getpid()
-        if IS_WIN:
-            path = os.path.join(UPDIR, "swap.cmd")
-            body = ("@echo off\r\n"
-                    ":wait\r\n"
-                    'tasklist /fi "PID eq %d" 2>nul | find "%d" >nul\r\n'
-                    "if not errorlevel 1 (\r\n"
-                    "  ping -n 2 127.0.0.1 >nul\r\n"
-                    "  goto wait\r\n"
-                    ")\r\n"
-                    'move /y "%s" "%s" >nul\r\n'
-                    'start "" "%s"\r\n'
-                    'del "%%~f0"\r\n' % (pid, pid, new, cur, cur))
-        else:
-            path = os.path.join(UPDIR, "swap.sh")
-            body = ("#!/bin/sh\n"
-                    "while kill -0 %d 2>/dev/null; do sleep 0.2; done\n"
-                    'mv -f "%s" "%s"\n'
-                    'chmod +x "%s"\n'
-                    '"%s" &\n'
-                    'rm -f "$0"\n' % (pid, new, cur, cur, cur))
-        os.makedirs(UPDIR, exist_ok=True)
-        with open(path, "w", newline="") as f:
-            f.write(body)
-        os.chmod(path, 0o755)
-        return path
+    def _fail(self, msg, detail=""):
+        self.state = "ready" if self.file and os.path.isfile(self.file) else "error"
+        self.error = self.failed = msg
+        _rm(JOB)
+        ulog("not swapped: %s%s" % (msg, " (%s)" % detail if detail else ""))
+        return False
+
+    def _handover(self, cur):
+        """Starts the new version as the swapper and closes only once it has taken over."""
+        new = self.file
+        _rm(STATUS)
+        _rm(RESULT)
+        job = {"cur": cur, "new": new, "pids": _my_pids(), "port": PORT, "from": VERSION,
+               "to": self.latest, "args": sys.argv[1:]}
+        try:
+            _jwrite(JOB, job)
+            if not IS_WIN:
+                os.chmod(new, 0o755)
+            S.meta["seen"] = VERSION
+            S.save()
+            p = _spawn([new, "--finish-update", JOB], os.path.dirname(new))
+        except Exception as e:
+            return self._fail("Version %s could not be started, so nothing was changed. You are still "
+                              "on %s." % (self.latest, VERSION), e)
+        ulog("started %s --finish-update as pid %d; our pids %s" % (new, p.pid, job["pids"]))
+        end_at = time.time() + 60
+        while time.time() < end_at:
+            if (_jread(STATUS) or {}).get("ready"):
+                ulog("version %s is running and waiting for us; closing" % self.latest)
+                time.sleep(0.2)
+                shutdown(0)
+            if p.poll() is not None:
+                return self._fail("Version %s closed as soon as it started, so nothing was changed. "
+                                  "You are still on %s. Antivirus software is the usual reason."
+                                  % (self.latest, VERSION), "exit code %s" % p.returncode)
+            time.sleep(0.2)
+        end(p)
+        return self._fail("Version %s did not start within a minute, so nothing was changed. You are "
+                          "still on %s." % (self.latest, VERSION), "no word from pid %d" % p.pid)
 
     # ---- the user's answers ----
     def skip(self):
@@ -895,6 +1052,157 @@ class Updater:
 
 
 UP = Updater()
+
+
+class _Waiter:
+    """Handles to the old version's processes, opened while they are still
+    alive, so a reused pid cannot pass for them."""
+
+    def __init__(self, pids):
+        self.pids, self.h = list(pids), []
+        if IS_WIN:
+            import ctypes
+            k = ctypes.windll.kernel32
+            k.OpenProcess.restype = ctypes.c_void_p
+            for pid in self.pids:
+                h = k.OpenProcess(0x00100000, False, pid)        # SYNCHRONIZE
+                if h:
+                    self.h.append(h)
+                else:
+                    ulog("pid %d already gone" % pid)
+
+    def gone(self, secs):
+        end_at = time.time() + secs
+        if IS_WIN:
+            import ctypes
+            k = ctypes.windll.kernel32
+            k.WaitForSingleObject.argtypes = (ctypes.c_void_p, ctypes.c_ulong)
+            for h in self.h:
+                if k.WaitForSingleObject(h, max(0, int((end_at - time.time()) * 1000))) != 0:
+                    return False
+            return True
+        while time.time() < end_at:                       # os.kill(pid, 0) kills on Windows
+            try:
+                for pid in self.pids:
+                    os.kill(pid, 0)
+            except OSError:
+                return True
+            time.sleep(0.1)
+        return False
+
+
+def _retry(what, fn, secs):
+    """Tries until it works or time runs out. '' on success, else the last error."""
+    end_at, tries, err = time.time() + secs, 0, ""
+    while True:
+        tries += 1
+        try:
+            fn()
+            if tries > 1:
+                ulog("%s worked on try %d" % (what, tries))
+            return ""
+        except OSError as e:
+            if not err:
+                ulog("%s failed, retrying: %s" % (what, e))
+            err = str(e)
+        if time.time() > end_at:
+            ulog("%s gave up after %d tries: %s" % (what, tries, err))
+            return err
+        time.sleep(0.5)
+
+
+def _came_up(p, port, want, exe, secs):
+    """'' once the started copy answers as the version and file we expect."""
+    import http.client
+    t0 = time.time()
+    while time.time() - t0 < secs:
+        if p.poll() is not None:
+            return "it closed by itself %.1f s after starting (exit code %s)" % (time.time() - t0, p.returncode)
+        try:
+            c = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+            c.request("GET", "/version")
+            got = json.loads(c.getresponse().read().decode("utf-8"))
+            c.close()
+            if got.get("version") == want and os.path.normcase(got.get("exe", "")) == os.path.normcase(exe):
+                ulog("%s answers on port %d as %s after %.1f s" % (exe, port, want, time.time() - t0))
+                return ""
+            return "another copy of Nitpick answered instead (%s, %s)" % (got.get("version"), got.get("exe"))
+        except (OSError, ValueError, http.client.HTTPException):
+            pass
+        time.sleep(0.5)
+    return "it did not answer within %d s" % secs
+
+
+def finish_update(path):
+    """--finish-update <job>: runs from the new download. Waits for the old
+    version to close, puts this exe in its place, starts it and checks it runs.
+    On any failure the old exe goes back and is started, with the reason.
+    Every future version must keep this flag: the version before it calls it."""
+    job = _jread(path) or {}
+    me = os.path.abspath(sys.executable)
+    cur, frm = job.get("cur", ""), job.get("from", "?")
+    args = job.get("args") or []
+    ulog("swap helper running from %s: %s -> %s, target %s" % (me, frm, VERSION, cur))
+    if not cur or not getattr(sys, "frozen", False):
+        ulog("nothing to do: no target, or not a packed exe")
+        return
+    old = _Waiter(job.get("pids") or [])
+    _jwrite(STATUS, {"ready": True, "pid": os.getpid()})
+    bak = cur + ".old"
+    try:
+        ok, msg, start = _swap(old, me, cur, bak, job.get("port", PORT), frm, args)
+    except Exception as e:
+        ulog("swap helper crashed: %r" % e)
+        if os.path.exists(bak):
+            _retry("putting the old version back", lambda: os.replace(bak, cur), 30)
+        ok, msg, start = False, "The update hit an unexpected error (%s), so you are still on %s." % (e, frm), cur
+    _jwrite(RESULT, {"ok": ok, "message": msg, "from": frm, "to": VERSION})
+    _rm(STATUS)
+    _rm(JOB)
+    ulog(("swap done: %s" % msg) if ok else ("swap failed: %s" % msg))
+    if start:
+        try:
+            p = _spawn([start] + args, os.path.dirname(start))
+            ulog("started %s as pid %d" % (start, p.pid))
+        except OSError as e:
+            ulog("could not start %s: %s" % (start, e))
+
+
+def _swap(old, me, cur, bak, port, frm, args):
+    """(ok, message, exe to start afterwards)"""
+    to = VERSION
+    if not old.gone(60):
+        return False, "Version %s did not close within a minute, so nothing was changed." % frm, None
+    ulog("the old version has closed")
+    _rm(bak)
+    err = _retry("moving the old version aside", lambda: os.replace(cur, bak), 30)
+    if err:
+        return False, ("Another program kept %s open, so it could not be replaced. Antivirus or "
+                       "backup software checking the file is the usual reason. Nothing was changed; "
+                       "you are still on %s. Try again in a minute." % (cur, frm)), cur
+    ulog("moved the old version aside to %s" % bak)
+    err = _retry("copying version %s into place" % to, lambda: shutil.copy(me, cur), 10)
+    if err:
+        _rm(cur)
+        back = _retry("putting the old version back", lambda: os.replace(bak, cur), 30)
+        return False, ("Version %s could not be written to %s, so you are still on %s."
+                       % (to, cur, frm)), bak if back else cur
+    ulog("copied %s over %s (%d bytes)" % (me, cur, os.path.getsize(cur)))
+    p = None
+    try:
+        p = _spawn([cur] + args, os.path.dirname(cur))
+        ulog("started %s as pid %d" % (cur, p.pid))
+        why = _came_up(p, port, to, cur, 60)
+    except OSError as e:
+        why = "it could not be started (%s)" % e
+    if not why:
+        _retry("removing the old copy", lambda: _rm(bak) or os.remove(bak), 10)
+        return True, "now on %s" % to, None
+    ulog("version %s is not working: %s" % (to, why))
+    end(p)
+    back = _retry("putting the old version back", lambda: os.replace(bak, cur), 30)
+    return False, ("Version %s was installed but %s, so Nitpick put %s back. Nothing else was "
+                   "changed." % (to, why, frm)), bak if back else cur
 
 
 # ---------------------------------------------------------------------------
@@ -2448,6 +2756,8 @@ class Handler(BaseHTTPRequestHandler):
         # --- end serve static ---
         if p == "/data.json":
             return self.send(json.dumps(payload()))
+        if p == "/version":
+            return self.send(json.dumps({"version": VERSION, "exe": os.path.abspath(sys.executable)}))
         if p == "/history.json":
             key = (q.get("key") or [""])[0]
             mins = int((q.get("mins") or ["10"])[0])
@@ -2569,6 +2879,8 @@ class Handler(BaseHTTPRequestHandler):
             elif a == "seen":
                 S.meta["seen"] = VERSION
                 S.save()
+            elif a == "failseen":
+                UP.failed = ""
             return self.send(json.dumps({"ok": True, "update": UP.payload()}))
         if p == "/export":
             return self.send(json.dumps(save_export(body)))
@@ -2941,6 +3253,14 @@ def main():
     if "--frames-helper" in sys.argv:
         i = sys.argv.index("--frames-helper")
         helper_main(sys.argv[i + 1:])
+        return
+    if "--finish-update" in sys.argv:
+        i = sys.argv.index("--finish-update")
+        try:
+            finish_update(sys.argv[i + 1] if i + 1 < len(sys.argv) else JOB)
+        except Exception as e:
+            ulog("swap helper crashed: %r" % e)
+            raise
         return
     if "--engine-check" in sys.argv:
         sys.exit(0 if engine_check() else 1)
