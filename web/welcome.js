@@ -332,7 +332,7 @@ function welcomeBoxes(){
       if (k === "bnet"){
         var h = (BNET[reg] || "eu") + ".actual.battle.net";
         if (!extra.some(function(x){ return x.host === h; }))
-          extra.push({name:"Battle.net", host:h, group:"PLATFORM", highMs:300, probe:"tcp", port:443, why:"Blizzard's servers for your part of the world."});
+          extra.push({name:"Battle.net", host:h, group:"PLATFORM", highMs:300, probe:"tcp", port:1119, why:"Blizzard's servers for your part of the world."});
       } else add(k);
     });
     if (o && o.host && !extra.some(function(x){ return x.host === o.host; }))

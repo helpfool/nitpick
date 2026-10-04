@@ -621,6 +621,8 @@ class State:
         self.dns = {"host": "cm0.steampowered.com", "current": [], "seen": []}
         self.dns_race = {"rows": [], "disagree": False}
         self.relays = {"status": "idle", "scanned": 0, "total": 0, "updated": "", "best": []}
+        self.relays_all = []
+        self.world = {"updated": "", "rows": [], "busy": False}
         self.blocks = {"rows": [], "verdict": ""}
         self.link = {}
         self.path = {"host": "", "status": "idle", "hops": []}
@@ -628,7 +630,7 @@ class State:
         self.conns = {"updated": "", "rows": [], "udp": []}
         self.rig = {"updated": "", "checks": []}
         self.trace = {}
-        self.cmd = {"path": "", "mtu": "", "conns": 0, "relayscan": 0, "rig": 0}
+        self.cmd = {"path": "", "mtu": "", "conns": 0, "relayscan": 0, "rig": 0, "world": 0}
         self.netinfo = {"gateway": "", "resolvers": [], "isp": "", "ready": False}
         self.seen_ips = {}
         self.meta = {}                    # skipped version, last version run
@@ -1589,6 +1591,11 @@ def worker():
                 S.cmd["rig"] = 0
                 S.rig = {"updated": datetime.now().strftime("%H:%M:%S"), "checks": rig_checks()}
 
+            # the world's game services, on demand
+            if S.cmd["world"] and not S.world.get("busy"):
+                S.cmd["world"] = 0
+                threading.Thread(target=scan_world, daemon=True).start()
+
             # connections, on demand
             if S.cmd["conns"]:
                 S.cmd["conns"] = 0
@@ -1634,11 +1641,63 @@ def scan_relays():
             best.append({"code": it["code"], "desc": it["desc"], "ip": it["ip"], "ms": ms})
         best = [b for b in best if b["ms"] >= 0] + [b for b in best if b["ms"] < 0]
         best.sort(key=lambda b: b["ms"] if b["ms"] >= 0 else 99999)
+        S.relays_all = best
         S.relays = {"status": "done", "scanned": len(items), "total": len(items),
                     "updated": datetime.now().strftime("%H:%M:%S"), "best": best[:12]}
     except Exception:
         S.relays = {"status": "done", "scanned": 0, "total": 0,
                     "updated": datetime.now().strftime("%H:%M:%S"), "best": []}
+
+
+# The big game services, each by an address its own client talks to. Measured
+# from here: does it answer, and how long does a connection take.
+WORLD = [
+    ("Steam", "Valve", "api.steampowered.com"),
+    ("Steam store", "Valve", "store.steampowered.com"),
+    ("Steam community", "Valve", "steamcommunity.com"),
+    ("Epic Games", "Epic", "account-public-service-prod.ol.epicgames.com"),
+    ("Fortnite", "Epic", "fortnite-public-service-prod11.ol.epicgames.com"),
+    ("Riot", "Riot", "auth.riotgames.com"),
+    ("Valorant", "Riot", "clientconfig.rpg.riotgames.com"),
+    ("Battle.net Americas", "Blizzard", "us.actual.battle.net:1119"),
+    ("Battle.net Europe", "Blizzard", "eu.actual.battle.net:1119"),
+    ("Battle.net Asia", "Blizzard", "kr.actual.battle.net:1119"),
+    ("Xbox network", "Microsoft", "title.mgt.xboxlive.com"),
+    ("PlayStation Network", "Sony", "auth.api.sonyentertainmentnetwork.com"),
+    ("EA", "EA", "signin.ea.com"),
+    ("Ubisoft Connect", "Ubisoft", "public-ubiservices.ubi.com"),
+    ("Rockstar", "Rockstar", "prod.ros.rockstargames.com"),
+    ("Minecraft", "Mojang", "sessionserver.mojang.com"),
+    ("Roblox", "Roblox", "gamejoin.roblox.com"),
+    ("PUBG", "Krafton", "api.pubg.com"),
+    ("Call of Duty", "Activision", "my.callofduty.com"),
+    ("Discord", "Discord", "gateway.discord.gg"),
+]
+
+
+def scan_world():
+    """Three connections to each, all at once; the middle time is its time."""
+    S.world["busy"] = True
+    rows = [None] * len(WORLD)
+
+    def one(i, name, who, host):
+        host, _, port = host.partition(":")            # Battle.net answers on its own port
+        ip = resolve(host)
+        times = []
+        for _ in range(3):
+            ms, how = tcp_detail(host, int(port or 443), 3000, ip) if ip else (-1, "name")
+            times.append(ms)
+        good = sorted(t for t in times if t >= 0)
+        rows[i] = {"name": name, "who": who, "host": host,
+                   "ms": good[len(good) // 2] if good else -1,
+                   "lost": len(times) - len(good), "state": "ok" if good else ("name" if not ip else "down")}
+    ths = [threading.Thread(target=one, args=(i,) + w, daemon=True) for i, w in enumerate(WORLD)]
+    for t in ths:
+        t.start()
+    for t in ths:
+        t.join(15)
+    S.world = {"updated": datetime.now().strftime("%H:%M:%S"), "busy": False,
+               "rows": [r for r in rows if r], "relays": S.relays_all}
 
 
 # What a program is called, who an address belongs to, and what a port is for.
@@ -3369,6 +3428,8 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/trace.json":
             host = (q.get("host") or [""])[0]
             return self.send(json.dumps(S.trace.get(host, {"running": False, "hops": [], "round": 0, "rounds": 3})))
+        if p == "/world.json":
+            return self.send(json.dumps(S.world))
         if p == "/speed.json":
             return self.send(json.dumps(SPEED.state()))
         if p == "/monitor.json":
@@ -3483,6 +3544,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send('{"ok":true}')
         if p == "/conns":
             S.cmd["conns"] = 1
+            return self.send('{"ok":true}')
+        if p == "/world":
+            S.cmd["world"] = 1
             return self.send('{"ok":true}')
         if p == "/relayscan":
             S.cmd["relayscan"] = 1

@@ -79,8 +79,9 @@ var ICONPATH = {
   edit:     '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   details:  '<path d="M4 6h16M4 12h16M4 18h10"/>',
   compact:  '<path d="M4 9h16M4 15h16"/>',
-  pause:    '<path d="M9 5v14M15 5v14"/>',
-  play:     '<path d="M8 5.5v13l10.5-6.5z"/>',
+  pause:    '<rect x="6.5" y="5.5" width="3.8" height="13" rx="1"/><rect x="13.7" y="5.5" width="3.8" height="13" rx="1"/>',
+  play:     '<path d="M8.5 6.2v11.6a.8.8 0 0 0 1.2.7l9.2-5.8a.8.8 0 0 0 0-1.4L9.7 5.5a.8.8 0 0 0-1.2.7z"/>',
+  globe:    '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5S9.7 5.9 12 3.5z"/>',
   lock:     '<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/>',
   unlock:   '<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 6.8-1.2"/>',
   trash:    '<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7"/>',
@@ -1856,7 +1857,7 @@ function locSuggestions(){
               note:"The closest Twitch ingest for " + loc.name + "."});
   });
   if (picks.bnet) out.push({name:"Battle.net - " + loc.name, host:picks.bnet, group:"PLATFORM", highMs:300,
-                            probe:"tcp", port:443, note:"Blizzard's server for your part of the world."});
+                            probe:"tcp", port:1119, note:"Blizzard's server for your part of the world."});
   /* fastest DNS, by what the race actually measured */
   var race = (lastData && lastData.dnsRace && lastData.dnsRace.rows) || [];
   var dns = [];
@@ -2919,7 +2920,7 @@ function openMtu(){
 }
 var connFilter = "games";       /* games and game services, or everything */
 
-var CONNTITLE = "Game connections";
+var CONNTITLE = "Apps online now";
 function openConns(){
   openTool(CONNTITLE,
     '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">Looking at what is connected right now</div>' + skTable(5, 4), 720);
@@ -2984,6 +2985,65 @@ function addConn(ip, port){
   var list = currentList();
   list.push({name:ip, host:ip, group:"STEAM", highMs:300, probe:"tcp", port:port});
   api("/targets", {targets:list}).then(function(){ closeTool(); notifyConfirm("Watching " + ip + " now.", "It is on the main screen, tested once a second alongside everything else."); setTimeout(tick, 1100); });
+}
+/* ============ game servers worldwide ============
+   The big game services, each asked from this PC right now, and Valve's game
+   relays around the world with the ping to each. Asked again every minute
+   while it is open. */
+var WORLDTITLE = "Game servers worldwide", worldTimer = 0;
+var CONTINENT = [
+  ["Europe", /England|France|Germany|Netherlands|Spain|Sweden|Poland|Austria|Finland|Italy|Romania|Czech|Denmark|Ireland|Portugal|Norway|Switzerland|Belgium/],
+  ["North America", /Georgia|Illinois|Texas|California|Washington|Virginia|New York|Oklahoma|Florida|Canada/],
+  ["South America", /Brazil|Chile|Peru|Argentina|Colombia/],
+  ["Middle East and Africa", /Emirates|Bahrain|Israel|Turkey|Saudi|South Africa/],
+  ["Asia", /Japan|Korea|Singapore|Hong Kong|India|China|Taiwan|Philippines|Malaysia|Thailand|Indonesia|Vietnam/],
+  ["Oceania", /Australia|New Zealand|Guam/]
+];
+function openWorld(){
+  var sk = '<div class="wsk">' + skTable(6, 3) + '</div>';
+  openTool(WORLDTITLE, '<p class="fnote">Asking each service from your PC now. This takes a few seconds.</p>' + sk, 780);
+  api("/world", {});
+  clearTimeout(worldTimer);
+  var poll = function(n){
+    if (toolMode !== WORLDTITLE) return;
+    fetch("/world.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(w){
+      if (toolMode !== WORLDTITLE) return;
+      if (w.rows && w.rows.length && !w.busy) renderWorld(w);
+      worldTimer = setTimeout(function(){ poll(n + 1); }, w.busy || !w.rows.length ? 800 : 5000);
+      if (n && n % 12 === 0) api("/world", {});           /* every minute while open */
+    }).catch(function(){ worldTimer = setTimeout(function(){ poll(n + 1); }, 2000); });
+  };
+  poll(0);
+}
+function renderWorld(w){
+  var rows = w.rows || [], up = rows.filter(function(r){ return r.ms >= 0; }), worst = 60;
+  up.forEach(function(r){ if (r.ms > worst) worst = r.ms; });
+  var down = rows.filter(function(r){ return r.ms < 0; });
+  var level = !down.length ? "ok" : down.length === rows.length ? "bad" : "warn";
+  var say = !down.length ? "All " + rows.length + " answer you right now." :
+    down.length === rows.length ? "None of them answer. That is your connection, not the games." :
+    down.length + " of " + rows.length + " do not answer you: " + nameList(down) + ". The rest do, so your connection is working; those services are down or blocked where you are.";
+  var html = verdict(level, esc(say)).replace('class="tverd', 'class="tverd top') +
+    '<p class="fnote dim">Asked at ' + esc(w.updated) + ' from your PC: a connection is opened to each service the way its own app does, three times, and the middle time is shown.</p>' +
+    '<div class="wgrid">' + rows.map(function(r){
+      var lvl = r.ms < 0 ? "bad" : r.ms < 120 ? "ok" : r.ms < 260 ? "warn" : "bad";
+      return '<div class="wsvc ' + lvl + '"><div class="wsn"><b>' + esc(r.name) + '</b><span>' + esc(r.who) + '</span></div>' +
+        (r.ms < 0 ? '<em>' + (r.state === "name" ? "cannot be found" : "no answer") + '</em>' : '<em style="color:' + msInk(r.ms) + '">' + r.ms + 'ms</em>') +
+        meter(r.ms < 0 ? 100 : r.ms / worst * 100, r.ms < 0 ? "var(--bad)" : msFill(r.ms), true) + '</div>';
+    }).join("") + '</div>';
+  var rl = (w.relays || []).filter(function(r){ return r.ms >= 0; });
+  if (rl.length){
+    html += '<div class="sechead">VALVE\'S GAME RELAYS AROUND THE WORLD</div><div class="wrelays">';
+    CONTINENT.forEach(function(c){
+      var mine = rl.filter(function(r){ return c[1].test(r.desc); }).sort(function(a, b){ return a.ms - b.ms; });
+      if (!mine.length) return;
+      html += '<div class="wcont"><span>' + c[0] + '</span><div class="chips">' + mine.slice(0, 6).map(function(r){
+        return '<span class="chip"><b>' + esc(r.desc.replace(/\s*\(.*\)$/, "")) + '</b> <i style="color:' + msInk(r.ms) + '">' + r.ms + 'ms</i></span>';
+      }).join("") + '</div></div>';
+    });
+    html += '</div>';
+  } else html += '<p class="fnote dim">Valve\'s relays are still being measured; they appear here once they have been.</p>';
+  setBody($("tBody"), html);
 }
 function openHeat(){
   var sk = '<div class="heat">';
@@ -3179,6 +3239,7 @@ $("rail").addEventListener("click", function(ev){
   else if (a === "mtu") openMtu();
   else if (a === "heat") openHeat();
   else if (a === "conns") openConns();
+  else if (a === "world") openWorld();
   else if (a === "settings"){ buildSettings(); $("ovSet").classList.add("show"); sizeSettings(); $("ovSet").classList.remove("show"); showPanel("ovSet"); }
   else if (a === "about") openAbout();
   else if (a === "notes"){ showNotes(UPD && UPD.version); notesRead(); }
@@ -3193,7 +3254,7 @@ function setDetail(on){
   var b = $("bDetail");
   b.innerHTML = icon(on ? "compact" : "details");
   b.className = "hicon" + (on ? " on" : "");
-  iconLabel(b, on ? "Show only the ping on each card" : "Show more on each card");
+  iconLabel(b, on ? "Showing more on each card. Click to show only the ping" : "Show more on each card");
 }
 $("bDetail").addEventListener("click", function(){ setDetail(!detail); });
 $("sNotes").addEventListener("click", function(){ showNotes(); });   /* layers over About */

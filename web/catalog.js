@@ -85,7 +85,7 @@ var CATALOG = [
      note:"Riot's login, shared by Valorant and League."},
     {name:"EA", host:"signin.ea.com", group:"PLATFORM", highMs:300, probe:"tcp", port:443,
      note:"EA's sign-in service, used by the EA app and its games."},
-    {name:"Battle.net", host:"", group:"PLATFORM", highMs:300, probe:"tcp", port:443,
+    {name:"Battle.net", host:"", group:"PLATFORM", highMs:300, probe:"tcp", port:1119,
      note:"Blizzard runs a separate address per region - pick yours.",
      regions:[{name:"Americas", host:"us.actual.battle.net"},
               {name:"Europe",   host:"eu.actual.battle.net"},
