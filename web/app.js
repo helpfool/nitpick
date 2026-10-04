@@ -19,9 +19,10 @@
 /* ============ theme ============ */
 /* Dark only for now. The values live in web/tokens.css. */
 
-/* Each kind of alert can be on or off, and make a sound or not, under the
-   master switch. Single timeouts start off: on a busy line they fire
-   constantly and mean nothing. */
+/* Each kind of alert has two switches of its own: whether it shows at the top
+   of the window, and whether it makes a sound. Either works without the
+   other. Single timeouts start off: on a busy line they fire constantly and
+   mean nothing. Mute, in the header, silences every sound at once. */
 var ALERTKINDS = [
   {id:"down",    name:"A box stops answering", desc:"Three checks in a row got nothing back.", on:1, snd:1},
   {id:"back",    name:"A box answers again",   desc:"It came back after a gap.", on:1, snd:1},
@@ -39,6 +40,13 @@ function loadAlertPrefs(){
       : {on: old[k.id] === undefined ? !!k.on : !!old[k.id],
          snd: !!k.snd && old.sound !== false && old.sound !== 0};
   });
+  /* the old master switch, turned off: every kind starts off the screen once */
+  try {
+    if (localStorage.getItem("nit.bell") === "0" && !saved){
+      Object.keys(out).forEach(function(k){ out[k].on = false; });
+    }
+    localStorage.removeItem("nit.bell");
+  } catch(e){}
   return out;
 }
 function saveAlertPrefs(){ try { localStorage.setItem("nit.alerts2", JSON.stringify(alertPrefs)); } catch(e){} }
@@ -53,7 +61,7 @@ function eventKind(m){
 var SLOTS = 60, els = {}, order = [], cfg = {}, lastData = null, lastEventId = 0, built = false;
 var arrange = false;
 var detail = localStorage.getItem("nit.detail") === "1";   /* extra statistics on the cards */
-var bell = localStorage.getItem("nit.bell") !== "0";   /* master switch, on unless turned off */
+var muted = localStorage.getItem("nit.mute") === "1";   /* every sound, at once */
 var alertPrefs = loadAlertPrefs();
 var pinned = localStorage.getItem("nit.pin") !== "0";   /* open unless collapsed */
 var motion = localStorage.getItem("nit.motion") !== "0";
@@ -1332,8 +1340,8 @@ function announce(ev, key){
   var who = key || (/dns|steam ip/i.test(ev.m) ? "dns" : "app");
   var gate = alerty ? alertGate(who, kind) : "show";
   if (gate === "drop") return;
-  if (!bell) return;                                   /* the master switch */
   var pref = alertPrefs[kind] || {on:true, snd:false};
+  if (alerty && pref.snd) beep(ev.k);                  /* a sound needs no note, and a note no sound */
   if (!pref.on) return;
   var where = "";
   if (e){
@@ -1344,7 +1352,6 @@ function announce(ev, key){
   } else if (/dns|steam ip/i.test(ev.m)){ flashEl($("panelLeft"), ev.k); where = "see the DNS panel"; }
   else { flashEl($("panelRight"), ev.k); where = "see live events"; }
   if (!alerty) return;
-  if (pref.snd) beep(ev.k);
   var msg = ev.m;
   if (gate === "storm"){
     msg = stormN + " connections stopped answering at once";
@@ -1387,6 +1394,7 @@ function ask(question, choices, detail){
 }
 
 function beep(kind){
+  if (muted) return;
   try{
     if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
     var t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
@@ -1397,15 +1405,18 @@ function beep(kind){
     o.start(t); o.stop(t+.34);
   }catch(e){}
 }
-function setBell(on){
-  bell = on; localStorage.setItem("nit.bell", on ? "1" : "0");
-  $("bAlerts").className = "hicon" + (on ? " on" : " off");
-  iconLabel($("bAlerts"), on ? "Alerts are on" : "Alerts are off");
-  $("swBell").querySelector(".tgl").classList.toggle("on", on);
-  $("alertList").classList.toggle("off", !on);
-  if (on){ if (alertPrefs.back.snd) beep("good"); notifyConfirm("Alerts on.", "A note appears when something drops or comes back. Nothing else."); }
-  else notifyConfirm("Alerts off.", "Nothing will interrupt you. Anything you do yourself is still confirmed.");
-  if (on){ try{ if (window.Notification && Notification.permission === "default") Notification.requestPermission(); }catch(e){} }
+/* Mute: one press and Nitpick makes no sound at all. Which alerts would have
+   a sound is kept, in Settings, for when it is pressed again. */
+function setMute(on, quiet){
+  muted = on;
+  try { localStorage.setItem("nit.mute", on ? "1" : "0"); } catch(e){}
+  var b = $("bMute"), want = on ? "soundOff" : "sound";
+  if (b.dataset.ic !== want){ b.dataset.ic = want; b.innerHTML = icon(want); }
+  b.className = "hicon" + (on ? " on" : "");
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  iconLabel(b, on ? "Sound is off. Click to turn it back on" : "Mute every sound");
+  if (!quiet) notifyConfirm(on ? "Muted." : "Sound is back on.",
+                            on ? "Nitpick makes no sound until you press it again." : "Alerts that have a sound will play it.");
 }
 
 /* ============ arrange ============ */
@@ -2345,28 +2356,44 @@ function setPage(id){
   pages.scrollTop = 0;
   handoff(out, inn, dir, "y", null, function(){ inn.classList.add("on"); });
 }
+/* one switch per layer per kind, and one row on top that turns a whole
+   layer on or off; when the kinds differ it shows as part way */
+function sw(on, label, extra){
+  return '<button class="tgl' + (on === true ? " on" : on === null ? " some" : "") + '" role="switch" aria-checked="' +
+    (on === true ? "true" : on === null ? "mixed" : "false") + '" aria-label="' + esc(label) + '"' + (extra || "") + '><i class="tg"></i></button>';
+}
 function buildAlerts(){
   var al = $("alertList");
-  al.innerHTML = '<div class="ahead"><span></span><span>SHOW</span><span>SOUND</span></div>' +
+  var all = function(f){ var n = ALERTKINDS.filter(function(k){ return alertPrefs[k.id][f]; }).length; return n === ALERTKINDS.length ? true : n === 0 ? false : null; };
+  al.innerHTML = '<div class="ahead"><span></span><span>AT THE TOP</span><span>SOUND</span></div>' +
+    '<div class="akind every"><div class="atx"><b>Every kind</b><small>Turns the whole column on or off.</small></div>' +
+      sw(all("on"), "Show every kind at the top", ' data-all="on"') + sw(all("snd"), "Every kind makes a sound", ' data-all="snd"') + '</div>' +
     ALERTKINDS.map(function(k){
       var p = alertPrefs[k.id];
-      return '<div class="akind' + (p.on ? "" : " quiet") + '" data-k="' + k.id + '">' +
+      return '<div class="akind" data-k="' + k.id + '">' +
         '<div class="atx"><b>' + esc(k.name) + '</b><small>' + esc(k.desc) + '</small></div>' +
-        '<button class="tgl' + (p.on ? " on" : "") + '" role="switch" aria-checked="' + (p.on ? "true" : "false") + '" aria-label="Show: ' + esc(k.name.toLowerCase()) + '"><i class="tg"></i></button>' +
-        '<button class="snd' + (p.snd ? " on" : "") + '" aria-pressed="' + (p.snd ? "true" : "false") + '" title="' + (p.snd ? "With a sound" : "Silent") + '" aria-label="Sound: ' + esc(k.name.toLowerCase()) + '"' + (p.on ? "" : " disabled") + '>' + icon(p.snd ? "sound" : "soundOff") + '</button>' +
+        sw(p.on, "Show at the top: " + k.name.toLowerCase(), ' data-f="on"') + sw(p.snd, "Sound: " + k.name.toLowerCase(), ' data-f="snd"') +
       '</div>';
     }).join("");
-  al.classList.toggle("off", !bell);
-  al.querySelectorAll(".akind").forEach(function(row){
-    var id = row.dataset.k;
-    row.querySelector(".tgl").addEventListener("click", function(){
-      alertPrefs[id].on = !alertPrefs[id].on; saveAlertPrefs(); buildAlerts();
-    });
-    row.querySelector(".snd").addEventListener("click", function(){
-      alertPrefs[id].snd = !alertPrefs[id].snd; saveAlertPrefs(); buildAlerts();
-      if (alertPrefs[id].snd) beep(id === "back" ? "good" : "bad");
+  al.querySelectorAll(".tgl[data-all]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var f = b.dataset.all, to = all(f) !== true;
+      ALERTKINDS.forEach(function(k){ alertPrefs[k.id][f] = to; });
+      saveAlertPrefs(); buildAlerts();
+      if (f === "snd" && to) beep("good");
     });
   });
+  al.querySelectorAll(".akind[data-k]").forEach(function(row){
+    var id = row.dataset.k;
+    row.querySelectorAll(".tgl").forEach(function(b){
+      b.addEventListener("click", function(){
+        var f = b.dataset.f;
+        alertPrefs[id][f] = !alertPrefs[id][f]; saveAlertPrefs(); buildAlerts();
+        if (f === "snd" && alertPrefs[id].snd) beep(id === "back" ? "good" : "bad");
+      });
+    });
+  });
+  $("muteNote").hidden = !muted;
 }
 
 /* ============ the alert notice ============
@@ -2964,7 +2991,6 @@ function buildSettings(){
   buildAlerts();
   buildDanger();
   $("swMotion").className = "sw2" + (motion ? " on" : "");
-  $("swBell").querySelector(".tgl").classList.toggle("on", bell);
 }
 
 /* ============ wiring ============ */
@@ -2978,7 +3004,7 @@ function engineOffline(off){
 }
 $("bTheme").addEventListener("click", lightLater);
 $("bPause").addEventListener("click", clickPause);
-$("bAlerts").addEventListener("click", function(){ setBell(!bell); });
+$("bMute").addEventListener("click", function(){ setMute(!muted); if ($("ovSet").classList.contains("show")) buildAlerts(); });
 $("bAdd").addEventListener("click", openAdd);
 function paintPin(){
   /* the chevron points the way the sidebar will go when you click it */
@@ -3004,7 +3030,6 @@ $("rail").addEventListener("click", function(ev){
   else if (a === "quit") askQuit();
 });
 $("swMotion").addEventListener("click", function(){ motion = !motion; localStorage.setItem("nit.motion", motion ? "1" : "0"); document.body.classList.toggle("nomotion", !motion); $("swMotion").className = "sw2" + (motion ? " on" : ""); });
-$("swBell").querySelector(".tgl").addEventListener("click", function(){ setBell(!bell); });
 function setDetail(on){
   detail = on;
   try { localStorage.setItem("nit.detail", on ? "1" : "0"); } catch(e){}
@@ -3030,8 +3055,8 @@ $("setNav").addEventListener("click", function(ev){
   if (b) setPage(b.dataset.page);
 });
 $("sTry").addEventListener("click", function(){
-  showNotice("Example: Steam relay is down (3 in a row)", "bad", "this is what a note looks like", "example");
-  if (alertPrefs.down.snd) beep("bad");
+  showNotice("Example: Steam is down (3 in a row)", "bad", "this is what a note looks like", "example");
+  beep("bad");
 });
 $("ovSet").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovSet"); });
 function pickTab(t){
@@ -3136,8 +3161,7 @@ setDetail(detail);
 document.body.classList.toggle("pinned", pinned);
 document.body.classList.toggle("nomotion", !motion);
 paintPin();
-$("bAlerts").className = "hicon" + (bell ? " on" : " off");
-iconLabel($("bAlerts"), bell ? "Alerts are on" : "Alerts are off");
+setMute(muted, true);
 setInterval(rawPoll, 1000);
 fetch("/monitor.json").then(function(r){ return r.json(); }).then(function(m){ paintMonDot(m.on); }).catch(function(){});
 

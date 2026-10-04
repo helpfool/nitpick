@@ -97,9 +97,6 @@ header{display:flex;align-items:center;gap:var(--sp-16);min-height:0;min-width:0
 .hicon[disabled]{opacity:.4;cursor:default}
 .hicon[disabled]:hover{background:none;color:var(--mute)}
 .hicon.off{color:var(--dim)}
-#bAlerts .ic-bellx{display:none}
-#bAlerts.off .ic-bell{display:none}
-#bAlerts.off .ic-bellx{display:block}
 
 /* ---------------- cards ---------------- */
 .grid{display:grid;gap:var(--sp-16);min-height:0;position:relative}
@@ -546,27 +543,26 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .setpage > .sechead:first-child{margin-top:var(--sp-8)}
 .setfoot{display:flex;align-items:center;gap:var(--sp-16);margin-top:var(--sp-16)}
 .setfoot small{color:var(--dim)}
-/* alerts: one row per kind, two plain controls each */
-.alerts{margin-top:var(--sp-8);transition:opacity var(--dur-state) var(--ease)}
-.alerts.off{opacity:.45;pointer-events:none}
-.ahead,.akind{display:grid;grid-template-columns:minmax(0,1fr) 64px 64px;align-items:center;gap:var(--sp-8)}
-.ahead{padding:0 0 var(--sp-4);color:var(--dim)}
+/* alerts: one row per kind, the same two switches on every row, in two
+   columns that line up with their headings */
+.alead{margin:0 0 var(--sp-16)}
+.mutenote{margin:0 0 var(--sp-16);color:var(--txt)}
+.ahead,.akind{display:grid;grid-template-columns:minmax(0,1fr) 96px 96px;align-items:center;column-gap:var(--sp-8)}
+.ahead{padding:0 0 var(--sp-8);color:var(--dim)}
 .ahead span{text-align:center}
-.akind{padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
+.akind{min-height:64px;padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
+.akind.every{border-top-color:var(--line2)}
+.akind.every + .akind{border-top-color:var(--line2)}
 .akind .atx b{display:block;color:var(--txt)}
 .akind .atx small{display:block;color:var(--dim);margin-top:var(--sp-4)}
-.akind.quiet .atx b{color:var(--mute)}
-.tgl,.snd{justify-self:center;display:flex;align-items:center;justify-content:center;border-radius:var(--r-md)}
+.tgl{justify-self:center;display:flex;align-items:center;justify-content:center;border-radius:var(--r-md)}
 .tgl{width:56px;height:36px}
+.tgl.some .tg{background:color-mix(in srgb,var(--txt) 22%,transparent)}
+.tgl.some .tg::after{transform:translateX(9px);background:var(--mute)}
 .tgl .tg{display:block;width:40px;height:22px;border-radius:var(--r-pill);background:var(--ctl);position:relative;transition:background var(--dur-state) var(--ease)}
 .tgl .tg::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:var(--r-circle);background:var(--mute);transition:transform var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
 .tgl.on .tg{background:color-mix(in srgb,var(--txt) 45%,transparent)}
 .tgl.on .tg::after{transform:translateX(18px);background:var(--txt)}
-.snd{width:36px;height:36px;color:var(--dim);transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
-.snd:hover{background:var(--ctl);color:var(--txt)}
-.snd.on{color:var(--txt)}
-.snd[disabled]{color:var(--off);cursor:default;background:none}
-.akind.master{border-top:0;padding:var(--sp-8) 0 var(--sp-8)}
 .setfoot .btn{flex:none;white-space:nowrap}
 
 .sechead{color:var(--dim);margin:var(--sp-16) 0 var(--sp-8);display:flex;align-items:center}
