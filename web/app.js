@@ -273,9 +273,7 @@ function makeCard(t){
      into them. The last four statistics belong to the detail only. */
   c.innerHTML =
     '<div class="top"><div class="who">' +
-      '<div class="nmrow"><div class="nm"></div>' +
-        '<button class="edit" title="Edit this box" aria-label="Edit this box">' + ICON.edit + '</button>' +
-        '<button class="edit rm" title="Remove this box" aria-label="Remove this box">' + ICON.trash + '</button></div>' +
+      '<div class="nmrow"><div class="nm"></div></div>' +
       '<div class="sub"><div class="badge"><i></i><span>-</span></div>' +
         '<span class="tags"><span class="tag grp"></span><span class="tag pr"></span></span></div>' +
       '<div class="addr"><span class="ip copy"></span></div></div>' +
@@ -290,8 +288,6 @@ function makeCard(t){
       '<div class="xs"><dt>Worst</dt><dd class="max">-</dd></div><div class="xs"><dt>99% under</dt><dd class="p99">-</dd></div>' +
       '<div class="xs"><dt>Lost, 1 hour</dt><dd class="lossh">-</dd></div><div class="xs"><dt>Missed checks</dt><dd class="tmo">-</dd></div>' +
     '</dl></div>';
-  c.querySelector(".edit:not(.rm)").addEventListener("click", function(ev){ ev.stopPropagation(); openEdit(t.key); });
-  c.querySelector(".rm").addEventListener("click", function(ev){ ev.stopPropagation(); askRemove(c, t.key); });
   cardPointer(c, t.key);
   var q = function(s){ return c.querySelector(s); };
   var e = { card:c, spark:q(".spark"), cv:q("canvas.line"), buf:[], lastSample:-1,
@@ -302,6 +298,7 @@ function makeCard(t){
   /* the chart is re-drawn at whatever size the card is, never stretched */
   try { new ResizeObserver(function(){ paintLine(e, 0); }).observe(e.spark); } catch(err){}
   e.cv.addEventListener("wheel", function(ev){ if (c.classList.contains("open")) rangeWheel(ev); }, {passive:false});
+  wireSlowLine(e, t.key);
   return e;
 }
 /* the range picked in a card's detail is that card's from then on, open or not */
@@ -417,31 +414,40 @@ function ensureLocCard(){
 
 /* ---- picking a card up ----
    Click and it opens. Pull it and it comes with you a little, then eases
-   back with no bounce. Hold it still for a moment and it lifts out of the
-   board, a touch larger on a soft shadow; still holding, carry it to its
-   new place while the others make room, and let go to drop it there. */
+   back with no bounce. Hold it and it starts to grow at once, gently and
+   without stopping; after a second it pops out of the board, a step larger
+   on a soft shadow, and is yours to carry to its new place while the others
+   make room. Let go to drop it there. */
+var carrying = null;
+function scaleOf(el){ var m = new DOMMatrixReadOnly(getComputedStyle(el).transform); return m.a || 1; }
 function cardPointer(card, key){
   card.addEventListener("pointerdown", function(e){
     if (e.button !== 0 || (e.target.closest && e.target.closest(".edit,.ask"))) return;
-    if (card.classList.contains("open") || card.classList.contains("growing") || card.classList.contains("asking")) return;
+    if (card.classList.contains("open") || card.classList.contains("growing") || card.classList.contains("asking") || carrying) return;
     if (arrange) return carry(card, e);
-    var sx = e.clientX, sy = e.clientY, moved = false, x = 0, y = 0, held = false;
+    var sx = e.clientX, sy = e.clientY, moved = false, x = 0, y = 0, held = false, t0 = performance.now();
     if (card._spring){ card._spring.cancel(); card._spring = null; }
+    var grow = MO.still() ? null : card.animate([{transform:"none"}, {transform:"scale(" + MO.tok("--hold-grow") + ")"}],
+                                                {duration:MO.ms("--hold"), easing:MO.tok("--ease-hold"), fill:"forwards"});
     var hold = setTimeout(function(){
       if (moved) return;
       held = true;
+      off();
+      carry(card, e, true, grow);
+    }, MO.ms("--hold"));
+    function off(){
       document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerup", up);
-      carry(card, e, true);
-    }, MO.ms("--hold"));
+      document.removeEventListener("pointercancel", up);
+    }
     function move(ev){
       var dx = ev.clientX - sx, dy = ev.clientY - sy;
       if (!moved){
         if (Math.abs(dx) + Math.abs(dy) < 7) return;
         moved = true; clearTimeout(hold);
+        if (grow){ grow.cancel(); grow = null; }
         if (!motion) return;
         card.classList.add("lifted");
-        try{ card.setPointerCapture(e.pointerId); }catch(err){}
       }
       if (!motion) return;
       /* the further you pull, the more it resists: a few pixels of give, no more */
@@ -449,16 +455,26 @@ function cardPointer(card, key){
       y = Math.sign(dy) * Math.pow(Math.abs(dy), 0.6) * 0.35;
       card.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) scale(" + MO.tok("--press") + ")";
     }
-    function up(){
+    function up(ev){
       clearTimeout(hold);
-      document.removeEventListener("pointermove", move);
-      document.removeEventListener("pointerup", up);
+      off();
       if (held) return;
-      if (!moved){ openDetail(key); return; }
+      if (!moved){
+        /* a click opens it; a hold let go before it lifted settles back */
+        if (ev.type === "pointerup" && performance.now() - t0 < 350){
+          if (grow){ grow.cancel(); grow = null; }
+          openDetail(key);
+        } else if (grow){
+          card.style.transform = "scale(" + scaleOf(card).toFixed(4) + ")"; grow.cancel(); grow = null;
+          settle(card);
+        }
+        return;
+      }
       if (motion) settle(card);
     }
     document.addEventListener("pointermove", move);
     document.addEventListener("pointerup", up);
+    document.addEventListener("pointercancel", up);
   });
 }
 /* back to rest: decelerating, no overshoot */
@@ -469,35 +485,46 @@ function settle(card){
                               {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
   card._spring.onfinish = card._spring.oncancel = function(){ card._spring = null; card.classList.remove("lifted"); };
 }
-function carry(card, e, lifted){
-  var wrap = $("cards"), r0 = card.getBoundingClientRect();
-  var gx = e.clientX - r0.left, gy = e.clientY - r0.top, moved = false, start = order.join("|");
-  try{ card.setPointerCapture(e.pointerId); }catch(err){}
+/* Carried, the card is followed on the document, not on itself: moving it
+   in the board takes the pointer away from it, and a card that missed its
+   own drop would stay half carried and jump about whenever the pointer next
+   crossed it. */
+function carry(card, e, lifted, grow){
+  var wrap = $("cards"), r0 = card.getBoundingClientRect(), k0 = scaleOf(card);
+  /* where it was taken, on the card at its own size */
+  var gx = (e.clientX - r0.left) / k0, gy = (e.clientY - r0.top) / k0, moved = false, start = order.join("|");
+  var big = "scale(" + MO.tok("--lifted") + ")";
+  carrying = card;
   if (lifted){
-    /* it rises out of the board where it is: a little larger, on its shadow */
+    /* it pops out of the board where it is: a step larger, on its shadow */
     moved = true; card.classList.add("lifted", "carried");
-    var to = "scale(" + MO.tok("--press") + ")";
-    card.style.transform = to;
-    if (!MO.still()) card._spring = card.animate([{transform:"none", boxShadow:"none"}, {transform:to}],
+    var from = "scale(" + k0.toFixed(4) + ")";
+    if (grow) grow.cancel();
+    card.style.transform = big;
+    if (!MO.still()) card._spring = card.animate([{transform:from}, {transform:big}],
                                                  {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")});
   }
   function place(ev){
     var r = card.getBoundingClientRect(), cur = new DOMMatrixReadOnly(getComputedStyle(card).transform);
-    var natL = r.left - cur.m41, natT = r.top - cur.m42;
-    card.style.transform = "translate3d(" + (ev.clientX - gx - natL).toFixed(1) + "px," + (ev.clientY - gy - natT).toFixed(1) + "px,0) scale(" + MO.tok("--press") + ")";
+    var w = card.offsetWidth, h = card.offsetHeight, s = parseFloat(MO.tok("--lifted")) || 1;
+    /* the box in the layout, with whatever transform it has taken back out */
+    var L = r.left - cur.m41 - w / 2 * (1 - cur.a), T = r.top - cur.m42 - h / 2 * (1 - cur.d);
+    var tx = ev.clientX - gx * s - L - w / 2 * (1 - s), ty = ev.clientY - gy * s - T - h / 2 * (1 - s);
+    card.style.transform = "translate3d(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px,0) " + big;
   }
   function move(ev){
+    if (ev.buttons === 0){ up(); return; }      /* the button came up somewhere we never heard */
     if (!moved){
       if (Math.abs(ev.clientX - e.clientX) + Math.abs(ev.clientY - e.clientY) < 5) return;
       moved = true; card.classList.add("lifted", "carried");
     }
+    if (card._spring){ card._spring.cancel(); card._spring = null; }
     place(ev);
-    var over = null;
     card.style.pointerEvents = "none";
     var hit = document.elementFromPoint(ev.clientX, ev.clientY);
     card.style.pointerEvents = "";
-    over = hit && hit.closest ? hit.closest(".card") : null;
-    if (!over || over === card || over.id === "loccard" || over.classList.contains("moving")) return;
+    var over = hit && hit.closest ? hit.closest(".card") : null;
+    if (!over || over === card || over.id === "loccard" || over.classList.contains("moving") || over.parentNode !== wrap) return;
     var orr = over.getBoundingClientRect();
     if (Math.abs(ev.clientX - (orr.left + orr.width / 2)) > orr.width * 0.3 || Math.abs(ev.clientY - (orr.top + orr.height / 2)) > orr.height * 0.3) return;
     var before = {}; wrap.querySelectorAll(":scope > .card").forEach(function(c){ if (c !== card) before[c.dataset.key || c.id] = c.getBoundingClientRect(); });
@@ -508,18 +535,22 @@ function carry(card, e, lifted){
     place(ev);
   }
   function up(){
-    card.removeEventListener("pointermove", move);
-    card.removeEventListener("pointerup", up);
-    card.removeEventListener("pointercancel", up);
+    document.removeEventListener("pointermove", move);
+    document.removeEventListener("pointerup", up);
+    document.removeEventListener("pointercancel", up);
+    window.removeEventListener("blur", up);
+    if (carrying === card) carrying = null;
     card.classList.remove("carried");
+    if (card._spring){ card.style.transform = getComputedStyle(card).transform; card._spring.cancel(); card._spring = null; }
     settle(card);
     /* dropped somewhere new: that order is the board's from now on */
     var now = Array.prototype.map.call($("cards").querySelectorAll(":scope > .card[data-key]"), function(c){ return c.dataset.key; }).join("|");
     if (now !== start) saveOrder();
   }
-  card.addEventListener("pointermove", move);
-  card.addEventListener("pointerup", up);
-  card.addEventListener("pointercancel", up);
+  document.addEventListener("pointermove", move);
+  document.addEventListener("pointerup", up);
+  document.addEventListener("pointercancel", up);
+  window.addEventListener("blur", up);
 }
 /* the cards that make room slide; they are the same size, so this is a move */
 function slideOthers(before, skip){
@@ -584,6 +615,12 @@ function squeeze(vals, buckets){
   }
   return {vals:out, k:k};
 }
+/* 0..1 back to a value, on one scale: the inverse of scaleY */
+function unscaleY(s, f){
+  f = Math.max(0, Math.min(1, f));
+  if (f <= s.split || s.split >= 1) return s.lo + (f / s.split) * (s.knee - s.lo);
+  return s.knee * Math.exp((f - s.split) / (1 - s.split) * Math.log(s.top / s.knee));
+}
 function drawLine(cv, vals, t, o){
   var box = cv.parentNode, W = parseFloat(cv.style.width) || box.clientWidth, H = box.clientHeight;
   if (!W || !H) return;
@@ -594,17 +631,21 @@ function drawLine(cv, vals, t, o){
   var a = o.axes || 0, hi = t ? t.highMs : 300, n = Math.max(2, o.n);
   vals = vals.slice(-n);
   var off = n - vals.length;
-  var S = chartScale(vals, hi);
-  var ticks = S.ticks;
+  var S = chartScale(vals, hi), S1 = null;
+  /* open, the scale always reaches the slow line, so it is there to be dragged;
+     it eases into that scale as the card opens. Held while the line is dragged. */
+  if (o.fixS) S1 = o.fixS;
+  else if (o.withHi && a > 0 && hi >= S.top) S1 = chartScale(vals.concat([hi * 1.05]), hi);
+  var Y = function(v){ return S1 ? scaleY(S, v) + (scaleY(S1, v) - scaleY(S, v)) * a : scaleY(S, v); };
+  var ticks = (S1 || S).ticks;
   g.font = "600 10px " + cssVar("--font");
   /* the plot sits inside the canvas with room for every label, so nothing is cut */
   var lw = 0; ticks.forEach(function(v){ lw = Math.max(lw, g.measureText(msLabel(v)).width); });
-  /* inset by more than half a line, so no stroke or dot ever touches an edge */
   /* small, the plot runs edge to edge and down to the floor; open, it makes room for its labels */
   var pad = {l:(lw + 11) * a, r:5 * a, t:4 + 14 * a, b:1 + 20 * a}, iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
   var sq = squeeze(vals, Math.max(2, Math.floor(iw)));
   var pts = sq.vals, m = pts.length, offp = off / sq.k, np = n / sq.k;
-  var xs = function(i){ return pad.l + ((i + offp) / (np - 1)) * iw; }, ys = function(v){ return pad.t + ih - scaleY(S, v) * ih; };
+  var xs = function(i){ return pad.l + ((i + offp) / (np - 1)) * iw; }, ys = function(v){ return pad.t + ih - Y(v) * ih; };
   var C = {fast:cssVar("--fast"), slow:cssVar("--slow"), bad:cssVar("--bad")}, cLine = cssVar("--line2"), cDim = cssVar("--dim");
   g.lineWidth = 1;
   if (a > 0){
@@ -619,10 +660,15 @@ function drawLine(cv, vals, t, o){
     g.textAlign = "right"; g.fillText("now", W - pad.r, H - 4);
     g.globalAlpha = 1;
   }
-  if (hi < S.top){
-    g.strokeStyle = C.slow; g.globalAlpha = .5; g.setLineDash([4, 4]);
-    g.beginPath(); g.moveTo(pad.l, Math.round(ys(hi)) + .5); g.lineTo(W - pad.r, Math.round(ys(hi)) + .5); g.stroke();
-    g.setLineDash([]); g.globalAlpha = 1;
+  /* the slow line; where it is, for dragging it in the detail */
+  var topV = (S1 || S).top;
+  cv._thr = null;
+  if (hi < topV || S1){
+    var hy = Math.round(ys(Math.min(hi, topV))) + .5;
+    g.strokeStyle = C.slow; g.globalAlpha = o.thrHot ? .95 : .5; g.lineWidth = o.thrHot ? 1.5 : 1; g.setLineDash([4, 4]);
+    g.beginPath(); g.moveTo(pad.l, hy); g.lineTo(W - pad.r, hy); g.stroke();
+    g.setLineDash([]); g.globalAlpha = 1; g.lineWidth = 1;
+    if (a >= 1) cv._thr = {y:hy, l:pad.l, r:W - pad.r, t:pad.t, ih:ih, S:S1 || S};
   }
   if (!m){
     if (a > 0){ g.globalAlpha = a; g.fillStyle = cDim; g.textAlign = "center"; g.fillText("no data yet", W / 2, H / 2); g.globalAlpha = 1; }
@@ -879,8 +925,18 @@ function render(d){
   if (!booted){ booted = true; if (needWelcome(d)) openWelcome(false); else revealBoard(); }
   var key = d.targets.map(function(t){ return t.key; }).join("|");
   cfg = {}; d.targets.forEach(function(t){ cfg[t.key] = t; });
+  if (slowHold && cfg[slowHold.key]){
+    if (cfg[slowHold.key].highMs === slowHold.v || Date.now() > slowHold.until) slowHold = null;
+    else cfg[slowHold.key].highMs = slowHold.v;
+  }
   dropSettled();
-  if (!built || key !== order.join("|")){ order = d.targets.map(function(t){ return t.key; }); build(d.targets); }
+  if (!built || key !== order.join("|")){
+    /* only the order differs, and the board's own is newer than this answer
+       (a drop still being saved), or a card is in the hand: keep the board as it is */
+    var keys = d.targets.map(function(t){ return t.key; });
+    var reorder = built && keys.slice().sort().join(" ") === order.slice().sort().join(" ");
+    if (!carrying && !(reorder && (d._at || 0) < orderSavedAt)){ order = keys; build(d.targets); }
+  }
 
   if (waitingResume && !d.paused && d.sample > resumeFrom){ waitingResume = false; uiPaused = false; }
   var showPaused = uiPaused || d.paused;
@@ -1586,11 +1642,13 @@ function applyArrange(){
 }
 function slim(t){ var o = {name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port}; if (t.dyn) o.dyn = t.dyn; return o; }
 function currentList(){ return order.map(function(k){ return cfg[k]; }).filter(Boolean).map(slim); }
+var orderSavedAt = 0;
 function saveOrder(){
   var keys = Array.prototype.map.call($("cards").querySelectorAll(":scope > .card[data-key]"), function(c){ return c.dataset.key; });
-  order = keys;
+  order = keys; orderSavedAt = Infinity;
   return api("/targets", {targets: keys.map(function(k){ return cfg[k]; }).filter(Boolean).map(slim)})
-    .then(function(){ notifyConfirm("Order saved.", "The boxes come back in this order next time."); });
+    .then(function(){ orderSavedAt = Date.now(); notifyConfirm("Order saved.", "The boxes come back in this order next time."); },
+          function(){ orderSavedAt = Date.now(); });
 }
 
 /* ============ removing a box, from its card ============
@@ -2184,15 +2242,20 @@ function cardMetrics(c){
     stat:c.querySelector(".statwrap").offsetHeight, chart:c.querySelector(".spark").offsetHeight,
     spm:getComputedStyle(c.querySelector(".spark")).margin,
     what:c.querySelector(".x-what").scrollHeight, tools:c.querySelector(".x-tools").scrollHeight,
-    pad:getComputedStyle(c).padding, top:parseFloat(getComputedStyle(c.querySelector(".top")).paddingRight) || 0 };
+    pad:getComputedStyle(c).padding, top:parseFloat(getComputedStyle(c.querySelector(".top")).paddingRight) || 0,
+    /* what the header changes in size, so it can grow rather than jump */
+    nmFs:cs(".nm").fontSize, nowFs:cs(".now").fontSize, whoGap:cs(".who").rowGap, roGap:cs(".readout").rowGap };
+  function cs(q){ return getComputedStyle(c.querySelector(q)); }
 }
 /* the parts a small card hides for want of room, so they fade in instead of appearing */
 var SMALLHIDES = [".sub .tags", ".trend", ".badge span"];
 function hiddenParts(c){ return SMALLHIDES.map(function(q){ return c.querySelector(q); }).filter(function(x){ return x && !x.offsetWidth; }); }
 
+var detailShape = 0;
 function growCard(e, open, done){
   var c = e.card, lay = $("ovDetail");
   if (detailGrow){ detailGrow.forEach(function(a){ a.finish(); }); detailGrow = null; }
+  cancelAnimationFrame(detailShape); c.querySelector(".stats").classList.remove("smallshape");
   var dur = MO.ms(open ? "--dur-grow" : "--dur-shrink"), ease = MO.tok(open ? "--ease-out" : "--ease");
   var from, to, m0, m1, hid = [], dl = c.querySelector(".stats");
   c.classList.add("growing");                   /* no CSS transition may run under a measurement */
@@ -2204,7 +2267,7 @@ function growCard(e, open, done){
     lay.classList.add("show");
     c.querySelector(".x-what").appendChild($("dWhat"));
     c.querySelector(".x-tools").appendChild($("dTools"));
-    c.appendChild($("dClose"));
+    c.appendChild($("dActs"));
     lay.appendChild(c);
     c.classList.add("open");
     to = detailRect(); placeCard(c, to);
@@ -2241,9 +2304,13 @@ function growCard(e, open, done){
   anims.push(c.querySelector(".x-what").animate([{height:m0.what + "px"}, {height:m1.what + "px"}], opt));
   anims.push(c.querySelector(".x-tools").animate([{height:m0.tools + "px"}, {height:m1.tools + "px"}], opt));
   anims.push(c.querySelector(".top").animate([{paddingRight:m0.top + "px"}, {paddingRight:m1.top + "px"}], opt));
+  [[".nm", "fontSize", "nmFs"], [".now", "fontSize", "nowFs"], [".who", "rowGap", "whoGap"], [".readout", "rowGap", "roGap"]].forEach(function(p){
+    var k0 = {}, k1 = {}; k0[p[1]] = m0[p[2]]; k1[p[1]] = m1[p[2]];
+    if (k0[p[1]] !== k1[p[1]]) anims.push(c.querySelector(p[0]).animate([k0, k1], opt));
+  });
   /* what only the large state has: in over the second half going out, out
      over the first half coming back */
-  var extras = [$("dWhat"), $("dTools"), $("dClose")].concat(Array.prototype.slice.call(c.querySelectorAll(".nmrow .edit")));
+  var extras = [$("dWhat"), $("dTools"), $("dActs")];
   extras.forEach(function(x){
     anims.push(x.animate(open ? [{opacity:0}, {opacity:0, offset:.35}, {opacity:1}] : [{opacity:1}, {opacity:0, offset:.6}, {opacity:0}], opt));
   });
@@ -2252,16 +2319,31 @@ function growCard(e, open, done){
   });
   /* every statistic travels from where it was to where it goes, at its own
      width on the way, so its label and number re-lay out rather than overlap */
+  var both = false;
   dl.querySelectorAll(":scope > div").forEach(function(d, i){
     var a = m0.cells[i], b = m1.cells[i];
     if (!a && !b) return;
     var p = b || a, q = a || b;
     d.style.position = "absolute"; d.style.left = p.x + "px"; d.style.top = p.y + "px"; d.style.width = p.w + "px";
     var K = function(r){ return {left:r.x + "px", top:r.y + "px", width:r.w + "px"}; };
-    if (a && b) anims.push(d.animate([K(a), K(b)], opt));
+    if (a && b){
+      anims.push(d.animate([K(a), K(b)], opt));
+      /* out, a beat unseen, back in: on its own clock, so the unseen beat is real time */
+      anims.push(d.animate([{opacity:1, easing:MO.tok("--ease-in")}, {opacity:0, offset:.3}, {opacity:0, offset:.5, easing:MO.tok("--ease-out")}, {opacity:1}],
+                           {duration:dur, easing:"linear"}));
+      both = d;
+    }
     else anims.push(d.animate(b ? [{opacity:0}, {opacity:0, offset:.35}, {opacity:1}] : [{opacity:1}, {opacity:0, offset:.6}, {opacity:0}], opt));
     d._held = true;
   });
+  /* a statistic seen in both states takes its new shape at the moment it is out of sight */
+  if (both){
+    if (open) dl.classList.add("smallshape");
+    (function swap(){
+      if (getComputedStyle(both).opacity < 0.02){ dl.classList.toggle("smallshape", !open); detailShape = 0; return; }
+      detailShape = requestAnimationFrame(swap);
+    })();
+  }
   detailGrow = anims;
   anims[0].onfinish = function(){
     detailGrow = null;
@@ -2294,8 +2376,9 @@ function closeDetail(instant){
     var c = e && e.card;
     if (c){
       c.classList.remove("open", "growing");
+      c.querySelector(".stats").classList.remove("smallshape");
       c.style.left = c.style.top = c.style.width = c.style.height = "";
-      $("dParts").appendChild($("dWhat")); $("dParts").appendChild($("dTools")); $("dParts").appendChild($("dClose"));
+      $("dParts").appendChild($("dWhat")); $("dParts").appendChild($("dTools")); $("dParts").appendChild($("dActs"));
       if (detailSlot && detailSlot.parentNode) detailSlot.parentNode.replaceChild(c, detailSlot);
       e.buf = (cfg[key] && cfg[key].history || []).slice(); e.lastSample = -1;
       e.long = cardMins(key) > 1 ? closedHist : null; e.longAt = Date.now();
@@ -2317,8 +2400,75 @@ function drawDetail(){
   var span = e.chartTo - e.chartFrom, a = span > 1 ? (box.clientHeight - e.chartFrom) / span : 1;
   e.cv.style.transition = "none"; e.cv.style.transform = "none"; e.cv.style.width = W + "px";
   var vals = detailHist || e.buf, n = Math.round(detailMins * 60);
-  drawLine(e.cv, vals, cfg[detailKey], {n:n, axes:Math.max(0, Math.min(1, a)), mins:detailMins});
+  drawLine(e.cv, vals, cfg[detailKey], {n:n, axes:Math.max(0, Math.min(1, a)), mins:detailMins,
+                                        withHi:true, fixS:slowDrag ? slowDrag.S : null, thrHot:!!(slowHot || slowDrag)});
   e.trend.textContent = trendWord(vals.slice(-n));
+}
+/* ---- the slow line, dragged ----
+   Only the line itself takes the pointer: the resize cursor shows on it and
+   nowhere else. Dragging it is the same as typing the number in Edit: the
+   value follows the pointer, the chart recolours as it goes, and letting go
+   saves it. The scale holds still under the drag. */
+var slowHot = false, slowDrag = null, slowHold = null;
+function snapMs(v){ var st = v < 100 ? 1 : v < 300 ? 5 : 10; return Math.max(10, Math.round(v / st) * st); }
+function wireSlowLine(e, key){
+  var cv = e.cv, tip = null;
+  var onLine = function(ev){
+    var th = cv._thr, c = e.card;
+    if (!th || !c.classList.contains("open") || c.classList.contains("growing") || detailKey !== key) return false;
+    var r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+    return x >= th.l && x <= th.r && Math.abs(y - th.y) <= 6;
+  };
+  var hot = function(on){ if (slowHot !== on){ slowHot = on; drawSoon(); } cv.style.cursor = on ? "ns-resize" : ""; };
+  var value = function(ev){
+    var r = cv.getBoundingClientRect(), y = ev.clientY - r.top, d = slowDrag;
+    return Math.min(snapMs(unscaleY(d.S, (d.t + d.ih - y) / d.ih)), Math.round(d.S.top));
+  };
+  var showTip = function(ev, v){
+    if (!tip){ tip = document.createElement("div"); tip.className = "slowtip"; e.spark.appendChild(tip); }
+    tip.textContent = "Slow above " + v + "ms";
+    var r = e.spark.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+    var w = tip.offsetWidth, h = tip.offsetHeight, gap = MO.px("--sp-16");
+    tip.style.left = Math.max(0, Math.min(r.width - w, x + gap)) + "px";
+    tip.style.top = Math.max(0, Math.min(r.height - h, y - h - MO.px("--sp-8"))) + "px";
+  };
+  cv.addEventListener("pointermove", function(ev){
+    if (!slowDrag){ hot(onLine(ev)); return; }
+    var v = value(ev);
+    slowDrag.v = v; slowHold = {key:key, v:v, until:Infinity};
+    if (cfg[key]) cfg[key].highMs = v;
+    showTip(ev, v);
+    drawSoon();
+  });
+  cv.addEventListener("pointerleave", function(){ if (!slowDrag) hot(false); });
+  cv.addEventListener("pointerdown", function(ev){
+    if (ev.button !== 0 || !onLine(ev)) return;
+    ev.preventDefault(); ev.stopPropagation();
+    try { cv.setPointerCapture(ev.pointerId); } catch(err){}
+    var th = cv._thr, now = cfg[key] ? cfg[key].highMs : 0;
+    slowDrag = {S:th.S, t:th.t, ih:th.ih, v:now, from:now};
+    showTip(ev, now);
+    drawSoon();
+  });
+  var end = function(){
+    if (!slowDrag) return;
+    var d = slowDrag; slowDrag = null;
+    if (tip){ tip.remove(); tip = null; }
+    drawSoon();
+    if (d.v !== d.from) saveSlow(key, d.v);
+    else slowHold = null;
+  };
+  cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end); cv.addEventListener("lostpointercapture", end);
+}
+function saveSlow(key, v){
+  var list = boardList(), i = list.findIndex(function(t){ return tkey(t.host, t.probe, t.port, t.dyn) === key; });
+  if (i < 0){ slowHold = null; return; }
+  list[i].highMs = v;
+  slowHold = {key:key, v:v, until:Date.now() + 6000};
+  api("/targets", {targets:list}).then(function(){
+    notifyConfirm("Slow above is now " + v + "ms.", "The same as changing it in Edit. Testing carries on as before.");
+    setTimeout(tick, 300);
+  });
 }
 /* one redraw a frame at most, however fast the range is asked to change */
 var drawQueued = 0;
@@ -3345,7 +3495,9 @@ function openTabMenu(){
             function(v){ pickTab(v); }, "tabmenu");
 }
 try { new ResizeObserver(function(){ fitTabs(); }).observe($("panelLeft")); } catch(e){}
-$("dClose").addEventListener("click", function(){ closeDetail(); }); $("eClose").addEventListener("click", closeEdit); $("eCancel").addEventListener("click", closeEdit);
+$("dClose").addEventListener("click", function(){ closeDetail(); });
+$("dEdit").addEventListener("click", function(ev){ ev.stopPropagation(); if (detailKey) openEdit(detailKey); });
+$("dRm").addEventListener("click", function(ev){ ev.stopPropagation(); if (detailKey && els[detailKey]) askRemove(els[detailKey].card, detailKey); }); $("eClose").addEventListener("click", closeEdit); $("eCancel").addEventListener("click", closeEdit);
 $("eSave").addEventListener("click", saveEdit); $("eDelete").addEventListener("click", deleteEdit);
 $("dRaw").addEventListener("click", openRaw);
 $("dTrace").addEventListener("click", runTrace); $("dPath").addEventListener("click", openPath); $("dMtu").addEventListener("click", openMtu);
@@ -3427,8 +3579,9 @@ function beacon(path, extra){
   try { fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:body, keepalive:true}); } catch(e2){}
 }
 function tick(){
-  fetch("/data.json?id=" + PAGEID + "&t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); })
-    .then(function(d){ document.body.classList.remove("offline"); engineOffline(false); render(d); })
+  var at = Date.now();
+  fetch("/data.json?id=" + PAGEID + "&t=" + at, {cache:"no-store"}).then(function(r){ return r.json(); })
+    .then(function(d){ d._at = at; document.body.classList.remove("offline"); engineOffline(false); render(d); })
     .catch(function(){ revealBoard(); document.body.classList.add("offline"); engineOffline(true); $("healthTxt").textContent = "ENGINE NOT RESPONDING"; });
 }
 window.addEventListener("pagehide", function(){ beacon("/bye"); });

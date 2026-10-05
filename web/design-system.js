@@ -482,7 +482,9 @@ var MOTIONWORDS = [
   ["--sink", "how far something leaving drifts away"],
   ["--stagger", "between the items of one group, top to bottom"],
   ["--recede", "the board behind a dialog"],
-  ["--press", "something picked up"],
+  ["--press", "something pulled"],
+  ["--hold-grow", "a card being held, by the time it lifts"],
+  ["--lifted", "a card lifted out of the board, ready to move"],
   ["--lift", "its very soft shadow"]
 ];
 function drawMotionWords(host){
@@ -496,7 +498,7 @@ function drawMotionWords(host){
 }
 function drawEasing(){
   var host = $("easing"); host.innerHTML = "";
-  ["--ease", "--ease-out", "--ease-in", "--ease-open"].forEach(function(t){ drawCurve(host, t); });
+  ["--ease", "--ease-out", "--ease-in", "--ease-open", "--ease-hold"].forEach(function(t){ drawCurve(host, t); });
   drawMotionWords(host);
 }
 function drawCurve(host, tok){
@@ -645,7 +647,7 @@ var REST = [
   ["Scrim", ["--ovBg"], "The only overlay backdrop in the product."],
   ["Growing", ["--dur-grow", "--dur-shrink"], "A card into its detail and back: it answers the click at once and decelerates into place."],
   ["Grain", ["--grain"], "A 4% monochrome grain over a shallow gradient, so it never bands into lines."],
-  ["Holding", ["--hold"], "How long a card is held before it lifts out to be moved."],
+  ["Holding", ["--hold"], "How long a card is held before it lifts out to be moved. It grows gently the whole time, then pops out."],
   ["Hover edge", ["--lineHover"], "A hovered field or tile: its edge goes one step up, never to a bright outline."],
   ["Game themes", ["--gt"],
    "One hue per game theme, used only for the faint light and pattern behind the board."],
