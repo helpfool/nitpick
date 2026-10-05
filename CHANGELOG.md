@@ -7,6 +7,37 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 1.7.0 — Calmer sounds, panels you can move, and your games as themes
+
+- The shading under each chart line is back, and on your boxes the chart
+  now runs right to the edges. With the extra numbers on, the chart sits
+  on a thin line with the numbers under it.
+- Pick a time range in a box and it stays: the small box shows it too, and
+  opening it again starts there.
+- Hold a box: it grows gently for a second, then pops out so you can move
+  it. Boxes no longer jump to other places on their own after a move.
+- In an open box, drag the dashed "slow above" line up or down to change
+  when it turns gold. The number shows as you drag.
+- Edit, remove and close sit together in the top corner of an open box,
+  and opening or closing one no longer jumps.
+- Missed checks are wide marks again, and ones close together stay apart
+  and say how many there were.
+- Each box can be kept quiet: no alerts from it, from the bell on the box
+  or in Settings. Mute at the top still silences everything.
+- Very quiet sounds when you click, switch or move things. Settings has a
+  new Sound page to turn them down or off.
+- The packet size test, Your last 24 hours, Game servers worldwide (now
+  with each service's logo) and Programs using your internet (it used to
+  be called Apps online now) all have new layouts.
+- The welcome: pick Earth and your country list slides in right away,
+  untick any box you do not want, and anything it sets up is added to your
+  boxes instead of replacing them.
+- Game themes now show that game's own poster behind your boxes.
+- The two panels at the bottom now stand on the right. Fold either one
+  down to a strip, or hold its top and drag it anywhere.
+- About has a working link to the website, with a copy button, and adding
+  a box has one place to find things and a clearer way to paste an address.
+
 ## 1.6.1 — Charts that fit, and one Nitpick at a time
 
 - The charts on your boxes, small and opened up, now fit inside their
