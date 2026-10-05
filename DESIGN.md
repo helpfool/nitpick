@@ -858,9 +858,13 @@ An alert is one line that slides in at the top centre of the window, stays
 for a few seconds and leaves by itself. It never waits to be closed, never
 stacks (the same thing again adds a count) and sits above any dialog. Each
 kind of alert has two independent switches, one for the line at the top and
-one for the sound, and an "Every kind" row turns a whole column on or off;
-when the kinds differ, that switch sits part way. The header carries a mute
-button that silences every sound at once without touching those choices.
+one for the sound, and an "All of the alerts below" row turns a whole column on or off;
+when the kinds differ, that switch sits part way. Each box can also be kept
+quiet on its own, from the bell on its open card or in Settings: it sends no
+note and no sound. The header carries a mute button that silences every sound
+at once without touching those choices. The small sounds for what the person
+does are the CC0 "soft" pack from UI SFX, played very quietly, and Settings
+can turn them off.
 Confirmations of things the person did use the same line; a question gets a
 line of its own just under it, with its answers, and stays until answered.
 

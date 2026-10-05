@@ -19,6 +19,7 @@ import urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, "web")
 IMG = os.path.join(WEB, "img", "planets")
+SND = os.path.join(WEB, "sounds")
 DIST = os.path.join(HERE, "dist")
 
 TOKENS_TAG = '<link rel="stylesheet" href="tokens.css">\n'
@@ -49,6 +50,11 @@ def img_uri(name):
         return "data:image/webp;base64," + base64.b64encode(f.read()).decode("ascii")
 
 
+def snd_uri(name):
+    with open(os.path.join(SND, name), "rb") as f:
+        return "data:audio/ogg;base64," + base64.b64encode(f.read()).decode("ascii")
+
+
 def bundle():
     """Every web file as one HTML document."""
     html = read(WEB, "index.html")
@@ -76,6 +82,10 @@ def bundle():
     pics = sorted(f for f in os.listdir(IMG) if f.endswith(".webp"))
     js = "<script>\nvar PLANETURI = {%s};\n</script>\n" % ",".join(
         '"%s":"%s"' % (f[:-5], img_uri(f)) for f in pics) + js
+    # the interface sounds, inline, by name
+    snds = sorted(f for f in os.listdir(SND) if f.endswith(".ogg"))
+    js = "<script>\nvar SOUNDURI = {%s};\n</script>\n" % ",".join(
+        '"%s":"%s"' % (f[:-4], snd_uri(f)) for f in snds) + js
     return html.replace(JS_TAGS, js)
 
 

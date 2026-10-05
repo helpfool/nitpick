@@ -64,6 +64,15 @@ top of `web/flags.js`.
 The game pictures in the welcome are each game's own artwork, shown straight
 from Steam's servers when the welcome opens. Nitpick does not carry them.
 
+## Sounds
+
+The small sounds for what you do (hovering, clicking, switching, moving a
+card) are the "soft" pack from [UI SFX](https://github.com/romainsimon/uisfx)
+by Yuki Capital, dedicated to the **public domain** under **CC0 1.0**. Twelve
+of its files are carried unmodified in `web/sounds/`, with the dedication as
+`LICENSE-uisfx.txt`; Nitpick plays them very quietly, through a low pass and a
+short fade in. The alert tones are Nitpick's own.
+
 ## Colour
 
 The palette is the dark theme of GitHub's

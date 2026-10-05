@@ -3351,6 +3351,19 @@ def img_route(path):
     return "img/planets/" + name, "image/webp"
 
 
+SOUNDS = "/sounds/"
+
+
+def sound_route(path):
+    """('sounds/<name>.ogg', ctype) for one of the interface sounds, else None."""
+    if not path.startswith(SOUNDS):
+        return None
+    name = path[len(SOUNDS):]
+    if not re.match(r"^[a-z-]+\.ogg$", name):
+        return None
+    return "sounds/" + name, "audio/ogg"
+
+
 def read_web(name):
     """Read off disk on every request, so editing a file and refreshing is enough."""
     folder = ASSETS if name.endswith(".svg") else WEB
@@ -3383,7 +3396,7 @@ class Handler(BaseHTTPRequestHandler):
         LIFE.touch((q.get("id") or [""])[0])
         p = u.path
         # --- serve static (build.py swaps this region for the embedded UI) ---
-        hit = STATIC.get(p) or font_route(p) or img_route(p)
+        hit = STATIC.get(p) or font_route(p) or img_route(p) or sound_route(p)
         if hit:
             name, ctype = hit
             try:
