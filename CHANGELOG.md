@@ -7,6 +7,25 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 1.6.1 — Charts that fit, and one Nitpick at a time
+
+- The charts on your boxes, small and opened up, now fit inside their
+  boxes. Nothing runs into the edges, and the shading under the line fades
+  out instead of ending in a hard block.
+- The numbers up the side of a chart are always round, like 50, 100 and
+  150, and the line never gets flattened against the top.
+- The word under the ping now matches what the chart shows: if replies
+  went missing in the time you are looking at, it says how many.
+- Two games had the wrong names: it is Warhammer: Vermintide 2, not Total
+  War: Warhammer II, and DOOM: The Dark Ages, not DOOM Eternal. Fixed in
+  the welcome and in the game themes, with the right pictures.
+- Switching quickly between tabs, or between parts of a window, could
+  leave an empty space or two things on top of each other. Fixed.
+- Opening Nitpick twice no longer starts a second copy that fights the
+  first one. It tells you Nitpick is already open. This is also why an
+  update could fail to restart while two copies were open.
+- Reset stats has left the sidebar; it is still in Settings.
+
 ## 1.6.0 — A real speed test, and a board that knows what you play
 
 - New speed test. Download, upload and ping, plus how much your ping
