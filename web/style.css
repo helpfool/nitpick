@@ -186,7 +186,12 @@ body.arrange .card.lifted{border-style:solid}
 .trend{color:var(--dim);white-space:nowrap}
 /* the last minute as one connected line, the same chart the detail grows */
 .spark{flex:1;min-height:0;margin-top:var(--sp-8);overflow:hidden;position:relative}
+/* on the board the chart has no inset: card edge to card edge, and down to its floor */
+.card:not(.open) .spark{margin:var(--sp-8) calc(var(--sp-16) * -1) calc(var(--sp-8) * -1);
+  transition:margin-bottom var(--dur-expand) var(--ease)}
 body.detail .spark{min-height:var(--sp-24)}
+/* the statistics under it: the chart stands on one hairline, the numbers sit below */
+body.detail .card:not(.open) .spark{margin-bottom:0;transition:margin-bottom var(--dur-open) var(--ease-open)}
 .spark canvas.line{position:absolute;left:0;top:0;display:block;will-change:transform}
 /* the extra statistics: label on the left in the muted step, the number on
    the right at full strength, one hairline between rows */
@@ -197,6 +202,10 @@ body.detail .statwrap{grid-template-rows:1fr;transition:grid-template-rows var(-
   opacity:0;transition:opacity var(--dur-expand) var(--ease)}
 body.detail .stats{opacity:1}
 .stats::before{content:"";grid-column:1/-1;height:var(--sp-8)}
+.card:not(.open) .stats::before{margin:0 calc(var(--sp-16) * -1);border-top:var(--bw-1) solid var(--line2)}
+.card:not(.open) .stats{overflow:visible}
+.card:not(.open) .statwrap{overflow:hidden;margin:0 calc(var(--sp-16) * -1);padding:0 var(--sp-16)}
+.card:not(.open) .stats > div:nth-child(-n+2){border-top:0}
 .stats div{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-8);min-width:0;
   padding:var(--sp-4) 0;border-top:var(--bw-1) solid var(--line)}
 .stats dt{color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -205,9 +214,9 @@ body.detail .stats{opacity:1}
 /* not enough room: the statistics go first, then the tags, then the graph.
    Only on the board: an open card is growing through these sizes, not sitting at them. */
 @container card (max-width:230px){ .card:not(.open) .stats{grid-template-columns:minmax(0,1fr)} }
-@container card (max-width:230px) and (max-height:300px){ body.detail .card:not(.open) .statwrap{grid-template-rows:0fr} body.detail .card:not(.open) .stats{opacity:0} }
-@container card (max-height:215px){ body.detail .card:not(.open) .statwrap{grid-template-rows:0fr} body.detail .card:not(.open) .stats{opacity:0} }
-@container card (max-width:180px){ body.detail .card:not(.open) .statwrap{grid-template-rows:0fr} body.detail .card:not(.open) .stats{opacity:0} }
+@container card (max-width:230px) and (max-height:300px){ body.detail .card:not(.open) .statwrap{grid-template-rows:0fr} body.detail .card:not(.open) .stats{opacity:0} body.detail .card:not(.open) .spark{margin-bottom:calc(var(--sp-8) * -1)} }
+@container card (max-height:215px){ body.detail .card:not(.open) .statwrap{grid-template-rows:0fr} body.detail .card:not(.open) .stats{opacity:0} body.detail .card:not(.open) .spark{margin-bottom:calc(var(--sp-8) * -1)} }
+@container card (max-width:180px){ body.detail .card:not(.open) .statwrap{grid-template-rows:0fr} body.detail .card:not(.open) .stats{opacity:0} body.detail .card:not(.open) .spark{margin-bottom:calc(var(--sp-8) * -1)} }
 @container card (max-width:200px){ .card:not(.open) .sub .tags{display:none} }
 @container card (max-height:150px){ .card:not(.open) .spark{display:none} }
 @container card (max-width:190px){ .card:not(.open) .trend{display:none} }
@@ -255,7 +264,7 @@ body.detail .stats{opacity:1}
 .card.open .stats > div:nth-child(6){order:9} .card.open .stats > div:nth-child(10){order:10}
 /* travelling statistics are clipped by the card, never by their own grid */
 .card.growing .stats{overflow:visible;position:relative}
-.card.open .statwrap,.card.open .stats,.card.growing .statwrap,.card.growing .stats{transition:none}
+.card.open .statwrap,.card.open .stats,.card.growing .statwrap,.card.growing .stats,.card.growing .spark{transition:none}
 .stats .xs{display:none}
 .card.open .stats .xs{display:flex}
 @container card (max-height:200px){ .loccard .locicon,.loccard .locsub{display:none} }
