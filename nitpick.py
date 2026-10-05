@@ -788,7 +788,8 @@ def _spawn(args, cwd):
     flags = 0x00000200 | _breakaway() if IS_WIN else 0   # CREATE_NEW_PROCESS_GROUP
     kw = {"creationflags": flags} if IS_WIN else {"start_new_session": True}
     return subprocess.Popen(args, cwd=cwd, close_fds=True, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            env=dict(os.environ, NITPICK_SPAWNED="1"), **kw)
 
 
 class Updater:
@@ -1137,6 +1138,8 @@ def _came_up(p, port, want, exe, secs):
     t0 = time.time()
     while time.time() - t0 < secs:
         if p.poll() is not None:
+            if p.returncode == 3:              # it found the port taken by another copy
+                return "another copy of Nitpick is open. Close that copy, then choose Restart into it again"
             return "it closed by itself %.1f s after starting (exit code %s)" % (time.time() - t0, p.returncode)
         try:
             c = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
@@ -1146,7 +1149,11 @@ def _came_up(p, port, want, exe, secs):
             if got.get("version") == want and os.path.normcase(got.get("exe", "")) == os.path.normcase(exe):
                 ulog("%s answers on port %d as %s after %.1f s" % (exe, port, want, time.time() - t0))
                 return ""
-            return "another copy of Nitpick answered instead (%s, %s)" % (got.get("version"), got.get("exe"))
+            other = got.get("exe") or "somewhere else"
+            # a second copy holds the port: the new one cannot start beside it
+            if p.poll() is not None or time.time() - t0 > 10:
+                return ("another copy of Nitpick is open, from %s. Close that copy, then choose Restart "
+                        "into it again" % other)
         except (OSError, ValueError, http.client.HTTPException):
             pass
         time.sleep(0.5)
@@ -3905,11 +3912,42 @@ LIFE = Life()
 
 
 class Server(ThreadingHTTPServer):
+    # Windows lets a second socket share a port marked reusable, so two copies
+    # of Nitpick would both serve 8787 and answer each other's requests.
+    # Exclusive use makes the second copy fail to start instead.
+    allow_reuse_address = not IS_WIN
+
+    def server_bind(self):
+        if IS_WIN and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
     def handle_error(self, request, client_address):
         # The default prints to stderr, which pythonw.exe does not have.
         e = sys.exc_info()[1]
         if not isinstance(e, (ConnectionError, TimeoutError)):
             log("request: %s" % e)
+
+
+def already_open():
+    """Opened twice: say so, rather than vanishing. Not when an update started
+    us, which reads the exit code instead."""
+    if not IS_WIN or "--no-window" in sys.argv or os.environ.get("NITPICK_SPAWNED"):
+        return
+    where = ""
+    try:
+        got = json.loads(urlopen("http://127.0.0.1:%d/version" % PORT, timeout=2).read().decode("utf-8"))
+        where = got.get("exe", "")
+    except Exception:
+        pass
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(
+            None, "Nitpick is already open" + (" (" + where + ")" if where else "") +
+            ".\n\nLook for its window, or quit it from its sidebar before opening another copy.",
+            "Nitpick", 0x40)
+    except Exception:
+        pass
 
 
 def _log_crash(exc_type, exc, tb):
@@ -3959,7 +3997,8 @@ def main():
         print("\n  Port %d is already in use - Nitpick may already be running." % PORT)
         print("  Look for its window.")
         log("port %d is already in use - Nitpick may already be running." % PORT)
-        return
+        already_open()
+        sys.exit(3)
     url = "http://127.0.0.1:%d/" % PORT
     print("  dashboard: %s" % url)
     headless = "--no-window" in sys.argv
