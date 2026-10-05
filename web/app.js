@@ -186,10 +186,10 @@ function setFont(id){
 var GTHEMES = [
   {id:"",       name:"None",                 say:"Just Nitpick."},
   {id:"halo",   name:"Halo",                 say:"Shield-light teal, a lattice like an energy shield."},
-  {id:"tww2",   name:"Warhammer II",         say:"Old gold, with the slant of a war banner."},
+  {id:"vt2",    name:"Warhammer: Vermintide 2", say:"Warpstone green, with the slant of a war banner."},
   {id:"gow",    name:"God of War",           say:"Leviathan frost, in fine crossed lines."},
   {id:"cp77",   name:"Cyberpunk",            say:"Night City yellow, behind faint scanlines."},
-  {id:"doom",   name:"Doom",                 say:"A low glow of hellfire from below."},
+  {id:"doom",   name:"Doom: The Dark Ages",  say:"A low glow of hellfire from below."},
   {id:"rdr2",   name:"Red Dead Redemption",  say:"Dust at sundown, on a long horizon."},
   {id:"cs2",    name:"Counter-Strike",       say:"Map-overlay orange, on a callout grid."},
   {id:"dota2",  name:"Dota 2",               say:"The Dire's red, along the lanes."},
@@ -199,7 +199,7 @@ var GTHEMES = [
   {id:"rivals", name:"Marvel Rivals",        say:"Comic-book violet, in halftone."}
 ];
 var gtheme = "";
-try { gtheme = localStorage.getItem("nit.gtheme") || ""; } catch(e){}
+try { gtheme = localStorage.getItem("nit.gtheme") || ""; if (gtheme === "tww2") gtheme = "vt2"; } catch(e){}
 function setGTheme(id){
   var ok = GTHEMES.some(function(t){ return t.id === id; });
   gtheme = ok ? id : "";
@@ -529,21 +529,31 @@ function niceUp(x){ if (x <= 0) return 1; var p = Math.pow(10, Math.floor(Math.l
 function niceDown(x){ if (x <= 0) return 0; var p = Math.pow(10, Math.floor(Math.log10(x))); for (var i = NICE.length - 1; i >= 0; i--) if (NICE[i] * p <= x + 1e-9) return NICE[i] * p; return p; }
 function chartScale(vals, hi){
   var ok = vals.filter(function(v){ return v != null && v >= 0; }).sort(function(a, b){ return a - b; });
-  if (!ok.length){ var k0 = niceUp(Math.max(10, hi || 10)); return {lo:0, knee:k0, top:k0, split:1}; }
+  if (!ok.length){ var k0 = niceUp(Math.max(10, hi || 10)); return {lo:0, knee:k0, top:k0, split:1, ticks:[0, k0 / 2, k0]}; }
   var p = function(q){ return ok[Math.min(ok.length - 1, Math.floor(ok.length * q))]; };
   var med = p(0.5), peak = ok[ok.length - 1];
   var lo = p(0.05) > 40 ? niceDown(p(0.05) * 0.8) : 0;
   var knee = niceUp(Math.max(p(0.9) * 1.15, med + 6, lo + 8));
-  if (peak <= knee * 1.05) return {lo:lo, knee:knee, top:knee, split:1};
-  return {lo:lo, knee:knee, top:niceUp(Math.max(peak * 1.1, knee * 2)), split:0.72};
+  /* round steps: the floor and the knee land on them, so every label is a round number */
+  var step = niceStep((knee - lo) / 3);
+  lo = Math.floor(lo / step) * step; knee = Math.ceil(knee / step) * step;
+  var ticks = []; for (var v = lo; v <= knee + 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
+  if (peak <= knee * 1.05){
+    /* the top always holds the highest reading, so nothing is flattened against it */
+    while (knee < peak){ knee += step; ticks.push(Math.round(knee * 100) / 100); }
+    return {lo:lo, knee:knee, top:knee, split:1, ticks:ticks};
+  }
+  var top = niceUp(Math.max(peak * 1.1, knee * 2));
+  return {lo:lo, knee:knee, top:top, split:0.72, ticks:ticks.concat([top])};
 }
+function niceStep(x){ var p = Math.pow(10, Math.floor(Math.log10(Math.max(x, 1e-9)))), m = x / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
 /* 0 at the floor of the chart, 1 at its top */
 function scaleY(s, v){
   if (v <= s.knee) return Math.max(0, (v - s.lo) / (s.knee - s.lo)) * s.split;
   if (s.split >= 1) return 1;
   return Math.min(1, s.split + (1 - s.split) * Math.log(v / s.knee) / Math.log(s.top / s.knee));
 }
-function msLabel(v){ return v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + "s" : Math.round(v) + "ms"; }
+function msLabel(v){ return v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + "s" : (v % 1 ? v.toFixed(1) : v) + "ms"; }
 /* more readings than pixels: each pixel keeps its worst reading, so a spike never vanishes */
 function squeeze(vals, buckets){
   if (vals.length <= buckets) return {vals:vals, k:1};
@@ -566,11 +576,12 @@ function drawLine(cv, vals, t, o){
   vals = vals.slice(-n);
   var off = n - vals.length;
   var S = chartScale(vals, hi);
-  var ticks = [S.lo, (S.lo + S.knee) / 2, S.knee].concat(S.split < 1 ? [S.top] : []);
+  var ticks = S.ticks;
   g.font = "600 10px " + cssVar("--font");
   /* the plot sits inside the canvas with room for every label, so nothing is cut */
   var lw = 0; ticks.forEach(function(v){ lw = Math.max(lw, g.measureText(msLabel(v)).width); });
-  var pad = {l:(lw + 10) * a, r:4 + 4 * a, t:4 + 14 * a, b:3 + 18 * a}, iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  /* inset by more than half a line, so no stroke or dot ever touches an edge */
+  var pad = {l:3 + (lw + 8) * a, r:3 + 2 * a, t:4 + 14 * a, b:3 + 18 * a}, iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
   var sq = squeeze(vals, Math.max(2, Math.floor(iw)));
   var pts = sq.vals, m = pts.length, offp = off / sq.k, np = n / sq.k;
   var xs = function(i){ return pad.l + ((i + offp) / (np - 1)) * iw; }, ys = function(v){ return pad.t + ih - scaleY(S, v) * ih; };
@@ -621,7 +632,10 @@ function drawLine(cv, vals, t, o){
     if (!open){ g.moveTo(xs(k), ys(pts[k])); first = k; open = true; } else g.lineTo(xs(k), ys(pts[k]));
   }
   if (open){ g.lineTo(xs(m - 1), base); g.lineTo(xs(first), base); g.closePath(); }
-  g.fillStyle = C.fast; g.globalAlpha = .12; g.fill(); g.globalAlpha = 1;
+  /* the area fades out toward its floor, so it never ends in a hard edge */
+  var grad = g.createLinearGradient(0, pad.t, 0, base);
+  grad.addColorStop(0, C.fast); grad.addColorStop(1, "transparent");
+  g.fillStyle = grad; g.globalAlpha = .16; g.fill(); g.globalAlpha = 1;
   g.lineWidth = 1.6; g.lineJoin = "round"; g.lineCap = "round";
   ["fast", "slow", "bad"].forEach(function(kind){
     g.strokeStyle = C[kind]; g.beginPath();
@@ -643,8 +657,10 @@ function trendWord(vals){
   tail.forEach(function(v){ if (v != null && v < 0) lost++; });
   if (lost >= 3) return "not answering";
   if (lost) return "missing replies";
-  vals.forEach(function(v){ if (v != null && v >= 0) ok.push(v); });
+  var gaps = 0;
+  vals.forEach(function(v){ if (v != null && v >= 0) ok.push(v); else if (v != null) gaps++; });
   if (ok.length < 5) return "";
+  if (gaps) return gaps === 1 ? "one reply lost" : gaps + " replies lost";
   var s = ok.slice().sort(function(x, y){ return x - y; }), q = function(f){ return s[Math.min(s.length - 1, Math.floor(s.length * f))]; };
   var med = q(0.5), recent = ok.slice(-5).sort(function(x, y){ return x - y; })[2];
   if (q(0.9) - q(0.1) > Math.max(8, med * 0.5)) return "spiky";
@@ -1793,7 +1809,7 @@ function setAddPane(p, instant){
   if (instant || was === p || !out.classList.contains("on")){
     ADDPANES.forEach(function(x){ paneEl(x).className = "apane" + (x === p ? " on" : ""); });
   } else {
-    out._gone = function(){ out.classList.remove("on"); out.style.cssText = ""; };
+    out._gone = function(){ if (addPane !== was) out.classList.remove("on"); out.style.cssText = ""; };
     handoff(out, inn, ADDPANES.indexOf(p) > ADDPANES.indexOf(was) ? 1 : -1, "x", null, function(){ inn.classList.add("on"); }, true);
   }
   if (p === "search") setTimeout(function(){ $("aQ").focus(); }, 40);
@@ -2474,7 +2490,7 @@ function setPage(id){
   var dir = SETORDER.indexOf(id) > SETORDER.indexOf(setPageId) ? 1 : -1;
   setPageId = id;
   $("setNav").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.page === id); });
-  out._gone = function(){ out.classList.remove("on"); out.style.cssText = ""; };
+  out._gone = function(){ if (setPageId !== out.dataset.page) out.classList.remove("on"); out.style.cssText = ""; };
   pages.scrollTop = 0;
   handoff(out, inn, dir, "y", null, function(){ inn.classList.add("on"); }, true);
 }

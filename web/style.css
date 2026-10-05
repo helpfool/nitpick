@@ -629,7 +629,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* raw-ok:start pattern geometry is illustration, measured in its own pixels */
 [data-gtheme="halo"]{--gtbg:var(--gtglow),radial-gradient(circle,var(--gtline) 1.2px,transparent 1.6px) 0 0/28px 24px,
   radial-gradient(circle,var(--gtline) 1.2px,transparent 1.6px) 14px 12px/28px 24px}
-[data-gtheme="tww2"]{--gtbg:var(--gtglow),repeating-linear-gradient(135deg,var(--gtline) 0 2px,transparent 2px 46px)}
+[data-gtheme="vt2"]{--gtbg:var(--gtglow),repeating-linear-gradient(135deg,var(--gtline) 0 2px,transparent 2px 46px)}
 [data-gtheme="gow"]{--gtbg:var(--gtglow),repeating-linear-gradient(60deg,var(--gtline) 0 1px,transparent 1px 34px),
   repeating-linear-gradient(-60deg,var(--gtline) 0 1px,transparent 1px 34px)}
 [data-gtheme="cp77"]{--gtbg:var(--gtglow),repeating-linear-gradient(0deg,var(--gtline) 0 1px,transparent 1px 4px)}
