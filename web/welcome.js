@@ -59,10 +59,10 @@ var WBOX = {
 /* the curated games: Steam's own art, the same size and shape for every one */
 var WGAMES = [
   {id:"halo",  name:"Halo: The Master Chief Collection", app:976730,  boxes:["xbox","steam"]},
-  {id:"tww2",  name:"Total War: WARHAMMER II",         app:594570,  boxes:["steam"]},
+  {id:"vt2",   name:"Warhammer: Vermintide 2",         app:552500,  boxes:["steam"]},
   {id:"gow",   name:"God of War",                       app:1593500, boxes:["psn","steam"]},
   {id:"cp77",  name:"Cyberpunk 2077",                   app:1091500, boxes:["steam"]},
-  {id:"doom",  name:"DOOM Eternal",                     app:782330,  boxes:["steam"]},
+  {id:"doom",  name:"DOOM: The Dark Ages",              app:3017860, boxes:["steam"]},
   {id:"rdr2",  name:"Red Dead Redemption 2",            app:1174180, boxes:["rockstar","steam"]},
   {id:"cs2",   name:"Counter-Strike 2",                 app:730,     boxes:["relay","steam"]},
   {id:"dota2", name:"Dota 2",                           app:570,     boxes:["relay","steam"]},

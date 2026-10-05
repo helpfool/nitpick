@@ -149,7 +149,7 @@ function speedView(v, instant){
   var out = $(was === "test" ? "spTest" : "spWatch"), inn = $(v === "test" ? "spTest" : "spWatch");
   if (instant || was === v){ out.classList.remove("on"); inn.classList.add("on"); }
   else {
-    out._gone = function(){ out.classList.remove("on"); out.style.cssText = ""; };
+    out._gone = function(){ if ((SPD.view === "test" ? "spTest" : "spWatch") !== out.id) out.classList.remove("on"); out.style.cssText = ""; };
     handoff(out, inn, v === "watch" ? 1 : -1, "x", function(){ speedPaint(SPD.st); monPaint(SPD.mon); }, function(){ inn.classList.add("on"); }, true);
   }
   speedPaint(SPD.st); monPaint(SPD.mon);

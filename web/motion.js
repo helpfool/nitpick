@@ -48,6 +48,11 @@ function freeze(el){
 /* quick: a hand-off made several times a minute (a tab, a group), on the short clock */
 function handoff(out, inn, dir, axis, done, show, quick){
   axis = axis || "y"; dir = dir || 1;
+  /* switched back before it had finished leaving: it stops leaving and stays */
+  if (inn && inn.dataset.frozen){
+    inn.getAnimations().forEach(function(a){ a.cancel(); });
+    delete inn.dataset.frozen; inn.style.cssText = "";
+  }
   var exit = MO.ms(quick ? "--dur-quick-exit" : "--dur-exit"), enter = MO.ms(quick ? "--dur-quick" : "--dur-enter");
   var rise = MO.still() ? 0 : MO.px("--rise"), sink = MO.still() ? 0 : MO.px("--sink");
   var T = function(v){ return axis === "x" ? "translate3d(" + v + "px,0,0)" : "translate3d(0," + v + "px,0)"; };
@@ -75,7 +80,7 @@ function swapContent(el, html, dir, axis, quick){
   var neu = document.createElement("div"); neu.className = "swap-new"; neu.innerHTML = html;
   old._gone = function(){ if (old.parentNode) old.parentNode.removeChild(old); };
   handoff(old, neu, dir, axis, function(){
-    if (!neu.parentNode) return;
+    if (neu.parentNode !== el) return;              /* a newer swap has already taken it */
     while (neu.firstChild) el.insertBefore(neu.firstChild, neu);
     neu.remove();
   }, function(){ el.appendChild(neu); }, quick);

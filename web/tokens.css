@@ -317,7 +317,7 @@
    control or a status. Matches a nested [data-gtheme] too, for the picker. */
 :root{ --gt:transparent; }
 [data-gtheme="halo"]{    --gt:#4fc3b0; }   /* the energy shield */
-[data-gtheme="tww2"]{    --gt:#c9973f; }   /* old gold on a war banner */
+[data-gtheme="vt2"]{     --gt:#7fbf4a; }   /* warpstone green */
 [data-gtheme="gow"]{     --gt:#8fb4d6; }   /* Leviathan frost */
 [data-gtheme="cp77"]{    --gt:#f3e600; }   /* Night City yellow */
 [data-gtheme="doom"]{    --gt:#ff5a1f; }   /* hellfire from below */
