@@ -78,10 +78,21 @@ input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number
 .rchev:active{background:var(--line2)}
 
 /* ---------------- layout ---------------- */
-/* a game theme lives only here: behind everything, in the gaps between panels */
-body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;background:var(--gtbg,none);
-  transition:opacity var(--dur-move) var(--ease)}
-:root[data-gtheme] body::before{opacity:1}
+/* A game theme is its poster, behind the main area only: it starts where the
+   sidebar ends and moves with it. A dark fade lies over it, heaviest at the
+   top and the bottom and at both sides, the way a streaming service darkens
+   its hero art, so everything on top keeps its contrast. */
+.poster{position:fixed;top:0;right:0;bottom:0;left:var(--railw);z-index:0;pointer-events:none;opacity:0;
+  --fade:color-mix(in srgb,var(--gt) 6%,var(--bg));
+  background:var(--grain),
+    linear-gradient(180deg,color-mix(in oklab,var(--fade) 84%,transparent) 0%,color-mix(in oklab,var(--fade) 66%,transparent) 24%,
+      color-mix(in oklab,var(--fade) 80%,transparent) 55%,var(--fade) 92%),
+    linear-gradient(90deg,color-mix(in oklab,var(--fade) 72%,transparent) 0%,transparent 30%,transparent 70%,color-mix(in oklab,var(--fade) 72%,transparent) 100%),
+    var(--poster,none) center 22% / cover no-repeat;
+  background-size:128px 128px,100% 100%,100% 100%,cover;
+  transition:opacity var(--dur-enter) var(--ease),left var(--dur-move) var(--ease)}
+body.pinned .poster{left:var(--railOpen)}
+:root[data-gtheme] .poster.ready{opacity:1}
 .app{position:relative;z-index:1;height:100vh;margin-left:var(--railw);display:grid;grid-template-columns:minmax(0,1fr);
   grid-template-rows:auto minmax(0,1fr) minmax(0,.46fr);gap:var(--sp-16);
   padding:var(--sp-16);transition:margin-left var(--dur-move) var(--ease)}
@@ -649,37 +660,14 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .font .fname{display:block;font-family:var(--font);color:var(--txt)}
 .font small{display:block;color:var(--dim);margin-top:var(--sp-4)}
 
-/* ---- game themes: a hue and a pattern each, always faint ---- */
-[data-gtheme]{--gtglow:radial-gradient(ellipse 70% 55% at 88% 0%,color-mix(in srgb,var(--gt) 9%,transparent),transparent 70%);
-  --gtline:color-mix(in srgb,var(--gt) 7%,transparent)}
-/* raw-ok:start pattern geometry is illustration, measured in its own pixels */
-[data-gtheme="halo"]{--gtbg:var(--gtglow),radial-gradient(circle,var(--gtline) 1.2px,transparent 1.6px) 0 0/28px 24px,
-  radial-gradient(circle,var(--gtline) 1.2px,transparent 1.6px) 14px 12px/28px 24px}
-[data-gtheme="vt2"]{--gtbg:var(--gtglow),repeating-linear-gradient(135deg,var(--gtline) 0 2px,transparent 2px 46px)}
-[data-gtheme="gow"]{--gtbg:var(--gtglow),repeating-linear-gradient(60deg,var(--gtline) 0 1px,transparent 1px 34px),
-  repeating-linear-gradient(-60deg,var(--gtline) 0 1px,transparent 1px 34px)}
-[data-gtheme="cp77"]{--gtbg:var(--gtglow),repeating-linear-gradient(0deg,var(--gtline) 0 1px,transparent 1px 4px)}
-[data-gtheme="doom"]{--gtbg:radial-gradient(ellipse 80% 45% at 50% 105%,color-mix(in srgb,var(--gt) 12%,transparent),transparent 70%),
-  radial-gradient(circle,var(--gtline) 1px,transparent 1.4px) 0 0/40px 40px}
-[data-gtheme="rdr2"]{--gtbg:linear-gradient(0deg,color-mix(in srgb,var(--gt) 8%,transparent),transparent 45%),
-  repeating-linear-gradient(0deg,var(--gtline) 0 1px,transparent 1px 22px)}
-[data-gtheme="cs2"]{--gtbg:var(--gtglow),linear-gradient(var(--gtline) 1px,transparent 1px) 0 0/48px 48px,
-  linear-gradient(90deg,var(--gtline) 1px,transparent 1px) 0 0/48px 48px}
-[data-gtheme="dota2"]{--gtbg:radial-gradient(ellipse 70% 55% at 100% 0%,color-mix(in srgb,var(--gt) 10%,transparent),transparent 70%),
-  repeating-linear-gradient(45deg,var(--gtline) 0 1px,transparent 1px 28px)}
-[data-gtheme="apex"]{--gtbg:var(--gtglow),repeating-linear-gradient(120deg,var(--gtline) 0 2px,transparent 2px 26px),
-  repeating-linear-gradient(60deg,var(--gtline) 0 2px,transparent 2px 26px)}
-[data-gtheme="rust"]{--gtbg:var(--gtglow),repeating-linear-gradient(90deg,var(--gtline) 0 2px,transparent 2px 9px)}
-[data-gtheme="pubg"]{--gtbg:var(--gtglow),repeating-radial-gradient(circle at 80% 30%,var(--gtline) 0 1px,transparent 1px 30px)}
-[data-gtheme="rivals"]{--gtbg:var(--gtglow),radial-gradient(circle,var(--gtline) 2px,transparent 2.6px) 0 0/14px 14px}
-/* raw-ok:end */
+/* ---- game themes: each its own poster, under the same fade ---- */
 .gthemes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--sp-8)}
 .gtheme{display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-8);border-radius:var(--r-md);border:var(--bw-1) solid var(--line2);
   text-align:left;color:var(--mute);transition:color var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease),box-shadow var(--dur-state) var(--ease)}
 .gtheme:hover{color:var(--txt);border-color:var(--lineHover)}
 .gtheme.on{border-color:var(--txt);color:var(--txt);box-shadow:0 0 0 var(--bw-1) var(--txt)}
-.gtheme .gtswatch:not([data-gtheme]){--gtbg:none}
-.gtheme .gtswatch{height:48px;border-radius:var(--r-sm);background:var(--gtbg,none),var(--bg);border:var(--bw-1) solid var(--line)}
+.gtheme .gtswatch{height:64px;border-radius:var(--r-sm);border:var(--bw-1) solid var(--line);
+  background:linear-gradient(180deg,transparent 40%,color-mix(in oklab,var(--bg) 55%,transparent)),var(--poster,none) center 22% / cover no-repeat,var(--bg)}
 .gtheme b{color:var(--txt)}
 .gtheme small{color:var(--dim)}
 
@@ -752,10 +740,23 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .abnow div{display:flex;flex-direction:column;align-items:flex-end}
 .abnow b{color:var(--txt)}
 .abnow span{color:var(--dim)}
-.abgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:var(--sp-16);margin-top:var(--sp-16)}
-.abcard{display:flex;flex-direction:column;gap:var(--sp-8);align-items:flex-start;padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line)}
+/* two cards built the same way: a label, a number, one line, one button */
+.abgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-16);margin-top:var(--sp-16)}
+.abcard{display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line);min-width:0}
+.abval{display:flex;align-items:baseline;gap:var(--sp-8);min-width:0}
+.abval b{color:var(--txt)}
+.abval em{font-style:normal;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.abval em.up{color:var(--new)}
 .abcard p{color:var(--mute);flex:1}
-.abcard .verrow{border:0;padding:0;align-self:stretch}
+.abcard p .verbar{display:block}
+.abact{display:flex;margin-top:var(--sp-8)}
+.abweb{display:flex;align-items:center;gap:var(--sp-8)}
+.ablink{color:var(--txt);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px;
+  transition:text-decoration-color var(--dur-state) var(--ease)}
+.ablink:hover{text-decoration-color:var(--txt)}
+.abcopy{flex:none;width:28px;height:28px;border-radius:var(--r-sm);color:var(--dim);display:flex;align-items:center;justify-content:center;
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+.abcopy:hover{background:var(--ctl);color:var(--txt)}
 .abfacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-24);margin-top:var(--sp-16)}
 .abfacts div{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line);min-width:0}
 .abfacts dt{color:var(--dim)}
@@ -876,10 +877,16 @@ body.booting .app,body.booting .rail,body.welcoming .app,body.welcoming .rail{vi
   transition:color var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
 .wskip:hover{color:var(--txt);background:var(--ctl)}
 .wstage{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
-.wstage > .swap-new,.wstage > .swap-old{display:flex;flex-direction:column;flex:1 0 auto;height:100%}
+.wstage > .wstep{display:flex;flex-direction:column;flex:1 0 auto;height:100%}
 /* every step's title sits in the same place; what follows fills the room below it */
 .wpane{flex:1;min-height:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:var(--sp-32);padding:var(--sp-64) 0 var(--sp-24)}
 .wpane > .planets,.wpane > .wboxes{margin-block:auto}
+.wwhere .wcountry{display:none}
+.wwhere.picked > .planets{margin-block:0}
+.wwhere.picked .wcountry{display:flex;flex-direction:column;align-items:center;gap:var(--sp-16);flex:1;min-height:0;width:100%}
+.wchead{display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);text-align:center}
+.wchead b{color:var(--txt)}
+.wchead span{color:var(--mute)}
 .whead{text-align:center;display:flex;flex-direction:column;align-items:center;gap:var(--sp-8);flex:none}
 .wtitle{color:var(--txt)}
 .wlead{color:var(--mute);max-width:600px}
@@ -896,12 +903,13 @@ body.booting .app,body.booting .rail,body.welcoming .app,body.welcoming .rail{vi
 .planet{display:flex;flex-direction:column;align-items:center;gap:var(--sp-8);padding:var(--sp-8);border-radius:var(--r-lg);
   animation:wrise var(--dur-enter) var(--ease-out) both;animation-delay:calc(var(--i) * var(--stagger))}
 .planet .pimg{width:var(--pd);height:var(--pd);border-radius:var(--r-circle);display:block;
-  transition:transform var(--dur-state) var(--ease),box-shadow var(--dur-state) var(--ease)}
+  transition:transform var(--dur-move) var(--ease-out),box-shadow var(--dur-state) var(--ease)}
 .planet img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
 .planet b{color:var(--txt)}
 .planet i{font-style:normal;color:var(--dim)}
 .planet em{font-style:normal;color:var(--mute);border:var(--bw-1) solid var(--line2);border-radius:var(--r-xs);padding:0 var(--sp-4)}
-.planet:not(.off):hover .pimg{transform:translateY(calc(var(--sp-4) * -1))}
+/* hovered, a planet grows a little, calmly */
+.planet:hover .pimg{transform:scale(var(--planet-hover))}
 .planet.on .pimg{box-shadow:0 0 0 var(--sp-8) var(--bg),0 0 0 calc(var(--sp-8) + var(--bw-2)) var(--txt)}
 .planet.off{cursor:default}
 .planet.off img{filter:grayscale(1) brightness(.5)}
@@ -914,6 +922,8 @@ body.booting .app,body.booting .rail,body.welcoming .app,body.welcoming .rail{vi
 .wsearch input:hover{border-color:var(--lineHover)}
 .wsearch input:focus{border-color:var(--off)}
 .clist{width:min(1040px,100%);flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));grid-auto-rows:min-content;gap:var(--sp-4);align-content:start}
+/* only the rows in view are painted, so the list arrives without a stall */
+.cty{content-visibility:auto;contain-intrinsic-size:auto var(--sp-48)}
 .cty{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8);border-radius:var(--r-md);color:var(--mute);text-align:left;min-width:0;
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .cty span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -942,6 +952,21 @@ body.booting .app,body.booting .rail,body.welcoming .app,body.welcoming .rail{vi
   opacity:0;transform:scale(.8);transition:opacity var(--dur-state) var(--ease),transform var(--dur-state) var(--ease)}
 .game.on .gtick{opacity:1;transform:none}
 .gmore{position:relative;display:flex;align-items:center;gap:var(--sp-16);width:min(980px,100%);flex:none}
+.gfind{display:inline-flex;align-items:center;gap:var(--sp-8);flex:none}
+.wpick{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:var(--ovBg)}
+.wpickbox{width:min(680px,94%);height:min(620px,86%);display:flex;flex-direction:column;gap:var(--sp-8);padding:0 var(--sp-24) var(--sp-24);
+  background:var(--elev);border:var(--bw-1) solid var(--line2);border-radius:var(--r-lg)}
+.wpickbox h2{display:flex;align-items:center;padding:var(--sp-16) 0 var(--sp-8);color:var(--txt)}
+.wpickbox .x{margin-left:auto;width:36px;height:36px;border-radius:var(--r-md);color:var(--dim);display:flex;align-items:center;justify-content:center;
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+.wpickbox .x:hover{background:var(--ctl);color:var(--txt)}
+.wpickbox .alist{flex:1;min-height:0;max-height:none}
+.wpickfoot{display:flex;align-items:center;justify-content:flex-end;gap:var(--sp-16);padding-top:var(--sp-8);border-top:var(--bw-1) solid var(--line)}
+.wpickfoot span{color:var(--dim)}
+.gthumb{flex:none;width:96px;height:36px;border-radius:var(--r-sm);overflow:hidden;background:var(--ctl);display:flex;align-items:center;justify-content:center;color:var(--dim)}
+.gthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.gthumb i{font-style:normal}
+.wpick .arow{align-items:center}
 .wsearch.small{width:min(380px,100%)}
 .gextra{display:flex;flex-wrap:wrap;gap:var(--sp-8);min-width:0}
 .gchip{display:inline-flex;align-items:center;gap:var(--sp-4);padding:var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-8);border-radius:var(--r-pill);
@@ -962,10 +987,19 @@ body.booting .app,body.booting .rail,body.welcoming .app,body.welcoming .rail{vi
 /* ready */
 .wboxes{list-style:none;width:min(900px,100%);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-32);
   flex:0 1 auto;min-height:0;align-content:start}
-.wboxes li{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line);
+.wboxes li{border-top:var(--bw-1) solid var(--line);
   animation:wrise var(--dur-enter) var(--ease-out) both;animation-delay:calc(var(--i) * var(--stagger))}
+.wbox{display:grid;grid-template-columns:16px minmax(0,1fr);column-gap:var(--sp-16);align-items:start;width:100%;text-align:left;
+  padding:var(--sp-8);margin:var(--sp-4) 0;border-radius:var(--r-md);transition:background var(--dur-state) var(--ease)}
+.wbox:not(.have):hover{background:var(--ctl)}
+.wbox .dtick{margin-top:var(--sp-4)}
+.wbox.on .dtick{background:var(--txt);border-color:var(--txt);color:var(--invTxt)}
+.wbox.have{cursor:default}
+.wbox.have .dtick{background:var(--line2);border-color:var(--line2);color:var(--mute)}
+.wbt{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
 .wboxes b{color:var(--txt)}
-.wboxes span{color:var(--dim)}
+.wboxes .wbt span{color:var(--dim)}
+.wbox:not(.on):not(.have) b{color:var(--mute)}
 
 /* ---------------- the robot ----------------
    Nit is not on screen for now. His styles stay, with his code, for later. */
@@ -1182,7 +1216,17 @@ body.nitout .nithome{opacity:.5}
 .achip:hover{background:var(--btnFill);color:var(--btnTxt)}
 .achip em{font-style:normal;opacity:.75}
 .achip.got{color:var(--mute);background:var(--ctl)}
-.acats{display:flex;flex-wrap:nowrap;gap:var(--sp-4);flex:none}
+.acats{display:flex;flex-wrap:nowrap;gap:var(--sp-4);flex:none;margin-top:var(--sp-8)}
+/* paste an address: the form, where to find one, and the button at the foot */
+.pform{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:var(--sp-8)}
+.pform .pwide{grid-column:span 2}
+.ptips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-8) var(--sp-16);margin:auto 0;padding:var(--sp-32) 0}
+.ptips .lb{grid-column:1/-1;color:var(--dim)}
+.ptip{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line)}
+.ptip b{color:var(--txt)}
+.ptip span{color:var(--dim)}
+.pfoot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:var(--sp-16);padding-top:var(--sp-16);border-top:var(--bw-1) solid var(--line)}
+.pfoot span{color:var(--dim)}
 .acatb{padding:var(--sp-8) var(--sp-8);flex:1 1 auto;justify-content:center;white-space:nowrap;border-radius:var(--r-md);color:var(--mute);
   display:inline-flex;align-items:center;gap:var(--sp-8);border:var(--bw-1) solid var(--line);transition:color var(--dur-state) var(--ease),background var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease)}
 .acatb:hover{color:var(--txt);border-color:var(--lineHover)}
@@ -1302,12 +1346,12 @@ body.nitout .nithome{opacity:.5}
    height or tracking. */
 
 /* Heading */
-.nm,.mo h2,.mo .x{
+.nm,.mo h2,.mo .x,.wpickbox h2{
   font-size:calc(var(--t-heading-size) * var(--fontSize));
   font-weight:var(--t-heading-weight);line-height:var(--t-heading-line);letter-spacing:calc(var(--t-heading-track) + var(--fontTrack))}
 
 /* Subheading */
-.rail .brandmini,.wbrand,.mtx b,.wboxes b,.thead b,.relhead b,.hname b,.akind .atx b,.bxrow .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an,.font .fname{
+.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.relhead b,.hname b,.akind .atx b,.bxrow .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an,.font .fname{
   font-size:calc(var(--t-subheading-size) * var(--fontSize));
   font-weight:var(--t-subheading-weight);line-height:var(--t-subheading-line);letter-spacing:calc(var(--t-subheading-track) + var(--fontTrack))}
 
@@ -1346,7 +1390,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td,.about .credits li,.about .fine,
 .wsn,.wsvc em,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spprog span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
-.gtheme small,.font small,.akind .atx small,.bxrow .atx small,.hname small,.setfoot small,.rel ul,.asknote .aq span,
+.gtheme small,.font small,.akind .atx small,.bxrow .atx small,.abval em,.ptip span,.pfoot span,.hname small,.setfoot small,.rel ul,.asknote .aq span,.wchead span,.wpickfoot span,.gthumb i,
 .mtuscale,.mtufacts,.heatkey,.cgn,.cwho em,.ckind,.cnotes p,.cav i,.wlogo i{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
@@ -1372,7 +1416,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
   font-variant-numeric:tabular-nums}
 
 /* Large metric */
-.ftnow b,.tile b,.ftstat b,.bigstats b.big,.mct b,.abnow b{
+.ftnow b,.tile b,.ftstat b,.bigstats b.big,.mct b,.abnow b,.abval b{
   font-size:calc(var(--t-metric-lg-size) * var(--fontSize));
   font-weight:var(--t-metric-lg-weight);line-height:var(--t-metric-lg-line);letter-spacing:calc(var(--t-metric-lg-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
@@ -1384,7 +1428,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
   font-variant-numeric:tabular-nums}
 
 /* Label (uppercase) */
-.panel h3,.sechead,.acat,.kv span,.form label,.pill,.tabs button,.mlist.tabmenu .mopt,.sfxrow .lb,
+.panel h3,.sechead,.acat,.kv span,.form label,.pill,.tabs button,.mlist.tabmenu .mopt,.sfxrow .lb,.ptips .lb,
 .mbub .roast,.mbub .qcap{
   font-size:calc(var(--t-label-size) * var(--fontSize));
   font-weight:var(--t-label-weight);line-height:var(--t-label-line);letter-spacing:calc(var(--t-label-track) + var(--fontTrack));

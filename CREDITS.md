@@ -66,8 +66,9 @@ programs Nitpick recognises, are from [Simple Icons](https://simpleicons.org)
 16.34.0, under **CC0 1.0**. Each mark belongs to its owner and is used only to
 name that service.
 
-The game pictures in the welcome are each game's own artwork, shown straight
-from Steam's servers when the welcome opens. Nitpick does not carry them.
+The game pictures in the welcome, and the posters behind the board in each
+game theme, are each game's own artwork, shown straight from Steam's servers
+when they are needed. Nitpick does not carry them.
 
 ## Sounds
 

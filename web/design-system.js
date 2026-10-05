@@ -485,6 +485,7 @@ var MOTIONWORDS = [
   ["--press", "something pulled"],
   ["--hold-grow", "a card being held, by the time it lifts"],
   ["--lifted", "a card lifted out of the board, ready to move"],
+  ["--planet-hover", "a planet under the pointer in the welcome"],
   ["--lift", "its very soft shadow"]
 ];
 function drawMotionWords(host){
@@ -650,7 +651,7 @@ var REST = [
   ["Holding", ["--hold"], "How long a card is held before it lifts out to be moved. It grows gently the whole time, then pops out."],
   ["Hover edge", ["--lineHover"], "A hovered field or tile: its edge goes one step up, never to a bright outline."],
   ["Game themes", ["--gt"],
-   "One hue per game theme, used only for the faint light and pattern behind the board."],
+   "One hue per game theme, used only to tint the dark fade over that game's poster behind the board."],
   ["Nit", ["--robot", "--robotEdge","--robotEdge", "--robotEye", "--eye",
            "--robotGlowIn", "--robotGlowOut", "--robotGlow", "--shadow"],
    "Nit's own tokens, kept exactly as they were, and --shadow is the "

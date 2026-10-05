@@ -273,12 +273,15 @@ gradient this shallow takes the grain too.
 
 ### Game themes
 
-A game theme is one hue, `--gt`, set by `data-gtheme` on the root, and it is
-used for one thing only: a faint light (9% of the hue) and a pattern (7%) in
-the empty window behind the board, painted by `body::before` under every
-panel. It never touches a card, text, a control, a status colour or the
-font, so the product reads exactly the same in every theme. Each pattern is
-plain CSS gradients, so it stays sharp at any size and costs nothing.
+A game theme is that game's own poster (Steam's key art for it, at least
+1920 pixels wide), set by `data-gtheme` on the root and painted by `.poster`
+behind the main area only: it starts where the sidebar ends and never sits
+under it. A dark fade lies over it, heaviest at the top, the bottom and both
+sides, the way a streaming service darkens its hero art, so everything on
+top keeps its contrast; the theme's one hue, `--gt`, tints that fade by 6%.
+It never touches a card, text, a control, a status colour or the font, so
+the product reads exactly the same in every theme. The poster is fetched
+from Steam when the theme is picked and fades in once it has loaded.
 
 ### The logo has its own token
 

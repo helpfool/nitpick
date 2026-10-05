@@ -119,11 +119,11 @@ function needWelcome(d){
 function openWelcome(again){
   if (W) return;
   try { localStorage.setItem("nit.welcomed", "shown"); } catch(e){}
-  W = {step:"planet", planet:"", country:"", games:{}, extra:[], again:!!again, q:""};
+  W = {step:"planet", planet:"", country:"", games:{}, extra:[], again:!!again, q:"", off:{}};
   var el = $("welcome");
   el.innerHTML =
     '<div class="wtop"><span class="wbrand"><i class="logo"></i>Nitpick</span>' +
-      '<ol class="wsteps" id="wSteps"><li data-s="planet"></li><li data-s="country"></li><li data-s="games"></li><li data-s="ready"></li></ol>' +
+      '<ol class="wsteps" id="wSteps"><li data-s="planet"></li><li data-s="games"></li><li data-s="ready"></li></ol>' +
       '<button class="wskip" id="wSkip">' + (again ? "Close" : "Skip setup") + '</button></div>' +
     '<div class="wstage" id="wStage"></div>' +
     '<div class="wfoot"><button class="btn wback" id="wBack">Back</button>' +
@@ -135,40 +135,49 @@ function openWelcome(again){
   $("wNext").addEventListener("click", welcomeNext);
   welcomeGo("planet", 0);
 }
-var WSTEPS = ["planet", "country", "games", "ready"];
+var WSTEPS = ["planet", "games", "ready"];
 function welcomeNext(){
   if (!W) return;
-  if (W.step === "planet"){ if (W.planet === "earth") welcomeGo("country", 1); }
-  else if (W.step === "country") welcomeGo("games", 1);
+  if (W.step === "planet"){ if (W.planet === "earth") welcomeGo("games", 1); }
   else if (W.step === "games"){ if (pickedGames().length) welcomeGo("ready", 1); }
   else if (W.step === "ready") finishWelcome();
 }
+/* Each step lives in its own wrapper, which leaves and arrives whole and is
+   never unpacked afterwards: moving finished content out of a wrapper starts
+   its entrance again, and the games played theirs twice. */
 function welcomeGo(step, dir){
-  var stage = $("wStage"), html = welcomeHtml(step);
+  var stage = $("wStage"), neu = document.createElement("div");
+  neu.className = "wstep"; neu.innerHTML = welcomeHtml(step);
   W.step = step;
   $("wSteps").querySelectorAll("li").forEach(function(li){
     var i = WSTEPS.indexOf(li.dataset.s), at = WSTEPS.indexOf(step);
     li.className = i < at ? "done" : i === at ? "on" : "";
   });
-  if (!dir || !stage.firstChild){ stage.innerHTML = html; welcomeWire(step, stage); }
-  else { var neu = swapContent(stage, html, dir, "x"); welcomeWire(step, neu); }
+  var old = stage.querySelector(":scope > .wstep:not([data-frozen])");
+  if (!dir || !old){ stage.innerHTML = ""; stage.appendChild(neu); }
+  else {
+    old._gone = function(){ old.remove(); };
+    handoff(old, neu, dir, "x", null, function(){ stage.appendChild(neu); });
+  }
+  welcomeWire(step, neu);
   welcomeFoot();
 }
 function welcomeFoot(){
   var next = $("wNext"), say = "", ok = true, label = "Continue";
   if (W.step === "planet"){
     ok = W.planet === "earth";
-    say = W.planet === "mars" ? "Mars is under construction. Nitpick does not reach that far yet." : !W.planet ? "Pick a planet to carry on." : "";
-  } else if (W.step === "country"){
-    label = W.country ? "Continue" : "Skip this step";
-    say = W.country ? "" : "Optional. It helps pick servers near you.";
+    say = W.mars ? "Mars is coming soon. Nitpick does not reach that far yet."
+        : !W.planet ? "Pick a planet to carry on."
+        : W.country ? "" : "Your country is optional. It helps pick servers near you.";
   } else if (W.step === "games"){
     var n = pickedGames().length;
     ok = n > 0;
     say = n ? n + (n === 1 ? " game picked" : " games picked") : "Pick at least one.";
   } else {
-    label = "Start watching";
-    say = W.again ? "This replaces the boxes you have now." : "";
+    var n = welcomeBoxes().filter(function(b){ return !onBoard(b) && !W.off[boxId(b)]; }).length;
+    ok = n > 0;
+    label = n ? "Add " + n + (n === 1 ? " box" : " boxes") : "Nothing to add";
+    say = "Added to the boxes you already have. Nothing is removed.";
   }
   next.disabled = !ok; next.textContent = label;
   $("wBack").style.visibility = W.step === "planet" ? "hidden" : "";
@@ -177,20 +186,17 @@ function welcomeFoot(){
 
 function welcomeHtml(step){
   if (step === "planet"){
-    return '<div class="wpane"><div class="whead"><h1 class="wtitle">Where are you playing from?</h1>' +
+    return '<div class="wpane wwhere' + (W.planet === "earth" ? " picked" : "") + '"><div class="whead"><h1 class="wtitle">Where are you playing from?</h1>' +
       '<p class="wlead">Nitpick watches your connection while you play and tells you, in plain words, whether a problem is yours or the game\'s.</p></div>' +
       '<div class="planets">' + PLANETS.map(function(p, i){
         var st = !p.on ? " off" : (W.planet === p.id ? " on" : "");
         return '<button class="planet' + st + '" data-p="' + p.id + '"' + (p.on ? "" : ' disabled aria-disabled="true"') +
           ' style="--pd:' + p.d + 'px;--i:' + i + '"><span class="porb"><span class="pimg"><img src="' + planetImg(p.id) + '" alt="" draggable="false"></span></span>' +
-          '<b>' + p.name + '</b>' + (p.soon ? '<em>Under construction</em>' : !p.on ? '<i>Not yet</i>' : '<i>&nbsp;</i>') + '</button>';
-      }).join("") + '</div></div>';
-  }
-  if (step === "country"){
-    return '<div class="wpane"><div class="whead"><h1 class="wtitle">Which country?</h1>' +
-      '<p class="wlead">So Nitpick can pick servers that answer where you are. It stays on this PC.</p></div>' +
+          '<b>' + p.name + '</b>' + (p.soon ? '<em>Coming soon</em>' : !p.on ? '<i>Not yet</i>' : '<i>&nbsp;</i>') + '</button>';
+      }).join("") + '</div>' +
+      '<div class="wcountry"><div class="wchead"><b>Which country?</b><span>So Nitpick can pick servers that answer where you are. It stays on this PC.</span></div>' +
       '<div class="wsearch"><input id="wQ" placeholder="Search for your country" autocomplete="off" spellcheck="false" value="' + esc(W.q) + '"></div>' +
-      '<div class="clist fade" id="wCountries" data-fit></div></div>';
+      '<div class="clist fade" id="wCountries" data-fit></div></div></div>';
   }
   if (step === "games"){
     return '<div class="wpane"><div class="whead"><h1 class="wtitle">What do you play?</h1>' +
@@ -200,37 +206,48 @@ function welcomeHtml(step){
           '<span class="gart"><img src="' + steamArt(g.app) + '" alt="" draggable="false" loading="eager"></span>' +
           '<span class="gname">' + esc(g.name) + '</span><i class="gtick">' + ico(GLYPH.check, 14) + '</i></button>';
       }).join("") + '</div>' +
-      '<div class="gmore"><div class="wsearch small"><input id="wG" placeholder="Not here? Search for another game" autocomplete="off" spellcheck="false"></div>' +
-      '<div class="gextra" id="wExtra"></div><div class="gres" id="wRes"></div></div></div>';
+      '<div class="gmore"><button class="btn gfind" id="wFind">' + icon("add", 16) + 'Another game</button>' +
+      '<div class="gextra" id="wExtra"></div></div></div>';
   }
   var list = welcomeBoxes();
   return '<div class="wpane"><div class="whead"><h1 class="wtitle">Ready.</h1>' +
     '<p class="wlead">' + (W.country ? flagImg(W.country) + ' ' + esc(countryName(W.country)) + '. ' : '') +
-    'Nitpick will test these ' + list.length + ' every second, and tell you the moment one of them drops.</p></div>' +
+    'Each one ticked joins your board and is tested every second. Untick any you do not want.</p></div>' +
     '<ol class="wboxes fade" data-fit>' + list.map(function(b, i){
-      return '<li style="--i:' + i + '"><b>' + esc(b.name) + '</b><span>' + esc(b.why) + '</span></li>';
+      var have = onBoard(b), on = !have && !W.off[boxId(b)];
+      return '<li style="--i:' + i + '"><button class="wbox' + (on ? " on" : "") + (have ? " have" : "") + '" data-b="' + esc(boxId(b)) + '"' +
+        (have ? ' disabled' : '') + ' role="checkbox" aria-checked="' + (on || have ? "true" : "false") + '">' +
+        '<i class="dtick">' + ico(GLYPH.check, 12) + '</i><span class="wbt"><b>' + esc(b.name) + '</b>' +
+        '<span>' + esc(have ? "Already on your board." : b.why) + '</span></span></button></li>';
     }).join("") + '</ol></div>';
+}
+/* one box's own name, so a tick can be taken off it */
+function boxId(b){ return b.dyn ? "@" + b.dyn : b.host + "|" + b.probe + "|" + (b.port || 0); }
+/* already being watched: the same address, or the same router or provider found on this PC */
+function onBoard(b){
+  if (b.dyn === "relay") return false;
+  return currentList().some(function(t){
+    return (b.dyn && t.dyn === b.dyn) ||
+           (b.host && t.host === b.host && t.probe === b.probe && (b.probe !== "tcp" || +t.port === +b.port));
+  });
 }
 
 function welcomeWire(step, root){
   if (step === "planet"){
     root.querySelectorAll(".planet:not(.off)").forEach(function(b){
       b.addEventListener("click", function(){
-        W.planet = b.dataset.p;
+        var p = b.dataset.p;
+        W.mars = p === "mars";
+        /* once Earth is open, Mars only says it is coming; Earth stays chosen */
+        if (p === "mars" && W.planet === "earth"){ welcomeFoot(); return; }
+        W.planet = p;
         root.querySelectorAll(".planet").forEach(function(x){ x.classList.toggle("on", x === b); });
+        if (p === "earth") openCountries(root, true);
         welcomeFoot();
       });
       b.addEventListener("dblclick", function(){ if (b.dataset.p === "earth") welcomeNext(); });
     });
-  } else if (step === "country"){
-    var q = root.querySelector("#wQ");
-    paintCountries(root.querySelector("#wCountries"));
-    q.addEventListener("input", function(){ W.q = q.value; paintCountries($("wCountries"), true); });
-    q.addEventListener("keydown", function(e){
-      if (e.key === "Enter"){ var f = $("wCountries").querySelector(".cty"); if (f) f.click(); }
-    });
-    setTimeout(function(){ try { q.focus({preventScroll:true}); } catch(e){} }, 60);
-    fitScrolls(root);
+    if (W.planet === "earth") openCountries(root, false);
   } else if (step === "games"){
     root.querySelectorAll(".game").forEach(function(b){
       var img = b.querySelector("img");
@@ -242,71 +259,171 @@ function welcomeWire(step, root){
         welcomeFoot();
       });
     });
-    var g = root.querySelector("#wG"), t = 0;
-    g.addEventListener("input", function(){ clearTimeout(t); t = setTimeout(function(){ searchGames(g.value); }, 220); });
+    root.querySelector("#wFind").addEventListener("click", openPicker);
     paintExtra();
   } else {
+    root.querySelectorAll(".wbox:not(.have)").forEach(function(b){
+      b.addEventListener("click", function(){
+        var id = b.dataset.b;
+        if (W.off[id]) delete W.off[id]; else W.off[id] = 1;
+        b.classList.toggle("on", !W.off[id]); b.setAttribute("aria-checked", W.off[id] ? "false" : "true");
+        welcomeFoot();
+      });
+    });
     fitScrolls(root);
   }
+}
+/* Earth chosen: the page slides up as one, and the country list arrives
+   beneath it in the same movement */
+function openCountries(root, animate){
+  var pane = root.querySelector(".wwhere"), first = !pane.dataset.wired;
+  if (!first && pane.classList.contains("picked")) return;
+  var movers = [pane.querySelector(".whead"), pane.querySelector(".planets")];
+  var before = movers.map(function(el){ return el.getBoundingClientRect().top; });
+  pane.classList.add("picked");
+  if (first){
+    pane.dataset.wired = "1";
+    var q = pane.querySelector("#wQ");
+    paintCountries(pane.querySelector("#wCountries"));
+    q.addEventListener("input", function(){ W.q = q.value; paintCountries($("wCountries"), true); });
+    q.addEventListener("keydown", function(e){
+      if (e.key === "Enter"){ var f = $("wCountries").querySelector(".cty"); if (f) f.click(); }
+    });
+    fitScrolls(pane);
+  }
+  if (!animate || MO.still()) return;
+  var after = movers.map(function(el){ return el.getBoundingClientRect().top; });
+  var opt = {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")};
+  movers.forEach(function(el, i){
+    el.animate([{transform:"translate3d(0," + (before[i] - after[i]) + "px,0)"}, {transform:"none"}], opt);
+  });
+  pane.querySelector(".wcountry").animate([{opacity:0, transform:"translate3d(0," + (before[1] - after[1] + MO.px("--rise")) + "px,0)"},
+                                           {opacity:1, transform:"none"}], opt);
+  setTimeout(function(){ try { pane.querySelector("#wQ").focus({preventScroll:true}); } catch(e){} }, opt.duration);
 }
 
 function countryName(cc){ var n = cc; (window.COUNTRIES || []).forEach(function(c){ if (c[0] === cc) n = c[1]; }); return n; }
 function flagImg(cc){
   var svg = window.FLAGS && FLAGS[cc];
-  return svg ? '<img class="flag" alt="" src="data:image/svg+xml,' + encodeURIComponent(svg) + '">' : '<i class="flag"></i>';
+  return svg ? '<img class="flag" alt="" decoding="async" src="data:image/svg+xml,' + encodeURIComponent(svg) + '">' : '<i class="flag"></i>';
 }
 function plain(s){ return String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+/* The rows that fill the view are built at once; the rest follow a few at a
+   time, below the fold, so the list never stalls the page as it arrives. */
+var ctyRun = 0;
 function paintCountries(box, replaced){
   var q = plain(W.q.trim()), list = (window.COUNTRIES || []).filter(function(c){ return !q || plain(c[1]).indexOf(q) >= 0 || c[0] === q; });
   list.sort(function(a, b){ return (plain(b[1]).indexOf(q) === 0) - (plain(a[1]).indexOf(q) === 0) || a[1].localeCompare(b[1]); });
-  var html = list.length ? list.map(function(c){
+  var row = function(c){
     return '<button class="cty' + (W.country === c[0] ? " on" : "") + '" data-c="' + c[0] + '">' + flagImg(c[0]) + '<span>' + esc(c[1]) + '</span>' +
       '<i class="ctick">' + ico(GLYPH.check, 14) + '</i></button>';
-  }).join("") : '<p class="wnone">No country by that name. Try its name in English.</p>';
-  box.innerHTML = html;
+  };
+  var run = ++ctyRun, first = 32, step = 24;
+  box.innerHTML = list.length ? list.slice(0, first).map(row).join("") : '<p class="wnone">No country by that name. Try its name in English.</p>';
   box.scrollTop = 0;
   if (replaced && !MO.still()) box.animate([{opacity:.4}, {opacity:1}], {duration:MO.ms("--dur-state"), easing:MO.tok("--ease")});
-  box.querySelectorAll(".cty").forEach(function(b){
-    b.addEventListener("click", function(){
-      W.country = W.country === b.dataset.c ? "" : b.dataset.c;
-      box.querySelectorAll(".cty").forEach(function(x){ x.classList.toggle("on", x.dataset.c === W.country); });
-      welcomeFoot();
-    });
-  });
+  (function more(at){
+    if (at >= list.length || run !== ctyRun) return;
+    setTimeout(function(){
+      if (run !== ctyRun) return;
+      box.insertAdjacentHTML("beforeend", list.slice(at, at + step).map(row).join(""));
+      more(at + step);
+    }, at === first ? MO.ms("--dur-enter") : 16);
+  })(first);
 }
+/* one listener for every row, wherever it came from */
+document.addEventListener("click", function(ev){
+  var b = ev.target.closest ? ev.target.closest("#wCountries .cty") : null;
+  if (!b || !W) return;
+  W.country = W.country === b.dataset.c ? "" : b.dataset.c;
+  $("wCountries").querySelectorAll(".cty").forEach(function(x){ x.classList.toggle("on", x.dataset.c === W.country); });
+  welcomeFoot();
+});
 
-/* games not in the grid: Nitpick's own list first, then Steam's store */
-function searchGames(q){
+/* Games not in the grid, picked the way a box is added: one search field over
+   a list you can also browse, with categories beside it. Nitpick's own list
+   of games not on Steam is there to browse; Steam's store answers a search. */
+var PICKCATS = [["all", "Everything"], ["other", "Not on Steam"], ["steam", "Steam store"]], pickCat = "all", pickSeq = 0;
+function openPicker(){
+  var el = document.createElement("div");
+  el.className = "wpick"; el.id = "wPick";
+  el.innerHTML = '<div class="wpickbox" role="dialog" aria-label="Another game">' +
+    '<h2><span class="ttl">Another game</span><button class="x" id="wPickX" title="Close" aria-label="Close">' + icon("close", 18) + '</button></h2>' +
+    '<input class="asearch" id="wG" placeholder="Search for any game" autocomplete="off" spellcheck="false">' +
+    '<div class="acats" id="wCats"></div>' +
+    '<div class="alist" id="wRes" data-fit></div>' +
+    '<div class="wpickfoot"><span id="wPickN"></span><button class="btn primary" id="wPickDone">Done</button></div></div>';
+  $("welcome").appendChild(el);
+  var box = el.querySelector(".wpickbox");
+  if (!MO.still()){
+    el.animate([{opacity:0}, {opacity:1}], {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
+    box.animate([{opacity:0, transform:"translate3d(0," + MO.px("--rise") + "px,0) scale(.98)"}, {opacity:1, transform:"none"}],
+                {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
+  }
+  var g = $("wG"), t = 0;
+  g.addEventListener("input", function(){ clearTimeout(t); t = setTimeout(paintPicker, 200); });
+  g.addEventListener("keydown", function(e){ if (e.key === "Escape"){ e.stopPropagation(); closePicker(); } });
+  $("wPickX").addEventListener("click", closePicker);
+  $("wPickDone").addEventListener("click", closePicker);
+  el.addEventListener("click", function(ev){ if (ev.target === el) closePicker(); });
+  fitScrolls(el);
+  paintPicker();
+  setTimeout(function(){ try { g.focus({preventScroll:true}); } catch(e){} }, 40);
+}
+function closePicker(){
+  var el = $("wPick"); if (!el || el._going) return;
+  el._going = true;
+  if (MO.still()){ el.remove(); return; }
+  el.animate([{opacity:1}, {opacity:0}], {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"}).onfinish = function(){ el.remove(); };
+}
+function paintPicker(){
   var box = $("wRes"); if (!box) return;
-  q = q.trim();
-  if (q.length < 2){ box.innerHTML = ""; box.classList.remove("on"); return; }
-  var mine = WOTHER.filter(function(o){ return plain(o.name).indexOf(plain(q)) >= 0; })
-    .map(function(o){ return {name:o.name, other:o}; });
-  var show = function(items, note){
-    if (!W || W.step !== "games") return;
-    box.classList.add("on");
-    box.innerHTML = items.length ? items.slice(0, 6).map(function(it, i){
+  var q = $("wG").value.trim(), seq = ++pickSeq;
+  var mine = WOTHER.filter(function(o){ return !q || plain(o.name).indexOf(plain(q)) >= 0; })
+    .map(function(o){ return {name:o.name, other:o, where:"Not on Steam"}; });
+  $("wCats").innerHTML = PICKCATS.map(function(c){
+    var n = c[0] === "other" ? '<em>' + mine.length + '</em>' : "";
+    return '<button class="acatb' + (c[0] === pickCat ? " on" : "") + '" data-c="' + c[0] + '">' + c[1] + n + '</button>';
+  }).join("");
+  $("wCats").querySelectorAll(".acatb").forEach(function(b){
+    b.addEventListener("click", function(){ pickCat = b.dataset.c; paintPicker(); });
+  });
+  var rows = function(items, note){
+    if (seq !== pickSeq || !$("wRes")) return;
+    box.innerHTML = items.length ? items.slice(0, 40).map(function(it, i){
       var got = W.extra.some(function(x){ return x.name === it.name; });
-      return '<button class="gr' + (got ? " got" : "") + '" data-i="' + i + '">' +
-        (it.img ? '<img src="' + esc(it.img) + '" alt="">' : '<i class="gnoimg">' + esc(it.name.charAt(0)) + '</i>') +
-        '<span>' + esc(it.name) + '</span><em>' + (got ? "Added" : "Add") + '</em></button>';
-    }).join("") : '<p class="wnone">' + esc(note || "Nothing by that name.") + '</p>';
-    box.querySelectorAll(".gr").forEach(function(b){
+      return '<div class="arow"><span class="gthumb">' + (it.img ? '<img src="' + esc(it.img) + '" alt="">' : '<i>' + esc(it.name.charAt(0)) + '</i>') + '</span>' +
+        '<div class="atext"><div class="an">' + esc(it.name) + '</div><div class="ah">' + esc(it.where) + '</div></div>' +
+        '<button class="aadd' + (got ? " got" : "") + '" data-i="' + i + '">' + (got ? "Added" : "Add") + '</button></div>';
+    }).join("") : '<div class="aempty">' + esc(note) + '</div>';
+    box.querySelectorAll(".aadd").forEach(function(b){
       b.addEventListener("click", function(){
-        var it = items[+b.dataset.i];
-        if (!W.extra.some(function(x){ return x.name === it.name; })) W.extra.push(it);
-        b.classList.add("got"); b.querySelector("em").textContent = "Added";
-        paintExtra(); welcomeFoot();
+        var it = items[+b.dataset.i], at = -1;
+        W.extra.forEach(function(x, j){ if (x.name === it.name) at = j; });
+        if (at >= 0) W.extra.splice(at, 1); else W.extra.push(it);
+        b.classList.toggle("got", at < 0); b.textContent = at < 0 ? "Added" : "Add";
+        paintExtra(); welcomeFoot(); pickCount();
       });
     });
+    pickCount();
   };
-  show(mine, "Looking...");
+  var local = pickCat === "steam" ? [] : mine;
+  if (pickCat === "other" || q.length < 2){
+    rows(local, pickCat === "steam" ? "Type a name to search Steam's store." : q ? "Nothing by that name here. Try the Steam store." : "Nothing here yet.");
+    return;
+  }
+  rows(local, "Looking...");
   fetch("/gamesearch?q=" + encodeURIComponent(q), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(d){
     var seen = {};
-    mine.forEach(function(m){ seen[plain(m.name)] = 1; });
-    var steam = (d.items || []).filter(function(x){ return !seen[plain(x.name)]; }).map(function(x){ return {name:x.name, img:x.img, app:x.id}; });
-    show(mine.concat(steam), "Nothing by that name, and Steam's list did not answer.");
-  }).catch(function(){ show(mine, "Steam's list did not answer. You can add any game's server later from the + button."); });
+    local.forEach(function(m){ seen[plain(m.name)] = 1; });
+    var steam = (d.items || []).filter(function(x){ return !seen[plain(x.name)]; })
+      .map(function(x){ return {name:x.name, img:x.img, app:x.id, where:"On Steam"}; });
+    rows(local.concat(steam), "Nothing by that name, here or on Steam.");
+  }).catch(function(){ rows(local, "Steam's store did not answer. You can add any game's server later from the + at the top."); });
+}
+function pickCount(){
+  var n = W.extra.length, el = $("wPickN");
+  if (el) el.textContent = n ? n + (n === 1 ? " game added" : " games added") : "";
 }
 function paintExtra(){
   var box = $("wExtra"); if (!box) return;
@@ -361,7 +478,7 @@ function skipWelcome(){
   });
 }
 function finishWelcome(){
-  var list = welcomeBoxes(), wantRelay = list.some(function(b){ return b.dyn === "relay"; });
+  var list = welcomeBoxes(), wantRelay = list.some(function(b){ return b.dyn === "relay" && !W.off[boxId(b)]; });
   var reg = W.country ? regionOf(W.country) : "";
   try {
     localStorage.setItem("nit.welcomed", "done");
@@ -371,16 +488,18 @@ function finishWelcome(){
   if (reg && typeof saveLoc === "function"){
     var r = regionById(reg); if (r) saveLoc({region:r.id, name:r.name, how:"welcome"});
   }
-  var targets = list.filter(function(b){ return b.dyn !== "relay"; }).map(function(b){
+  var fresh = list.filter(function(b){ return b.dyn !== "relay" && !onBoard(b) && !W.off[boxId(b)]; }).map(function(b){
     var o = {name:b.name, host:b.host, group:b.group, highMs:b.highMs, probe:b.probe, port:b.port};
     if (b.dyn) o.dyn = b.dyn;
     return o;
   });
-  pendingAdds = [];
+  var targets = boardList().concat(fresh);
   api("/targets", {targets:targets}).then(function(){ setTimeout(tick, 300); });
   closeWelcome(function(){
     revealBoard();
-    notifyConfirm("Watching " + targets.length + " things for you.", wantRelay ? "Your closest Valve relay joins them once it has been measured." : "Add more any time with the + at the top.");
+    var n = fresh.length + (wantRelay ? 1 : 0);
+    notifyConfirm(n ? "Added " + n + (n === 1 ? " box" : " boxes") + " to your board." : "Your board already had all of these.",
+                  wantRelay ? "Your closest Valve relay joins them once it has been measured." : "Nothing you had was removed.");
   });
 }
 /* once Valve's relays are measured, the closest one joins the board, once */
