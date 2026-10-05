@@ -683,9 +683,51 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .gtheme b{color:var(--txt)}
 .gtheme small{color:var(--dim)}
 
+/* ---- tools: a shape each, and a title row that holds their tabs ---- */
+.mo[data-kind="mtu"]{width:min(520px,94vw)}
+.mo[data-kind="heat"]{width:min(900px,94vw)}
+.mo[data-kind="conns"]{width:min(860px,94vw)}
+.mo h2 .thead2{display:flex;align-items:center;margin-left:var(--sp-16)}
+.mo h2 .thead2:empty{display:none}
+/* a placeholder the height of the line of text it stands for */
+.sk.skt{display:inline-block;vertical-align:middle;height:.9em;max-width:100%}
+
+/* ---- the packet size test ---- */
+.mtu{display:flex;flex-direction:column;padding:var(--sp-8) var(--sp-16) 0}
+.mtunum{display:flex;align-items:baseline;gap:var(--sp-8);margin:var(--sp-4) 0 var(--sp-16)}
+.mtunum i{font-style:normal;color:var(--dim)}
+.mtusk{width:3.2em}
+.mtubar{height:8px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--txt) 12%,transparent);overflow:hidden}
+.mtubar i{display:block;height:100%;border-radius:var(--r-pill)}
+.mtuscale{display:flex;justify-content:space-between;margin-top:var(--sp-8);color:var(--dim)}
+.mtu .tverd{margin-top:var(--sp-24);padding-top:0}
+.mtufacts{margin-top:var(--sp-24)}
+.mtufacts div{display:flex;justify-content:space-between;gap:var(--sp-16);padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
+.mtufacts dt{color:var(--dim)}
+.mtufacts dd{color:var(--txt)}
+
+/* ---- programs using your internet ---- */
+.cgrp{margin-top:var(--sp-16);border:var(--bw-1) solid var(--line);border-radius:var(--r-md);overflow:hidden}
+.cgh{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);background:var(--panel)}
+.cgh b{color:var(--txt);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cgh .cgn{margin-left:auto;color:var(--dim);white-space:nowrap}
+.cav,.wlogo{flex:none;width:32px;height:32px;border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;
+  color:var(--txt);border:var(--bw-1) solid var(--line2)}
+.cav i,.wlogo i{font-style:normal}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) auto;align-items:center;gap:var(--sp-16);
+  padding:var(--sp-8) var(--sp-16);border-top:var(--bw-1) solid var(--line)}
+.cwho{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
+.cwho b{color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cwho em{font-style:normal;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ckind{color:var(--mute);min-width:0}
+.ckind i{font-style:normal;color:var(--dim)}
+.addbtn.sk-btn{width:88px;background:var(--line)}
+.cnotes{margin-top:var(--sp-16);display:flex;flex-direction:column;gap:var(--sp-4)}
+.cnotes p{color:var(--dim)}
+
 /* ---- game servers worldwide ---- */
 .wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-4) var(--sp-24);margin-top:var(--sp-8)}
-.wsvc{display:grid;grid-template-columns:minmax(0,1fr) 64px 96px;align-items:center;gap:var(--sp-8);padding:var(--sp-4) 0;border-top:var(--bw-1) solid var(--line)}
+.wsvc{display:grid;grid-template-columns:32px minmax(0,1fr) 64px 96px;align-items:center;gap:var(--sp-8) var(--sp-16);padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
 .wsn{display:flex;flex-direction:column;min-width:0}
 .wsn b{color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wsn span{color:var(--dim)}
@@ -731,13 +773,20 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .blame.ok{background:var(--fastBg);color:var(--fastInk)}
 .blame.warn{background:var(--slowBg);color:var(--slowInk)}
 .blame.bad{background:var(--badBg);color:var(--badInk)}
-.heat{display:grid;gap:var(--sp-4);margin-top:var(--sp-4)}
+.heatkey{display:flex;flex-wrap:wrap;gap:var(--sp-8) var(--sp-24);padding:var(--sp-4) 0 var(--sp-16);color:var(--mute)}
+.heatkey span{display:inline-flex;align-items:center;gap:var(--sp-8)}
+.heatkey i{width:12px;height:12px;border-radius:var(--r-xs)}
+.heat{display:grid;gap:var(--sp-8);margin-top:var(--sp-4)}
 .heat .lbl{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.heatrow{display:grid;grid-template-columns:110px 1fr;gap:var(--sp-8);align-items:center}
+.heatrow{display:grid;grid-template-columns:150px 1fr;gap:var(--sp-16);align-items:center}
 .heat .cells{display:grid;grid-template-columns:repeat(24,1fr);gap:var(--sp-4)}
-.heat .cells i{height:15px;border-radius:var(--r-xs);background:var(--ctl)}
-.heatax{display:grid;grid-template-columns:110px 1fr;gap:var(--sp-8);margin-top:var(--sp-4)}
+.heat .cells i{height:24px;border-radius:var(--r-xs);background:var(--ctl)}
+.heat .cells i.cur{box-shadow:0 0 0 var(--bw-1) var(--bg),0 0 0 var(--bw-2) var(--mute)}
+.heat .cells i.sk{background:var(--line)}
+.heatax{display:grid;grid-template-columns:150px 1fr;gap:var(--sp-16);margin-top:var(--sp-8)}
 .heatax .cells{display:grid;grid-template-columns:repeat(24,1fr);gap:var(--sp-4);color:var(--dim);text-align:center}
+.heatax .cells .cur{color:var(--txt)}
+#tBody > .tverd:not(.top),.swap-new > .tverd:not(.top){margin-top:var(--sp-24)}
 /* a placeholder shaped like what is coming; it waits still, it does not shimmer */
 .sk{background:var(--line);border-radius:var(--r-sm);height:13px}
 .skrow{display:grid;grid-template-columns:1.6fr .7fr .8fr 1fr;gap:var(--sp-8);margin-bottom:var(--sp-8);align-items:center}
@@ -1258,7 +1307,7 @@ body.nitout .nithome{opacity:.5}
   font-weight:var(--t-heading-weight);line-height:var(--t-heading-line);letter-spacing:calc(var(--t-heading-track) + var(--fontTrack))}
 
 /* Subheading */
-.rail .brandmini,.wbrand,.mtx b,.wboxes b,.thead b,.relhead b,.hname b,.akind .atx b,.bxrow .atx b,.askq b,.dtx b,.loctitle,.ftcardh,.an,.font .fname{
+.rail .brandmini,.wbrand,.mtx b,.wboxes b,.thead b,.relhead b,.hname b,.akind .atx b,.bxrow .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an,.font .fname{
   font-size:calc(var(--t-subheading-size) * var(--fontSize));
   font-weight:var(--t-subheading-weight);line-height:var(--t-subheading-line);letter-spacing:calc(var(--t-subheading-track) + var(--fontTrack))}
 
@@ -1283,7 +1332,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
   font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 
 /* Button */
-.mlist.savemenu .mopt b,.btn,.wskip,.aadd,.gtheme b,.tb,.seg button,.acatb,.lreg,.achip,.edgeup,.setnav button,
+.mlist.savemenu .mopt b,.btn,.wskip,.aadd,.gtheme b,.tb,.seg button,.acatb,.lreg,.achip,.edgeup,.setnav button,.cwho b,
 .mbub .asks button{
   font-size:calc(var(--t-button-size) * var(--fontSize));
   font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
@@ -1297,7 +1346,8 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td,.about .credits li,.about .fine,
 .wsn,.wsvc em,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spprog span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
-.gtheme small,.font small,.akind .atx small,.bxrow .atx small,.hname small,.setfoot small,.rel ul,.asknote .aq span{
+.gtheme small,.font small,.akind .atx small,.bxrow .atx small,.hname small,.setfoot small,.rel ul,.asknote .aq span,
+.mtuscale,.mtufacts,.heatkey,.cgn,.cwho em,.ckind,.cnotes p,.cav i,.wlogo i{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 
@@ -1312,6 +1362,12 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
    a narrow card takes it down with its width */
 .now{
   font-size:min(calc(var(--t-metric-xl-size) * var(--fontSize)), 18cqi);
+  font-weight:var(--t-metric-xl-weight);line-height:var(--t-metric-xl-line);letter-spacing:calc(var(--t-metric-xl-track) + var(--fontTrack));
+  font-variant-numeric:tabular-nums}
+
+/* the packet size: one number, the size of the ping on a card */
+.mtunum b{
+  font-size:calc(var(--t-metric-xl-size) * var(--fontSize));
   font-weight:var(--t-metric-xl-weight);line-height:var(--t-metric-xl-line);letter-spacing:calc(var(--t-metric-xl-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
 
