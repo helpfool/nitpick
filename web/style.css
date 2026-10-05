@@ -146,11 +146,6 @@ body.arrange .card.lifted{border-style:solid}
 .top{display:flex;align-items:flex-start;gap:var(--sp-8);min-width:0;flex:none}
 .who{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-4)}
 .nmrow{position:relative;display:flex;align-items:center;min-width:0}
-/* edit and remove belong to the open card only: level with the title, before the name */
-.nmrow{gap:var(--sp-4)}
-.card:not(.open) .nmrow .edit{display:none}
-.card.open .nmrow .edit{order:-1;opacity:1}
-.card.open .nmrow .edit.rm{margin-right:var(--sp-8)}
 .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
 /* the status and the two tags are one family: the same height, size and shape;
    the status is filled, the tags are outlined */
@@ -202,7 +197,8 @@ body.detail .statwrap{grid-template-rows:1fr;transition:grid-template-rows var(-
   opacity:0;transition:opacity var(--dur-expand) var(--ease)}
 body.detail .stats{opacity:1}
 .stats::before{content:"";grid-column:1/-1;height:var(--sp-8)}
-.card:not(.open) .stats::before{margin:0 calc(var(--sp-16) * -1);border-top:var(--bw-1) solid var(--line2)}
+.stats::before{margin:0 calc(var(--sp-16) * -1);border-top:var(--bw-1) solid transparent;transition:border-color var(--dur-quick) var(--ease)}
+.card:not(.open) .stats::before{border-top-color:var(--line2)}
 .card:not(.open) .stats{overflow:visible}
 .card:not(.open) .statwrap{overflow:hidden;margin:0 calc(var(--sp-16) * -1);padding:0 var(--sp-16)}
 .card:not(.open) .stats > div:nth-child(-n+2){border-top:0}
@@ -238,11 +234,17 @@ body.detail .stats{opacity:1}
 /* the sheet has taken over its outline: same place, same surface, so this is invisible */
 .card.open.skinless{background:transparent;border-color:transparent}
 .card.open.skinless::before{opacity:0}
-.card.open .top{padding-right:calc(var(--sp-32) + var(--sp-16));align-items:center}
+/* edit, remove and close: the open card's own controls, together in its top right corner */
+.card.open .top{padding-right:calc(var(--sp-64) + var(--sp-48) + var(--sp-8))}
 .card.open .who{gap:var(--sp-8)}
 .card.open .readout{gap:0}
 .card.open .trend{color:var(--mute)}
-.card > .dclose{position:absolute;top:var(--sp-8);right:var(--sp-8)}
+.card > .dacts{position:absolute;top:var(--sp-8);right:var(--sp-8);z-index:1;display:flex;align-items:center;gap:var(--sp-4)}
+.dacts .edit{width:36px;height:36px;border-radius:var(--r-md)}
+.dacts .dclose{margin-left:0}
+/* the value under the pointer while the slow line is dragged */
+.slowtip{position:absolute;z-index:2;pointer-events:none;white-space:nowrap;padding:var(--sp-4) var(--sp-8);border-radius:var(--r-sm);
+  background:var(--elev);border:var(--bw-1) solid var(--line2);color:var(--slowInk)}
 .xtra{height:0;overflow:hidden;flex:none}
 .card.open .xtra{height:auto}
 .dwhat{margin:var(--sp-8) 0 0}
@@ -251,7 +253,7 @@ body.detail .stats{opacity:1}
 .card.open .tb:hover{background:var(--ctl)}
 .card.open.k-warn .tb{border-color:color-mix(in srgb,var(--slow) 30%,var(--line2))}
 .card.open.k-bad .tb{border-color:color-mix(in srgb,var(--bad) 30%,var(--line2))}
-.card.open .spark{margin-top:var(--sp-8);cursor:ns-resize}
+.card.open .spark{margin-top:var(--sp-8)}
 .card.open .statwrap{grid-template-rows:1fr}
 .card.open .stats{opacity:1;grid-template-columns:repeat(5,minmax(0,1fr));column-gap:var(--sp-24);row-gap:var(--sp-8)}
 .card.open .stats div{flex-direction:column-reverse;align-items:flex-start;justify-content:flex-end;gap:var(--sp-4);padding:var(--sp-8) 0 0}
@@ -267,6 +269,8 @@ body.detail .stats{opacity:1}
 .card.open .statwrap,.card.open .stats,.card.growing .statwrap,.card.growing .stats,.card.growing .spark{transition:none}
 .stats .xs{display:none}
 .card.open .stats .xs{display:flex}
+.card.open .stats.smallshape div{flex-direction:row;align-items:baseline;justify-content:space-between;gap:var(--sp-8);padding:var(--sp-4) 0}
+.card.open .stats.smallshape dd{font-size:calc(var(--t-metric-size) * var(--fontSize));font-weight:var(--t-metric-weight);line-height:var(--t-metric-line)}
 @container card (max-height:200px){ .loccard .locicon,.loccard .locsub{display:none} }
 @container card (max-height:120px){ .loccard .loctitle{display:none} }
 /* paused: nothing is measured, so nothing reports a status */
@@ -1286,7 +1290,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
 
 /* Inline metric */
 .tcount,.unit,.trend,.meta,.spval i,.sprow b,.mct b i,.evts time,.evts .evn,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
-.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn{
+.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn,.slowtip{
   font-size:calc(var(--t-metric-size) * var(--fontSize));
   font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
