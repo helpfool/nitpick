@@ -108,7 +108,8 @@ var ICONPATH = {
   soundOff: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 10l4 4M20 10l-4 4"/>',
   pin:      '<path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/>',
   info:     '<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2M12 7.8v.1"/>',
-  sparkle:  '<path d="M12 4v4M12 16v4M4 12h4M16 12h4M7 7l2.2 2.2M14.8 14.8L17 17M17 7l-2.2 2.2M9.2 14.8L7 17"/>'
+  sparkle:  '<path d="M12 4v4M12 16v4M4 12h4M16 12h4M7 7l2.2 2.2M14.8 14.8L17 17M17 7l-2.2 2.2M9.2 14.8L7 17"/>',
+  copy:     '<rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8"/>'
 };
 function icon(name, size){
   var n = size || 18;
@@ -182,22 +183,39 @@ function setFont(id){
   Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
 }
 /* ============ game themes ============
-   Names only; each hue and pattern lives in tokens.css and style.css. */
+   Each is that game's own poster, Steam's key art for it, shown behind the
+   board under a dark fade. Fetched from Steam when picked, like the welcome's
+   pictures; Nitpick does not carry them. The hue in tokens.css tints the fade. */
 var GTHEMES = [
   {id:"",       name:"None",                 say:"Just Nitpick."},
-  {id:"halo",   name:"Halo",                 say:"Shield-light teal, a lattice like an energy shield."},
-  {id:"vt2",    name:"Warhammer: Vermintide 2", say:"Warpstone green, with the slant of a war banner."},
-  {id:"gow",    name:"God of War",           say:"Leviathan frost, in fine crossed lines."},
-  {id:"cp77",   name:"Cyberpunk",            say:"Night City yellow, behind faint scanlines."},
-  {id:"doom",   name:"Doom: The Dark Ages",  say:"A low glow of hellfire from below."},
-  {id:"rdr2",   name:"Red Dead Redemption",  say:"Dust at sundown, on a long horizon."},
-  {id:"cs2",    name:"Counter-Strike",       say:"Map-overlay orange, on a callout grid."},
-  {id:"dota2",  name:"Dota 2",               say:"The Dire's red, along the lanes."},
-  {id:"apex",   name:"Apex Legends",         say:"Apex red, in faint chevrons."},
-  {id:"rust",   name:"Rust",                 say:"Corrugated iron, gone rusty."},
-  {id:"pubg",   name:"PUBG",                 say:"Map khaki, in contour lines."},
-  {id:"rivals", name:"Marvel Rivals",        say:"Comic-book violet, in halftone."}
+  {id:"halo",   name:"Halo",                 say:"The Master Chief Collection", app:976730},
+  {id:"vt2",    name:"Warhammer: Vermintide 2", say:"The Skaven and the heroes", app:552500},
+  {id:"gow",    name:"God of War",           say:"Kratos and Atreus", app:1593500},
+  {id:"cp77",   name:"Cyberpunk",            say:"Night City", app:1091500},
+  {id:"doom",   name:"Doom: The Dark Ages",  say:"The Doom Slayer", app:3017860},
+  {id:"rdr2",   name:"Red Dead Redemption",  say:"Arthur and the gang", app:1174180},
+  {id:"cs2",    name:"Counter-Strike",       say:"Counter-Strike 2", app:730},
+  {id:"dota2",  name:"Dota 2",               say:"The Ancients at war", app:570},
+  {id:"apex",   name:"Apex Legends",         say:"The Legends", app:1172470},
+  {id:"rust",   name:"Rust",                 say:"The island", app:252490},
+  {id:"pubg",   name:"PUBG",                 say:"Battlegrounds", app:578080},
+  {id:"rivals", name:"Marvel Rivals",        say:"The heroes and villains", app:2767030}
 ];
+/* a theme's poster: the full width one behind the board, the smaller one on its tile */
+function posterUrl(app, big){ return "https://cdn.cloudflare.steamstatic.com/steam/apps/" + app + "/library_hero" + (big ? "_2x" : "") + ".jpg"; }
+/* the poster fades in once it has loaded, never half drawn */
+function paintPoster(){
+  var el = $("poster"), t = GTHEMES.filter(function(x){ return x.id === gtheme; })[0];
+  if (!t || !t.app){ el.classList.remove("ready"); return; }
+  var url = posterUrl(t.app, true), img = new Image(), want = gtheme;
+  el.classList.remove("ready");
+  img.onload = function(){
+    if (gtheme !== want) return;
+    el.style.setProperty("--poster", 'url("' + url + '")');
+    requestAnimationFrame(function(){ el.classList.add("ready"); });
+  };
+  img.src = url;
+}
 var gtheme = "";
 try { gtheme = localStorage.getItem("nit.gtheme") || ""; if (gtheme === "tww2") gtheme = "vt2"; } catch(e){}
 function setGTheme(id){
@@ -206,6 +224,7 @@ function setGTheme(id){
   try { localStorage.setItem("nit.gtheme", gtheme); } catch(e){}
   if (gtheme) document.documentElement.dataset.gtheme = gtheme; else delete document.documentElement.dataset.gtheme;
   document.querySelectorAll(".gtheme").forEach(function(b){ b.classList.toggle("on", b.dataset.id === gtheme); });
+  paintPoster();
 }
 /* The switch stays in the header, but there is only the dark theme for now. */
 function lightLater(){
@@ -821,15 +840,12 @@ function paintVerRow(u){
   else if (busy) btn = "";
   else if (u.newer) btn = '<button class="btn new" id="vGo">Get version ' + esc(u.latest) + '</button>';
   else btn = '<button class="btn" id="vGo">Check again</button>';
-  r.innerHTML =
-    '<div class="vnums">' +
-      '<div><span>YOURS</span><b>' + esc(u.version) + '</b></div>' +
-      '<div><span>LATEST</span><b class="' + (u.newer ? "up" : "") + '">' +
-        esc(u.latest || "\u2014") + '</b></div>' +
-    '</div>' +
-    '<div class="vsay">' +
-      esc(updSay(u)) +
-      (busy ? '<div class="verbar"><i style="width:' + u.pct + '%"></i></div>' : "") + '</div>' + btn;
+  /* the same shape as the card beside it: a label, a number, one line, one button */
+  r.innerHTML = '<span class="splab">YOUR VERSION</span>' +
+    '<div class="abval"><b>' + esc(u.version) + '</b><em class="' + (u.newer ? "up" : "") + '">' +
+      (u.newer ? esc(u.latest) + " is out" : u.latest ? "the newest" : "not checked yet") + '</em></div>' +
+    '<p>' + esc(updSay(u)) + (busy ? '<span class="verbar"><i style="width:' + u.pct + '%"></i></span>' : "") + '</p>' +
+    '<div class="abact">' + btn + '</div>';
   var b = $("vGo");
   if (b) b.addEventListener("click", function(){
     if (ready) updApi("apply");
@@ -916,6 +932,10 @@ function showNotes(ver){
 /* About: who and what, with the line of your own connection drawn under it */
 function openAbout(){
   if (UPD) paintVerRow(UPD);
+  fetch("/notes.json").then(function(r){ return r.json(); }).then(function(d){
+    var n = ((d && d.releases) || []).length;
+    $("abRels").textContent = n || "\u00a0";
+  }).catch(function(){});
   var d = lastData, n = d ? d.targets.length : 0;
   $("abNow").innerHTML = d ? '<div><b>' + n + '</b><span>' + (n === 1 ? "box" : "boxes") + ' watched</span></div>' +
     '<div><b>' + esc(runFor(d.runtime)) + '</b><span>running</span></div>' +
@@ -1852,7 +1872,7 @@ function deleteEdit(){
 }
 
 /* ============ catalogue: add target ============ */
-var addPane = "search", browseCat = null;
+var addPane = "find", browseCat = "all";
 
 function netinfo(){ return (lastData && lastData.netinfo) || {gateway:"", resolvers:[], isp:"", ready:false}; }
 function sdrList(){ var r = lastData && lastData.relays; return (r && r.best) || []; }
@@ -1961,42 +1981,40 @@ function wireRows(box, pairs){
   });
 }
 
-function renderSearch(){
-  var q = $("aQ").value.trim().toLowerCase(), box = $("aResults"), hits = [];
+/* Search and browse are one list: the categories narrow it, the search
+   field narrows it further, and with nothing typed a category is simply
+   everything in it. Each count says how many match what is typed. */
+function renderFind(){
+  var q = $("aQ").value.trim().toLowerCase(), cats = $("aCats"), box = $("aResults"), hits = [], counts = {}, total = 0;
   CATALOG.forEach(function(c){
+    counts[c.id] = 0;
     c.items.forEach(function(it){
       var hay = (it.name + " " + c.name + " " + (it.host || "") + " " + (it.note || "")).toLowerCase();
-      if (!q || hay.indexOf(q) >= 0) hits.push({item:it, cat:c.name});
+      if (q && hay.indexOf(q) < 0) return;
+      counts[c.id]++; total++;
+      if (browseCat === "all" || browseCat === c.id) hits.push({item:it, cat:c});
     });
   });
+  cats.innerHTML = '<button class="acatb' + (browseCat === "all" ? " on" : "") + '" data-c="all">Everything<em>' + total + '</em></button>' +
+    CATALOG.map(function(c){
+      return '<button class="acatb' + (c.id === browseCat ? " on" : "") + '" data-c="' + c.id + '">' + esc(c.name) + '<em>' + counts[c.id] + '</em></button>';
+    }).join("");
+  Array.prototype.forEach.call(cats.querySelectorAll(".acatb"), function(b){
+    b.addEventListener("click", function(){ if (browseCat !== b.dataset.c){ browseCat = b.dataset.c; sfx("select"); renderFind(); } });
+  });
   if (!hits.length){
-    box.innerHTML = '<div class="aempty">Nothing matches that. Try the <b>Paste an address</b> tab - anything you can name, Nitpick can watch.</div>';
+    box.innerHTML = '<div class="aempty">Nothing matches that here. Try <b>Paste an address</b> - anything you can name, Nitpick can watch.</div>';
     return;
   }
-  box.innerHTML = hits.slice(0, 40).map(function(h){ return itemRow(h.item, h.cat); }).join("");
-  wireRows(box, hits.slice(0, 40).map(function(h){ return h.item; }));
-}
-function renderBrowse(){
-  var cats = $("aCats");
-  cats.innerHTML = CATALOG.map(function(c){
-    return '<button class="acatb' + (c.id === browseCat ? " on" : "") + '" data-c="' + c.id + '">' +
-           esc(c.name) + '<em>' + c.items.length + '</em></button>';
-  }).join("");
-  Array.prototype.forEach.call(cats.querySelectorAll(".acatb"), function(b){
-    b.addEventListener("click", function(){ browseCat = b.dataset.c; renderBrowse(); });
-  });
-  var c = null; CATALOG.forEach(function(x){ if (x.id === browseCat) c = x; });
-  var box = $("aBrowse");
-  if (!c){ box.innerHTML = '<div class="aempty">Pick a category above.</div>'; return; }
-  box.innerHTML = (c.hint ? '<div class="ahint">' + esc(c.hint) + '</div>' : '') +
-                  c.items.map(function(it){ return itemRow(it, null); }).join("");
-  wireRows(box, c.items);
+  var one = null; CATALOG.forEach(function(c){ if (c.id === browseCat) one = c; });
+  box.innerHTML = (one && one.hint && !q ? '<div class="ahint">' + esc(one.hint) + '</div>' : '') +
+    hits.slice(0, 60).map(function(h){ return itemRow(h.item, browseCat === "all" ? h.cat.name : null); }).join("");
+  wireRows(box, hits.slice(0, 60).map(function(h){ return h.item; }));
 }
 function refreshAdd(){
-  if (addPane === "search") renderSearch();
-  else if (addPane === "browse") renderBrowse();
+  if (addPane === "find") renderFind();
 }
-var ADDPANES = ["search","paste","browse"];
+var ADDPANES = ["find","paste"];
 function paneEl(x){ return $("ap" + x.charAt(0).toUpperCase() + x.slice(1)); }
 /* the panes hand off inside the window, in tab order; instant when it is opening */
 function setAddPane(p, instant){
@@ -2011,14 +2029,14 @@ function setAddPane(p, instant){
     out._gone = function(){ if (addPane !== was) out.classList.remove("on"); out.style.cssText = ""; };
     handoff(out, inn, ADDPANES.indexOf(p) > ADDPANES.indexOf(was) ? 1 : -1, "x", null, function(){ inn.classList.add("on"); }, true);
   }
-  if (p === "search") setTimeout(function(){ $("aQ").focus(); }, 40);
+  if (p === "find") setTimeout(function(){ $("aQ").focus(); }, 40);
 }
 function openAdd(){
-  if (!browseCat) browseCat = CATALOG[0].id;
+  browseCat = "all";
   $("aQ").value = ""; $("aHost").value = ""; $("aName").value = "";
   groupOptions($("aGroup"), "OTHER");
   syncSelects();
-  setAddPane("search", true);
+  setAddPane("find", true);
   showPanel("ovAdd");
 }
 function closeAdd(){ hidePanel("ovAdd"); }
@@ -3571,7 +3589,7 @@ function buildSettings(){
   GTHEMES.forEach(function(t){
     var b = document.createElement("button");
     b.className = "gtheme" + (t.id === gtheme ? " on" : ""); b.dataset.id = t.id;
-    b.innerHTML = '<span class="gtswatch"' + (t.id ? ' data-gtheme="' + t.id + '"' : '') + '></span><b>' + esc(t.name) + '</b><small>' + esc(t.say) + '</small>';
+    b.innerHTML = '<span class="gtswatch"' + (t.id ? ' data-gtheme="' + t.id + '" style="--poster:url(&quot;' + posterUrl(t.app) + '&quot;)"' : '') + '></span><b>' + esc(t.name) + '</b><small>' + esc(t.say) + '</small>';
     b.addEventListener("click", function(){ setGTheme(t.id); });
     gl.appendChild(b);
   });
@@ -3649,6 +3667,18 @@ function setDetail(on){
 }
 $("bDetail").addEventListener("click", function(){ setDetail(!detail); sfx(detail ? "toggle-on" : "toggle-off"); });
 $("sNotes").addEventListener("click", function(){ showNotes(); });   /* layers over About */
+/* the address on its own, to paste somewhere */
+$("abCopyWeb").addEventListener("click", function(){
+  var text = this.dataset.copy;
+  var said = function(){ notifyConfirm("Copied the address.", text); };
+  var old = function(){
+    var t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
+    document.body.appendChild(t); t.select();
+    try { document.execCommand("copy"); said(); } catch(e){}
+    t.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(said, old); else old();
+});
 $("nClose").addEventListener("click", function(){ hidePanel("ovNotes"); });
 $("ovNotes").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovNotes"); });
 $("abClose").addEventListener("click", function(){ hidePanel("ovAbout"); });
@@ -3728,7 +3758,7 @@ $("ovAdd").addEventListener("click", function(ev){ if (ev.target === this) close
 Array.prototype.forEach.call($("aTabs").querySelectorAll("button"), function(b){
   b.addEventListener("click", function(){ setAddPane(b.dataset.p); });
 });
-$("aQ").addEventListener("input", renderSearch);
+$("aQ").addEventListener("input", renderFind);
 $("aProbe").addEventListener("change", function(){ $("aPortLabel").className = $("aProbe").value === "tcp" ? "" : "off"; });
 $("aPasteAdd").addEventListener("click", function(){
   var host = $("aHost").value.trim(); if (!host){ $("aHost").focus(); return; }

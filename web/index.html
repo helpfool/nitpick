@@ -29,6 +29,7 @@
   <button class="ri danger" data-a="quit" data-lead="Shuts Nitpick down completely." data-tip="Stops the background engine completely and closes the dashboard. Nothing keeps running after this."><i class="icn" data-ic="power"></i><span>Quit Nitpick</span></button>
 </aside>
 
+<div class="poster" id="poster" aria-hidden="true"></div>
 <div class="app">
   <header>
     <div class="pill ok" id="health" data-lead="The verdict for everything, in two words." data-tip="The overall verdict across every box. ALL CLEAR: everything is answering normally. SOMETHING SLOW: a box is slow or missing checks. SOMETHING DOWN: a box has missed three checks in a row."><span class="dot"></span><span id="healthTxt">STARTING</span></div>
@@ -131,32 +132,32 @@
 <div class="ov" id="ovAdd"><div class="mo fixed addmo">
   <h2><span class="ttl">Add something to watch</span><button class="x" id="aClose" title="Close" aria-label="Close"></button></h2>
   <div class="seg addseg" id="aTabs">
-    <button class="on" data-p="search">Search</button>
+    <button class="on" data-p="find">Find something</button>
     <button data-p="paste">Paste an address</button>
-    <button data-p="browse">Browse</button>
   </div>
 
   <div class="apanes">
-  <div class="apane on" id="apSearch">
-    <input class="asearch" id="aQ" placeholder="Search games, platforms, DNS, streaming...">
+  <div class="apane on" id="apFind">
+    <input class="asearch" id="aQ" placeholder="Search games, platforms, voice, DNS, streaming...">
+    <div class="acats" id="aCats"></div>
     <div class="alist" id="aResults" data-fit></div>
   </div>
 
   <div class="apane" id="apPaste">
-    <div class="form">
-      <label><span class="lb">ADDRESS</span><input id="aHost" placeholder="e.g. 203.0.113.10 or my-server.example.com"><span class="help">Any IP address or hostname. Tested every second like the rest.</span></label>
-      <label><span class="lb">NAME</span><input id="aName" placeholder="Whatever you want to call it"><span class="help">Leave it blank and the address is used.</span></label>
-      <label><span class="lb">GROUP</span><select id="aGroup"></select><span class="help">Tells the app what it means when this one fails.</span></label>
-      <label><span class="lb">SLOW ABOVE (ms)</span><input id="aHigh" type="number" min="10" step="10" value="300"><span class="help">Ping above this counts as slow for this target.</span></label>
-      <label><span class="lb">HOW TO TEST</span><select id="aProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">Use TCP connect if the host ignores pings.</span></label>
+    <div class="form pform">
+      <label class="pwide"><span class="lb">ADDRESS</span><input id="aHost" placeholder="e.g. 203.0.113.10 or my-server.example.com"><span class="help">An IP address, or a name like play.example.com.</span></label>
+      <label class="pwide"><span class="lb">NAME</span><input id="aName" placeholder="Whatever you want to call it"><span class="help">Leave it blank and the address is used.</span></label>
+      <label><span class="lb">GROUP</span><select id="aGroup"></select><span class="help">What it means when this one fails.</span></label>
+      <label><span class="lb">SLOW ABOVE (ms)</span><input id="aHigh" type="number" min="10" step="10" value="300"><span class="help">Slower than this turns it gold.</span></label>
+      <label><span class="lb">HOW TO TEST</span><select id="aProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">TCP connect, if it ignores pings.</span></label>
       <label id="aPortLabel" class="off"><span class="lb">TCP PORT</span><input id="aPort" type="number" min="1" max="65535" value="443"><span class="help">443 is a safe default.</span></label>
     </div>
-    <div class="actions"><button class="btn primary" id="aPasteAdd">Add target</button></div>
-  </div>
-
-  <div class="apane" id="apBrowse">
-    <div class="acats" id="aCats"></div>
-    <div class="alist" id="aBrowse" data-fit></div>
+    <div class="ptips"><span class="lb">WHERE TO FIND AN ADDRESS</span>
+      <div class="ptip"><b>The server you play on</b><span>Many games show it in their server browser, or in the console. Copy the numbers before the colon.</span></div>
+      <div class="ptip"><b>A friend's server</b><span>Ask for the address they type in to join. A name works as well as numbers.</span></div>
+      <div class="ptip"><b>Anything else</b><span>A website, a voice server, a box on your own network: if it has an address, Nitpick can watch it.</span></div>
+    </div>
+    <div class="pfoot"><span>Tested every second, like everything else on the board.</span><button class="btn primary" id="aPasteAdd">Add to the board</button></div>
   </div>
   </div>
 </div></div>
@@ -250,7 +251,7 @@
       <section class="setpage" data-page="look">
         <div class="sechead" data-lead="The font the whole app is set in." data-tip="All three are bundled with Nitpick - nothing is fetched from the internet. Saira is the default. Every one keeps each digit the same width, so live numbers never shift sideways.">FONT</div>
         <div class="fonts" id="fontList"></div>
-        <div class="sechead" data-lead="A touch of a game you love." data-tip="Each one adds a faint light and pattern in the empty space behind the board, in that game's colour. Nothing else changes: the cards, the colours that mean good and bad, and the font stay as they are.">GAME THEME</div>
+        <div class="sechead" data-lead="A touch of a game you love." data-tip="Each one lays that game's own poster behind the board, under a dark fade so everything on top stays easy to read. Only the main area carries it; the sidebar never does. The cards, the colours that mean good and bad, and the font stay as they are.">GAME THEME</div>
         <div class="gthemes" id="gthemeList"></div>
         <div class="sechead" data-lead="How much the board moves." data-tip="Twelve hours in front of something is a long time. Turn it off if movement at the edge of your eye bothers you while you play.">MOTION</div>
         <div class="sw2" id="swMotion"><div class="tg"></div><div>Cards give when you pull them<small>Grab a card and pull: it comes a few pixels with you, then eases back.</small></div></div>
@@ -260,7 +261,7 @@
 
       <section class="setpage" data-page="reset">
         <div class="sechead" data-lead="Things that cannot be undone." data-tip="Each one says exactly what it will remove before it does anything, and asks first.">EACH ONE ASKS FIRST</div>
-        <div class="clearrow wagain"><div>The welcome<small>Answer the three questions again and get a fresh set of boxes for what you play.</small></div>
+        <div class="clearrow wagain"><div>The welcome<small>Answer the questions again and add boxes for what you play. The boxes you have stay.</small></div>
           <button class="btn" id="sWelcome">See the welcome again</button></div>
         <div class="danger-list" id="dangerList"></div>
       </section>
@@ -278,14 +279,15 @@
     <div class="abnow" id="abNow"></div>
   </div>
   <div class="abgrid">
-    <div class="abcard abver" data-lead="Which version you are on." data-tip="Nitpick asks the download site once, when it starts, whether there is a newer version. Never on a timer. You can also ask here whenever you like.">
-      <span class="splab">YOUR VERSION</span><div class="verrow" id="verRow"></div></div>
+    <div class="abcard" id="verRow" data-lead="Which version you are on." data-tip="Nitpick asks the download site once, when it starts, whether there is a newer version. Never on a timer. You can also ask here whenever you like."></div>
     <div class="abcard"><span class="splab">WHAT CHANGED</span>
-      <p>Every release in plain words, newest first, all the way back.</p>
-      <button class="btn" id="sNotes">Release notes</button></div>
+      <div class="abval"><b id="abRels">&nbsp;</b><em>releases, in plain words</em></div>
+      <p>Every one of them, newest first, all the way back.</p>
+      <div class="abact"><button class="btn" id="sNotes">Release notes</button></div></div>
   </div>
   <dl class="abfacts">
-    <div><dt>Website</dt><dd class="copy">nitpick.helpfool.dev</dd></div>
+    <div><dt>Website</dt><dd class="abweb"><a class="ablink" href="https://nitpick.helpfool.dev" target="_blank" rel="noopener">nitpick.helpfool.dev</a>
+      <button class="abcopy" id="abCopyWeb" data-copy="https://nitpick.helpfool.dev" title="Copy the address" aria-label="Copy the address"><i class="icn" data-ic="copy"></i></button></dd></div>
     <div><dt>Source code</dt><dd class="copy">github.com/helpfool/nitpick</dd></div>
     <div><dt>Licence</dt><dd>Free and open source, GPL-3.0</dd></div>
     <div><dt>If something goes wrong</dt><dd>Nitpick writes what happened to the Nitpick folder in your app data</dd></div>
