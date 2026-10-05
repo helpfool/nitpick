@@ -61,6 +61,11 @@ The country flags are from [flag-icons](https://github.com/lipis/flag-icons)
 by Panayiotis Lipiridis, under the **MIT** licence; the licence text is at the
 top of `web/flags.js`.
 
+The marks beside each service in Game servers worldwide, and beside the
+programs Nitpick recognises, are from [Simple Icons](https://simpleicons.org)
+16.34.0, under **CC0 1.0**. Each mark belongs to its owner and is used only to
+name that service.
+
 The game pictures in the welcome are each game's own artwork, shown straight
 from Steam's servers when the welcome opens. Nitpick does not carry them.
 
