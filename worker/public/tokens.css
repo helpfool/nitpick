@@ -69,6 +69,7 @@
   --ease-out:cubic-bezier(0.16, 1, 0.3, 1);  /* arriving: decelerates, no overshoot */
   --ease-in:cubic-bezier(0.4, 0, 1, 1);      /* leaving: accelerates away */
   --ease-open:cubic-bezier(0.25, 0.1, 0, 1); /* opening to fit: a quick start, a soft landing */
+  --ease-hold:cubic-bezier(0.4, 0, 0.8, 0.8); /* a held card growing: a soft start, still moving at the end */
   /* How often it happens decides how long it takes (MOTION.md). Once a
      session: 250-350ms. Several times a minute: 120-180ms. Driven by the
      measurement: never animated. */
@@ -89,14 +90,17 @@
   --sink:8px;          /* how far something leaving drifts away */
   --stagger:30ms;      /* between the items of one group, top to bottom */
   --recede:0.985;      /* the board behind a dialog */
-  --press:1.015;       /* something picked up: barely larger */
+  --press:1.015;       /* something pulled: barely larger */
+  --hold-grow:1.02;    /* a card being held, by the time it lifts */
+  --lifted:1.05;       /* a card lifted out of the board, ready to move */
+  --planet-hover:1.04; /* a planet under the pointer in the welcome */
   --lift:0 12px 32px color-mix(in srgb,var(--black) 70%,transparent);   /* its very soft shadow */
-  --hold:1100ms;       /* holding a card this long picks it up */
+  --hold:1000ms;       /* holding a card this long picks it up */
 }
 /* Windows' animation effects off: nothing travels, things fade, quickly */
 @media (prefers-reduced-motion: reduce){
   :root{
-    --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1;
+    --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1; --hold-grow:1; --lifted:1; --planet-hover:1;
     --dur-move:120ms; --dur-exit:100ms; --dur-enter:120ms; --dur-expand:120ms; --dur-open:120ms; --dur-data:120ms;
     --dur-grow:120ms; --dur-shrink:120ms; --dur-quick:100ms; --dur-quick-exit:80ms;
   }
