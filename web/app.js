@@ -273,7 +273,7 @@ function makeCard(t){
      into them. The last four statistics belong to the detail only. */
   c.innerHTML =
     '<div class="top"><div class="who">' +
-      '<div class="nmrow"><div class="nm"></div></div>' +
+      '<div class="nmrow"><div class="nm"></div><i class="boxmute" title="This box is kept quiet: no notes, no sounds">' + icon("bellOff", 16) + '</i></div>' +
       '<div class="sub"><div class="badge"><i></i><span>-</span></div>' +
         '<span class="tags"><span class="tag grp"></span><span class="tag pr"></span></span></div>' +
       '<div class="addr"><span class="ip copy"></span></div></div>' +
@@ -500,6 +500,7 @@ function carry(card, e, lifted, grow){
     moved = true; card.classList.add("lifted", "carried");
     var from = "scale(" + k0.toFixed(4) + ")";
     if (grow) grow.cancel();
+    sfx("drag-start");
     card.style.transform = big;
     if (!MO.still()) card._spring = card.animate([{transform:from}, {transform:big}],
                                                  {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")});
@@ -542,7 +543,7 @@ function carry(card, e, lifted, grow){
     if (carrying === card) carrying = null;
     card.classList.remove("carried");
     if (card._spring){ card.style.transform = getComputedStyle(card).transform; card._spring.cancel(); card._spring = null; }
-    settle(card);
+    settle(card); sfx("drop");
     /* dropped somewhere new: that order is the board's from now on */
     var now = Array.prototype.map.call($("cards").querySelectorAll(":scope > .card[data-key]"), function(c){ return c.dataset.key; }).join("|");
     if (now !== start) saveOrder();
@@ -983,7 +984,7 @@ function render(d){
   d.targets.forEach(function(t){
     var e = els[t.key]; if (!e) return;
     var k = statusKind(t.status);
-    setCardClass(e.card, "card s-" + t.status.toLowerCase() + " k-" + k);
+    setCardClass(e.card, "card s-" + t.status.toLowerCase() + " k-" + k + (boxAlerts(t.key) ? "" : " quiet"));
     e.nm.textContent = t.name; e.ip.textContent = t.host; e.grp.textContent = t.group;
     e.ip.title = t.host; e.nm.title = t.name;
     e.nm.dataset.lead = "What this box is watching.";
@@ -1046,6 +1047,7 @@ function clickPause(){
     waitingResume = true; resumeFrom = lastData ? lastData.sample : 0; paintPause(true);
     api("/control", {action:"resume"}).then(function(){ setTimeout(tick, 250); });
   } else { uiPaused = true; paintPause(true); api("/control", {action:"pause"}); }
+  sfx(uiPaused && !waitingResume ? "toggle-off" : "toggle-on");
 }
 
 /* ============ tabs ============ */
@@ -1573,6 +1575,41 @@ function alertGate(who, kind){
 function bumpMsg(who){ return bumpNotice(who); }
 function bumpStorm(n){ bumpMsg("storm"); }
 
+/* ---- alerts, box by box ----
+   Every box may alert unless it has been switched off: from its own card, or
+   in Settings. A box switched off sends no note and no sound; its card and
+   Live events still show everything. */
+var boxQuiet = {};
+try { boxQuiet = JSON.parse(localStorage.getItem("nit.boxquiet") || "{}") || {}; } catch(e){}
+function boxAlerts(key){ return !boxQuiet[key]; }
+function setBoxAlerts(key, on){
+  if (on) delete boxQuiet[key]; else boxQuiet[key] = 1;
+  try { localStorage.setItem("nit.boxquiet", JSON.stringify(boxQuiet)); } catch(e){}
+  sfx(on ? "toggle-on" : "toggle-off");
+  paintBell();
+  if (els[key]) els[key].card.classList.toggle("quiet", !on);
+  if ($("ovSet").classList.contains("show")) buildBoxAlerts();
+}
+function paintBell(){
+  var b = $("dBell"), on = !detailKey || boxAlerts(detailKey), want = on ? "bell" : "bellOff";
+  if (b.dataset.ic !== want){ b.dataset.ic = want; b.innerHTML = icon(want, 16); }
+  b.classList.toggle("off", !on);
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  iconLabel(b, on ? "Alerts from this box are on. Click to keep it quiet" : "This box is kept quiet. Click to let it alert you again");
+}
+function buildBoxAlerts(){
+  var box = $("boxAlertList"), list = order.map(function(k){ return cfg[k]; }).filter(Boolean);
+  if (!list.length){ box.innerHTML = '<p class="fnote dim">No boxes yet.</p>'; return; }
+  box.innerHTML = list.map(function(t){
+    var on = boxAlerts(t.key);
+    return '<div class="bxrow" data-k="' + esc(t.key) + '"><div class="atx"><b>' + esc(t.name) + '</b><small>' + esc(t.host || "finding its address") + '</small></div>' +
+      sw(on, "Alerts from " + t.name, ' data-box="1"') + '</div>';
+  }).join("");
+  box.querySelectorAll(".bxrow").forEach(function(row){
+    row.querySelector(".tgl").addEventListener("click", function(){ setBoxAlerts(row.dataset.k, !boxAlerts(row.dataset.k)); });
+  });
+}
+
 function announce(ev, key){
   var e = (key && els[key]) ? els[key] : null;
   var kind = eventKind(ev.m);
@@ -1580,6 +1617,7 @@ function announce(ev, key){
   var who = key || (/dns|steam ip/i.test(ev.m) ? "dns" : "app");
   var gate = alerty ? alertGate(who, kind) : "show";
   if (gate === "drop") return;
+  if (key && !boxAlerts(key) && gate !== "storm") return;     /* this box was asked to keep quiet */
   var pref = alertPrefs[kind] || {on:true, snd:false};
   if (alerty && pref.snd) beep(ev.k);                  /* a sound needs no note, and a note no sound */
   if (!pref.on) return;
@@ -1642,6 +1680,59 @@ function beep(kind){
     o.start(t); o.stop(t+.34);
   }catch(e){}
 }
+/* ============ sounds for what you do ============
+   The "soft" pack from UI SFX (CC0), played very quietly through a low pass
+   and a short fade in, so nothing arrives with an edge. Mute silences these
+   too; they can be turned off on their own in Settings. */
+var SFX = ["hover", "press", "select", "toggle-on", "toggle-off", "open", "close", "expand", "collapse", "drag-start", "drop", "delete"];
+var SFXGAIN = {whisper:0.1, soft:0.2, clear:0.32};
+var sfxOn = localStorage.getItem("nit.sfx") !== "0";
+var sfxLevel = SFXGAIN[localStorage.getItem("nit.sfxlevel")] ? localStorage.getItem("nit.sfxlevel") : "whisper";
+var sfxBuf = {}, sfxLast = 0, sfxHoverAt = 0;
+function actx(){
+  if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+  if (audio.state === "suspended") audio.resume().catch(function(){});
+  return audio;
+}
+function loadSfx(){
+  SFX.forEach(function(n){
+    var url = (window.SOUNDURI && SOUNDURI[n]) || "sounds/" + n + ".ogg";
+    fetch(url).then(function(r){ return r.arrayBuffer(); })
+      .then(function(b){ return actx().decodeAudioData(b); })
+      .then(function(buf){ sfxBuf[n] = buf; }).catch(function(){});
+  });
+}
+/* quiet: half as loud again, for things that happen often, like hovering */
+function sfx(n, quiet, force){
+  sfxLast = performance.now();
+  if (muted || (!sfxOn && !force) || !sfxBuf[n]) return;
+  try {
+    var c = actx(), src = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
+    src.buffer = sfxBuf[n];
+    lp.type = "lowpass"; lp.frequency.value = 2600; lp.Q.value = 0.5;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(SFXGAIN[sfxLevel] * (quiet ? 0.5 : 1), t + 0.012);
+    src.connect(lp); lp.connect(g); g.connect(c.destination);
+    src.start(t);
+  } catch(e){}
+}
+/* Any click that changes something answers with a press, unless what it
+   did already made a sound of its own. */
+document.addEventListener("click", function(ev){
+  var b = ev.target.closest ? ev.target.closest("button,[role=switch],.sw2,.cty,.gr") : null;
+  if (!b || b.disabled) return;
+  var at = performance.now();
+  setTimeout(function(){ if (sfxLast < at) sfx("press"); }, 0);
+}, true);
+document.addEventListener("pointerdown", function(){ if (audio && audio.state === "suspended") audio.resume().catch(function(){}); }, true);
+$("rail").addEventListener("mouseover", function(ev){
+  var b = ev.target.closest ? ev.target.closest(".ri") : null;
+  if (!b || (ev.relatedTarget && b.contains(ev.relatedTarget))) return;
+  var now = performance.now();
+  if (now - sfxHoverAt < 60) return;
+  sfxHoverAt = now; sfx("hover", true);
+});
+
 /* Mute: one press and Nitpick makes no sound at all. Which alerts would have
    a sound is kept, in Settings, for when it is pressed again. */
 function setMute(on, quiet){
@@ -1654,6 +1745,8 @@ function setMute(on, quiet){
   iconLabel(b, on ? "Sound is off. Click to turn it back on" : "Mute every sound");
   if (!quiet) notifyConfirm(on ? "Muted." : "Sound is back on.",
                             on ? "Nitpick makes no sound until you press it again." : "Alerts that have a sound will play it.");
+  if (!on && !quiet) sfx("toggle-on");
+  if ($("swMuteAll")) $("swMuteAll").className = "sw2" + (on ? " on" : "");
 }
 
 /* ============ arrange ============ */
@@ -1700,6 +1793,7 @@ function askRemove(c, key){
   ask.querySelector('[data-a="yes"]').addEventListener("click", function(){
     off();
     ask.querySelectorAll("button").forEach(function(b){ b.disabled = true; });
+    sfx("delete");
     var list = boardList().filter(function(x){ return tkey(x.host, x.probe, x.port, x.dyn) !== key; });
     api("/targets", {targets:list}).then(function(){
       notifyConfirm("Removed " + t.name + ".", "Its history went with it. Nothing else was touched.");
@@ -1904,6 +1998,7 @@ function paneEl(x){ return $("ap" + x.charAt(0).toUpperCase() + x.slice(1)); }
 /* the panes hand off inside the window, in tab order; instant when it is opening */
 function setAddPane(p, instant){
   var was = addPane; addPane = p;
+  if (!instant && was !== p) sfx("select");
   Array.prototype.forEach.call($("aTabs").querySelectorAll("button"), function(b){ b.className = b.dataset.p === p ? "on" : ""; });
   refreshAdd();
   var out = paneEl(was), inn = paneEl(p);
@@ -2378,6 +2473,7 @@ function growCard(e, open, done){
 function openDetail(key){
   var e = els[key]; if (!e || detailKey) return;
   detailKey = key; detailHist = e.long || null;
+  paintBell(); sfx("expand");
   if (traceTimer){ clearInterval(traceTimer); traceTimer = null; }
   setRange(cardMins(key), false);
   refreshDetailStats();
@@ -2392,6 +2488,7 @@ function closeDetail(instant){
   if (traceTimer){ clearInterval(traceTimer); traceTimer = null; }
   keepRange(key, detailMins);
   detailKey = null;
+  if (!instant) sfx("collapse");
   hidePanel("ovDetail");
   var land = function(){
     var c = e && e.card;
@@ -2476,7 +2573,7 @@ function wireSlowLine(e, key){
     var d = slowDrag; slowDrag = null;
     if (tip){ tip.remove(); tip = null; }
     drawSoon();
-    if (d.v !== d.from) saveSlow(key, d.v);
+    if (d.v !== d.from){ sfx("drop"); saveSlow(key, d.v); }
     else slowHold = null;
   };
   cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end); cv.addEventListener("lostpointercapture", end);
@@ -2678,9 +2775,10 @@ function rawPoll(){
 
 /* ============ settings pages ============ */
 var setPageId = "alerts";
-var SETORDER = ["alerts", "look", "reset"];
+var SETORDER = ["alerts", "sound", "look", "reset"];
 function setPage(id){
   if (id === setPageId) return;
+  sfx("select");
   var pages = $("setPages"), out = pages.querySelector('.setpage[data-page="' + setPageId + '"]'),
       inn = pages.querySelector('.setpage[data-page="' + id + '"]');
   if (!inn) return;
@@ -2701,7 +2799,7 @@ function buildAlerts(){
   var al = $("alertList");
   var all = function(f){ var n = ALERTKINDS.filter(function(k){ return alertPrefs[k.id][f]; }).length; return n === ALERTKINDS.length ? true : n === 0 ? false : null; };
   al.innerHTML = '<div class="ahead"><span></span><span>AT THE TOP</span><span>SOUND</span></div>' +
-    '<div class="akind every"><div class="atx"><b>Every kind</b><small>Turns the whole column on or off.</small></div>' +
+    '<div class="akind every"><div class="atx"><b>All of the alerts below</b><small>Switches the whole column under it at once. When the rows differ, it sits part way.</small></div>' +
       sw(all("on"), "Show every kind at the top", ' data-all="on"') + sw(all("snd"), "Every kind makes a sound", ' data-all="snd"') + '</div>' +
     ALERTKINDS.map(function(k){
       var p = alertPrefs[k.id];
@@ -2714,7 +2812,7 @@ function buildAlerts(){
     b.addEventListener("click", function(){
       var f = b.dataset.all, to = all(f) !== true;
       ALERTKINDS.forEach(function(k){ alertPrefs[k.id][f] = to; });
-      saveAlertPrefs(); buildAlerts();
+      saveAlertPrefs(); buildAlerts(); sfx(to ? "toggle-on" : "toggle-off");
       if (f === "snd" && to) beep("good");
     });
   });
@@ -2723,7 +2821,7 @@ function buildAlerts(){
     row.querySelectorAll(".tgl").forEach(function(b){
       b.addEventListener("click", function(){
         var f = b.dataset.f;
-        alertPrefs[id][f] = !alertPrefs[id][f]; saveAlertPrefs(); buildAlerts();
+        alertPrefs[id][f] = !alertPrefs[id][f]; saveAlertPrefs(); buildAlerts(); sfx(alertPrefs[id][f] ? "toggle-on" : "toggle-off");
         if (f === "snd" && alertPrefs[id].snd) beep(id === "back" ? "good" : "bad");
       });
     });
@@ -2925,6 +3023,7 @@ function showPanel(id){
   } else {
     scrim(true);
     panelIn(id, 0, 0);
+    if (id !== "ovDetail") sfx("open");
   }
 }
 function hidePanel(id){
@@ -2940,6 +3039,7 @@ function hidePanel(id){
   } else if (!under){
     panelOut(id, 0);
     scrim(false);
+    if (id !== "ovDetail") sfx("close");
   } else {
     panelOut(id, 0);
   }
@@ -3401,9 +3501,28 @@ function buildSettings(){
     gl.appendChild(b);
   });
   buildAlerts();
+  buildBoxAlerts();
+  paintSound();
   buildDanger();
   $("swMotion").className = "sw2" + (motion ? " on" : "");
 }
+
+function paintSound(){
+  $("swMuteAll").className = "sw2" + (muted ? " on" : "");
+  $("swSfx").className = "sw2" + (sfxOn ? " on" : "");
+  $("sfxSeg").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.l === sfxLevel); });
+}
+$("swMuteAll").addEventListener("click", function(){ setMute(!muted); buildAlerts(); });
+$("swSfx").addEventListener("click", function(){
+  sfxOn = !sfxOn; try { localStorage.setItem("nit.sfx", sfxOn ? "1" : "0"); } catch(e){}
+  paintSound(); sfx(sfxOn ? "toggle-on" : "toggle-off", false, true);
+});
+$("sfxSeg").addEventListener("click", function(ev){
+  var b = ev.target.closest("button"); if (!b) return;
+  sfxLevel = b.dataset.l; try { localStorage.setItem("nit.sfxlevel", sfxLevel); } catch(e){}
+  paintSound(); sfx("select", false, true);
+});
+$("sfxTry").addEventListener("click", function(){ sfx("expand", false, true); });
 
 /* ============ wiring ============ */
 var wasOffline = false;
@@ -3443,7 +3562,7 @@ $("rail").addEventListener("click", function(ev){
   else if (a === "reset") askReset();
   else if (a === "quit") askQuit();
 });
-$("swMotion").addEventListener("click", function(){ motion = !motion; localStorage.setItem("nit.motion", motion ? "1" : "0"); document.body.classList.toggle("nomotion", !motion); $("swMotion").className = "sw2" + (motion ? " on" : ""); });
+$("swMotion").addEventListener("click", function(){ motion = !motion; sfx(motion ? "toggle-on" : "toggle-off"); localStorage.setItem("nit.motion", motion ? "1" : "0"); document.body.classList.toggle("nomotion", !motion); $("swMotion").className = "sw2" + (motion ? " on" : ""); });
 function setDetail(on){
   detail = on;
   try { localStorage.setItem("nit.detail", on ? "1" : "0"); } catch(e){}
@@ -3453,7 +3572,7 @@ function setDetail(on){
   b.className = "hicon" + (on ? " on" : "");
   iconLabel(b, on ? "Showing more on each card. Click to show only the ping" : "Show more on each card");
 }
-$("bDetail").addEventListener("click", function(){ setDetail(!detail); });
+$("bDetail").addEventListener("click", function(){ setDetail(!detail); sfx(detail ? "toggle-on" : "toggle-off"); });
 $("sNotes").addEventListener("click", function(){ showNotes(); });   /* layers over About */
 $("nClose").addEventListener("click", function(){ hidePanel("ovNotes"); });
 $("ovNotes").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovNotes"); });
@@ -3477,6 +3596,7 @@ $("sTry").addEventListener("click", function(){
 $("ovSet").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovSet"); });
 function pickTab(t){
   if (!t || t === tab) return;
+  sfx("select");
   tab = t; localStorage.setItem("nit.tab", t);
   fitTabs();
   if (lastData){ $("tabbody").dataset.k = ""; renderTab(lastData); }
@@ -3518,6 +3638,7 @@ function openTabMenu(){
 try { new ResizeObserver(function(){ fitTabs(); }).observe($("panelLeft")); } catch(e){}
 $("dClose").addEventListener("click", function(){ closeDetail(); });
 $("dEdit").addEventListener("click", function(ev){ ev.stopPropagation(); if (detailKey) openEdit(detailKey); });
+$("dBell").addEventListener("click", function(ev){ ev.stopPropagation(); if (detailKey) setBoxAlerts(detailKey, !boxAlerts(detailKey)); });
 $("dRm").addEventListener("click", function(ev){ ev.stopPropagation(); if (detailKey && els[detailKey]) askRemove(els[detailKey].card, detailKey); }); $("eClose").addEventListener("click", closeEdit); $("eCancel").addEventListener("click", closeEdit);
 $("eSave").addEventListener("click", saveEdit); $("eDelete").addEventListener("click", deleteEdit);
 $("dRaw").addEventListener("click", openRaw);
@@ -3571,6 +3692,8 @@ fillIcons(); enhanceNumbers(); enhanceSelects(); shapeModals(); fitScrolls(); wa
 indicator($("tabs"), "button.on");
 indicator($("setNav"), "button.on");
 indicator($("aTabs"), "button.on");
+indicator($("sfxSeg"), "button.on");
+loadSfx();
 document.documentElement.dataset.theme = "dark";
 try { localStorage.removeItem("nit.theme"); localStorage.removeItem("nit.down"); localStorage.removeItem("nit.idleorb"); } catch(e){}
 setFont(fontId);
