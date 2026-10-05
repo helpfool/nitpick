@@ -1,6 +1,7 @@
 /* Colours and shadows come from tokens.css. Only the non-colour knobs live here. */
 :root{
   --railw:54px; --railOpen:212px;
+  --dockw:clamp(400px, 34vw, 600px);   /* the column the two panels stand in */
   --rsize:48px; --rfree:84px; --rpad:64px;   /* rpad: canvas overhang, so the glow never meets an edge */
   --logo:url("logo.svg");
 }
@@ -93,11 +94,11 @@ input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number
   transition:opacity var(--dur-enter) var(--ease),left var(--dur-move) var(--ease)}
 body.pinned .poster{left:var(--railOpen)}
 :root[data-gtheme] .poster.ready{opacity:1}
-.app{position:relative;z-index:1;height:100vh;margin-left:var(--railw);display:grid;grid-template-columns:minmax(0,1fr);
-  grid-template-rows:auto minmax(0,1fr) minmax(0,.46fr);gap:var(--sp-16);
+.app{position:relative;z-index:1;height:100vh;margin-left:var(--railw);display:grid;grid-template-columns:minmax(0,1fr) var(--dockw);
+  grid-template-rows:auto minmax(0,1fr);gap:var(--sp-16);
   padding:var(--sp-16);transition:margin-left var(--dur-move) var(--ease)}
 body.pinned .app{margin-left:var(--railOpen)}
-header{display:flex;align-items:center;gap:var(--sp-16);min-height:0;min-width:0;container:hdr / inline-size}
+header{grid-column:1/-1;display:flex;align-items:center;gap:var(--sp-16);min-height:0;min-width:0;container:hdr / inline-size}
 /* the verdict outranks the small print: the small print gives way first */
 @container hdr (max-width:1180px){ .meta .m-run{display:none} }
 @container hdr (max-width:1020px){ .meta .m-link{display:none} }
@@ -296,7 +297,42 @@ body.paused .grid{
   --slowWash:var(--panel); --badWash:var(--panel)}
 
 /* ---------------- bottom panels ---------------- */
-.bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--sp-16);min-height:0}
+/* the column on the right: the two panels one above the other */
+.bottom{display:flex;flex-direction:column;gap:var(--sp-16);min-height:0;min-width:0;border-radius:var(--r-lg);
+  outline:var(--bw-2) dashed transparent;outline-offset:var(--sp-4);transition:outline-color var(--dur-state) var(--ease)}
+.bottom > .panel{flex:1 1 0}
+.bottom > #panelLeft{flex-grow:1.3}
+.bottom > .panel.collapsed,.bottom > #panelLeft.collapsed{flex:0 0 auto}
+/* nothing left in it: the board takes the whole width; while one is carried it stays, to be dropped back into */
+.app.nodock:not(.carrying){grid-template-columns:minmax(0,1fr)}
+.app.nodock:not(.carrying) .bottom{display:contents}
+.bottom.target{outline-color:var(--line2)}
+/* one that floats keeps the size it had, over the board, where it was put */
+.panel.floating{position:absolute;z-index:30;border-color:var(--line2)}
+.panel.lifted{z-index:45;box-shadow:var(--lift)}
+.app.carrying .panel.lifted{cursor:grabbing}
+/* each panel has a head: what it is, and the button that folds it */
+.phead{display:flex;align-items:center;gap:var(--sp-8);flex:none;min-width:0}
+.phead .tabs{flex:1;margin-bottom:0}
+.phead h3{flex:1;min-width:0;margin-bottom:0}
+.panel:not(.collapsed) .phead{margin-bottom:var(--sp-8)}
+.pcol{flex:none;width:28px;height:28px;border-radius:var(--r-sm);color:var(--dim);display:flex;align-items:center;justify-content:center;
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+.pcol:hover{background:var(--ctl);color:var(--txt)}
+/* folded: the tabs are their marks and dots, the events their newest line */
+.pmini{display:none}
+.panel.collapsed .tabs,.panel.collapsed .tabbody,.panel.collapsed .evts{display:none}
+.panel.collapsed .pmini{display:flex;align-items:center;gap:var(--sp-4);flex:1;min-width:0}
+.panel.collapsed .phead h3{flex:none}
+.tmini{position:relative;display:inline-flex;align-items:center;gap:var(--sp-4);height:28px;padding:0 var(--sp-8);border-radius:var(--r-sm);color:var(--dim);
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+.tmini:hover{background:var(--ctl);color:var(--txt)}
+.tmini.on{color:var(--txt)}
+.evmini{cursor:pointer;gap:var(--sp-8) !important;overflow:hidden}
+.evmini time{color:var(--dim);flex:none}
+.evmini .msg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evmini .bad{color:var(--badInk)} .evmini .good{color:var(--fastInk)} .evmini .info{color:var(--infoInk)}
+.evnone{color:var(--dim)}
 .panel{position:relative;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:var(--sp-8) var(--sp-16);border-radius:var(--r-lg);background:var(--panel);border:var(--bw-1) solid var(--line)}
 .panel h3{color:var(--dim);margin-bottom:var(--sp-8);display:flex;align-items:center;gap:var(--sp-8)}
 .panel h3 small{margin-left:auto;color:var(--dim)}
@@ -304,6 +340,8 @@ body.paused .grid{
 .tabs{display:flex;gap:var(--sp-4);margin-bottom:var(--sp-8);flex:none;flex-wrap:nowrap;align-items:center;overflow:hidden;min-width:0}
 /* every tab the same height, whatever it carries */
 .tabs button{position:relative;display:inline-flex;align-items:center;gap:var(--sp-4);height:28px;padding:0 var(--sp-8);border-radius:var(--r-sm);color:var(--dim);white-space:nowrap;flex:none}
+/* the label and the count are trimmed to their letters, so the dot centres on what is read */
+.tabs .tlab,.tabs .tcount,.tmini .tcount{display:block;text-box:trim-both cap alphabetic}
 .tabs button[hidden]{display:none}
 .tabs .tmore .ic{margin-left:calc(var(--sp-4) * -1)}
 .tabs button:hover{color:var(--mute)}
@@ -1386,7 +1424,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
 .thead .tsub,.panel h3 small,.tile i,.ftstat i,.ftnow span,.acatb em,
 .sw2,.sw2 small,.mlist:not(.selmenu) .mopt,.askq small,.dtx small,.dgone,.dbox,.clearrow div,.clearrow small,.form .help,
 .ahint,.aempty,.empty,.waiting,.note,.anote,.locsub,.locrow,.loccta,.lnote.dim,
-.fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.rel h4 i,.rel ul,.edit,
+.fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.evmini,.rel h4 i,.rel ul,.edit,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td,.about .credits li,.about .fine,
 .wsn,.wsvc em,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spprog span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,

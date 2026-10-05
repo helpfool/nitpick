@@ -192,8 +192,16 @@ function indicator(row, sel){
     ind.style.transform = t; ind.style.width = on.offsetWidth + "px"; ind.style.height = on.offsetHeight + "px";
     if (!placed){ void ind.offsetWidth; ind.style.transition = ""; placed = true; }
   };
-  try { new ResizeObserver(put).observe(row); } catch(e){}
-  new MutationObserver(put).observe(row, {subtree:true, attributes:true, attributeFilter:["class"]});
+  /* every item is watched for its size too: a tab that grows, say a count
+     appearing in it, moves the ones after it, and the surface goes with them */
+  var ro = null;
+  var watch = function(){ if (!ro) return; ro.disconnect(); ro.observe(row); Array.prototype.forEach.call(row.children, function(c){ if (c !== ind) ro.observe(c); }); };
+  try { ro = new ResizeObserver(put); } catch(e){}
+  watch();
+  new MutationObserver(function(list){
+    if (list.some(function(m){ return m.type === "childList" && m.target === row; })) watch();
+    put();
+  }).observe(row, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:["class", "hidden"]});
   put();
   return put;
 }

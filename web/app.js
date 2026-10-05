@@ -94,6 +94,7 @@ var ICONPATH = {
   chevronRight:'<path d="M9 6l6 6-6 6"/>',
   chevronLeft: '<path d="M15 6l-6 6 6 6"/>',
   chevronDown: '<path d="M6 9l6 6 6-6"/>',
+  chevronUp:   '<path d="M6 15l6-6 6 6"/>',
   close:    '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   speed:    '<path d="M4.2 16.5a8 8 0 1 1 15.6 0"/><path d="M12 15l4-5"/><circle cx="12" cy="15.5" r="1"/>',
   mtu:      '<rect x="3.5" y="7" width="17" height="10" rx="2"/><path d="M8 7v10M12 7v10"/>',
@@ -278,7 +279,16 @@ function explainEvent(m){
 /* ============ layout / cards ============ */
 function layout(n){
   n = n + 1;                                   /* the location card sits among them */
-  var g = $("cards"), rows = n <= 4 ? 1 : n <= 12 ? 2 : 3, cols = Math.ceil(n / rows);
+  var g = $("cards"), W = g.clientWidth, Hh = g.clientHeight, rows = n <= 4 ? 1 : n <= 12 ? 2 : 3;
+  /* the rows that give cards closest to their natural shape, a little wider than tall */
+  if (W && Hh){
+    var best = 9;
+    for (var r = 1; r <= Math.min(4, n); r++){
+      var c = Math.ceil(n / r), d = Math.abs(Math.log((W / c) / (Hh / r) / 1.35));
+      if (d < best){ best = d; rows = r; }
+    }
+  }
+  var cols = Math.ceil(n / rows);
   g.style.gridTemplateColumns = "repeat(" + cols + ",minmax(0,1fr))";
   g.style.gridTemplateRows = "repeat(" + rows + ",minmax(0,1fr))";
 }
@@ -1164,7 +1174,7 @@ function tabStates(d){
 /* each tab's own state, in words, so the dot never has to be learned */
 var TABSAYS = {ok:"All fine", warn:"Worth a look", bad:"Something is wrong", idle:"Not measured yet"};
 function tabLabel(b, s2){
-  return '<i class="tdot ' + s2.level + '"></i>' + esc(b.dataset.label) +
+  return '<i class="tdot ' + s2.level + '"></i><span class="tlab">' + esc(b.dataset.label) + '</span>' +
     '<em class="tcount ' + s2.level + '">' + (s2.n ? s2.n : "") + '</em>';
 }
 /* the same dot, with its meaning written beside it, at the head of the open tab */
@@ -1184,6 +1194,7 @@ function renderTab(d){
     b.classList.toggle("on", b.dataset.t === tab);
   });
   if ($("tabs").dataset.sig !== sig){ $("tabs").dataset.sig = sig; fitTabs(); }
+  paintTabsMini();
   var b = $("tabbody"), html = "";
 
   if (tab === "dns"){
@@ -1517,6 +1528,7 @@ function addEventRow(item){
     top.querySelector("time").textContent = ev.t;
     var xn = top.querySelector(".evn");
     xn.textContent = "×" + n;
+    paintEvMini();
     if (!item.silent) announce(ev, key);
     return;
   }
@@ -1537,6 +1549,7 @@ function addEventRow(item){
   });
   ul.insertBefore(li, ul.firstChild);
   while (ul.children.length > 40) ul.removeChild(ul.lastChild);
+  paintEvMini();
   if (!item.silent) announce(ev, key);
 }
 function findCardFor(msg){
@@ -3617,6 +3630,231 @@ $("sfxSeg").addEventListener("click", function(ev){
 });
 $("sfxTry").addEventListener("click", function(){ sfx("expand", false, true); });
 
+/* ============ the two panels ============
+   They stand one above the other on the right of the board. Each folds down
+   to a strip that keeps only what matters at a glance, and each can be held
+   by its head and carried, the way a card is: let go in the column on the
+   right and it settles there, above or below the other; let go anywhere else
+   and it stays where it was put, over the board. */
+var PANELS = {left:$("panelLeft"), right:$("panelRight")}, PKEYS = ["left", "right"];
+var pstate = {left:{c:0, f:null}, right:{c:0, f:null}, order:["left", "right"]};
+try {
+  var ps0 = JSON.parse(localStorage.getItem("nit.panels") || "null");
+  if (ps0 && ps0.left && ps0.right && ps0.order) pstate = ps0;
+} catch(e){}
+function savePanels(){ try { localStorage.setItem("nit.panels", JSON.stringify(pstate)); } catch(e){} }
+function docked(){ return pstate.order.filter(function(k){ return !pstate[k].f; }); }
+/* where everything is, so a change can be eased rather than jumped */
+function boardRects(){
+  var m = {cards:cardRects()};
+  PKEYS.forEach(function(k){ var r = PANELS[k].getBoundingClientRect(); m[k] = {l:r.left, t:r.top, w:r.width, h:r.height}; });
+  return m;
+}
+/* lay the panels out as pstate says: docked in order, folded or not, or floating */
+function placePanels(){
+  var app = document.querySelector(".app"), dock = $("dock"), ar = app.getBoundingClientRect();
+  var k = ar.width / app.offsetWidth || 1;
+  pstate.order.forEach(function(key){ dock.appendChild(PANELS[key]); });
+  PKEYS.forEach(function(key){
+    var p = PANELS[key], s = pstate[key];
+    p.classList.toggle("collapsed", !!s.c);
+    p.classList.toggle("floating", !!s.f);
+    if (s.f){
+      var w = Math.min(s.f.w, app.offsetWidth - 2 * MO.px("--sp-16"));
+      var x = Math.max(0, Math.min(app.offsetWidth - w, s.f.x * app.offsetWidth));
+      var y = Math.max(0, Math.min(app.offsetHeight - MO.px("--sp-48"), s.f.y * app.offsetHeight));
+      p.style.left = Math.round(x) + "px"; p.style.top = Math.round(y) + "px"; p.style.width = Math.round(w) + "px";
+      p.style.height = s.c ? "" : Math.round(Math.min(s.f.h, app.offsetHeight - y)) + "px";
+    } else p.style.left = p.style.top = p.style.width = p.style.height = "";
+  });
+  app.classList.toggle("nodock", !docked().length);
+  snapTabs();
+}
+/* move from one layout to the next: each panel and each card eases from where it was */
+function easeBoard(before, skip){
+  var after = boardRects(), dur = MO.ms("--dur-expand"), ease = MO.tok("--ease");
+  setTimeout(snapTabs, dur + 20);
+  if (MO.still()) return;
+  /* In the column a panel's place follows the ones above it, so each one
+     eases its own height (its flex basis, held still for the while), and is
+     offset only by what that flow does not already carry it. */
+  var gap = MO.px("--sp-16"), dockTop = $("dock").getBoundingClientRect().top, y = dockTop;
+  docked().forEach(function(key){
+    var a = before[key], b = after[key], p = PANELS[key];
+    if (!a) return;
+    var off = key === skip ? 0 : a.t - y;
+    y += a.h + gap;
+    if (Math.abs(a.h - b.h) < 1 && Math.abs(off) < 1) return;
+    var k0 = {flexBasis:a.h + "px", flexGrow:0, flexShrink:0}, k1 = {flexBasis:b.h + "px", flexGrow:0, flexShrink:0};
+    if (key !== skip){ k0.transform = "translate3d(0," + off + "px,0)"; k1.transform = "none"; }
+    p.animate([k0, k1], {duration:dur, easing:ease});
+  });
+  PKEYS.forEach(function(key){
+    if (!pstate[key].f || key === skip) return;
+    var a = before[key], b = after[key], p = PANELS[key];
+    if (!a || Math.abs(a.l - b.l) + Math.abs(a.t - b.t) + Math.abs(a.w - b.w) + Math.abs(a.h - b.h) < 1) return;
+    p.animate([{transform:"translate3d(" + (a.l - b.l) + "px," + (a.t - b.t) + "px,0)", width:a.w + "px", height:a.h + "px"},
+               {transform:"none", width:b.w + "px", height:b.h + "px"}], {duration:dur, easing:ease});
+  });
+  var moved = false;
+  Object.keys(after.cards).forEach(function(c){ var a = before.cards[c], b = after.cards[c]; if (a && b && Math.abs(a.w - b.w) + Math.abs(a.l - b.l) > 1) moved = true; });
+  if (moved){ layout(order.length); morphCards(before.cards, cardRects(), [], 0); }
+}
+function setPanels(change){
+  var before = boardRects();
+  change();
+  savePanels(); placePanels(); layout(order.length);
+  easeBoard(before);
+  fitTabs();
+}
+/* the tab row sits on whole pixels, so its dots and counts line up with the letters at every height */
+function snapTabs(){
+  var t = $("tabs"); t.style.transform = "";
+  var y = t.getBoundingClientRect().top, f = y - Math.round(y);
+  if (Math.abs(f) > 0.01) t.style.transform = "translate3d(0," + (-f).toFixed(2) + "px,0)";
+}
+function paintFold(key){
+  var b = $(key === "left" ? "colLeft" : "colRight"), c = pstate[key].c;
+  b.innerHTML = icon(c ? "chevronDown" : "chevronUp", 16);
+  iconLabel(b, c ? "Show everything in this panel" : "Fold this panel down to a strip");
+  b.setAttribute("aria-expanded", c ? "false" : "true");
+}
+function foldPanel(key, on){
+  if (!!pstate[key].c === !!on) return;
+  sfx(on ? "collapse" : "expand");
+  setPanels(function(){ pstate[key].c = on ? 1 : 0; });
+  paintFold(key);
+}
+/* folded: the tabs become their marks, each with its dot */
+var TABGLYPH = {dns:"globe", relays:"relay", steam:"lock", path:"route", spikes:"spike", frames:"frame", rig:"chip", link:"cable"};
+function paintTabsMini(){
+  var box = $("tabsMini"), h = "";
+  Array.prototype.forEach.call($("tabs").querySelectorAll(":scope > button[data-t]"), function(b){
+    var s2 = tabSt[b.dataset.t] || {level:"idle", n:0};
+    var g = b.dataset.t === "link" && lastData && lastData.link && lastData.link.type === "Wi-Fi" ? "wifi" : TABGLYPH[b.dataset.t];
+    h += '<button class="tmini' + (b.dataset.t === tab ? " on" : "") + '" data-t="' + b.dataset.t + '" title="' + esc(b.title || b.dataset.label) + '">' +
+      ico(GLYPH[g], 16) + '<i class="tdot ' + s2.level + '"></i>' + (s2.n ? '<em class="tcount ' + s2.level + '">' + s2.n + '</em>' : '') + '</button>';
+  });
+  if (box.dataset.h !== h){ box.dataset.h = h; box.innerHTML = h; }
+}
+/* folded: the newest event, on one line */
+function paintEvMini(){
+  var top = $("events").querySelector("li:not(.empty)"), box = $("evMini");
+  if (!top){ box.innerHTML = '<span class="evnone">Nothing yet.</span>'; return; }
+  var msg = top.querySelector(".msg");
+  box.innerHTML = '<time>' + esc(top.querySelector("time").textContent) + '</time><span class="msg ' + esc(msg.className.replace("msg", "").trim()) + '">' + esc(msg.textContent) + '</span>';
+}
+
+/* ---- carrying a panel ----
+   Held by its head, a panel grows gently for a second and then pops out, as
+   a card does. A short press is still a click on whatever was pressed. */
+var pcarry = null;
+function panelPointer(key){
+  var p = PANELS[key], head = p.querySelector(".phead");
+  head.addEventListener("pointerdown", function(e){
+    if (e.button !== 0 || pcarry || carrying || (e.target.closest && e.target.closest(".pcol"))) return;
+    var sx = e.clientX, sy = e.clientY, moved = false;
+    var grow = MO.still() ? null : p.animate([{transform:"none"}, {transform:"scale(" + MO.tok("--hold-grow") + ")"}],
+                                             {duration:MO.ms("--hold"), easing:MO.tok("--ease-hold"), fill:"forwards"});
+    var hold = setTimeout(function(){ off(); liftPanel(key, e, grow); }, MO.ms("--hold"));
+    function off(){
+      document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up);
+      document.removeEventListener("pointercancel", up);
+    }
+    function move(ev){
+      if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 7) return;
+      clearTimeout(hold); off(); if (grow) grow.cancel();
+    }
+    function up(){ clearTimeout(hold); off(); if (grow) grow.cancel(); }
+    document.addEventListener("pointermove", move); document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
+  });
+}
+function liftPanel(key, e, grow){
+  var p = PANELS[key], app = document.querySelector(".app");
+  var r = p.getBoundingClientRect(), ar = app.getBoundingClientRect(), k0 = scaleOf(p);
+  var nat = {w:p.offsetWidth, h:p.offsetHeight};
+  /* where it was taken, at its own size */
+  var gx = (e.clientX - r.left) / k0, gy = (e.clientY - r.top) / k0;
+  var before = boardRects(), wasDocked = !pstate[key].f;
+  pcarry = {key:key};
+  sfx("drag-start");
+  /* out of the column, on its own layer, where it is */
+  pstate[key].f = {x:(r.left + r.width / 2 - nat.w / 2 - ar.left) / app.offsetWidth, y:(r.top + r.height / 2 - nat.h / 2 - ar.top) / app.offsetHeight, w:nat.w, h:nat.h};
+  app.classList.add("carrying");
+  placePanels();
+  if (wasDocked) easeBoard(before);
+  p.classList.add("lifted");
+  var big = "scale(" + MO.tok("--lifted") + ")";
+  if (grow) grow.cancel();
+  p.style.transform = big;
+  if (!MO.still()) p.animate([{transform:"scale(" + k0.toFixed(4) + ")"}, {transform:big}], {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")});
+  var s = parseFloat(MO.tok("--lifted")) || 1;
+  function at(ev){
+    var a = app.getBoundingClientRect(), kk = a.width / app.offsetWidth || 1;
+    /* the grip stays under the pointer, at the lifted size */
+    var vx = ev.clientX - gx * s, vy = ev.clientY - gy * s;
+    return {x:(vx - a.left) / kk + nat.w * (s - 1) / 2, y:(vy - a.top) / kk + nat.h * (s - 1) / 2};
+  }
+  function move(ev){
+    if (ev.buttons === 0){ up(ev); return; }
+    var q = at(ev);
+    p.style.left = Math.round(q.x) + "px"; p.style.top = Math.round(q.y) + "px";
+    $("dock").classList.toggle("target", overDock(ev));
+  }
+  function up(ev){
+    document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up);
+    document.removeEventListener("pointercancel", up); window.removeEventListener("blur", up);
+    /* the press that lifted it is not also a click on a tab */
+    var eat = function(ce){ ce.stopPropagation(); ce.preventDefault(); };
+    document.addEventListener("click", eat, true); setTimeout(function(){ document.removeEventListener("click", eat, true); }, 0);
+    $("dock").classList.remove("target");
+    var into = ev && ev.clientX != null && overDock(ev), now = boardRects(), from = p.getBoundingClientRect();
+    p.classList.remove("lifted"); p.style.transform = "";
+    app.classList.remove("carrying");
+    if (into){
+      /* back into the column, above or below the other by where it was let go */
+      var others = docked().filter(function(k){ return k !== key; }), at2 = others.length;
+      others.forEach(function(k, i){ var rr = PANELS[k].getBoundingClientRect(); if (at2 === others.length && ev.clientY < rr.top + rr.height / 2) at2 = i; });
+      others.splice(at2, 0, key);
+      pstate.order = others.concat(pstate.order.filter(function(k){ return others.indexOf(k) < 0; }));
+      pstate[key].f = null;
+    } else {
+      var a = app.getBoundingClientRect();
+      pstate[key].f.x = (parseFloat(p.style.left) || 0) / app.offsetWidth;
+      pstate[key].f.y = (parseFloat(p.style.top) || 0) / app.offsetHeight;
+    }
+    savePanels(); placePanels(); layout(order.length);
+    easeBoard(now, key);
+    /* it settles from where it was let go, at the size it was carried, into its place: one motion */
+    var to = p.getBoundingClientRect(), h0 = from.height / s;
+    var k0 = {transform:"translate3d(" + (from.left + from.width / 2 - to.left - to.width / 2) + "px," + (from.top + h0 / 2 - to.top - h0 / 2 + (from.height - h0) / 2) + "px,0) " + big},
+        k1 = {transform:"none"};
+    /* back in the column it eases to its height there, rather than taking it at once */
+    if (into){ k0.flexBasis = h0 + "px"; k1.flexBasis = to.height + "px"; k0.flexGrow = k1.flexGrow = 0; k0.flexShrink = k1.flexShrink = 0; }
+    if (!MO.still()) p.animate([k0, k1], {duration:into ? MO.ms("--dur-expand") : MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
+    sfx("drop");
+    fitTabs();
+    pcarry = null;
+  }
+  document.addEventListener("pointermove", move); document.addEventListener("pointerup", up);
+  document.addEventListener("pointercancel", up); window.addEventListener("blur", up);
+}
+/* over the column on the right, whether or not anything is in it */
+function overDock(ev){
+  var d = $("dock").getBoundingClientRect(), m = MO.px("--sp-16");
+  return d.width > 0 && ev.clientX >= d.left - m && ev.clientX <= d.right + m && ev.clientY >= d.top - m && ev.clientY <= d.bottom + m;
+}
+PKEYS.forEach(panelPointer);
+$("colLeft").addEventListener("click", function(){ foldPanel("left", !pstate.left.c); });
+$("colRight").addEventListener("click", function(){ foldPanel("right", !pstate.right.c); });
+$("tabsMini").addEventListener("click", function(ev){
+  var b = ev.target.closest(".tmini"); if (!b) return;
+  pickTab(b.dataset.t); foldPanel("left", false);
+});
+$("evMini").addEventListener("click", function(){ foldPanel("right", false); });
+window.addEventListener("resize", function(){ placePanels(); });
+placePanels(); paintFold("left"); paintFold("right");
+
 /* ============ wiring ============ */
 var wasOffline = false;
 function engineOffline(off){
@@ -3791,10 +4029,10 @@ document.addEventListener("keydown", function(ev){
   if (ev.key === "Enter" && !ev.repeat && topPanel() === "ovEdit" &&
       !(ev.target.closest && ev.target.closest("button,select"))) saveEdit();
 });
-window.addEventListener("resize", function(){ Object.keys(els).forEach(function(k){ els[k].lastSample = -1; }); });
+window.addEventListener("resize", function(){ Object.keys(els).forEach(function(k){ els[k].lastSample = -1; }); if (built) layout(order.length); });
 
 fillIcons(); enhanceNumbers(); enhanceSelects(); shapeModals(); fitScrolls(); watchSheet();
-indicator($("tabs"), "button.on");
+indicator($("tabs"), "button.on:not([hidden])");
 indicator($("setNav"), "button.on");
 indicator($("aTabs"), "button.on");
 indicator($("sfxSeg"), "button.on");
