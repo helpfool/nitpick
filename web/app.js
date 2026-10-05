@@ -1691,14 +1691,16 @@ var sfxLevel = SFXGAIN[localStorage.getItem("nit.sfxlevel")] ? localStorage.getI
 var sfxBuf = {}, sfxLast = 0, sfxHoverAt = 0;
 function actx(){
   if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
-  if (audio.state === "suspended") audio.resume().catch(function(){});
+  if (audio.state === "suspended" && navigator.userActivation && navigator.userActivation.hasBeenActive) audio.resume().catch(function(){});
   return audio;
 }
+/* decoded off to the side, so nothing asks to play before the first click */
 function loadSfx(){
+  var dec = new OfflineAudioContext(1, 1, 48000);
   SFX.forEach(function(n){
     var url = (window.SOUNDURI && SOUNDURI[n]) || "sounds/" + n + ".ogg";
     fetch(url).then(function(r){ return r.arrayBuffer(); })
-      .then(function(b){ return actx().decodeAudioData(b); })
+      .then(function(b){ return dec.decodeAudioData(b); })
       .then(function(buf){ sfxBuf[n] = buf; }).catch(function(){});
   });
 }
@@ -1706,6 +1708,7 @@ function loadSfx(){
 function sfx(n, quiet, force){
   sfxLast = performance.now();
   if (muted || (!sfxOn && !force) || !sfxBuf[n]) return;
+  if (!audio && !(navigator.userActivation && navigator.userActivation.hasBeenActive)) return;
   try {
     var c = actx(), src = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
     src.buffer = sfxBuf[n];
@@ -1724,7 +1727,7 @@ document.addEventListener("click", function(ev){
   var at = performance.now();
   setTimeout(function(){ if (sfxLast < at) sfx("press"); }, 0);
 }, true);
-document.addEventListener("pointerdown", function(){ if (audio && audio.state === "suspended") audio.resume().catch(function(){}); }, true);
+document.addEventListener("pointerdown", function(){ actx(); }, true);
 $("rail").addEventListener("mouseover", function(ev){
   var b = ev.target.closest ? ev.target.closest(".ri") : null;
   if (!b || (ev.relatedTarget && b.contains(ev.relatedTarget))) return;
