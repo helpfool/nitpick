@@ -674,20 +674,41 @@ function drawLine(cv, vals, t, o){
     if (a > 0){ g.globalAlpha = a; g.fillStyle = cDim; g.textAlign = "center"; g.fillText("no data yet", W / 2, H / 2); g.globalAlpha = 1; }
     return;
   }
-  /* a check that got nothing back is a hairline, not a block; open at one
-     minute, it says so above itself, once for each run of them */
-  var label = a > 0.5 && np <= 90, runEnd = -2;
+  /* A check that got nothing back is a band as wide as its second. Neighbours
+     keep a gap between them and each wears a solid cap, so a run of them reads
+     as so many separate checks, never one blur. Open at a short range, each
+     cluster says how many above itself. */
+  var stepW = iw / Math.max(1, np - 1), gap = stepW >= 10 ? 2 : stepW >= 3 ? 1 : 0;
+  var bw = Math.max(1, stepW - gap), cap = Math.min(3, Math.max(1, ih * 0.03));
+  var label = a > 0.5 && np <= 90, runs = [];
   for (var j = 0; j < m; j++){
     if (pts[j] == null || pts[j] >= 0) continue;
-    var x = Math.round(xs(j)) + .5;
-    g.strokeStyle = C.bad; g.globalAlpha = .75;
-    g.beginPath(); g.moveTo(x, pad.t); g.lineTo(x, pad.t + ih); g.stroke(); g.globalAlpha = 1;
-    if (label && j > runEnd + 1){
-      var run = 1; while (j + run < m && pts[j + run] != null && pts[j + run] < 0) run++;
-      g.fillStyle = cssVar("--badInk"); g.textAlign = x > W - 80 ? "right" : x < pad.l + 40 ? "left" : "center";
-      g.fillText("timed out" + (run > 1 ? " \u00d7" + run : ""), x, pad.t - 4);
-      runEnd = j + run - 1;
-    }
+    var x = xs(j), x0 = Math.round(x - bw / 2);
+    g.fillStyle = C.bad; g.globalAlpha = .32; g.fillRect(x0, pad.t, Math.max(1, Math.round(bw)), ih);
+    g.globalAlpha = .9; g.fillRect(x0, pad.t, Math.max(1, Math.round(bw)), cap);
+    g.globalAlpha = 1;
+    var last = runs[runs.length - 1];
+    if (last && j === last.to + 1){ last.to = j; last.n++; } else runs.push({from:j, to:j, n:1});
+  }
+  if (label && runs.length){
+    /* one label per cluster: runs whose labels would touch are counted together */
+    g.font = "600 10px " + cssVar("--font");
+    var groups = [], word = function(n){ return n > 1 ? "timed out ×" + n : "timed out"; };
+    runs.forEach(function(rn){
+      var cx = (xs(rn.from) + xs(rn.to)) / 2, gp = groups[groups.length - 1];
+      if (gp){
+        var merged = gp.n + rn.n, mx = (gp.x0 + xs(rn.to)) / 2, half = g.measureText(word(merged)).width / 2;
+        if (cx - g.measureText(word(rn.n)).width / 2 < gp.right + 8){ gp.n = merged; gp.x1 = xs(rn.to); gp.right = mx + half; return; }
+      }
+      var hw = g.measureText(word(rn.n)).width / 2;
+      groups.push({x0:xs(rn.from), x1:xs(rn.to), n:rn.n, right:cx + hw});
+    });
+    g.fillStyle = cssVar("--badInk");
+    groups.forEach(function(gp){
+      var x = (gp.x0 + gp.x1) / 2;
+      g.textAlign = x > W - 80 ? "right" : x < pad.l + 40 ? "left" : "center";
+      g.fillText(word(gp.n), x, pad.t - 4);
+    });
   }
   /* the area under the line, then the line, coloured by how each stretch did */
   var ok = function(v){ return v != null && v >= 0; };
