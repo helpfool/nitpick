@@ -53,36 +53,43 @@
     </div>
   </header>
 
+  <div class="stage" id="stage">
+  <div class="dock" id="dockL"></div>
   <section class="grid" id="cards"><div class="waiting" id="waiting">waiting for the first sample...</div></section>
-
-  <footer class="bottom" id="dock">
-    <div class="panel" id="panelLeft">
-      <div class="phead">
-      <div class="tabs" id="tabs">
-        <button class="on" data-t="dns" data-lead="Checks whether your address book is telling the truth." data-tip="Watches which IP addresses your DNS hands out for Steam, and races five different DNS servers against each other. If they disagree, one of them is being tampered with or is out of date.">ADDRESS BOOK</button>
-        <button data-t="relays" data-lead="Ranks every Steam route by your ping to it." data-tip="Valve routes game traffic through its own relay network. This measures your ping to every Valve relay location worldwide and ranks them, so you can see which route Steam should be picking for you.">STEAM ROUTES</button>
-        <button data-t="steam" data-lead="Asks Steam directly whether it answers you." data-tip="Asks Steam's own web services for a response and reports what came back: a normal answer, a refusal (403 or a filter page, meaning you are being blocked), or nothing at all (meaning the route is broken).">STEAM ANSWERS</button>
-        <button data-t="path" data-lead="Finds which step along the way is failing." data-tip="Pings every single router between your PC and a chosen address, continuously. The first hop that starts losing packets is where the fault actually lives - your house, your ISP, or further out.">ROUTE</button>
-        <button data-t="spikes" data-lead="The bad moments the averages hide." data-tip="P95 and P99 mean: 95% and 99% of your pings were faster than this. A spike is any reply over twice that target's own average. Averages look fine while spikes are what you actually feel in game.">SPIKES</button>
-        <button data-t="frames" data-lead="Measures every frame your game draws." data-tip="How long each one took, how much of it the graphics card was busy for, and how many stutters you had. Windows only - it reads Windows' own frame events through Intel PresentMon.">FPS</button>
-        <button data-t="rig" data-lead="Checks your PC for the usual stutter causes." data-tip="Checks your PC itself for the things that cause stutter: memory running below its rated speed, too many game overlays, power plan, shader cache and free space. Each row tells you what is wrong and exactly how to fix it yourself.">YOUR PC</button>
-        <button data-t="link" data-lead="How your PC is connected." data-tip="What your PC is physically connected with: Wi-Fi or cable, how fast that link is, the signal if it is Wi-Fi, and whether a VPN is in the way. Wi-Fi is the single most common cause of random lag spikes.">CONNECTION</button>
-        <button id="tMore" class="tmore" hidden aria-haspopup="listbox" data-lead="The tabs that did not fit." data-tip="When the panel is too narrow for every tab, the rest wait in here. If the one you have open is in here, this button shows its name."></button>
+  <div class="dock" id="dockR">
+    <aside class="panel hood" id="panelHood" data-p="hood">
+      <div class="prail">
+        <button class="pcol" id="colHood"></button>
+        <nav class="tabs" id="tabs" aria-label="Under the hood">
+          <button class="on" data-t="dns" data-label="Address book" data-lead="Checks whether your address book is telling the truth." data-tip="Watches which IP addresses your DNS hands out for Steam, and races five different DNS servers against each other. If they disagree, one of them is being tampered with or is out of date."></button>
+          <button data-t="relays" data-label="Steam routes" data-lead="Ranks every Steam route by your ping to it." data-tip="Valve routes game traffic through its own relay network. This measures your ping to every Valve relay location worldwide and ranks them, so you can see which route Steam should be picking for you."></button>
+          <button data-t="steam" data-label="Steam answers" data-lead="Asks Steam directly whether it answers you." data-tip="Asks Steam's own web services for a response and reports what came back: a normal answer, a refusal (403 or a filter page, meaning you are being blocked), or nothing at all (meaning the route is broken)."></button>
+          <button data-t="path" data-label="Route" data-lead="Finds which step along the way is failing." data-tip="Pings every single router between your PC and a chosen address, continuously. The first hop that starts losing packets is where the fault actually lives - your house, your ISP, or further out."></button>
+          <button data-t="spikes" data-label="Spikes" data-lead="The bad moments the averages hide." data-tip="P95 and P99 mean: 95% and 99% of your pings were faster than this. A spike is any reply over twice that target's own average. Averages look fine while spikes are what you actually feel in game."></button>
+          <button data-t="frames" data-label="FPS" data-lead="Measures every frame your game draws." data-tip="How long each one took, how much of it the graphics card was busy for, and how many stutters you had. Windows only - it reads Windows' own frame events through Intel PresentMon."></button>
+          <button data-t="rig" data-label="Your PC" data-lead="Checks your PC for the usual stutter causes." data-tip="Checks your PC itself for the things that cause stutter: memory running below its rated speed, too many game overlays, power plan, shader cache and free space. Each row tells you what is wrong and exactly how to fix it yourself."></button>
+          <button data-t="link" data-label="Connection" data-lead="How your PC is connected." data-tip="What your PC is physically connected with: Wi-Fi or cable, how fast that link is, the signal if it is Wi-Fi, and whether a VPN is in the way. Wi-Fi is the single most common cause of random lag spikes."></button>
+        </nav>
+        <span class="pname" aria-hidden="true">Under the hood</span>
       </div>
-      <div class="pmini" id="tabsMini"></div>
-      <button class="pcol" id="colLeft"></button>
+      <div class="pmain">
+        <div class="phead"><h3 data-lead="The workings behind the verdict." data-tip="Eight checks on the parts of your connection and your PC the boxes do not show: your address book, Steam's routes and answers, the route to a box, the spikes, your frames, your PC and how it is connected. Each icon shows how it is doing without being opened.">UNDER THE HOOD</h3></div>
+        <div class="tabbody" id="tabbody" data-fit></div>
       </div>
-      <div class="tabbody" id="tabbody" data-fit></div>
-    </div>
-    <div class="panel" id="panelRight">
-      <div class="phead">
-      <h3 data-lead="Everything that changed, newest first." data-tip="Every moment something changed state: a box stopped answering, came back, or your DNS gave a different answer. Click any line to see what it means and jump to the box it came from.">LIVE EVENTS<small id="sessTxt"></small></h3>
-      <div class="pmini evmini" id="evMini"></div>
-      <button class="pcol" id="colRight"></button>
+    </aside>
+    <aside class="panel events" id="panelEvents" data-p="events">
+      <div class="prail">
+        <button class="pcol" id="colEvents"></button>
+        <div class="evstrip" id="evStrip"></div>
+        <span class="pname" aria-hidden="true">Live events</span>
       </div>
-      <ul class="evts" id="events" data-fit><li class="empty">Nothing yet.</li></ul>
-    </div>
-  </footer>
+      <div class="pmain">
+        <div class="phead"><h3 data-lead="Everything that changed, newest first." data-tip="Every moment something changed state: a box stopped answering, came back, or your DNS gave a different answer. Click any line to see what it means and jump to the box it came from.">LIVE EVENTS<small id="sessTxt"></small></h3></div>
+        <ul class="evts" id="events" data-fit><li class="empty">Nothing yet.</li></ul>
+      </div>
+    </aside>
+  </div>
+  </div>
 </div>
 
 <div class="scrim" id="scrim" aria-hidden="true"></div>
@@ -330,6 +337,8 @@
   <div id="tBody"></div>
 </div></div>
 
+<script src="thinking-orbs.js"></script>
+<script src="orb.js"></script>
 <script src="catalog.js"></script>
 <script src="motion.js"></script>
 <script src="app.js"></script>
