@@ -25,7 +25,7 @@
   <div class="spacer"></div>
   <button class="ri rinew" data-a="notes" id="riNew" hidden data-lead="What is new in this version." data-tip="Nitpick updated itself. Click to read what changed; this goes away once you have."><i class="icn" data-ic="sparkle"></i><span id="riNewTxt">What's new</span><i class="newdot"></i></button>
   <button class="ri" data-a="about" data-lead="Which version this is, and what is new." data-tip="Your version and whether a newer one is out, every release's notes, and what Nitpick is built from."><i class="icn" data-ic="info"></i><span>About</span></button>
-  <button class="ri" data-a="settings" data-lead="Settings." data-tip="Alerts, the font, and removing things."><i class="icn" data-ic="settings"></i><span>Settings</span></button>
+  <button class="ri" data-a="settings" data-lead="Settings." data-tip="Alerts, sounds, how it looks, and your boxes."><i class="icn" data-ic="settings"></i><span>Settings</span></button>
   <button class="ri danger" data-a="quit" data-lead="Shuts Nitpick down completely." data-tip="Stops the background engine completely and closes the dashboard. Nothing keeps running after this."><i class="icn" data-ic="power"></i><span>Quit Nitpick</span></button>
 </aside>
 
@@ -257,8 +257,6 @@
       </section>
 
       <section class="setpage" data-page="look">
-        <div class="sechead" data-lead="The font the whole app is set in." data-tip="All three are bundled with Nitpick - nothing is fetched from the internet. Saira is the default. Every one keeps each digit the same width, so live numbers never shift sideways.">FONT</div>
-        <div class="fonts" id="fontList"></div>
         <div class="sechead" data-lead="A touch of a game you love." data-tip="Each one lays that game's own poster behind the board, under a dark fade so everything on top stays easy to read. Only the main area carries it; the sidebar never does. The cards, the colours that mean good and bad, and the font stay as they are.">GAME THEME</div>
         <div class="gthemes" id="gthemeList"></div>
         <div class="sechead" data-lead="How much the board moves." data-tip="Twelve hours in front of something is a long time. Turn it off if movement at the edge of your eye bothers you while you play.">MOTION</div>
@@ -302,15 +300,13 @@
   </dl>
   <div class="sechead" data-lead="What Nitpick is built from." data-tip="Nitpick is free and open source under the GPL-3.0. The typefaces it ships with are under the SIL Open Font License 1.1, which asks that they be credited. Same list as CREDITS.md at the root of the repository.">MADE WITH</div>
   <div class="about">
-    <p>The typefaces are bundled with the app under the
+    <p>The typeface is bundled with the app under the
       <b>SIL Open Font License 1.1</b>. Nothing is fetched from the internet.</p>
     <ul class="credits">
       <li><b>Saira</b> — The Saira Project Authors</li>
-      <li><b>Barlow</b> — The Barlow Project Authors</li>
-      <li><b>Inter</b> — The Inter Project Authors</li>
     </ul>
-    <p class="fine">The colours are GitHub's Primer palette, under the MIT licence. The full licence for each typeface is in <code>web/fonts/</code>, and ships inside the app.
-      The planets are NASA photographs, in the public domain; the flags are flag-icons, under the MIT licence; the small sounds are the soft pack from UI SFX, and the service marks are from Simple Icons, both under CC0. The window is drawn by pywebview and Microsoft Edge WebView2.</p>
+    <p class="fine">The colours are GitHub's Primer palette, under the MIT licence. The typeface's full licence is in <code>web/fonts/</code>, and ships inside the app.
+      The planets are NASA photographs, in the public domain; the flags are flag-icons, under the MIT licence; the service marks are from Simple Icons, under CC0. The sounds are set 11 of the UI Utility Pack Vol 1 by JC Sounds, from OpenGameArt, under CC BY 4.0: made mono and converted to Ogg, nothing else changed. The window is drawn by pywebview and Microsoft Edge WebView2.</p>
   </div>
 </div></div>
 

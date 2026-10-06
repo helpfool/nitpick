@@ -101,15 +101,10 @@ function tokensFor(classes){
 
 /* ---------- the two switches, exactly as the app does them ---------- */
 var themeId = "dark";            /* dark only for now */
-var fontId  = store("nit.font")  || "saira";
 
 function setTheme(id){
   themeId = id; store("nit.theme", id);
   root.dataset.theme = id; paint();
-}
-function setFont(id){
-  fontId = id; store("nit.font", id);
-  root.dataset.font = id; paint();
 }
 function seg(host, items, current, pick){
   host.innerHTML = "";
@@ -119,17 +114,8 @@ function seg(host, items, current, pick){
     host.appendChild(b);
   });
 }
-function familyOf(id){
-  var probe = el("span"); probe.dataset.font = id; probe.style.position = "fixed";
-  probe.style.visibility = "hidden"; document.body.appendChild(probe);
-  var f = getComputedStyle(probe).getPropertyValue("--font").trim();
-  probe.remove();
-  return f.split(",")[0].replace(/"/g, "");
-}
 function buildSwitches(){
   seg($("themeSeg"), [{id:"dark",label:"Dark"}], themeId, setTheme);
-  seg($("fontSeg"), SHEET.fonts.map(function(id){ return {id:id, label:familyOf(id)}; }),
-      fontId, setFont);
 }
 function $(id){ return document.getElementById(id); }
 
@@ -739,5 +725,5 @@ readApp();
 /* the served copy is not generated, so it has nothing to stamp */
 if (!BAKED) $("builtNote").remove();
 root.dataset.theme = themeId;
-root.dataset.font = fontId;
+root.dataset.font = "saira";
 paint();
