@@ -229,7 +229,7 @@
 <button class="edgeup" id="bEdgeUp" title="Update Nitpick" aria-label="Update Nitpick"
   data-lead="A new version is ready." data-tip="Click to get the new version. Nothing installs on its own and nothing restarts until you say so."><i class="icn" data-ic="arrowUp"></i>Update<em id="edgeVer"></em></button>
 
-<div class="ov" id="ovSet"><div class="mo set fixedh">
+<div class="ov" id="ovSet"><div class="mo set side fixedh">
   <h2><span class="ttl">Settings</span><button class="x" id="sClose" title="Close" aria-label="Close"></button></h2>
   <div class="setwrap">
     <nav class="setnav" id="setNav">
@@ -240,17 +240,18 @@
     </nav>
     <div class="setpages" id="setPages" data-fit><div class="setinner" id="setInner">
 
-      <section class="setpage on" data-page="alerts">
+      <section class="setpage on" data-page="alerts"><div class="setcols"><div class="setcol">
         <div class="sechead" data-lead="How each kind of change gets your attention." data-tip="At the top: a short note slides in at the top of the window and goes by itself a few seconds later. Sound: a short tone. Each kind has both, and either works without the other.">HOW EACH CHANGE GETS YOUR ATTENTION</div>
         <p class="fnote dim alead">A note at the top of the window, a sound, both or neither. Things you did yourself, like adding a box, are always confirmed.</p>
         <p class="fnote mutenote" id="muteNote" hidden>Every sound is muted from the header right now. Your choices below are kept for when you turn it back on.</p>
         <div class="alerts" id="alertList"></div>
         <div class="setfoot"><button class="btn" id="sTry">Show me one</button>
           <small>Plays the sound too, so you know what it sounds like.</small></div>
+        </div><div class="setcol">
         <div class="sechead" data-lead="Which boxes are allowed to alert you." data-tip="Each box can be switched off on its own: it makes no note and no sound. Its card still shows what happens, and everything still lands in Live events. The same switch is the bell at the top of the box when you open it.">WHICH BOXES CAN ALERT YOU</div>
-        <p class="fnote dim alead">Switch a box off and it never sends a note or a sound. Its card and Live events still show everything. The bell on an open box does the same.</p>
+        <p class="fnote dim alead">A box switched off never sends a note or a sound. Its card and Live events still show everything. The bell on an open box does the same.</p>
         <div class="boxalerts" id="boxAlertList"></div>
-      </section>
+      </div></div></section>
 
       <section class="setpage" data-page="sound">
         <div class="sechead" data-lead="Silences everything at once." data-tip="The same switch as the speaker at the top of the window. While it is on, Nitpick makes no sound of any kind, and every choice below is kept for when it is off again.">EVERY SOUND</div>
@@ -284,46 +285,51 @@
   </div>
 </div></div>
 
-<div class="ov" id="ovAbout"><div class="mo about fixedh">
+<div class="ov" id="ovAbout"><div class="mo about side fixedh">
+  <div class="abbg mokeep" id="abBg" aria-hidden="true"><canvas class="abline" id="abLine"></canvas></div>
   <h2><span class="ttl">About Nitpick</span><button class="x" id="abClose" title="Close" aria-label="Close"></button></h2>
   <div class="abhero">
-    <canvas class="abline" id="abLine" aria-hidden="true"></canvas>
-    <div class="abid"><i class="logo ablogo" aria-hidden="true"></i>
+    <div class="abid"><canvas class="abeyes" id="abEyes" role="img" aria-label="Nit, watching"></canvas>
       <div><div class="abname">Nitpick</div><p class="abtag">Is it you, or is it the game?</p></div></div>
     <div class="abnow" id="abNow"></div>
   </div>
-  <div class="abgrid">
-    <div class="abcard" id="verRow" data-lead="Which version you are on." data-tip="Nitpick asks the download site once, when it starts, whether there is a newer version. Never on a timer. You can also ask here whenever you like."></div>
-    <div class="abcard"><span class="splab">WHAT CHANGED</span>
-      <div class="abval"><b id="abRels">&nbsp;</b><em>releases, in plain words</em></div>
-      <p>Every one of them, newest first, all the way back.</p>
-      <div class="abact"><button class="btn" id="sNotes">Release notes</button></div></div>
-  </div>
-  <dl class="abfacts">
-    <div><dt>Website</dt><dd class="abweb"><a class="ablink" href="https://nitpick.helpfool.dev" target="_blank" rel="noopener">nitpick.helpfool.dev</a>
-      <button class="abcopy" id="abCopyWeb" data-copy="https://nitpick.helpfool.dev" title="Copy the address" aria-label="Copy the address"><i class="icn" data-ic="copy"></i></button></dd></div>
-    <div><dt>Source code</dt><dd class="copy">github.com/helpfool/nitpick</dd></div>
-    <div><dt>Licence</dt><dd>Free and open source, GPL-3.0</dd></div>
-    <div><dt>If something goes wrong</dt><dd>Nitpick writes what happened to the Nitpick folder in your app data</dd></div>
-  </dl>
-  <div class="sechead" data-lead="What Nitpick is built from." data-tip="Nitpick is free and open source under the GPL-3.0. The typefaces it ships with are under the SIL Open Font License 1.1, which asks that they be credited. Same list as CREDITS.md at the root of the repository.">MADE WITH</div>
-  <div class="about">
-    <p>The typeface is bundled with the app under the
-      <b>SIL Open Font License 1.1</b>. Nothing is fetched from the internet.</p>
-    <ul class="credits">
-      <li><b>Saira</b> — The Saira Project Authors</li>
-    </ul>
-    <p class="fine">The colours are GitHub's Primer palette, under the MIT licence. The typeface's full licence is in <code>web/fonts/</code>, and ships inside the app.
-      The planets are NASA photographs, in the public domain; the flags are flag-icons, under the MIT licence; the service marks are from Simple Icons, under CC0. The sounds are set 11 of the UI Utility Pack Vol 1 by JC Sounds, from OpenGameArt, under CC BY 4.0: made mono and converted to Ogg, nothing else changed. The window is drawn by pywebview and Microsoft Edge WebView2.</p>
+  <div class="abcols">
+    <div class="abstack">
+      <div class="abcard" id="verRow" data-lead="Which version you are on." data-tip="Nitpick asks the download site once, when it starts, whether there is a newer version. Never on a timer. You can also ask here whenever you like."></div>
+      <div class="abcard"><span class="splab">WHAT CHANGED</span>
+        <div class="abval"><b id="abRels">&nbsp;</b><em>releases, in plain words</em></div>
+        <p>Every one of them, newest first, all the way back.</p>
+        <div class="abact"><button class="btn" id="sNotes">Release notes</button></div></div>
+    </div>
+    <dl class="abfacts">
+      <div><dt>Website</dt><dd class="abweb"><a class="ablink" href="https://nitpick.helpfool.dev" target="_blank" rel="noopener">nitpick.helpfool.dev</a>
+        <button class="abcopy" data-copy="https://nitpick.helpfool.dev" title="Copy the address" aria-label="Copy the website address"><i class="icn" data-ic="copy"></i></button></dd></div>
+      <div><dt>Source code</dt><dd class="abweb"><a class="ablink" href="https://github.com/helpfool/nitpick" target="_blank" rel="noopener">github.com/helpfool/nitpick</a>
+        <button class="abcopy" data-copy="https://github.com/helpfool/nitpick" title="Copy the address" aria-label="Copy the source code address"><i class="icn" data-ic="copy"></i></button></dd></div>
+      <div><dt>Licence</dt><dd>Free and open source, GPL-3.0</dd></div>
+      <div><dt>If something goes wrong</dt><dd>Nitpick writes what happened to the Nitpick folder in your app data</dd></div>
+    </dl>
+    <div class="abmade">
+      <div class="sechead" data-lead="What Nitpick is built from." data-tip="Nitpick is free and open source under the GPL-3.0. The typeface it ships with is under the SIL Open Font License 1.1, and the sounds under CC BY 4.0; both ask to be credited. Same list as CREDITS.md at the root of the repository.">MADE WITH</div>
+      <div class="about">
+        <p>The typeface is bundled with the app under the <b>SIL Open Font License 1.1</b>. Nothing is fetched from the internet.</p>
+        <ul class="credits">
+          <li><b>Saira</b> — The Saira Project Authors</li>
+          <li><b>Sounds</b> — JC Sounds, UI Utility Pack Vol 1, set 11, CC BY 4.0</li>
+        </ul>
+        <p class="fine">The colours are GitHub's Primer palette, under the MIT licence. The typeface's full licence is in <code>web/fonts/</code>, and ships inside the app.
+          The planets are NASA photographs, in the public domain; the flags are flag-icons, under the MIT licence; the service marks are from Simple Icons, under CC0. The sounds are set 11 of the UI Utility Pack Vol 1 by JC Sounds, from OpenGameArt, under CC BY 4.0: made mono and converted to Ogg, nothing else changed. The busy orb is thinking-orbs by Jakub Antalik, under the MIT licence. The window is drawn by pywebview and Microsoft Edge WebView2.</p>
+      </div>
+    </div>
   </div>
 </div></div>
 
-<div class="ov" id="ovNotes"><div class="mo notes fixedh">
+<div class="ov" id="ovNotes"><div class="mo notes side fixedh">
   <h2><span class="ttl">Release notes</span><button class="x" id="nClose" title="Close" aria-label="Close"></button></h2>
   <div id="nBody"></div>
 </div></div>
 
-<div class="ov" id="ovSpeed"><div class="mo fixed speed">
+<div class="ov" id="ovSpeed"><div class="mo fixed speed side">
   <h2><span class="ttl">Speed test</span>
     <div class="seg spseg" id="spSeg"><button class="on" data-v="test">Test now</button><button data-v="watch">Keep watching</button></div>
     <button class="x" id="spClose" title="Close" aria-label="Close"></button></h2>
@@ -340,6 +346,8 @@
 
 <script src="thinking-orbs.js"></script>
 <script src="orb.js"></script>
+<script src="nit-core.js"></script>
+<script src="nit-eyes.js"></script>
 <script src="catalog.js"></script>
 <script src="motion.js"></script>
 <script src="app.js"></script>

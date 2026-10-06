@@ -127,8 +127,20 @@ function fitScroll(el){
   };
   el.addEventListener("scroll", edges, {passive:true});
   var soon = function(){ if (!queued){ queued = true; requestAnimationFrame(run); } };
-  try { new ResizeObserver(soon).observe(el); } catch(e){}
-  new MutationObserver(soon).observe(el, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:["class", "data-frozen"]});
+  /* content that grows by a transition changes no attribute as it grows:
+     watch what is inside for size as well, and look again when it settles */
+  var ro = null;
+  try {
+    ro = new ResizeObserver(soon); ro.observe(el);
+    Array.prototype.forEach.call(el.children, function(c){ ro.observe(c); });
+  } catch(e){}
+  el.addEventListener("transitionrun", soon, true);
+  el.addEventListener("transitionend", soon, true);
+  new MutationObserver(function(list){
+    if (ro && list.some(function(m){ return m.type === "childList" && m.target === el; }))
+      Array.prototype.forEach.call(el.children, function(c){ ro.observe(c); });
+    soon();
+  }).observe(el, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:["class", "data-frozen"]});
   el._fitScroll = run;
   run();
 }

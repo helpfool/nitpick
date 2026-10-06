@@ -3312,6 +3312,7 @@ STATIC = {
     "/orb.js":      ("orb.js",     "application/javascript; charset=utf-8"),
     "/nit-say.js":  ("nit-say.js", "application/javascript; charset=utf-8"),
     "/nit-core.js": ("nit-core.js","application/javascript; charset=utf-8"),
+    "/nit-eyes.js": ("nit-eyes.js","application/javascript; charset=utf-8"),
     "/catalog.js":  ("catalog.js", "application/javascript; charset=utf-8"),
     "/motion.js":   ("motion.js",  "application/javascript; charset=utf-8"),
     "/export.js":   ("export.js",  "application/javascript; charset=utf-8"),
