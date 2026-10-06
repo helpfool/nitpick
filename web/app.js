@@ -216,7 +216,61 @@ function setGTheme(id){
   if (gtheme) document.documentElement.dataset.gtheme = gtheme; else delete document.documentElement.dataset.gtheme;
   document.querySelectorAll(".gtheme").forEach(function(b){ b.classList.toggle("on", b.dataset.id === gtheme); });
   paintPoster();
+  if (!gtheme) unpileBoxes();
 }
+/* ---- the boxes, piled out of the way ----
+   With a game theme on, three clicks on the bare background gather every box
+   into a loose pile in the bottom-left corner, so the poster shows whole: a
+   little turned each, each one a touch up and across from the one under it,
+   so the edges of the lower ones show. One click anywhere puts them back. */
+var piled = null;
+function bareClick(t){
+  return !!t && (t === document.body || t.classList.contains("app") || t.id === "stage" || t.id === "cards" ||
+                 t.id === "dockL" || t.id === "dockR" || t.tagName === "HEADER" || t.classList.contains("meta") || t.classList.contains("hacts"));
+}
+/* the same untidiness every time for the same box */
+function jitter(key, n){ var h = 0; for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i) + n * 977) | 0; return ((h >>> 0) % 1000) / 1000 - 0.5; }
+function pileBoxes(){
+  if (piled || !gtheme || detailKey || carrying) return;
+  var wrap = $("cards"), g = wrap.getBoundingClientRect(), cards = Array.prototype.slice.call(wrap.querySelectorAll(":scope > .card"));
+  if (!cards.length) return;
+  var pad = MO.px("--sp-24"), still = MO.still();
+  piled = cards;
+  sfx("collapse");
+  cards.forEach(function(c, i){
+    var r = c.getBoundingClientRect(), k = c.dataset.key || String(i);
+    var s = Math.min(0.5, MO.px("--pile-w") / r.width), w = r.width * s, h = r.height * s;
+    /* each a step up and across from the one beneath, turned a few degrees either way */
+    var x = g.left + pad + w / 2 + i * MO.px("--pile-step") + jitter(k, 1) * 14;
+    var y = g.bottom - pad - h / 2 - i * MO.px("--pile-step") * 0.7 + jitter(k, 2) * 10;
+    var to = "translate3d(" + (x - (r.left + r.width / 2)).toFixed(1) + "px," + (y - (r.top + r.height / 2)).toFixed(1) + "px,0) rotate(" + (jitter(k, 3) * 14).toFixed(2) + "deg) scale(" + s.toFixed(3) + ")";
+    c.style.zIndex = String(20 + i); c.classList.add("piled");
+    c._pile = to;
+    var a = c.animate([{transform:"none"}, {transform:to}], {duration:still ? 0 : MO.ms("--dur-enter"), delay:still ? 0 : i * MO.ms("--stagger"), easing:MO.tok("--ease-out"), fill:"forwards"});
+    c._pileAnim = a;
+  });
+  document.body.classList.add("piled");
+}
+function unpileBoxes(){
+  if (!piled) return;
+  var cards = piled, n = cards.length, still = MO.still();
+  piled = null;
+  sfx("expand");
+  cards.forEach(function(c, i){
+    var from = c._pile; if (c._pileAnim) c._pileAnim.cancel();
+    var a = c.animate([{transform:from}, {transform:"none"}], {duration:still ? 0 : MO.ms("--dur-enter"), delay:still ? 0 : (n - 1 - i) * MO.ms("--stagger"), easing:MO.tok("--ease-out"), fill:"backwards"});
+    a.onfinish = function(){ c.style.zIndex = ""; c.classList.remove("piled"); };
+  });
+  document.body.classList.remove("piled");
+}
+/* three clicks on nothing gather them; while they are gathered, any click puts them back and does nothing else */
+document.addEventListener("click", function(ev){
+  if (piled){ ev.stopPropagation(); ev.preventDefault(); unpileBoxes(); return; }
+  if (ev.detail === 3 && gtheme && bareClick(ev.target)) pileBoxes();
+}, true);
+document.addEventListener("pointerdown", function(ev){ if (piled) ev.stopPropagation(); }, true);
+document.addEventListener("keydown", function(ev){ if (piled && ev.key === "Escape"){ ev.stopPropagation(); unpileBoxes(); } }, true);
+
 /* The switch stays in the header, but there is only the dark theme for now. */
 function lightLater(){
   notify("Light mode is coming later.", "info", "For now Nitpick is dark only. Nothing changed.");
@@ -350,6 +404,7 @@ function cardRects(){
 }
 function build(list){
   if (detailKey) closeDetail(true);
+  if (piled){ piled.forEach(function(c){ if (c._pileAnim) c._pileAnim.cancel(); c.style.zIndex = ""; c.classList.remove("piled"); }); piled = null; document.body.classList.remove("piled"); }
   var wrap = $("cards"), first = !built;
   var before = first ? null : cardRects();
   var w = $("waiting"); if (w) w.remove();

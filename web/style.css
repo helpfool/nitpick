@@ -173,6 +173,9 @@ header{flex:none;display:flex;align-items:center;gap:var(--sp-16);min-height:0;m
 .card.carried{cursor:grabbing}
 
 .card.leaving{z-index:0;pointer-events:none}
+/* gathered into the pile: drawn on top of the board, nothing in them answers */
+.card.piled{pointer-events:none;border-color:var(--line2)}
+body.piled .grid{cursor:pointer}
 /* unlocked: every card can be picked up, and says so without moving */
 body.arrange .card{border-style:dashed;border-color:var(--line2)}
 body.arrange .card.lifted{border-style:solid}
