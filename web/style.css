@@ -148,6 +148,8 @@ header{flex:none;display:flex;align-items:center;gap:var(--sp-16);min-height:0;m
 .hicon[disabled]{opacity:.4;cursor:default}
 .hicon[disabled]:hover{background:none;color:var(--mute)}
 .hicon.off{color:var(--dim)}
+/* the product's main action, named, among the quiet icons */
+.hadd{display:inline-flex;align-items:center;gap:var(--sp-8);height:32px;padding:0 var(--sp-16) 0 var(--sp-8);margin:0 var(--sp-4);white-space:nowrap}
 
 /* ---------------- cards ---------------- */
 .grid{display:grid;gap:var(--sp-16);min-height:0;position:relative}
@@ -315,8 +317,6 @@ body.detail .stats{opacity:1}
 .card.open .stats .xs{display:flex}
 .card.open .stats.smallshape div{flex-direction:row;align-items:baseline;justify-content:space-between;gap:var(--sp-8);padding:var(--sp-4) 0}
 .card.open .stats.smallshape dd{font-size:calc(var(--t-metric-size) * var(--fontSize));font-weight:var(--t-metric-weight);line-height:var(--t-metric-line)}
-@container card (max-height:200px){ .loccard .locicon,.loccard .locsub{display:none} }
-@container card (max-height:120px){ .loccard .loctitle{display:none} }
 /* paused: nothing is measured, so nothing reports a status */
 body.paused .grid{
   --fast:var(--off); --slow:var(--off); --bad:var(--off); --hot:var(--off);
@@ -691,17 +691,24 @@ canvas.chart{width:100%;height:230px;display:block;border-radius:var(--r-md);bor
 .form input:focus,.form select:focus{border-color:var(--off)}
 /* the label above is set as a label; what helps under it is a sentence */
 .form .help{color:var(--dim);text-transform:none}
-/* number fields: no Windows spinner, the product's own minus and plus */
+/* number fields: no Windows spinner; a handle in the corner opens a drum to pick from */
 .num{position:relative;display:flex}
-.num input{flex:1;min-width:0;padding-right:calc(var(--sp-64) + var(--sp-8))}
+.num input{flex:1;min-width:0;padding-right:calc(var(--sp-32) + var(--sp-8))}
 input[type=number]{appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-.nstep{position:absolute;top:50%;width:28px;height:28px;transform:translateY(-50%);border-radius:var(--r-sm);color:var(--dim);
+.ndrum{position:absolute;top:50%;right:var(--sp-4);width:28px;height:28px;transform:translateY(-50%);border-radius:var(--r-sm);color:var(--dim);cursor:ns-resize;
   display:flex;align-items:center;justify-content:center;transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
-.nstep[data-d="1"]{right:var(--sp-4)}
-.nstep[data-d="-1"]{right:calc(var(--sp-4) + 30px)}  /* raw-ok: one 28px button and a hairline over */
-.nstep:hover{background:var(--ctl);color:var(--txt)}
-.nstep:active{background:var(--line2)}
+.ndrum:hover{background:var(--ctl);color:var(--txt)}
+.ndrum:active{background:var(--line2)}
+body.drumming,body.drumming *{cursor:ns-resize !important}
+/* the drum: rows on a turning cylinder under one fixed band */
+.drum{position:fixed;z-index:160;overflow:hidden;background:var(--bg);border:var(--bw-1) solid var(--lineHover);border-radius:var(--r-md);perspective:420px;pointer-events:none;
+  -webkit-mask-image:linear-gradient(to bottom,transparent,black 30%,black 70%,transparent);mask-image:linear-gradient(to bottom,transparent,black 30%,black 70%,transparent)}
+.drum .dband{position:absolute;left:var(--sp-4);right:var(--sp-4);top:50%;height:32px;margin-top:-16px;border-radius:var(--r-sm);background:var(--ctl)}
+.drum .dv{position:absolute;left:0;right:0;top:50%;height:32px;margin-top:-16px;display:flex;align-items:center;justify-content:center;gap:var(--sp-8);
+  color:var(--mute);backface-visibility:hidden;will-change:transform,opacity}
+.drum .dv.on{color:var(--txt)}
+.drum .dv span{color:var(--dim)}
 /* dropdowns: a button showing the value, with room for its chevron */
 .form .selhid{display:none}
 .selbtn{position:relative;display:flex;align-items:center;width:100%;text-align:left;
@@ -1398,6 +1405,10 @@ body.nitout .nithome{opacity:.5}
 .mo.addmo{width:min(820px,94vw);height:min(720px,calc(100vh - var(--sp-32)));padding:0 var(--sp-24) var(--sp-24)}
 .mo.addmo h2{margin:0 calc(var(--sp-24) * -1)}
 .addseg{width:max-content;margin:var(--sp-8) 0 var(--sp-8);flex:none}
+.afind{display:flex;gap:var(--sp-8);flex:none}
+.afind .asearch{flex:1}
+.aregion{width:auto;min-width:220px;flex:none}
+.aregion.unset span{color:var(--dim)}
 .apanes{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
 .apane{display:none;padding-top:var(--sp-8);flex:1;min-height:0;flex-direction:column}
 .apane.on{display:flex}
@@ -1431,15 +1442,15 @@ body.nitout .nithome{opacity:.5}
 .achip:hover{background:var(--btnFill);color:var(--btnTxt)}
 .achip em{font-style:normal;opacity:.75}
 .achip.got{color:var(--mute);background:var(--ctl)}
-.acats{display:flex;flex-wrap:nowrap;gap:var(--sp-4);flex:none;margin-top:var(--sp-8)}
-/* paste an address: the form, where to find one, and the button at the foot */
-.pform{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:var(--sp-8)}
+.acats{display:flex;flex-wrap:wrap;gap:var(--sp-4);flex:none;margin-top:var(--sp-8)}
+/* paste an address: the form on the left, the box as it will look on the right, the button at the foot */
+.pgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:var(--sp-32);align-items:start;margin-top:var(--sp-8)}
+.pform{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
 .pform .pwide{grid-column:span 2}
-.ptips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-8) var(--sp-16);margin:auto 0;padding:var(--sp-32) 0}
-.ptips .lb{grid-column:1/-1;color:var(--dim)}
-.ptip{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line)}
-.ptip b{color:var(--txt)}
-.ptip span{color:var(--dim)}
+.pprev{display:flex;flex-direction:column;gap:var(--sp-8);min-width:0}
+.pcard{height:200px;pointer-events:none}
+.pline{position:relative;flex:1;margin:var(--sp-8) calc(var(--sp-16) * -1) calc(var(--sp-8) * -1);border-top:var(--bw-1) dashed color-mix(in srgb,var(--slow) 35%,transparent)}
+.pline span{position:absolute;right:var(--sp-16);top:var(--sp-4);color:var(--slowInk)}
 .pfoot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:var(--sp-16);padding-top:var(--sp-16);border-top:var(--bw-1) solid var(--line)}
 .pfoot span{color:var(--dim)}
 .acatb{padding:var(--sp-8) var(--sp-8);flex:1 1 auto;justify-content:center;white-space:nowrap;border-radius:var(--r-md);color:var(--mute);
@@ -1448,22 +1459,7 @@ body.nitout .nithome{opacity:.5}
 .acatb.on{background:var(--ctl);color:var(--txt)}
 .acatb em{font-style:normal;color:var(--dim)}
 
-/* ---------------- location card and panel ---------------- */
-.loccard{cursor:pointer}
-.loccard.empty{align-items:center;justify-content:center;text-align:center;
-  border:var(--bw-1) dashed var(--line2);background:transparent}
-.loccard.empty:hover{border-color:var(--lineHover)}
-.locmid{display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);padding:var(--sp-8)}
-.locicon{color:var(--dim);margin-bottom:var(--sp-4)}
-.loccard.empty:hover .locicon{color:var(--txt)}
-.locsub{color:var(--dim);max-width:190px}
-.loccta{margin-top:var(--sp-8);color:var(--txt)}
-.loccta.small{margin-top:auto;padding-top:var(--sp-8)}
-.locrows{display:flex;flex-direction:column;gap:var(--sp-4);margin-top:var(--sp-8);overflow:hidden}
-.locrow{display:flex;align-items:center;gap:var(--sp-8);color:var(--mute)}
-.locrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.locrow em{font-style:normal;color:var(--dim)}
-.locrow.on span{color:var(--txt)}
+/* ---------------- notes beside an icon ---------------- */
 .lnote{color:var(--mute);margin:var(--sp-8) 0 0;display:flex;align-items:flex-start;gap:var(--sp-8)}
 .lnote.dim{color:var(--dim)}
 .lregions{display:flex;flex-wrap:wrap;gap:var(--sp-8);margin-top:var(--sp-16)}
@@ -1600,7 +1596,7 @@ body.nitout .nithome{opacity:.5}
   font-weight:var(--t-verdict-weight);line-height:var(--t-verdict-line);letter-spacing:calc(var(--t-verdict-track) + var(--fontTrack))}
 
 /* Body / tagline */
-body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,.mbub,.asknote .aq b,.asearch,.form input,.form select,.selbtn,.mlist.selmenu .mopt,.about p{
+body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,.mbub,.asknote .aq b,.asearch,.form input,.form select,.selbtn,.mlist.selmenu .mopt,.about p{
   font-size:calc(var(--t-body-size) * var(--fontSize));
   font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 
@@ -1614,7 +1610,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
 .ftmeta,.ftavg,.bxall .atx small,.bxmore em,.hbax,.mtusizes p,.mtusizes em,.mtuwait,.rail .rt small,.sub,.addr,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,.nn,.n2,.tempty p,.tload span,.chiplab,
 .thead .tsub,.panel h3 small,.tile i,.ftstat i,.ftnow span,.acatb em,
 .sw2,.sw2 small,.mlist:not(.selmenu) .mopt,.askq small,.dtx small,.dgone,.dbox,.clearrow div,.clearrow small,.form .help,
-.ahint,.aempty,.empty,.waiting,.note,.anote,.locsub,.locrow,.loccta,.lnote.dim,
+.drum .dv span,.pline span,.ahint,.aempty,.empty,.waiting,.note,.anote,.locsub,.locrow,.loccta,.lnote.dim,
 .fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.evmini,.rel h4 i,.rel ul,.edit,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td,.about .credits li,.about .fine,

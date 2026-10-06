@@ -44,8 +44,8 @@
       <button class="hicon" id="bPause" title="Pause testing" aria-label="Pause testing" data-lead="Freezes all testing." data-tip="Freezes everything instantly. Nothing is tested while paused, so gaps in the graphs are just you, not your connection.">
         <i class="icn" data-ic="pause"></i></button>
       <button class="hicon" id="bDetail" title="Show more on each card" aria-label="Show more on each card" data-lead="More numbers on every card." data-tip="Shows the average, the best, the spikes and the rest under each ping. A card that is too small to fit them keeps to the ping alone."></button>
-      <button class="hicon" id="bAdd" title="Add a box" aria-label="Add a box" data-lead="Adds another address to watch." data-tip="Any IP or hostname, tested every second like the rest.">
-        <i class="icn" data-ic="add"></i></button>
+      <button class="btn primary hadd" id="bAdd" data-lead="Adds another address to watch." data-tip="A game, a platform, a voice server, anything with an address, tested every second like the rest.">
+        <i class="icn" data-ic="add"></i>Add a box</button>
       <span class="hsep"></span>
       <button class="hicon" id="bMute" title="Mute every sound" aria-label="Mute every sound" aria-pressed="false" data-lead="Silences every sound." data-tip="One press and Nitpick makes no sound at all. Which alerts make a sound is still set in Settings, for when you press it again."></button>
       <button class="hicon" id="bTheme" title="Light mode is coming later" aria-label="Light mode is coming later" data-lead="Light mode, later." data-tip="Nitpick is dark only for now. A light mode is coming later.">
@@ -134,9 +134,9 @@
     <label data-lead="What this box is called." data-tip="Purely for you. Call it the name of the game you play on it if that helps you recognise it at a glance."><span class="lb">NAME</span><input id="eName" placeholder="e.g. My game server"><span class="help">Whatever you want the card to be called.</span></label>
     <label data-lead="The address this box watches." data-tip="An IP address like 203.0.113.10, or a hostname like api.steampowered.com. This is what gets tested every second."><span class="lb">ADDRESS</span><input id="eHost" placeholder="e.g. 203.0.113.10"><span class="help">IP address or hostname to watch.</span></label>
     <label data-lead="Groups decide the verdict at the top." data-tip="Groups decide the plain-English line at the top of the screen. LOCAL = your own router. INTERNET = the wider internet. STEAM = Steam servers and relays. NEARBY = a server close to you, like your internet provider. ROUTE = an alternative path you want to compare against."><span class="lb">GROUP</span><select id="eGroup"></select><span class="help">Tells the app what it means when this one fails.</span></label>
-    <label data-lead="When this box should turn gold." data-tip="Above this many milliseconds the card turns gold and says HIGH. Set it near this target's normal ping plus headroom - a nearby router might be 50, a distant Steam server 350."><span class="lb">SLOW ABOVE (ms)</span><input id="eHigh" type="number" min="2" step="10" value="300"><span class="help">Ping above this counts as slow for this target.</span></label>
+    <label data-lead="When this box should turn gold." data-tip="Above this many milliseconds the card turns gold and says HIGH. Set it near this target's normal ping plus headroom - a nearby router might be 50, a distant Steam server 350."><span class="lb">SLOW ABOVE (ms)</span><input id="eHigh" type="number" min="2" step="10" value="300" data-drum="slow"><span class="help">Ping above this counts as slow for this target.</span></label>
     <label data-lead="How this address gets tested." data-tip="Ping is the normal choice. Some servers ignore pings or de-prioritise them, which looks like fake packet loss. For those, TCP connect opens a real connection to a port and times it, closer to what games and downloads actually do."><span class="lb">HOW TO TEST</span><select id="eProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">Use TCP connect if the host ignores pings.</span></label>
-    <label id="portLabel" data-lead="Which door to knock on." data-tip="Only used with TCP connect. 443 is HTTPS and almost always open. 27015 is the Steam game port range."><span class="lb">TCP PORT</span><input id="ePort" type="number" min="1" max="65535" value="443"><span class="help">Only used with TCP connect. 443 is a safe default.</span></label>
+    <label id="portLabel" data-lead="Which door to knock on." data-tip="Only used with TCP connect. 443 is HTTPS and almost always open. 27015 is the Steam game port range."><span class="lb">TCP PORT</span><input id="ePort" type="number" min="1" max="65535" value="443" data-drum="port"><span class="help">Only used with TCP connect. 443 is a safe default.</span></label>
   </div>
   <div class="actions">
     <button class="btn primary" id="eSave">Save</button>
@@ -150,51 +150,36 @@
   <div class="seg addseg" id="aTabs">
     <button class="on" data-p="find">Find something</button>
     <button data-p="paste">Paste an address</button>
+    <button data-p="history">Added before</button>
   </div>
 
   <div class="apanes">
   <div class="apane on" id="apFind">
-    <input class="asearch" id="aQ" placeholder="Search games, platforms, voice, DNS, streaming...">
+    <div class="afind"><input class="asearch" id="aQ" placeholder="Search games, platforms, voice, DNS, streaming...">
+      <button class="selbtn aregion" id="aRegion" type="button" aria-haspopup="listbox" data-lead="Where you play from." data-tip="Pick your part of the world and Nitpick suggests the game relays, services and address books nearest to you, under Near you. It stays on this PC."><span data-val></span></button></div>
     <div class="acats" id="aCats"></div>
     <div class="alist" id="aResults" data-fit></div>
   </div>
 
   <div class="apane" id="apPaste">
-    <div class="form pform">
-      <label class="pwide"><span class="lb">ADDRESS</span><input id="aHost" placeholder="e.g. 203.0.113.10 or my-server.example.com"><span class="help">An IP address, or a name like play.example.com.</span></label>
-      <label class="pwide"><span class="lb">NAME</span><input id="aName" placeholder="Whatever you want to call it"><span class="help">Leave it blank and the address is used.</span></label>
-      <label><span class="lb">GROUP</span><select id="aGroup"></select><span class="help">What it means when this one fails.</span></label>
-      <label><span class="lb">SLOW ABOVE (ms)</span><input id="aHigh" type="number" min="2" step="10" value="300"><span class="help">Slower than this turns it gold.</span></label>
-      <label><span class="lb">HOW TO TEST</span><select id="aProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">TCP connect, if it ignores pings.</span></label>
-      <label id="aPortLabel" class="off"><span class="lb">TCP PORT</span><input id="aPort" type="number" min="1" max="65535" value="443"><span class="help">443 is a safe default.</span></label>
-    </div>
-    <div class="ptips"><span class="lb">WHERE TO FIND AN ADDRESS</span>
-      <div class="ptip"><b>The server you play on</b><span>Many games show it in their server browser, or in the console. Copy the numbers before the colon.</span></div>
-      <div class="ptip"><b>A friend's server</b><span>Ask for the address they type in to join. A name works as well as numbers.</span></div>
-      <div class="ptip"><b>Anything else</b><span>A website, a voice server, a box on your own network: if it has an address, Nitpick can watch it.</span></div>
+    <div class="pgrid">
+      <div class="form pform">
+        <label class="pwide"><span class="lb">ADDRESS</span><input id="aHost" placeholder="e.g. 203.0.113.10 or my-server.example.com"><span class="help">An IP address, or a name like play.example.com.</span></label>
+        <label class="pwide"><span class="lb">NAME</span><input id="aName" placeholder="Whatever you want to call it"><span class="help">Leave it blank and the address is used.</span></label>
+        <label><span class="lb">GROUP</span><select id="aGroup"></select><span class="help">What it means when this one fails.</span></label>
+        <label><span class="lb">HOW TO TEST</span><select id="aProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">TCP connect, if it ignores pings.</span></label>
+        <label><span class="lb">SLOW ABOVE (ms)</span><input id="aHigh" type="number" min="2" step="10" value="300" data-drum="slow"><span class="help">Slower than this turns it gold.</span></label>
+        <label id="aPortLabel" class="off"><span class="lb">TCP PORT</span><input id="aPort" type="number" min="1" max="65535" value="443" data-drum="port"><span class="help">443 is a safe default.</span></label>
+      </div>
+      <div class="pprev"><span class="splab">ON YOUR BOARD IT WILL LOOK LIKE THIS</span><div id="aPrev"></div></div>
     </div>
     <div class="pfoot"><span>Tested every second, like everything else on the board.</span><button class="btn primary" id="aPasteAdd">Add to the board</button></div>
   </div>
-  </div>
-</div></div>
 
-<div class="ov" id="ovLoc"><div class="mo" style="width:min(680px,94vw)">
-  <h2><span class="ttl" id="lTitle">Local servers</span><button class="x" id="lClose" title="Close" aria-label="Close"></button></h2>
-  <div id="lAsk">
-    <p class="lnote">Nitpick can suggest the game relays and DNS resolvers closest to you. To work out which ones are close, it needs to know roughly where you are.</p>
-    <p class="lnote dim">Your location is used on this machine only, to sort a list. It is never sent anywhere, and Nitpick will not ask again.</p>
-    <div class="actions">
-      <button class="btn primary" id="lAllow">Use my location</button>
-      <button class="btn" id="lManual">Pick a region instead</button>
-    </div>
+  <div class="apane" id="apHistory">
+    <input class="asearch" id="aHq" placeholder="Search everything you have added before">
+    <div class="alist" id="aHist" data-fit></div>
   </div>
-  <div id="lPick" style="display:none" data-lead="Pick where you play." data-tip="Nitpick sorts its suggestions by how close they are to you. It never needs to be exact - the right continent is enough.">
-    <p class="lnote">Choose the region you play in.</p>
-    <div class="lregions" id="lRegions"></div>
-  </div>
-  <div id="lSug" style="display:none">
-    <p class="fnote"><b id="lWhere">-</b><button class="btn tiny" id="lChange">Change region</button></p>
-    <div class="alist" id="lList" data-fit></div>
   </div>
 </div></div>
 
