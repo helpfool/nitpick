@@ -84,20 +84,11 @@ python3 nitpick.py
 
 ### macOS
 
-Two launchers in the repo root run whatever is in the checkout, never a published build.
-Both pull first, so they always start the newest code.
+**Nitpick (dev).command** in the repo root runs whatever is in the checkout, never a
+published build. It pulls first, so it always starts the newest code, and it runs in a
+Terminal window, so you can watch the output live.
 
-**Nitpick Dev.app** is a real application bundle. Double-click it, or drag it to the Dock
-and click it there. No Terminal window appears, and anything that goes wrong - a pull that
-failed, a missing Python - becomes a macOS alert rather than silence. Its own output goes
-to `~/Library/Application Support/Nitpick/dev-launcher.log`. It finds the code by looking
-three folders up from itself, so it has to stay in the repo root; dragging it to the Dock
-leaves it there and only puts a shortcut in the Dock.
-
-**Nitpick (dev).command** does the same thing in a Terminal window, which is what you want
-when you need to watch the output live.
-
-Both need pywebview installed once, as above. The built app carries it; a checkout does not.
+It needs pywebview installed once, as above. The built app carries it; a checkout does not.
 
 ### Windows
 
