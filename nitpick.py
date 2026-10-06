@@ -257,8 +257,12 @@ if IS_WIN:
         _fields_ = [("Ttl", ctypes.c_ubyte), ("Tos", ctypes.c_ubyte), ("Flags", ctypes.c_ubyte),
                     ("OptionsSize", ctypes.c_ubyte), ("OptionsData", ctypes.c_void_p)]
 
+    _ECHO = threading.local()               # the last reply's TTL, on the thread that asked
+
     def icmp_echo(ip, timeout_ms=LOST_MS, size=32, df=False, ttl=128):
-        """One echo through the ICMP API. (ms, outcome, answered_by)."""
+        """One echo through the ICMP API. (ms, outcome, answered_by). The reply's
+        own TTL is left in _ECHO.ttl, for the raw view."""
+        _ECHO.ttl = 0
         h = _icmp.IcmpCreateFile()
         if not h or h == wintypes.HANDLE(-1).value:
             return -1, "error", ""
@@ -274,6 +278,8 @@ if IS_WIN:
                 return -1, ("big" if err == 11009 else "lost" if err in (11010, 0) else "error"), ""
             addr, status, rtt = struct.unpack("<III", buf.raw[:12])
             who = socket.inet_ntoa(struct.pack("<I", addr))
+            # ICMP_ECHO_REPLY: the options, and their Ttl first, follow the data pointer
+            _ECHO.ttl = buf.raw[24 if ctypes.sizeof(ctypes.c_void_p) == 8 else 20]
             if status == 0:
                 return max(1, rtt), "reply", who           # under a millisecond reads as 1
             if status == 11013:                             # time to live ran out on the way
@@ -442,7 +448,7 @@ class Target:
         self.long = deque(maxlen=14400)        # the same, four hours, for the chart
         self.history = deque(maxlen=60)
         self.raw = deque(maxlen=RAW_KEEP)
-        self.inflight = deque()                # [seq, sent, ms or None, outcome]
+        self.inflight = deque()                # [seq, sent, ms or None, outcome, ttl]
         self.hourly = {}
         self.status = "ONLINE"
         self.now = None
@@ -476,7 +482,7 @@ class Target:
         its address sends nothing."""
         if not self.cfg["host"]:
             return
-        slot = [self.seq, time.time(), None, ""]
+        slot = [self.seq, time.time(), None, "", 0]
         self.seq += 1
         self.inflight.append(slot)
         threading.Thread(target=self._probe, args=(slot,), daemon=True).start()
@@ -489,6 +495,7 @@ class Target:
                 ms, how = tcp_detail(c["host"], c.get("port") or 443, LOST_MS, ip)
             else:
                 ms, how = ping_detail(c["host"], LOST_MS, ip)
+                slot[4] = getattr(_ECHO, "ttl", 0) if IS_WIN else 0
             if how == "name":
                 self.ip_at = 0.0                       # look again next time
         except Exception as e:
@@ -502,14 +509,14 @@ class Target:
     def settle(self):
         """Record every finished probe at the front of the queue, in order."""
         while self.inflight and self.inflight[0][2] is not None:
-            seq, sent, ms, how = self.inflight.popleft()
-            self.record(ms, sent, how)
+            seq, sent, ms, how, ttl = self.inflight.popleft()
+            self.record(ms, sent, how, ttl)
 
-    def record(self, v, sent, how):
+    def record(self, v, sent, how, ttl=0):
         was, was_misses = self.status, self.misses
         self.add(v)
         self.n += 1
-        self.raw.append((sent, v, how))
+        self.raw.append((sent, v, how, ttl))
         self.stat()
         name = self.cfg["name"]
         if not self.ever:          # never answered: blocked or wrong, not an outage
@@ -546,9 +553,10 @@ class Target:
     def raw_rows(self, limit=RAW_KEEP):
         """The probes behind the numbers, newest first, for the raw view."""
         out = []
-        for sent, v, how in list(self.raw)[-limit:][::-1]:
+        for r in list(self.raw)[-limit:][::-1]:
+            sent, v, how = r[0], r[1], r[2]
             out.append({"t": datetime.fromtimestamp(sent).strftime("%H:%M:%S.%f")[:-3],
-                        "ms": v, "how": WHY.get(how, how)})
+                        "ms": v, "how": WHY.get(how, how), "kind": how, "ttl": r[3] if len(r) > 3 else 0})
         return out
 
     def stat(self):

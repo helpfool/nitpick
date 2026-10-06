@@ -1027,7 +1027,8 @@ Instrument Sans is gone from `web/` entirely.
 
 | Where | Current | Should be |
 | --- | --- | --- |
-| `web/style.css:283` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, the one named exception |
+| `web/style.css:283` | `pre.trace` — `font:12px/1.5 ui-monospace,Consolas,monospace` | **not drift** — raw traceroute output, a named exception |
+| `web/style.css` `.termbody` | `font:13px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace` | **not drift** — See every check is drawn as the terminal a ping runs in, so it takes a terminal's face |
 | `worker/public/index.html:1204` | `RAINFONT = '"MS Gothic",…'` | **not drift** — the code rain is a decorative homage; Colour names the exemption |
 
 The download page is done too. `worker/public/index.html:21` sets

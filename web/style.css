@@ -538,6 +538,18 @@ table.t.conns em{word-break:break-word}
 table.t.conns tr+tr td{border-top:var(--bw-1) solid var(--line)}
 table.t.conns b{display:block;color:var(--txt)}
 table.t.conns em{display:block;font-style:normal;color:var(--dim);margin-top:var(--sp-4)}
+/* every check, as a terminal shows it: the words above, the terminal filling the rest */
+.rawpage{flex:1;display:flex;flex-direction:column;gap:var(--sp-16);min-height:0}
+.rawtext{flex:none}
+.term{flex:1;min-height:240px;display:flex;flex-direction:column;border-radius:var(--r-md);border:var(--bw-1) solid var(--line2);background:var(--black);overflow:hidden}
+.termbar{display:flex;align-items:center;gap:var(--sp-16);flex:none;height:32px;padding:0 var(--sp-16);background:var(--panel);border-bottom:var(--bw-1) solid var(--line);color:var(--dim)}
+.termbar span{flex:1}
+.termbar i{width:10px;height:10px;border:var(--bw-1) solid var(--off);border-radius:var(--r-xs)}
+.termbody{flex:1;min-height:0;overflow:auto;margin:0;padding:var(--sp-8) var(--sp-16);color:var(--mute);white-space:pre;
+  font:13px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace}  /* raw-ok: a terminal's own face, the named exception beside pre.trace */
+.termbody .tp{color:var(--txt)}
+.termbody .tl{color:var(--badInk)}
+.termbody .tcur{display:inline-block;width:8px;height:15px;vertical-align:-3px;background:var(--mute)}
 table.t.raw{width:auto;margin-top:var(--sp-8)}
 table.t.raw td,table.t.raw th{padding:0 var(--sp-32) 0 0}
 table.t.raw tr.lost td{color:var(--badInk)}
@@ -848,6 +860,8 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .mtusizes p{color:var(--dim);margin-top:var(--sp-4)}
 /* the tool window's body fills its fixed shape, so a page can use the whole height */
 .mo.side .mbi,.mo.boxsize .mbi{min-height:100%;display:flex;flex-direction:column}
+/* every check: the terminal takes the room left, and scrolls inside itself */
+.mo.boxsize .mbi:has(.rawpage){height:100%}
 #tBody{flex:1;display:flex;flex-direction:column;min-height:0}
 #tBody > .swap-new,#tBody > .swap-old{display:flex;flex-direction:column;flex:1 0 auto}
 .mtunum{display:flex;align-items:baseline;gap:var(--sp-8);margin:var(--sp-4) 0 var(--sp-16)}
@@ -1607,7 +1621,7 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.pl
   font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
 
 /* Secondary body */
-.ftmeta,.ftavg,.bxall .atx small,.bxmore em,.hbax,.mtusizes p,.mtusizes em,.mtuwait,.rail .rt small,.sub,.addr,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,.nn,.n2,.tempty p,.tload span,.chiplab,
+.termbar span,.ftmeta,.ftavg,.bxall .atx small,.bxmore em,.hbax,.mtusizes p,.mtusizes em,.mtuwait,.rail .rt small,.sub,.addr,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,.nn,.n2,.tempty p,.tload span,.chiplab,
 .thead .tsub,.panel h3 small,.tile i,.ftstat i,.ftnow span,.acatb em,
 .sw2,.sw2 small,.mlist:not(.selmenu) .mopt,.askq small,.dtx small,.dgone,.dbox,.clearrow div,.clearrow small,.form .help,
 .drum .dv span,.pline span,.ahint,.aempty,.empty,.waiting,.note,.anote,.locsub,.locrow,.loccta,.lnote.dim,
