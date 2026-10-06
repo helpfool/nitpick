@@ -471,6 +471,11 @@ var MOTIONWORDS = [
   ["--press", "something pulled"],
   ["--hold-grow", "a card being held, by the time it lifts"],
   ["--lifted", "a card lifted out of the board, ready to move"],
+  ["--shake", "how far the other cards give when one lifts"],
+  ["--pane-hold-grow", "a panel column being held, by the time it lifts"],
+  ["--pane-lifted", "a panel column lifted, ready to carry"],
+  ["--pile-w", "a box in the pile a game theme gathers, at most this wide"],
+  ["--pile-step", "each box in that pile, up and across from the one beneath"],
   ["--planet-hover", "a planet under the pointer in the welcome"],
   ["--lift", "its very soft shadow"]
 ];
@@ -552,7 +557,7 @@ var COMPONENTS = [
     ["selected", '<div class="seg"><button class="on">Selected</button><button>Other</button></div>']
   ]],
   ["Tabs", ["tabs"], [
-    ["default",  '<div class="tabs"><button class="on">DNS</button><button>Path</button><button>Spikes</button></div>']
+    ["default",  '<div class="prail" style="height:auto"><div class="tabs"><button class="on"><span class="tic"><i class="tdot ok"></i></span><span class="tlab">Address book</span><em class="tcount"></em></button><button><span class="tic"><i class="tdot warn"></i></span><span class="tlab">Spikes</span><em class="tcount warn">2</em></button></div></div>']
   ]],
   ["Pill", ["pill"], [
     ["all clear", '<div class="pill ok"><span class="dot"></span>Online</div>'],
@@ -589,7 +594,8 @@ var COMPONENTS = [
     ["critical",  '<div class="card s-down" style="padding:var(--sp-8) var(--sp-16);width:240px"><div class="top"><div class="nm">Cloudflare</div></div><div class="sub">1.1.1.1</div></div>']
   ]],
   ["Panel", ["panel"], [
-    ["default", '<div class="panel" style="width:280px"><h3>Live events<small>7</small></h3><div class="note">Nothing yet.</div></div>']
+    ["default", '<div class="panel events" style="height:200px"><div class="pmain"><div class="phead"><h3>Live events</h3></div><div class="note">Nothing yet.</div></div></div>'],
+    ["folded",  '<div class="panel events collapsed side-right" style="height:200px"><div class="prail" style="position:static"><div class="evstrip" style="opacity:1"><div class="esum"><span class="ek bad"><b>3</b></span><span class="ek good"><b>2</b></span></div></div></div></div>']
   ]],
   ["Tile", ["tile"], [
     ["default", '<div class="tile"><span>P95</span><b>22ms</b><i>last hour</i></div>']
