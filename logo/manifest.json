@@ -5,7 +5,8 @@
       "width": 400,
       "height": 168,
       "use": "light",
-      "background": false
+      "background": false,
+      "also": "assets/logo.svg"
     },
     {
       "file": "nit-eye-on-light.svg",
@@ -117,21 +118,22 @@
       "width": 400,
       "height": 400,
       "use": "both",
-      "background": false
+      "background": false,
+      "also": "assets/icon.svg"
     },
     {
       "file": "favicon-16.png",
       "width": 16,
       "height": 16,
       "use": "dark",
-      "background": false
+      "background": true
     },
     {
       "file": "favicon-32.png",
       "width": 32,
       "height": 32,
       "use": "dark",
-      "background": false
+      "background": true
     },
     {
       "file": "apple-touch-icon-180.png",
@@ -145,7 +147,7 @@
       "width": 256,
       "height": 256,
       "use": "dark",
-      "background": false,
+      "background": true,
       "sizes": [
         16,
         32,
@@ -153,7 +155,8 @@
         64,
         128,
         256
-      ]
+      ],
+      "also": "assets/nitpick.ico"
     },
     {
       "file": "social-preview-1280x640.png",

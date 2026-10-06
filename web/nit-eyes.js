@@ -28,8 +28,9 @@ var NITEYES = (function(){
     P.lastMove = performance.now();
   }, {passive:true});
 
-  // cy is the viewBox centre: the box hugs the eyes with 12 units of air
-  var EYE = { w:150, h:144, r:37, gap:76, cy:84 };
+  // sizes from the logo (nit-shape.js)
+  var S = NITSHAPE, EYE = { w:S.eyeWidth, h:S.eyeHeight, r:S.cornerRadius, gap:S.gap,
+                          drop:S.scowlDrop, bw:S.boxWidth, bh:S.boxHeight, cy:S.boxHeight/2 };
   function eyePath(x, y, w, h, o){
     var e = reye();
     for (var k in o) e[k] = o[k];
@@ -86,16 +87,16 @@ var NITEYES = (function(){
     var h  = EYE.h * eye.open.v * (1 - lid*0.9);
     var r  = Math.min(EYE.r, h/2.4);
     var y  = EYE.cy - h/2;
-    var lx = 200 - EYE.gap/2 - EYE.w;
-    var rx = 200 + EYE.gap/2;
+    var lx = EYE.bw/2 - EYE.gap/2 - EYE.w;
+    var rx = EYE.bw/2 + EYE.gap/2;
     // the near eye tracks a touch further — reads as depth
     var ox = eye.lookX.v * 0.42, oy = eye.lookY.v * 0.40;
     var sc = clamp(eye.scowl.v, 0, 1.2);
     var rr = r / (Math.min(EYE.w, h)/2);
     var L = { r0: rr*0.56, r1: rr*0.04, r2: rr*0.52, r3: rr*0.52,
-              c1y: sc*0.36, c0y: 0, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
+              c1y: sc*EYE.drop, c0y: 0, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
     var R = { r0: rr*0.04, r1: rr*0.56, r2: rr*0.52, r3: rr*0.52,
-              c0y: sc*0.36, c1y: 0, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
+              c0y: sc*EYE.drop, c1y: 0, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
     var both = new Path2D();
     both.addPath(eyePath(lx + ox*(1 + (dx<0?0.35:0)), y + oy, EYE.w, h, L));
     both.addPath(eyePath(rx + ox*(1 + (dx>0?0.35:0)), y + oy, EYE.w, h, R));
@@ -114,9 +115,9 @@ var NITEYES = (function(){
       if (W && H){
         var dpr = Math.min(2, window.devicePixelRatio || 1);
         if (cv.width !== Math.round(W*dpr)){ cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
-        var g = cv.getContext("2d"), k = Math.min(W / 400, H / 168);
+        var g = cv.getContext("2d"), k = Math.min(W / EYE.bw, H / EYE.bh);
         g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-        g.translate((W - 400*k) / 2, (H - 168*k) / 2); g.scale(k, k);
+        g.translate((W - EYE.bw*k) / 2, (H - EYE.bh*k) / 2); g.scale(k, k);
         g.fillStyle = ink(); g.fill(shape(dt, box, still));
       }
       raf = requestAnimationFrame(frame);
