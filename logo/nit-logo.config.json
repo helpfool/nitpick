@@ -1,0 +1,11 @@
+{
+  "eyeWidth": 150,
+  "eyeHeight": 144,
+  "gap": 76,
+  "cornerRadius": 37,
+  "scowlDrop": 0.36,
+  "boxWidth": 400,
+  "boxHeight": 168,
+  "lightColor": "#000000",
+  "darkColor": "#FFFFFF"
+}

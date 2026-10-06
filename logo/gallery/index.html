@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- nothing may load from or send to anywhere but this computer -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; form-action 'none'">
+<title>Nit gallery</title>
+<link rel="icon" href="../favicon.svg">
+<style>
+@font-face { font-family: "Saira"; font-weight: 400 700; src: url("../../web/fonts/saira.woff2") format("woff2"); }
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 32px 16px 64px;
+  background: var(--bg); color: var(--txt);
+  font: 15px/1.5 "Saira", system-ui, sans-serif;
+}
+main, header { max-width: 1280px; margin: 0 auto; }
+header { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-bottom: 32px; }
+h1 { margin: 0; font-size: 32px; line-height: 1.1; }
+h2 { margin: 48px 0 4px; font-size: 24px; }
+h3 { margin: 32px 0 12px; font-size: 17px; }
+p { margin: 4px 0; }
+.mute { color: var(--mute); }
+.switch { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 3px; }
+.switch button {
+  font: inherit; color: var(--mute); background: none; border: 0; border-radius: 7px;
+  padding: 6px 16px; cursor: pointer;
+}
+.switch button[aria-pressed="true"] { background: var(--txt); color: var(--bg); }
+.switch button:focus-visible { outline: 2px solid var(--txt); outline-offset: 2px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.tile { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.tile canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.tile .about { padding: 12px 14px 14px; border-top: 1px solid var(--line); }
+.tile b { display: block; font-size: 16px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { font-size: 12px; border: 1px solid var(--line); border-radius: 99px; padding: 1px 9px; color: var(--mute); }
+.chip.on { background: var(--txt); color: var(--bg); border-color: var(--txt); }
+.files { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.file { max-width: 100%; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch {
+  max-width: 100%; overflow: auto; padding: 16px; border-radius: 10px;
+  display: flex; gap: 16px; align-items: flex-end;
+}
+.swatch.light { background: var(--g0); border: 1px solid var(--g1); }
+.swatch.dark { background: var(--g7); border: 1px solid var(--g7); }
+.swatch img { display: block; flex: none; }
+.file .name { font-family: ui-monospace, Consolas, monospace; font-size: 13px; margin-top: 8px; }
+.file .use { max-width: 520px; }
+#problem { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Nit</h1>
+    <p class="mute">Every state Nit can be in, drawn live by the same code the app uses, and every logo file that exists.</p>
+  </div>
+  <div class="switch" role="group" aria-label="Background">
+    <button type="button" data-theme="light" aria-pressed="false">Light</button>
+    <button type="button" data-theme="dark" aria-pressed="true">Dark</button>
+  </div>
+</header>
+<main>
+  <p id="problem" hidden></p>
+  <section>
+    <h2>Every state</h2>
+    <p class="mute">Read from <code>web/nit-core.js</code> each time this page opens, so anything added there shows up here by itself.
+      “Used today” means the app or the download page shows it right now; that is checked live too.</p>
+    <div id="states"></div>
+  </section>
+  <section>
+    <h2>Files that exist today</h2>
+    <p class="mute">Listed by <code>logo/manifest.json</code>, described by <code>logo/README.md</code>, shown at real size: one picture pixel to one screen pixel.</p>
+    <div id="files" class="files"></div>
+  </section>
+</main>
+<!-- the live rig, from where the app keeps it, and the About window's eyes -->
+<script src="../../web/nit-core.js"></script>
+<script src="../../web/nit-eyes.js"></script>
+<script>
+"use strict";
+const ROOT = "../../";
+const read = (url, as = "text") => fetch(ROOT + url, { cache: "no-store" })
+  .then(r => { if (!r.ok) throw new Error(url + " could not be read"); return r[as](); });
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+/* Plain-English words for what the rig contains. Anything the rig gains later
+   and is missing here still shows, under its own name. */
+const FACE = {
+  idle: "Resting. His everyday face, eyes open and level.",
+  greet: "Saying hello. Eyes open taller and lift at the top.",
+  hover: "Noticing you. Eyes lift and brighten when the pointer comes near.",
+  happy: "Happy. Eyes squeeze up into smiles while he bounces.",
+  thinking: "Thinking. Looks up and to the side, one eye narrowed.",
+  talking: "Talking. Eyes squash and stretch like a mouth moving.",
+  smug: "Smug. Half closed, pleased with himself.",
+  skeptical: "Skeptical. One eye narrowed, the other raised.",
+  bored: "Bored. Heavy lids, eyes wandering slowly.",
+  alert: "Alarmed. Eyes wide, glow pulsing.",
+  angry: "Angry. The inner corners drop sharp and he shakes.",
+  lost: "Lost connection. Droopy, dim, glow flickering.",
+  back: "Back again. Bright, open and glowing after being lost.",
+  sleep: "Asleep. Eyes almost shut, breathing slowly.",
+  scanning: "Searching. Narrow slits sweeping side to side.",
+  surprised: "Surprised. Eyes wide open."
+};
+const MOVE = {
+  shake: "Shaking his head", shiver: "Shivering", bounce: "Bouncing", nod: "Nodding",
+  pulse: "Glow pulsing", glitch: "Glitching", scan: "Looking side to side",
+  drift: "Eyes wandering", talk: "Mouth moving", breathe: "Breathing slowly", flicker: "Glow flickering"
+};
+const TITLE = { idle: "Resting", greet: "Hello", hover: "Noticing you", alert: "Alarmed", lost: "Lost connection",
+  back: "Back again", sleep: "Asleep", scanning: "Searching" };
+const nice = k => TITLE[k] || (k.charAt(0).toUpperCase() + k.slice(1).replace(/([A-Z])/g, " $1").toLowerCase());
+
+/* ---- colours: only the Gray steps written in DESIGN.md ---- */
+let G = {}, INK = "", INK_RGB = "", GLOW = 1;
+const THEME = {
+  dark:  { bg: "inset", surface: "9", line: "7", txt: "0", mute: "3", eye: "0" },
+  light: { bg: "0", surface: "0", line: "1", txt: "inset", mute: "5", eye: "inset" }
+};
+function grays(md) {
+  const part = (md.split(/^### Gray/m)[1] || "").split(/^#/m)[0], g = {};
+  for (const m of part.matchAll(/^\|\s*(\w+)\s*\|.*`(#[0-9a-fA-F]{6})`/gm)) g[m[1]] = m[2];
+  for (const s of ["inset", "0", "1", "3", "5", "7", "9"]) if (!g[s]) throw new Error("DESIGN.md has no Gray " + s);
+  return g;
+}
+function setTheme(name) {
+  const t = THEME[name], s = document.documentElement.style;
+  document.documentElement.dataset.theme = name;
+  for (const k in t) s.setProperty("--" + k, G[t[k]]);
+  for (const k in G) s.setProperty("--g" + k, G[k]);
+  INK = G[t.eye];
+  GLOW = name === "light" ? 0.45 : 1;   // a dark glow reads as a smudge, so it is softer on light
+  INK_RGB = [1, 3, 5].map(i => parseInt(INK.slice(i, i + 2), 16)).join(",");
+  document.querySelectorAll(".switch button").forEach(b => b.setAttribute("aria-pressed", b.dataset.theme === name));
+  tiles.forEach(t => t.dirty = true);
+}
+
+/* ---- what the product uses today, found by reading its own pages ---- */
+async function productScripts() {
+  const out = [];
+  // the download page's script files are copies made when it deploys; only its inline code counts
+  for (const dir of ["web/", "worker/public/"]) {
+    let html;
+    try { html = await read(dir + "index.html"); } catch (e) { continue; }
+    for (const s of new DOMParser().parseFromString(html, "text/html").querySelectorAll("script")) {
+      const src = s.getAttribute("src");
+      if (!src) out.push(s.textContent);
+      else if (dir === "web/" && !/nit-core\.js$/.test(src)) out.push(await read(dir + src).catch(() => ""));
+    }
+  }
+  return out;
+}
+function usage(texts) {
+  const all = texts.join("\n");
+  const drive = texts.filter(t => /\brobot(Hold|Talk)?\(/.test(t)).join("\n");
+  const said = n => new RegExp("[\"']" + n + "[\"']").test(drive);
+  const faces = new Set(Object.keys(RX).filter(said));
+  const talks = /\brobotTalk\(/.test(drive);
+  if (talks) for (const m of String(vMoodFor).matchAll(/"(\w+)"/g)) if (RX[m[1]]) faces.add(m[1]);
+  return {
+    face: k => faces.has(k),
+    move: k => [...faces].some(f => RX[f].m === k) || new RegExp("RMOT(\\." + k + "\\b|\\[[\"']" + k + "[\"'])").test(drive),
+    talk: k => talks && faces.has(k),
+    blink: /\brBlink\(/.test(drive),
+    springy: !!drive,
+    soft: /RTIME\.soft\s*=/.test(all),
+    looking: /NITEYES\.run\(/.test(all)
+  };
+}
+
+/* ---- tiles ---- */
+const tiles = [];
+let RIG_SRC = "", CFG = null;
+// a private copy of the live rig per tile, so each can hold its own face; it stays silent
+const newRig = () => new Function("localStorage", RIG_SRC + "\n;return function(n){ return eval(n); };")({ getItem: () => "0" });
+
+function tile(parent, { title, text, anim, used, code }) {
+  const box = el("div", "tile"), cv = el("canvas"), about = el("div", "about"), chips = el("div", "chips");
+  cv.setAttribute("role", "img"); cv.setAttribute("aria-label", title);
+  about.append(el("b", null, title), el("p", "mute", text), chips);
+  chips.append(el("span", "chip", anim ? "Animation, loops" : "Still"));
+  chips.append(el("span", used ? "chip on" : "chip", used ? "Used today" : "Not used today"));
+  if (code) chips.append(el("span", "chip", "in code: " + code));
+  box.append(cv, about); parent.append(box);
+  const t = { cv, anim, dirty: true, seen: true };
+  tiles.push(t); seen.observe(cv); cv._t = t;
+  return t;
+}
+const seen = new IntersectionObserver(es => es.forEach(e => { e.target._t.seen = e.isIntersecting; if (e.isIntersecting) e.target._t.dirty = true; }));
+
+function fit(cv) {
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  // room for the pair plus his widest glance either side
+  const k = Math.min(W * 0.92 / (2.8 * CFG.eyeWidth + CFG.gap), H * 0.32 / CFG.eyeHeight);
+  return { g, W, H, ew: CFG.eyeWidth * k, eh: CFG.eyeHeight * k, gap: CFG.gap * k };
+}
+
+/* a tile run by its own rig: setup(R) once, tick(R, dt, t) each frame */
+function rigTile(parent, info, setup, tick) {
+  const t = tile(parent, info), R = newRig(), fn = {};
+  for (const n of ["rstep", "clearRfx", "rDrawEye", "rcur", "rfx", "RC", "RGLOW"]) fn[n] = R(n);
+  setup(R); fn.rstep(1);
+  let clock = 0;
+  t.step = dt => { clock += dt; fn.rstep(dt); fn.clearRfx(); tick && tick(R, dt, clock); };
+  t.paint = () => {
+    const { g, W, H, ew, eh, gap } = fit(t.cv), fx = fn.rfx, unit = ew * 0.133;
+    Object.assign(fn.RC, { eye: INK, glowIn: INK_RGB, glowOut: INK_RGB, glow: GLOW });
+    fn.RGLOW.blur = ew / 90;
+    g.translate(W / 2 + fx.faceX * unit, H / 2 + fx.faceY * unit);
+    g.rotate(fx.faceRot * Math.PI / 180); g.scale(fx.faceScale, fx.faceScale);
+    fn.rDrawEye(g, fn.rcur.L, -(ew / 2 + gap / 2), 0, ew, eh, fx.L);
+    fn.rDrawEye(g, fn.rcur.R, (ew / 2 + gap / 2), 0, ew, eh, fx.R);
+  };
+  if (!info.anim) t.step(0);
+  return t;
+}
+const motionOf = R => { const m = R("rMotion"); return m ? (R, dt, t) => m(t) : null; };
+
+function group(title, text) {
+  const s = document.getElementById("states");
+  s.append(el("h3", null, title));
+  if (text) s.append(el("p", "mute", text));
+  const g = el("div", "grid"); s.append(g);
+  return g;
+}
+
+function buildStates(use) {
+  // his shape, as the logo and the product show it
+  let g = group("His shape");
+  const r = CFG.cornerRadius / (Math.min(CFG.eyeWidth, CFG.eyeHeight) / 2);
+  const left = { r0: r, r1: r, r2: r, r3: r, c1y: CFG.scowlDrop };
+  const logo = tile(g, { title: "The logo", text: "His settled shape: both eyes with the inner top corners dropped. Every logo file below is drawn from this.", used: true });
+  logo.paint = () => {
+    const { g: c, W, H, ew, eh, gap } = fit(logo.cv);
+    c.fillStyle = INK;
+    [[left, -1], [rmirror(left), 1]].forEach(([p, side]) => {
+      c.save(); c.translate(W / 2 + side * (ew / 2 + gap / 2), H / 2);
+      rEyePath(c, Object.assign(reye(), p), ew, eh); c.fill(); c.restore();
+    });
+  };
+  if (typeof NITEYES !== "undefined") {
+    const t = tile(g, { title: "Looking around", text: "The logo come to life: follows your pointer anywhere on this page, wanders when you stop, blinks every few seconds. This is how he appears in the app’s About window and on the download page.", anim: true, used: use.looking });
+    t.anim = false; t.paint = () => {};
+    NITEYES.run(t.cv, () => INK);
+  }
+
+  g = group("Faces", "Each face as the rig defines it. Faces that move keep moving here; in the app most of them play for a moment and then he settles back to resting.");
+  for (const k of Object.keys(RX)) {
+    const x = RX[k], anim = !!x.m;
+    let text = FACE[k] || "A face in the rig.";
+    if (x.m) text += " Moves: " + (MOVE[x.m] || x.m).toLowerCase() + ".";
+    if (x.ms) text += " Lasts about " + (x.ms / 1000).toFixed(1).replace(/\.0$/, "") + " seconds in the app.";
+    let tick = null;
+    rigTile(g, { title: nice(k), text, anim, used: use.face(k), code: k },
+      R => { R("robot")(k, false); tick = motionOf(R); }, (R, dt, t) => tick && tick(R, dt, t));
+  }
+
+  g = group("Movements", "Each movement on its own, played over his resting face.");
+  for (const k of Object.keys(RMOT)) {
+    const users = Object.keys(RX).filter(f => RX[f].m === k).map(nice);
+    let move = null;
+    rigTile(g, { title: MOVE[k] || nice(k), anim: true, used: use.move(k), code: k,
+      text: users.length ? "Part of: " + users.join(", ") + "." : "No face uses this movement." },
+      R => { move = R("RMOT")[k]; }, (R, dt, t) => move(t));
+  }
+
+  g = group("Talking in a mood", "While he speaks, his mouth moves on top of the face that matches how he feels about the sentence.");
+  for (const k of Object.keys(VMOOD)) {
+    let tick = null;
+    rigTile(g, { title: k === "talking" ? "Talking" : "Talking while " + nice(k).toLowerCase(), anim: true, used: use.talk(k), code: k,
+      text: (RX[k] ? "The " + nice(k).toLowerCase() + " face" : "The talking face") + " with the mouth moving, and a voice to match." },
+      R => { R("robotTalk")(k); tick = motionOf(R); }, (R, dt, t) => tick && tick(R, dt, t));
+  }
+
+  if (typeof rBlink === "function") {
+    g = group("Blinking");
+    for (const dbl of [false, true]) {
+      let next = 0.6;
+      rigTile(g, { title: dbl ? "Double blink" : "Blink", anim: true, used: use.blink, code: "rBlink",
+        text: dbl ? "Two quick blinks in a row. Now and then he does this instead of one." : "A quick close and open, every few seconds while he rests." },
+        () => {}, (R, dt, t) => { if (t > next) { next = t + (dbl ? 2.6 : 1.8); R("rBlink")(dbl); } });
+    }
+  }
+
+  if (typeof RTIME !== "undefined" && "soft" in RTIME) {
+    g = group("Changing from one face to the next", "Both run through every face in turn, a little over a second each.");
+    for (const soft of [false, true]) {
+      const keys = Object.keys(RX); let i = 0, next = 1.3;
+      rigTile(g, { title: soft ? "Soft change" : "Springy change", anim: true, used: soft ? use.soft : use.springy,
+        text: soft ? "Starts and stops gently, with no overshoot. Meant for places where nothing may jump." : "His usual way: a quick move that overshoots a little and springs back." },
+        R => { R("RTIME").soft = soft ? 1 : 0; },
+        (R, dt, t) => { if (t > next) { next = t + 1.3; i = (i + 1) % keys.length; R("robot")(keys[i], false); } });
+    }
+  }
+}
+
+/* ---- files ---- */
+function readmeUses(md) {
+  const uses = new Map();
+  for (const line of md.split(/\r?\n/)) {
+    const cells = line.split("|").map(c => c.trim());
+    if (cells.length < 4) continue;
+    let last = "";
+    for (const [, n] of cells[1].matchAll(/`([^`]+)`/g)) {
+      last = n.startsWith("-") && last ? last.replace(/-[^-/]+$/, n) : n;
+      uses.set(last, cells[2].replace(/[`*]/g, ""));
+    }
+  }
+  return uses;
+}
+const realSize = [];
+function sized(img, w, h) {
+  const set = () => { const d = window.devicePixelRatio || 1; img.style.width = w / d + "px"; img.style.height = h / d + "px"; };
+  set(); realSize.push(set);
+  return img;
+}
+async function buildFiles(manifest, readme) {
+  const uses = readmeUses(readme), box = document.getElementById("files");
+  for (const f of manifest.files) {
+    const item = el("div", "file"), sws = el("div", "swatches");
+    const kinds = f.use === "both" ? ["light", "dark"] : [f.use === "light" && !f.background ? "light" : "dark"];
+    for (const kind of kinds) {
+      const sw = el("div", "swatch " + kind);
+      if (f.sizes) {
+        for (const [s, url] of await icoImages("logo/" + f.file)) sw.append(sized(Object.assign(new Image(), { src: url, alt: f.file + " " + s + "px" }), s, s));
+      } else {
+        const img = sized(Object.assign(new Image(), { src: ROOT + "logo/" + f.file, alt: f.file }), f.width, f.height);
+        img.style.colorScheme = kind;
+        sw.append(img);
+      }
+      sws.append(sw);
+    }
+    const svg = /\.svg$/.test(f.file);
+    const size = f.sizes ? "holds " + f.sizes.map(s => s + " × " + s).join(", ") + " px"
+      : f.width + " × " + f.height + (svg ? " drawing size, sharp at any size" : " px");
+    const bg = f.background ? "brings its own background" : f.use === "both" ? "switches between light and dark by itself"
+      : "for " + f.use + " backgrounds";
+    item.append(sws, el("div", "name", f.file), el("p", "mute", size + " · " + bg),
+      el("p", "use", uses.get(f.file) || "Not described in logo/README.md yet."));
+    box.append(item);
+  }
+}
+// an .ico holds several pictures; show each one
+async function icoImages(url) {
+  const b = await read(url, "arrayBuffer"), v = new DataView(b), out = [];
+  for (let i = 0; i < v.getUint16(4, true); i++) {
+    const e = 6 + 16 * i, s = v.getUint8(e) || 256;
+    const data = b.slice(v.getUint32(e + 12, true), v.getUint32(e + 12, true) + v.getUint32(e + 8, true));
+    out.push([s, URL.createObjectURL(new Blob([data], { type: "image/png" }))]);
+  }
+  return out;
+}
+
+/* ---- run ---- */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  for (const t of tiles) {
+    if (t.anim && t.step) t.step(dt);
+    if ((t.anim || t.dirty) && t.seen && t.paint) { t.paint(); t.dirty = false; }
+  }
+  requestAnimationFrame(frame);
+}
+async function main() {
+  const [design, src, cfg, manifest, readme, texts] = await Promise.all([
+    read("DESIGN.md"), read("web/nit-core.js"), read("logo/nit-logo.config.json", "json"),
+    read("logo/manifest.json", "json"), read("logo/README.md"), productScripts()]);
+  G = grays(design); RIG_SRC = src; CFG = cfg;
+  setTheme("dark");
+  document.querySelectorAll(".switch button").forEach(b => b.onclick = () => setTheme(b.dataset.theme));
+  buildStates(usage(texts));
+  await buildFiles(manifest, readme);
+  addEventListener("resize", () => { realSize.forEach(f => f()); tiles.forEach(t => t.dirty = true); });
+  requestAnimationFrame(frame);
+}
+main().catch(e => {
+  const p = document.getElementById("problem");
+  p.hidden = false; p.textContent = "Something could not load: " + e.message;
+  console.error(e);
+});
+</script>
+</body>
+</html>
