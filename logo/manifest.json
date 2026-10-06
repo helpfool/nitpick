@@ -1,0 +1,166 @@
+{
+  "files": [
+    {
+      "file": "nit-eyes-on-light.svg",
+      "width": 400,
+      "height": 168,
+      "use": "light",
+      "background": false
+    },
+    {
+      "file": "nit-eye-on-light.svg",
+      "width": 150,
+      "height": 138,
+      "use": "light",
+      "background": false
+    },
+    {
+      "file": "png/nit-eyes-on-light-400.png",
+      "width": 400,
+      "height": 168,
+      "use": "light",
+      "background": false
+    },
+    {
+      "file": "png/nit-eyes-on-light-800.png",
+      "width": 800,
+      "height": 336,
+      "use": "light",
+      "background": false
+    },
+    {
+      "file": "png/nit-eyes-on-light-1600.png",
+      "width": 1600,
+      "height": 672,
+      "use": "light",
+      "background": false
+    },
+    {
+      "file": "png/nit-eye-on-light-128.png",
+      "width": 128,
+      "height": 118,
+      "use": "light",
+      "background": false
+    },
+    {
+      "file": "png/nit-eye-on-light-256.png",
+      "width": 256,
+      "height": 235,
+      "use": "light",
+      "background": false
+    },
+    {
+      "file": "png/nit-eye-on-light-512.png",
+      "width": 512,
+      "height": 471,
+      "use": "light",
+      "background": false
+    },
+    {
+      "file": "nit-eyes-on-dark.svg",
+      "width": 400,
+      "height": 168,
+      "use": "dark",
+      "background": false
+    },
+    {
+      "file": "nit-eye-on-dark.svg",
+      "width": 150,
+      "height": 138,
+      "use": "dark",
+      "background": false
+    },
+    {
+      "file": "png/nit-eyes-on-dark-400.png",
+      "width": 400,
+      "height": 168,
+      "use": "dark",
+      "background": false
+    },
+    {
+      "file": "png/nit-eyes-on-dark-800.png",
+      "width": 800,
+      "height": 336,
+      "use": "dark",
+      "background": false
+    },
+    {
+      "file": "png/nit-eyes-on-dark-1600.png",
+      "width": 1600,
+      "height": 672,
+      "use": "dark",
+      "background": false
+    },
+    {
+      "file": "png/nit-eye-on-dark-128.png",
+      "width": 128,
+      "height": 118,
+      "use": "dark",
+      "background": false
+    },
+    {
+      "file": "png/nit-eye-on-dark-256.png",
+      "width": 256,
+      "height": 235,
+      "use": "dark",
+      "background": false
+    },
+    {
+      "file": "png/nit-eye-on-dark-512.png",
+      "width": 512,
+      "height": 471,
+      "use": "dark",
+      "background": false
+    },
+    {
+      "file": "favicon.svg",
+      "width": 400,
+      "height": 400,
+      "use": "both",
+      "background": false
+    },
+    {
+      "file": "favicon-16.png",
+      "width": 16,
+      "height": 16,
+      "use": "dark",
+      "background": false
+    },
+    {
+      "file": "favicon-32.png",
+      "width": 32,
+      "height": 32,
+      "use": "dark",
+      "background": false
+    },
+    {
+      "file": "apple-touch-icon-180.png",
+      "width": 180,
+      "height": 180,
+      "use": "dark",
+      "background": true
+    },
+    {
+      "file": "nitpick.ico",
+      "width": 256,
+      "height": 256,
+      "use": "dark",
+      "background": false,
+      "sizes": [
+        16,
+        32,
+        48,
+        64,
+        128,
+        256
+      ]
+    },
+    {
+      "file": "social-preview-1280x640.png",
+      "width": 1280,
+      "height": 640,
+      "use": "dark",
+      "background": true
+    }
+  ]
+}
