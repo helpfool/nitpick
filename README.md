@@ -8,7 +8,7 @@ Nitpick watches your connection, your frametimes and your PC, tells you in plain
 which part is actually broken, and then gives you the steps to fix it yourself.
 
 One file. No installer. Nothing to install alongside it: Nitpick carries its own
-window, so it never touches a browser you have. Runs on Windows, and from source on Linux.
+window, so it never touches a browser you have. Runs on Windows.
 
 Everything in Nitpick is written for one person. [PERSONA.md](PERSONA.md) says who they
 are and what that means for anything they can see. Read it before changing wording,
@@ -60,7 +60,7 @@ on almost no data.
 
 ## Install
 
-### Windows
+### Download
 
 Download **Nitpick.exe** and run it. There is nothing to install and nothing to set
 up. Nitpick draws its own window using the web engine Windows already has, so it
@@ -72,21 +72,21 @@ installer rather than failing silently.
 
 ### From source
 
-To run the code itself rather than the download (on Linux, or on Windows while working
-on it), you need Python 3 and pywebview, which is a thin layer over the engine your
-machine already has. Install that once:
+To run the code itself rather than the download, while working on it, you need Python 3
+and pywebview, which is a thin layer over the engine your machine already has. Install
+that once:
 
-```bash
-python3 -m pip install --user pywebview
-python3 nitpick.py
+```
+python -m pip install --user pywebview
+python nitpick.py
 ```
 
 ## Running the checked-out code
 
-On Windows, double-click **Start Nitpick.vbs** in the repo root, with pywebview installed
-once as above. The built app carries pywebview; a checkout does not. Nothing appears on
-screen except the app window itself: Windows runs a `.vbs` under `wscript.exe`, which is
-a windowed program and never gets a console, and the launcher then starts the app with
+Double-click **Start Nitpick.vbs** in the repo root, with pywebview installed once as
+above. The built app carries pywebview; a checkout does not. Nothing appears on screen
+except the app window itself: Windows runs a `.vbs` under `wscript.exe`, which is a
+windowed program and never gets a console, and the launcher then starts the app with
 `pythonw.exe`, which has no console either. A `.bat` cannot do this - `cmd.exe` is a
 console program, so Windows opens a window for it before the first line of the file is
 read.
@@ -96,14 +96,13 @@ Microsoft Store. Anything that goes wrong while there is no console is written t
 `nitpick-errors.log`.
 
 Nitpick never writes anything into its own folder. Settings, the error log and frametime
-captures all live in the per-user application data folder:
-`%LOCALAPPDATA%\Nitpick` on Windows, `~/.local/share/Nitpick` on Linux. A `settings.json`
-left beside the app by an older build is moved there on first run and the old copy is
-deleted.
+captures all live in the per-user application data folder: `%LOCALAPPDATA%\Nitpick`. A
+`settings.json` left beside the app by an older build is moved there on first run and the
+old copy is deleted.
 
 If your workplace blocks Windows Script Host, run `pythonw nitpick.py` instead.
 
-## Frametimes and stutter (Windows)
+## Frametimes and stutter
 
 The network half of the picture is only half. The FRAMETIME tab measures every frame your game
 actually draws:
@@ -121,8 +120,7 @@ actually draws:
 When the game closes you get a session report that puts the frame findings next to the network
 findings from the same period, and says which of the two was actually at fault.
 
-This needs Windows, because the frame events come from Windows event tracing. On Linux the tab
-explains that and everything else keeps working.
+The frame events come from Windows event tracing.
 
 ### Administrator rights
 
@@ -243,10 +241,10 @@ never built.
     git tag v1.0.1 && git push origin v1.0.1
 
 **The download page** is built by `.github/workflows/page.yml`, which runs on any push to
-main that touches `worker/`, `web/nit-core.js` or `VERSION`. It runs on Linux and builds no
-executable. A deploy replaces the whole asset list, so it downloads the published
-`Nitpick.exe` and `version.js` from the live site first and stages them again, which is what
-stops a page change from taking the download with it.
+main that touches `worker/`, `web/nit-core.js` or `VERSION`. It runs on a cheaper runner
+than the release build and builds no executable. A deploy replaces the whole asset list,
+so it downloads the published `Nitpick.exe` and `version.js` from the live site first and
+stages them again, which is what stops a page change from taking the download with it.
 
 **The download itself** is a static asset beside the page. Cloudflare will not serve a
 single asset over 25 MiB, so the release workflow checks the size before staging it and

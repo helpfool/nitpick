@@ -21,20 +21,20 @@ A pull request that changes a system setting will be declined no matter how good
 
 - A new read-only check that explains a real cause of lag or stutter
 - Better plain-English wording — the explanations are the product, not a garnish
-- Support for another platform, or a fix for one
+- A fix for something that breaks on a particular Windows version or PC
 - A bug fix with a clear description of what went wrong
 
 ## Running it while you work on it
 
 There is no build step. From a checkout:
 
-```bash
-python3 nitpick.py
+```
+python nitpick.py
 ```
 
-On Windows you can double-click **Start Nitpick.vbs** instead. It starts the app from
-source with no console window, so what you are looking at is always the code in your
-checkout and never a published build.
+You can also double-click **Start Nitpick.vbs** instead. It starts the app from source
+with no console window, so what you are looking at is always the code in your checkout
+and never a published build.
 
 ## Before you open a pull request
 
@@ -42,7 +42,7 @@ checkout and never a published build.
 2. Keep it to one thing. Small pull requests get merged; large ones stall.
 3. Match the surrounding style. No build step, no framework, no dependencies — that is
    deliberate and it is what keeps the app a single file.
-4. Test it on the platform you changed, and say which one you tested on.
+4. Test it on Windows, and say which version you tested on.
 
 ## Writing explanations
 
@@ -59,5 +59,5 @@ you killed."
 
 ## Reporting a bug
 
-Include your operating system, what you expected, what happened, and a screenshot if it is
+Include your Windows version, what you expected, what happened, and a screenshot if it is
 visual. If the engine printed an error, paste it.
