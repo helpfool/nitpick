@@ -1,6 +1,6 @@
 /* ============ 0. type ============ */
-/* Three faces offered in the app, self-hosted, latin + latin-ext, weights
-   400-700. Nothing here requests an external server. Saira is the default. */
+/* Saira is the app's one face, self-hosted, latin + latin-ext, weights
+   400-700. Nothing here requests an external server. */
 
 /* page-only: the download page is set in Figtree. build.py leaves it out of the app. */
 @font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;
@@ -91,8 +91,14 @@
   --stagger:30ms;      /* between the items of one group, top to bottom */
   --recede:0.985;      /* the board behind a dialog */
   --press:1.015;       /* something pulled: barely larger */
-  --hold-grow:1.02;    /* a card being held, by the time it lifts */
-  --lifted:1.05;       /* a card lifted out of the board, ready to move */
+  --hold-grow:1.06;    /* a card being held, by the time it lifts: plainly growing */
+  --lifted:1.09;       /* a card lifted out of the board: the same pop on top of that */
+  --shake:2px;         /* how far the other cards give when one pops */
+  --pane-hold-grow:1.01; /* a panel column being held: a tall thing grows less */
+  --pile-w:240px;      /* a box in the pile, at most this wide */
+  --pile-step:26px;    /* each box in the pile, up and across from the one beneath */
+  --pane-lifted:1.025;   /* and lifted, ready to carry */
+  --dur-shake:260ms;   /* and for how long */
   --planet-hover:1.04; /* a planet under the pointer in the welcome */
   --lift:0 12px 32px color-mix(in srgb,var(--black) 70%,transparent);   /* its very soft shadow */
   --hold:1000ms;       /* holding a card this long picks it up */
@@ -100,16 +106,15 @@
 /* Windows' animation effects off: nothing travels, things fade, quickly */
 @media (prefers-reduced-motion: reduce){
   :root{
-    --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1; --hold-grow:1; --lifted:1; --planet-hover:1;
+    --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1; --hold-grow:1; --lifted:1; --planet-hover:1; --shake:0px; --pane-hold-grow:1; --pane-lifted:1;
     --dur-move:120ms; --dur-exit:100ms; --dur-enter:120ms; --dur-expand:120ms; --dur-open:120ms; --dur-data:120ms;
     --dur-grow:120ms; --dur-shrink:120ms; --dur-quick:100ms; --dur-quick-exit:80ms;
   }
 }
 
-/* --font is the active face. --fontSize normalises x-height against the
-   scale's reference face, --fontTrack corrects density. Both leave the type
-   scale untouched. The blocks also match a nested [data-font], so the picker
-   can set one option's name in its own face. */
+/* --font is the face. --fontSize normalises x-height against the scale's
+   reference face, --fontTrack corrects density. Both leave the type scale
+   untouched. */
 :root{
   --font:"Saira","Figtree",system-ui,sans-serif;
   --fontSize:1;
@@ -117,10 +122,6 @@
 }
 :root[data-font="saira"],[data-font="saira"]{
   --font:"Saira",system-ui,sans-serif;     --fontSize:0.980; --fontTrack:-0.007em}
-:root[data-font="barlow"],[data-font="barlow"]{
-  --font:"Barlow",system-ui,sans-serif;    --fontSize:0.988; --fontTrack:0.012em}
-:root[data-font="inter"],[data-font="inter"]{
-  --font:"Inter",system-ui,sans-serif;     --fontSize:0.916; --fontTrack:0.005em}
 
 /* Type scale. One row per role in DESIGN.md: size, weight, line height and
    tracking. Sizes are the uncorrected value — a component multiplies by
