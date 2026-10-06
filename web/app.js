@@ -993,7 +993,7 @@ function vcmp(a, b){ var x = vnum(a), y = vnum(b); for (var i = 0; i < 3; i++){ 
    opening one closes whichever was open, so only one is ever open. */
 function showNotes(ver){
   var box = $("nBody");
-  box.innerHTML = '<div class="sk" style="height:var(--sp-48)"></div>';
+  box.innerHTML = loadingLine("Getting every version's notes") + '<div class="sk" style="height:var(--sp-48)"></div>';
   showPanel("ovNotes");
   fetch("/notes.json").then(function(r){ return r.json(); }).then(function(d){
     var rel = ((d && d.releases) || []).slice().sort(function(a, b){ return vcmp(a.v, b.v); });
@@ -2425,8 +2425,7 @@ function startFrames(){
 function stopFrames(){ api("/frames", {action:"stop"}).then(function(){ setTimeout(tick, 600); }); }
 
 function openReport(){
-  openTool("Session report", '<div class="row" style="color:var(--mute);font-weight:600">' +
-    'Putting the session report together</div>');
+  openTool("Session report", loadingLine("Putting the session report together", "solving"));
   fetch("/report.json").then(function(r){ return r.json(); }).then(function(rp){
     if (!rp || !rp.stats){ notify("Nothing captured yet.", "info", "Start a session from the SMOOTHNESS tab while a game is running, and the report fills itself in."); return; }
     var st = rp.stats;
@@ -2905,7 +2904,7 @@ function runTrace(){
 }
 /* a placeholder shaped like the finished route, so nothing jumps when it lands */
 function routeSkeleton(line){
-  var h = '<p class="fnote">' + esc(line) + '</p><ol class="route">';
+  var h = loadingLine(line, "connecting") + '<ol class="route">';
   for (var i = 0; i < 6; i++) h += '<li class="hop sk-hop"><span class="node"></span><span class="hname"><span class="sk" style="width:' + (40 + (i * 17) % 35) + '%"></span><span class="sk" style="width:' + (25 + (i * 11) % 20) + '%;height:var(--sp-8)"></span></span><span class="htime"><span class="sk"></span></span><span class="hloss"></span></li>';
   return h + '</ol>';
 }
@@ -3534,7 +3533,7 @@ function connHead(){
 function connSkeleton(){
   var row = function(i){ return '<div class="crow"><div class="cwho"><b><span class="sk skt" style="width:' + (40 + i * 13 % 30) + '%"></span></b>' +
     '<em><span class="sk skt" style="width:' + (55 + i * 7 % 25) + '%"></span></em></div><span class="ckind"><span class="sk skt" style="width:9em"></span></span><span class="addbtn sk-btn"></span></div>'; };
-  var h = '<p class="fnote">Looking at what is connected right now.</p>';
+  var h = loadingLine("Looking at what is connected right now.");
   [3, 2, 2].forEach(function(n, g){
     h += '<section class="cgrp"><div class="cgh"><span class="cav"></span><b><span class="sk skt" style="width:' + (6 + g * 2) + 'em"></span></b></div>';
     for (var i = 0; i < n; i++) h += row(i + g);
