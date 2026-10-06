@@ -21,12 +21,11 @@ appears in the app under Settings → About.
 
 ## The window
 
-Nitpick's window is drawn by the web engine the machine already has, reached
-through [pywebview](https://pywebview.flowrl.com/) under the **BSD 3-clause**
-licence. On Windows that engine is the
+Nitpick's window is drawn by the web engine the machine already has, reached through
+[pywebview](https://pywebview.flowrl.com/) under the **BSD 3-clause** licence. That
+engine is the
 [Microsoft Edge WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/),
-which is part of Windows 11 and a free Microsoft download for Windows 10. On
-macOS it is WebKit, and on Linux WebKitGTK.
+which is part of Windows 11 and a free Microsoft download for Windows 10.
 
 No engine is shipped inside Nitpick and nothing is installed on the machine.
 pywebview is used unmodified, as a library, which is what its licence allows
