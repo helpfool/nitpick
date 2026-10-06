@@ -453,7 +453,7 @@ body.ringed :focus-visible{outline:none}
 .nlist{display:flex;flex-direction:column;flex:none}
 .nlist.fill{flex:1 0 auto}
 .nrow{display:flex;align-items:center;gap:var(--sp-8);min-height:56px;padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line);min-width:0}
-.nlist.fill > .nrow{flex:1 1 0}
+.nlist.fill > .nrow{flex:1 0 auto}
 .nrow:first-child{border-top:0}
 .nrow.hot{cursor:pointer;border-radius:var(--r-sm);padding-inline:var(--sp-4);transition:background var(--dur-state) var(--ease)}
 .nrow.hot:hover{background:var(--ctl)}
