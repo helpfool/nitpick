@@ -221,12 +221,9 @@ and the icons in `assets/`. The rules and which file to use where are in
 comes from the page). `assets/icon.svg` is the browser tab icon (a copy of
 `logo/exports/favicon.svg`). `assets/nitpick.ico` is the Windows icon at six
 sizes, stamped into the executable by the release build (a copy of
-`logo/exports/nitpick.ico`). `assets/nitpick.icns` is the macOS icon, carried
-inside **Nitpick Dev.app**.
+`logo/exports/nitpick.ico`).
 
     node logo/generate.mjs           # redraws every logo file and the three in assets/
-    node packaging/make_icns.mjs     # redraws the .icns from assets/icon.svg
-    cp assets/nitpick.icns "Nitpick Dev.app/Contents/Resources/nitpick.icns"
 
 ## Updating
 
