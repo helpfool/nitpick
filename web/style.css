@@ -988,25 +988,46 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .sppane{display:none;position:absolute;inset:var(--sp-8) var(--sp-24) var(--sp-24);flex-direction:column;gap:var(--sp-16)}
 .sppane.on{display:flex}
 .splab{color:var(--dim)}
-.sphero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-16);flex:none}
-.spnum{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) 0}
+/* Test now: the numbers with the control on their line, the test on its chart, then what it means */
+.sptop{display:flex;align-items:flex-end;gap:var(--sp-32);flex:none}
+.sphero{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-16);min-width:0}
+.spnum{display:flex;flex-direction:column;gap:var(--sp-4)}
 .spval{display:flex;align-items:baseline;gap:var(--sp-8)}
 .spval b{color:var(--txt)}
 .spval i{font-style:normal;color:var(--dim)}
 .spnum small{color:var(--dim)}
 .spnum.dim .spval b{color:var(--off)}
 .spnum.now .splab{color:var(--txt)}
+/* the run's length above the button, both right-aligned to one edge */
+.spctl{display:flex;flex-direction:column;align-items:flex-end;gap:var(--sp-8);flex:none}
+.spdurrow{display:flex;align-items:center;gap:var(--sp-16)}
+.spdur.locked button{color:var(--off);cursor:default}
+.spbtns{display:flex;align-items:center;gap:var(--sp-8)}
+.spgo{min-width:160px}
+.spsave{display:inline-flex;align-items:center;gap:var(--sp-8)}
+.spsave[hidden]{display:none}
 .spchart{flex:1;min-height:150px;border-radius:var(--r-md);border:var(--bw-1) solid var(--line);background:var(--panel);position:relative;overflow:hidden}
 .spchart canvas,.mbig canvas,.mcell canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.splower{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--sp-24);flex:none;height:264px}
-.spgrades{display:grid;grid-template-rows:repeat(3,minmax(0,1fr))}
-.spgrade{display:grid;grid-template-columns:150px minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:var(--sp-16);align-items:start;
-  padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
-.spgrade .splab{grid-column:1}
-.spgrade b{grid-column:1;color:var(--off)}
-.spgrade p{grid-column:2;grid-row:1/3;align-self:center;color:var(--mute)}
+/* what the test is doing, written on its chart, with the orb while it runs */
+.spstate{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:var(--sp-16);max-width:80%;
+  padding:var(--sp-16) var(--sp-24);border-radius:var(--r-md);background:color-mix(in srgb,var(--panel) 88%,transparent);
+  opacity:0;pointer-events:none;transition:opacity var(--dur-move) var(--ease)}
+.spstate.on{opacity:1}
+.spstate:has(.orb[data-orb]) b{color:var(--txt)}
+.spstateorb{display:block;flex:none;width:48px;height:48px;line-height:0}
+.spstateorb:empty{display:none}
+.spstate div{display:flex;flex-direction:column;gap:var(--sp-4)}
+.spstate b{color:var(--txt)}
+.spstate span{color:var(--dim)}
+.spbar{position:absolute;left:0;right:0;bottom:0;height:var(--sp-4);background:transparent}
+.spbar i{display:block;height:100%;width:0;background:var(--txt)}
+.splower{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--sp-24);flex:none}
+.spgrades{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-16)}
+.spgrade{display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line);min-width:0}
+.spgrade b{color:var(--off)}
+.spgrade p{color:var(--mute)}
 .spgrade.k-ok b{color:var(--fastInk)} .spgrade.k-warn b{color:var(--slowInk)} .spgrade.k-bad b{color:var(--badInk)}
-.spload{display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-8) 0 0;border-top:var(--bw-1) solid var(--line);min-width:0}
+.spload{display:flex;flex-direction:column;gap:var(--sp-8);min-width:0}
 .sprows{display:flex;flex-direction:column;gap:var(--sp-4)}
 .sprow{display:grid;grid-template-columns:130px minmax(0,1fr) 56px;align-items:center;gap:var(--sp-8)}
 .sprow span{color:var(--mute)}
@@ -1014,34 +1035,30 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .sprow .meter i{width:0}
 .spsay{color:var(--mute)}
 .spsay.ok{color:var(--fastInk)} .spsay.warn{color:var(--slowInk)} .spsay.bad{color:var(--badInk)}
-.spfacts{display:grid;grid-template-columns:minmax(0,1fr);margin-top:auto}
-.spfacts div{display:flex;justify-content:space-between;gap:var(--sp-8);padding:var(--sp-4) 0;border-top:var(--bw-1) solid var(--line);min-width:0}
+.spfacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-24)}
+.spfacts div{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line);min-width:0}
 .spfacts dt{color:var(--dim);white-space:nowrap}
-.spfacts dd{color:var(--txt);text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.spfoot{display:flex;align-items:center;gap:var(--sp-16);flex:none;padding-top:var(--sp-16);border-top:var(--bw-1) solid var(--line)}
-.spdur.locked button{color:var(--off);cursor:default}
-.spprog{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-4)}
-.spbar{height:4px;border-radius:var(--r-pill);background:var(--ctl);overflow:hidden}
-.spbar i{display:block;height:100%;width:0;border-radius:var(--r-pill);background:var(--txt)}
-.spprog span{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.spgo{flex:none;min-width:150px}
-/* keep watching */
+.spfacts dd{color:var(--txt);min-width:0}
+/* keep watching: what it is and its Start and Stop, the score, four charts, how far back */
 .mhead{display:flex;align-items:center;gap:var(--sp-16);flex:none}
-.mhead .tgl{justify-self:auto;flex:none}
 .mtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-4)}
 .mtx b{color:var(--txt)}
 .mtx small{color:var(--dim)}
-.mscore{display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--sp-24);flex:none;height:200px}
+.mscore{display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--sp-24);flex:none;height:168px}
 .mnow{display:flex;flex-direction:column;gap:var(--sp-8);justify-content:center}
 .mnow p{color:var(--mute)}
 .mbig{position:relative;border-radius:var(--r-md);border:var(--bw-1) solid var(--line);background:var(--panel);overflow:hidden}
+.mwait{position:absolute;inset:0;display:none;align-items:center;justify-content:center;gap:var(--sp-16);color:var(--mute);
+  background:color-mix(in srgb,var(--panel) 80%,transparent)}
+.mwait.on{display:flex}
 .mgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:var(--sp-16)}
 .mcell{display:flex;flex-direction:column;gap:var(--sp-4);min-height:0;padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line);background:var(--panel)}
 .mct{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-8);flex:none}
 .mct b{color:var(--txt)}
 .mct b i{font-style:normal;color:var(--dim);margin-left:var(--sp-4)}
 .mcell > canvas{position:relative;flex:1;min-height:0;height:auto}
-.mnote{color:var(--dim);flex:none}
+.mzoom{display:flex;align-items:center;gap:var(--sp-16);flex:none}
+.mzoom .range{flex:1;margin:0}
 .ri .mondot{position:absolute;left:23px;top:var(--sp-8);width:7px;height:7px;border-radius:var(--r-circle);background:var(--mute)}
 
 /* ---------------- the welcome ----------------
@@ -1556,7 +1573,7 @@ body.nitout .nithome{opacity:.5}
 .nm{font-size:calc(var(--t-heading-size) * 1.12 * var(--fontSize))}
 
 /* Subheading */
-.mtusizes li > b,.mtusizes span,.bxall .atx b,.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.tempty b,.relhead b,.hname b,.akind .atx b,.bxrow .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an{
+.mtusizes li > b,.mtusizes span,.bxall .atx b,.spstate b,.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.tempty b,.relhead b,.hname b,.akind .atx b,.bxrow .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an{
   font-size:calc(var(--t-subheading-size) * var(--fontSize));
   font-weight:var(--t-subheading-weight);line-height:var(--t-subheading-line);letter-spacing:calc(var(--t-subheading-track) + var(--fontTrack))}
 
@@ -1594,7 +1611,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
 .fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.evmini,.rel h4 i,.rel ul,.edit,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td,.about .credits li,.about .fine,
-.wsn,.wsvc em,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spprog span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
+.wsn,.wsvc em,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spstate span,.mwait span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
 .gtheme small,.akind .atx small,.bxrow .atx small,.abval em,.ptip span,.pfoot span,.hname small,.setfoot small,.rel ul,.asknote .aq span,.wchead span,.wpickfoot span,.gthumb i,
 .mtuscale,.mtufacts,.heatkey,.cgn,.cwho em,.ckind,.cnotes p,.cav i,.wlogo i{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));

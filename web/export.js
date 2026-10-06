@@ -74,8 +74,10 @@ function exportReport(){
   };
 }
 
-/* the chart itself, on a canvas, at its own size */
+/* the chart itself, on a canvas, at its own size. A report that is not a
+   box's (the speed test, the quiet monitor) brings its own chart as R.draw. */
 function exportChart(g, R, C, x0, y0, w, h){
+  if (R.draw) return R.draw(g, C, x0, y0, w, h);
   var t = R.t, vals = R.vals, n = R.n, hi = t.highMs;
   var padL = 64, padB = 34, padT = 10, padR = 12, iw = w - padL - padR, ih = h - padT - padB;
   var peak = Math.max(10, hi * 1.15); vals.forEach(function(v){ if (v > peak) peak = v; }); peak *= 1.12;
@@ -214,12 +216,12 @@ function exportPDF(R){
 
 /* ---- the control, and handing the file to the engine to save ---- */
 function exportName(R, ext){
-  var safe = R.t.name.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "chart";
+  var safe = (R.name || R.t.name).replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "chart";
   var d = R.end;
   return "Nitpick " + safe + " " + d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + pad2(d.getMinutes()) + "." + ext;
 }
-function saveChart(kind){
-  var R = exportReport(); if (!R) return;
+function saveChart(kind, R){
+  R = R || exportReport(); if (!R) return;
   var data = kind === "pdf" ? exportPDF(R) : exportPNG(R), name = exportName(R, kind);
   api("/export", {name:name, kind:kind, data:data}).then(function(r){
     if (!r || r.cancelled) return;
@@ -230,12 +232,14 @@ function saveChart(kind){
       .then(function(yes){ if (yes) api("/reveal", {path:r.path}); });
   });
 }
+/* the same two choices wherever something can be saved; report() makes the file's contents */
+function saveMenu(b, report){
+  morphMenu(b, [
+    {html:'<b>PNG image</b><small>To paste into an email or a chat</small>', value:"png"},
+    {html:'<b>PDF</b><small>For a support ticket or a printer</small>', value:"pdf"}
+  ], function(kind){ saveChart(kind, report ? report() : null); }, "savemenu action");
+}
 (function wireExport(){
   var b = document.getElementById("dSave"); if (!b) return;
-  b.addEventListener("click", function(){
-    morphMenu(b, [
-      {html:'<b>PNG image</b><small>To paste into an email or a chat</small>', value:"png"},
-      {html:'<b>PDF</b><small>For a support ticket or a printer</small>', value:"pdf"}
-    ], saveChart, "savemenu action");
-  });
+  b.addEventListener("click", function(){ saveMenu(b); });
 })();
