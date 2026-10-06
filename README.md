@@ -8,7 +8,7 @@ Nitpick watches your connection, your frametimes and your PC, tells you in plain
 which part is actually broken, and then gives you the steps to fix it yourself.
 
 One file. No installer. Nothing to install alongside it: Nitpick carries its own
-window, so it never touches a browser you have. Runs on macOS, Windows and Linux.
+window, so it never touches a browser you have. Runs on Windows, and from source on Linux.
 
 Everything in Nitpick is written for one person. [PERSONA.md](PERSONA.md) says who they
 are and what that means for anything they can see. Read it before changing wording,
@@ -70,10 +70,11 @@ Windows 11 has that engine already. A Windows 10 PC might not, and if it does no
 Nitpick says so in plain words and points you at Microsoft's free one-minute
 installer rather than failing silently.
 
-### macOS and Linux, from source
+### From source
 
-Python 3 is already on your Mac. The window needs pywebview, which is a thin layer
-over the engine your machine already has, so install that once:
+To run the code itself rather than the download (on Linux, or on Windows while working
+on it), you need Python 3 and pywebview, which is a thin layer over the engine your
+machine already has. Install that once:
 
 ```bash
 python3 -m pip install --user pywebview
@@ -82,21 +83,13 @@ python3 nitpick.py
 
 ## Running the checked-out code
 
-### macOS
-
-**Nitpick (dev).command** in the repo root runs whatever is in the checkout, never a
-published build. It pulls first, so it always starts the newest code, and it runs in a
-Terminal window, so you can watch the output live.
-
-It needs pywebview installed once, as above. The built app carries it; a checkout does not.
-
-### Windows
-
-Double-click **Start Nitpick.vbs**, with Qt installed once as above. Nothing appears on screen except the app window
-itself: Windows runs a `.vbs` under `wscript.exe`, which is a windowed program and never
-gets a console, and the launcher then starts the app with `pythonw.exe`, which has no
-console either. A `.bat` cannot do this - `cmd.exe` is a console program, so Windows
-opens a window for it before the first line of the file is read.
+On Windows, double-click **Start Nitpick.vbs** in the repo root, with pywebview installed
+once as above. The built app carries pywebview; a checkout does not. Nothing appears on
+screen except the app window itself: Windows runs a `.vbs` under `wscript.exe`, which is
+a windowed program and never gets a console, and the launcher then starts the app with
+`pythonw.exe`, which has no console either. A `.bat` cannot do this - `cmd.exe` is a
+console program, so Windows opens a window for it before the first line of the file is
+read.
 
 If Python is missing you get a message telling you to install Python 3 from the
 Microsoft Store. Anything that goes wrong while there is no console is written to
@@ -104,9 +97,9 @@ Microsoft Store. Anything that goes wrong while there is no console is written t
 
 Nitpick never writes anything into its own folder. Settings, the error log and frametime
 captures all live in the per-user application data folder:
-`%LOCALAPPDATA%\Nitpick` on Windows, `~/Library/Application Support/Nitpick` on macOS,
-`~/.local/share/Nitpick` on Linux. A `settings.json` left beside the app by an older
-build is moved there on first run and the old copy is deleted.
+`%LOCALAPPDATA%\Nitpick` on Windows, `~/.local/share/Nitpick` on Linux. A `settings.json`
+left beside the app by an older build is moved there on first run and the old copy is
+deleted.
 
 If your workplace blocks Windows Script Host, run `pythonw nitpick.py` instead.
 
@@ -128,8 +121,8 @@ actually draws:
 When the game closes you get a session report that puts the frame findings next to the network
 findings from the same period, and says which of the two was actually at fault.
 
-This needs Windows, because the frame events come from Windows event tracing. On macOS and Linux
-the tab explains that and everything else keeps working.
+This needs Windows, because the frame events come from Windows event tracing. On Linux the tab
+explains that and everything else keeps working.
 
 ### Administrator rights
 
