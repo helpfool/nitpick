@@ -274,7 +274,8 @@ function layout(n){
   if (W && Hh){
     var best = Infinity;
     for (var r = 1; r <= n; r++){
-      var c = Math.ceil(n / r), d = Math.abs(Math.log((W / c) / (Hh / r) / 1.35));
+      /* an empty slot counts against a shape, so the grid is not left half full */
+      var c = Math.ceil(n / r), d = Math.abs(Math.log((W / c) / (Hh / r) / 1.35)) + 2 * (r * c - n) / (r * c);
       if (d < best){ best = d; rows = r; }
     }
   }
@@ -1130,10 +1131,35 @@ function meter(pct, fill, thin){
 function msFill(ms){ return ms < 0 ? "var(--bad)" : ms < 60 ? "var(--fast)" : ms < 260 ? "var(--slow)" : "var(--bad)"; }
 function msInk(ms){ return ms < 0 ? "var(--badInk)" : ms < 60 ? "var(--fastInk)" : ms < 260 ? "var(--slowInk)" : "var(--badInk)"; }
 function verdict(level, text){ return '<div class="tverd ' + level + '">' + ico(level === "ok" ? GLYPH.check : level === "bad" ? GLYPH.cross : level === "warn" ? GLYPH.bang : GLYPH.dots, 16) + '<div>' + text + '</div></div>'; }
+/* a tab's head, for a tall narrow column: what it is and any action on one
+   line, then a line about it, then how it is doing */
 function thead(glyph, title, sub, right){
-  return '<div class="thead">' + ico(glyph, 16) + '<b>' + title + '</b>' +
-         (sub ? '<span class="tsub">' + sub + '</span>' : '') +
-         '<div class="tright">' + tabState() + (right || "") + '</div></div>';
+  return '<div class="thead"><div class="th1">' + ico(glyph, 16) + '<b>' + title + '</b>' + (right ? '<div class="tright">' + right + '</div>' : '') + '</div>' +
+         (sub ? '<div class="tsub">' + sub + '</div>' : '') + tabState() + '</div>';
+}
+/* one row of a tab: a mark, a name and its number on the first line, a line
+   about it under that, and a bar if it has one. Rows stretch to fill the
+   column's height, and the column scrolls only once they reach their least. */
+function nrow(o){
+  return '<div class="nrow' + (o.hot ? " hot" : "") + '"' + (o.click ? ' onclick="' + o.click + '"' : '') + '>' + (o.lvl ? mark(o.lvl) : '') +
+    '<div class="nb"><div class="n1"><span class="nn">' + o.name + '</span>' + (o.val != null ? '<span class="nv"' + (o.ink ? ' style="color:' + o.ink + '"' : '') + '>' + o.val + '</span>' : '') + '</div>' +
+    (o.sub ? '<div class="n2"' + (o.subInk ? ' style="color:' + o.subInk + '"' : '') + '>' + o.sub + '</div>' : '') +
+    (o.extra || '') + (o.meter || '') + '</div>' + (o.act || '') + '</div>';
+}
+/* the one way of saying something is on its way: the orb, large, and what it is doing */
+function orbHtml(state, size, key){ return '<i class="orb" data-orb="' + (state || "working") + '" data-size="' + (size || 48) + '"' + (key ? ' data-orb-key="' + key + '"' : '') + '></i>'; }
+function loadingLine(text, state){ return '<div class="tload">' + orbHtml(state, 48, "t:" + text) + '<span>' + esc(text) + '</span></div>'; }
+function nlist(rows, fill){ return '<div class="nlist' + (fill === false ? "" : " fill") + '">' + rows.join("") + '</div>'; }
+function nsec(t){ return '<div class="nsec">' + t + '</div>'; }
+function tempty(glyph, title, text){
+  return '<div class="tempty">' + ico(glyph, 32) + '<b>' + title + '</b><p>' + text + '</p></div>';
+}
+/* a placeholder in the shape of the list that is coming */
+function skRows(n){
+  var h = '';
+  for (var i = 0; i < n; i++) h += '<div class="nrow"><span class="mark idle"></span><div class="nb"><div class="n1"><span class="nn"><span class="sk skt" style="width:' + (45 + (i * 17) % 35) + '%"></span></span></div>' +
+    '<div class="n2"><span class="sk skt" style="width:' + (25 + (i * 11) % 30) + '%"></span></div></div></div>';
+  return '<div class="nlist fill">' + h + '</div>';
 }
 
 /* "1 Gbps", "866.7 Mbps", "1000baseT" -> megabits a second, or 0 */
@@ -1192,8 +1218,10 @@ function tabStates(d){
 
 /* each tab's own state, in words, so the dot never has to be learned */
 var TABSAYS = {ok:"All fine", warn:"Worth a look", bad:"Something is wrong", idle:"Not measured yet"};
+var TABGLYPH = {dns:"globe", relays:"relay", steam:"lock", path:"route", spikes:"spike", frames:"frame", rig:"chip", link:"cable"};
 function tabLabel(b, s2){
-  return '<i class="tdot ' + s2.level + '"></i><span class="tlab">' + esc(b.dataset.label) + '</span>' +
+  var g = b.dataset.t === "link" && lastData && lastData.link && lastData.link.type === "Wi-Fi" ? "wifi" : TABGLYPH[b.dataset.t];
+  return '<span class="tic">' + ico(GLYPH[g], 18) + '<i class="tdot ' + s2.level + '"></i></span><span class="tlab">' + esc(b.dataset.label) + '</span>' +
     '<em class="tcount ' + s2.level + '">' + (s2.n ? s2.n : "") + '</em>';
 }
 /* the same dot, with its meaning written beside it, at the head of the open tab */
@@ -1204,46 +1232,36 @@ function tabState(){
 }
 var tabSt = {};
 function renderTab(d){
-  var st = tabSt = tabStates(d), sig = "";
+  var st = tabSt = tabStates(d);
   Array.prototype.forEach.call($("tabs").querySelectorAll(":scope > button[data-t]"), function(b){
-    if (!b.dataset.label) b.dataset.label = b.textContent.trim();
     var s2 = st[b.dataset.t] || {level:"idle", n:0}, h = tabLabel(b, s2);
-    sig += h;
-    if (b.dataset.h !== h){ b.dataset.h = h; b.innerHTML = h; b.title = b.dataset.label.charAt(0) + b.dataset.label.slice(1).toLowerCase() + ": " + TABSAYS[s2.level].toLowerCase(); }
+    if (b.dataset.h !== h){ b.dataset.h = h; b.innerHTML = h; b.title = b.dataset.label + ": " + TABSAYS[s2.level].toLowerCase(); }
     b.classList.toggle("on", b.dataset.t === tab);
   });
-  if ($("tabs").dataset.sig !== sig){ $("tabs").dataset.sig = sig; fitTabs(); }
-  paintTabsMini();
   var b = $("tabbody"), html = "";
 
   if (tab === "dns"){
-    var cur = d.dns.current || [], seen = d.dns.seen || [];
-    html = thead(GLYPH.globe, esc(d.dns.host), cur.length ? "resolves to " + cur.length + " address" + (cur.length > 1 ? "es" : "") : "",
-      cur.length ? '<div class="chips">' + cur.map(function(ip){ return '<div class="chip mon copy">' + esc(ip) + '</div>'; }).join("") + '</div>'
-                 : '<div class="chips"><div class="chip bad">lookup failed</div></div>');
-    if (seen.length)
-      html += '<div class="srow" style="grid-template-columns:auto 1fr"><span class="scap" style="text-align:left">SEEN</span>' +
-              '<div class="chips">' + seen.map(function(o){ return '<div class="chip copy' + (o.monitored ? " mon" : "") + '">' + esc(o.ip) + '</div>'; }).join("") + '</div></div>';
+    var cur = d.dns.current || [], seen = (d.dns.seen || []).filter(function(o){ return cur.indexOf(o.ip) < 0; });
+    html = thead(GLYPH.globe, esc(d.dns.host), cur.length ? "Your address book points it at " + cur.length + " address" + (cur.length > 1 ? "es" : "") + " right now." : "Your address book did not answer for it.");
+    html += '<div class="chipset">' + (cur.length ? '<div class="chips">' + cur.map(function(ip){ return '<div class="chip mon copy">' + esc(ip) + '</div>'; }).join("") + '</div>'
+                                                   : '<div class="chips"><div class="chip bad">no answer</div></div>') +
+      (seen.length ? '<span class="chiplab">Seen before</span><div class="chips">' + seen.map(function(o){ return '<div class="chip copy' + (o.monitored ? " mon" : "") + '">' + esc(o.ip) + '</div>'; }).join("") + '</div>' : '') + '</div>';
     var rows = (d.dnsRace && d.dnsRace.rows) || [];
-    if (!rows.length){
-      html += '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">' +
-        'Racing five address books against each other</div>' + skTable(4, 3);
-    }
+    html += nsec("Five address books, raced");
+    if (!rows.length) html += loadingLine("Racing five address books against each other") + skRows(5);
     else {
       var slow = 8; rows.forEach(function(r){ if (r.ok && r.ms > slow) slow = r.ms; });
       var norm = function(x){ return (x || "").split(/\s*,\s*/).sort().join(","); };
       var agree = {}; rows.forEach(function(r){ if (r.ok) agree[norm(r.ips)] = (agree[norm(r.ips)] || 0) + 1; });
       var top = ""; Object.keys(agree).forEach(function(k){ if (!top || agree[k] > agree[top]) top = k; });
-      html += '<div class="scap" style="text-align:left;margin:var(--sp-8) 0 var(--sp-4)">FIVE ADDRESS BOOKS, RACED</div><div class="rows c-dns">';
-      rows.forEach(function(r){
+      html += nlist(rows.map(function(r){
         var odd = r.ok && top && norm(r.ips) !== top;
         var lvl = !r.ok ? "bad" : odd ? "warn" : "ok";
-        html += '<div class="srow">' + mark(lvl) +
-          '<div class="sname">' + esc(r.name) + (r.server ? '<em>' + esc(r.server) + '</em>' : '') + '</div>' +
-          (r.ok ? meter((r.ms / slow) * 100, msFill(r.ms)) : '<div class="smute" style="color:var(--badInk)">no answer</div>') +
-          '<div class="sval" style="color:' + (r.ok ? msInk(r.ms) : "var(--badInk)") + '">' + (r.ok ? r.ms + "ms" : "fail") + '</div></div>';
-      });
-      html += '</div>';
+        return nrow({lvl:lvl, name:esc(r.name), val:r.ok ? r.ms + "ms" : "fail", ink:r.ok ? msInk(r.ms) : "var(--badInk)",
+          sub:esc(r.server || "") + (r.server ? " · " : "") + (!r.ok ? "no answer" : odd ? "a different answer" : "the same answer"),
+          subInk:!r.ok ? "var(--badInk)" : odd ? "var(--slowInk)" : "",
+          meter:r.ok ? meter((r.ms / slow) * 100, msFill(r.ms), true) : ""});
+      }));
       html += d.dnsRace.disagree
         ? verdict("bad", "They do not agree. One of them is being tampered with, or is out of date. Prefer the one whose addresses you can actually reach.")
         : verdict("ok", "All five agree on the same addresses, so nothing is being tampered with.");
@@ -1252,109 +1270,86 @@ function renderTab(d){
 
   else if (tab === "relays"){
     var rl = d.relays || {}, best = rl.best || [];
-    html = thead(GLYPH.relay, "Valve relay network",
-      rl.status === "scanning" ? ("measuring " + rl.scanned + " of " + rl.total + "...") : rl.updated ? ("updated " + esc(rl.updated)) : "",
+    html = thead(GLYPH.relay, "Steam's routes",
+      rl.status === "scanning" ? ("Measuring " + rl.scanned + " of " + rl.total + "...") : rl.updated ? ("Your ping to each of Valve's relays, measured at " + esc(rl.updated) + ".") : "Your ping to each of Valve's relays.",
       '<button class="minibtn" onclick="rescanRelays(this)">Rescan</button>');
-    if (rl.status === "scanning" || !best.length){
-      html += '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">' +
-        'Reaching every Valve waypoint for the first time</div>' + skTable(5, 4);
-    }
+    if (rl.status === "scanning" || !best.length) html += loadingLine("Reaching every Valve relay for the first time") + skRows(8);
     else {
       var worst = 20; best.forEach(function(r){ if (r.ms > worst) worst = r.ms; });
-      html += '<div class="rows c-relay">';
-      best.forEach(function(r, i){
-        html += '<div class="srow">' + mark(r.ms < 0 ? "bad" : r.ms < 120 ? "ok" : r.ms < 260 ? "warn" : "bad") +
-          '<div class="sname">' + esc(r.desc) + (i === 0 ? '<em>the best route for you</em>' : '') + '</div>' +
-          (r.ms < 0 ? '<div class="smute">no answer</div>' : meter((r.ms / worst) * 100, msFill(r.ms))) +
-          '<div class="sval" style="color:' + msInk(r.ms) + '">' + (r.ms < 0 ? "--" : r.ms + "ms") + '</div>' +
-          '<button class="addbtn" title="Watch this relay on the board" onclick="addRelay(\'' + esc(r.code) + '\',\'' + esc(r.ip) + '\')">' + icon("add", 16) + 'Watch</button></div>';
-      });
-      html += '</div>' + verdict(best[0] && best[0].ms >= 0 && best[0].ms < 120 ? "ok" : "warn",
-        "Your game traffic rides this network. The top row is the route Steam should be picking for you - " +
-        esc(best[0] ? best[0].desc : "") + " at " + (best[0] && best[0].ms >= 0 ? best[0].ms + "ms" : "no answer") + ".");
+      html += nlist(best.map(function(r, i){
+        return nrow({lvl:r.ms < 0 ? "bad" : r.ms < 120 ? "ok" : r.ms < 260 ? "warn" : "bad", name:esc(r.desc),
+          val:r.ms < 0 ? "--" : r.ms + "ms", ink:msInk(r.ms), sub:i === 0 ? "The best route for you" : esc(r.code || ""),
+          meter:r.ms < 0 ? "" : meter((r.ms / worst) * 100, msFill(r.ms), true),
+          act:'<button class="nadd" title="Watch this relay on the board" aria-label="Watch ' + esc(r.desc) + '" onclick="addRelay(\'' + esc(r.code) + '\',\'' + esc(r.ip) + '\')">' + icon("add", 16) + '</button>'});
+      }));
+      html += verdict(best[0] && best[0].ms >= 0 && best[0].ms < 120 ? "ok" : "warn",
+        "Your game traffic rides this network. The top one is the route Steam should be picking for you: " +
+        esc(best[0] ? best[0].desc : "") + ", " + (best[0] && best[0].ms >= 0 ? best[0].ms + "ms" : "no answer") + ".");
     }
   }
 
   else if (tab === "steam"){
     var bl = d.blocks || {}, rws = bl.rows || [];
-    if (!rws.length) html = thead(GLYPH.lock, "Steam services", "asking Steam whether it answers you",
-      '') + skTable(4, 3);
+    if (!rws.length) html = thead(GLYPH.lock, "Steam's answers", "Asking Steam whether it answers you.") + loadingLine("Asking Steam") + skRows(4);
     else {
-      var okN = 0, slow2 = 1;
-      rws.forEach(function(r){ if (r.state === "ok") okN++; if (r.ms > slow2) slow2 = r.ms; });
-      html = thead(GLYPH.lock, "Steam services", okN + " of " + rws.length + " answering normally");
-      html += '<div class="rows c-steam">';
-      rws.forEach(function(r){
-        var m = {ok:["answers normally", "ok"], forbidden:["you are being blocked", "bad"],
-               filtered:["something returned a block page", "bad"],
-               unreachable:["no answer at all", "bad"], error:["it answered with a problem", "warn"]};
-        var v = m[r.state] || [r.state, "warn"];
-        html += '<div class="srow">' + mark(v[1]) +
-          '<div class="sname">' + esc(r.name) + '</div>' +
-          '<div class="smute" style="color:' + (v[1] === "ok" ? "var(--mute)" : v[1] === "bad" ? "var(--badInk)" : "var(--slowInk)") + '">' + esc(v[0]) + '</div>' +
-          '<div class="sval" style="color:' + (r.ms >= 0 ? msInk(r.ms) : "var(--dim)") + '">' + (r.ms >= 0 ? r.ms + "ms" : "-") + '</div></div>';
-      });
-      html += '</div>' + verdict(okN === rws.length ? "ok" : "bad", esc(bl.verdict));
+      var okN = 0;
+      rws.forEach(function(r){ if (r.state === "ok") okN++; });
+      html = thead(GLYPH.lock, "Steam's answers", okN + " of " + rws.length + " answer normally.");
+      var M = {ok:["Answers normally", "ok"], forbidden:["You are being blocked", "bad"], filtered:["Something sent a block page instead", "bad"],
+               unreachable:["No answer at all", "bad"], error:["It answered with a problem", "warn"]};
+      html += nlist(rws.map(function(r){
+        var v = M[r.state] || [r.state, "warn"];
+        return nrow({lvl:v[1], name:esc(r.name), val:r.ms >= 0 ? r.ms + "ms" : "-", ink:r.ms >= 0 ? msInk(r.ms) : "var(--dim)",
+          sub:esc(v[0]), subInk:v[1] === "ok" ? "" : v[1] === "bad" ? "var(--badInk)" : "var(--slowInk)"});
+      }));
+      html += verdict(okN === rws.length ? "ok" : "bad", esc(bl.verdict));
     }
   }
 
   else if (tab === "path"){
     var pp = d.path || {};
-    if (!pp.host) html = thead(GLYPH.route, "Each step, live", "nothing being traced") +
-      '<div class="note">Open any card and press "Watch every hop" to follow each router between you and that address. A red hop is where your connection actually breaks.</div>';
+    if (!pp.host) html = thead(GLYPH.route, "The route", "Nothing being followed right now.") +
+      tempty(GLYPH.route, "Follow the route to any box", "Open a box and press Watch each step live. Every router between you and it shows here, checked once a second. The first one that starts losing checks is where the trouble is.");
     else if (pp.status === "discovering")
-      html = thead(GLYPH.route, esc(pp.host), "finding the routers... " + (pp.hops ? pp.hops.length : 0) + " found",
-        '') + skTable(4, 4);
-    else html = thead(GLYPH.route, esc(pp.host), (pp.hops || []).length + " hops") + renderPath(pp, true);
+      html = thead(GLYPH.route, esc(cfgName(pp.host)), "Finding the routers on the way... " + (pp.hops ? pp.hops.length : 0) + " found") + loadingLine("Finding each step") + skRows(6);
+    else html = thead(GLYPH.route, esc(cfgName(pp.host)), (pp.hops || []).length + " steps, each checked once a second") + renderPath(pp, true);
   }
 
   else if (tab === "spikes"){
+    html = thead(GLYPH.spike, "Spikes", "The bad moments the average hides.");
     var worstP = 20;
     d.targets.forEach(function(t){ if (t.p99 > worstP) worstP = t.p99; });
-    html = thead(GLYPH.spike, "What you actually feel", "P95, P99 and the spikes the average hides");
-    html += '<div class="srow" style="grid-template-columns:16px minmax(80px,1.1fr) minmax(34px,1fr) 44px 44px 46px 48px;border-bottom:var(--bw-1) solid var(--line2)">' +
-      '<span></span><span class="scap" style="text-align:left">WHAT</span><span class="scap" style="text-align:left">ITS WORST, AGAINST THE WORST OF ALL</span>' +
-      '<span class="scap">95% UNDER</span><span class="scap">99% UNDER</span><span class="scap">SPIKES</span><span class="scap">LOST 1h</span></div>';
-    html += '<div class="rows c-spike">';
-    d.targets.forEach(function(t){
+    html += nlist(d.targets.map(function(t){
       var lvl = t.lossHour >= 2 ? "bad" : (t.spikes10 >= 10 || t.p99 > t.highMs) ? "warn" : "ok";
-      html += '<div class="srow">' + mark(lvl) +
-        '<div class="sname">' + esc(t.name) + '</div>' +
-        meter(t.p99 > 0 ? (t.p99 / worstP) * 100 : 2, msFill(t.p99 < 0 ? -1 : t.p99)) +
-        '<div class="sval">' + msTxt(t.p95) + '</div>' +
-        '<div class="sval" style="color:' + msInk(t.p99 < 0 ? -1 : t.p99) + '">' + msTxt(t.p99) + '</div>' +
-        '<div class="sval" style="color:' + (t.spikes10 >= 10 ? "var(--badInk)" : t.spikes10 > 0 ? "var(--slowInk)" : "var(--mute)") + '">' + t.spikes10 + '</div>' +
-        '<div class="sval" style="color:' + (t.lossHour >= 2 ? "var(--badInk)" : t.lossHour > 0 ? "var(--slowInk)" : "var(--mute)") + '">' + t.lossHour + '%</div></div>';
-    });
-    html += '</div>' + verdict("idle", "95% under means 95 out of every 100 replies were faster than that. The other 5 are the ones you feel. A spike is any reply more than twice that box's own normal.");
+      var st = function(lab, v, ink){ return '<div><span>' + lab + '</span><b' + (ink ? ' style="color:' + ink + '"' : '') + '>' + v + '</b></div>'; };
+      return nrow({lvl:lvl, name:esc(t.name),
+        extra:'<div class="nstats two">' + st("95% under", msTxt(t.p95)) + st("99% under", msTxt(t.p99), msInk(t.p99 < 0 ? -1 : t.p99)) +
+          st("Spikes", t.spikes10, t.spikes10 >= 10 ? "var(--badInk)" : t.spikes10 > 0 ? "var(--slowInk)" : "") +
+          st("Lost, 1h", t.lossHour + "%", t.lossHour >= 2 ? "var(--badInk)" : t.lossHour > 0 ? "var(--slowInk)" : "") + '</div>',
+        meter:meter(t.p99 > 0 ? (t.p99 / worstP) * 100 : 2, msFill(t.p99 < 0 ? -1 : t.p99), true)});
+    }));
+    html += verdict("idle", "95% under means 95 of every 100 replies were faster than that; the other 5 are the ones you feel. A spike is a reply more than twice that box's own normal.");
   }
 
   else if (tab === "rig"){
     var rg = d.rig || {}, ck = rg.checks || [];
     var bad = 0, warn = 0;
     ck.forEach(function(k){ if (k.state === "bad") bad++; else if (k.state === "warn") warn++; });
-    html = thead(GLYPH.chip, "Your PC", rg.updated ? ("checked " + esc(rg.updated)) : "",
+    html = thead(GLYPH.chip, "Your PC", rg.updated ? ("The usual causes of stutter, checked at " + esc(rg.updated) + ".") : "The usual causes of stutter.",
       '<button class="minibtn" onclick="rescanRig(this)">Rescan</button>');
-    if (!ck.length){
-      html += '<div class="row" style="margin:0 0 var(--sp-8);color:var(--mute);font-weight:600">' +
-        'Working out what on this PC could be causing stutter</div>' + skTable(5, 3);
-    }
+    if (!ck.length) html += loadingLine("Working out what on this PC could cause stutter") + skRows(6);
     else {
       html += '<div class="tiles">' +
-        '<div class="tile"><span>CHECKED</span><b>' + ck.length + '</b><i>things</i></div>' +
-        '<div class="tile"><span>PROBLEMS</span><b style="color:' + (bad ? "var(--badInk)" : "var(--mute)") + '">' + bad + '</b><i>need fixing</i></div>' +
-        '<div class="tile"><span>WORTH A LOOK</span><b style="color:' + (warn ? "var(--slowInk)" : "var(--mute)") + '">' + warn + '</b><i>not urgent</i></div>' +
-        '</div><div class="rows c-rig">';
-      ck.forEach(function(k, idx){
+        '<div class="tile"><span>CHECKED</span><b>' + ck.length + '</b></div>' +
+        '<div class="tile"><span>PROBLEMS</span><b style="color:' + (bad ? "var(--badInk)" : "var(--mute)") + '">' + bad + '</b></div>' +
+        '<div class="tile"><span>WORTH A LOOK</span><b style="color:' + (warn ? "var(--slowInk)" : "var(--mute)") + '">' + warn + '</b></div></div>';
+      html += nlist(ck.map(function(k, idx){
         var lvl = k.state === "bad" ? "bad" : k.state === "warn" ? "warn" : "ok";
-        var word = k.state === "bad" ? "problem" : k.state === "warn" ? "worth a look" : "fine";
-        html += '<div class="srow hot" onclick="openRig(' + idx + ')">' + mark(lvl) +
-          '<div class="sname">' + esc(k.name) + '</div>' +
-          '<div class="smute">' + esc(k.value) + '</div>' +
-          '<div class="sval" style="color:' + (lvl === "ok" ? "var(--dim)" : lvl === "bad" ? "var(--badInk)" : "var(--slowInk)") + '">' + word +
-          (k.fix && k.fix.length ? ' ' + ico(GLYPH.arrow, 12) : '') + '</div></div>';
-      });
-      html += '</div>' + verdict(bad ? "bad" : warn ? "warn" : "ok",
+        var word = k.state === "bad" ? "Problem" : k.state === "warn" ? "Worth a look" : "Fine";
+        return nrow({lvl:lvl, hot:true, click:"openRig(" + idx + ")", name:esc(k.name), sub:esc(k.value),
+          val:word + (k.fix && k.fix.length ? ' ' + ico(GLYPH.arrow, 12) : ''), ink:lvl === "ok" ? "var(--dim)" : lvl === "bad" ? "var(--badInk)" : "var(--slowInk)"});
+      }));
+      html += verdict(bad ? "bad" : warn ? "warn" : "ok",
         bad || warn ? "Click any row for the reason and the exact steps. Nothing is changed for you."
                     : "Nothing here is causing stutter. Click any row to see what was checked.");
     }
@@ -1362,33 +1357,27 @@ function renderTab(d){
 
   else if (tab === "link"){
     var l = d.link || {};
-    if (!l.type) html = thead(GLYPH.cable, "This PC's connection", "reading how you are connected",
-      '') + skTable(3, 2);
+    if (!l.type) html = thead(GLYPH.cable, "Connection", "Reading how this PC is connected.") + loadingLine("Reading how you are connected") + skRows(4);
     else {
-      var wifi = l.type === "Wi-Fi", sig = l.signal, mb = linkMbps(l.speed);
-      /* one line each, and only what is known: what it is, how it says so, what it means */
-      var row = function(lvl, label, value, say){
-        return '<div class="srow">' + mark(lvl) + '<div class="sname">' + label + '</div>' +
-               '<div class="sval">' + value + '</div><div class="smute">' + say + '</div></div>';
-      };
+      var wifi = l.type === "Wi-Fi", sig = l.signal, mb = linkMbps(l.speed), rowsL = [];
+      var row = function(lvl, label, value, say){ return nrow({lvl:lvl, name:label, val:value, sub:say}); };
       html = thead(wifi ? GLYPH.wifi : GLYPH.cable, wifi ? "Wi-Fi" : "Cable", esc(wifi && l.ssid ? l.ssid : l.name || ""));
-      html += '<div class="rows c-link">';
       if (wifi && sig >= 0)
-        html += row(sig < 60 ? "bad" : sig < 75 ? "warn" : "ok", "Signal", sig + "%",
-          sig < 60 ? "Weak. Expect spikes and lost checks." : sig < 75 ? "Patchy. Fine most of the time, spiky some of it." : "Strong.");
+        rowsL.push(row(sig < 60 ? "bad" : sig < 75 ? "warn" : "ok", "Signal", sig + "%",
+          sig < 60 ? "Weak. Expect spikes and lost checks." : sig < 75 ? "Patchy. Fine most of the time, spiky some of it." : "Strong."));
       if (wifi && l.band)
-        html += row(/^2/.test(l.band) ? "warn" : "ok", "Band", esc(l.band),
-          /^2/.test(l.band) ? "Reaches further, but crowded: neighbours' Wi-Fi shares it." : "The faster, less crowded one.");
+        rowsL.push(row(/^2/.test(l.band) ? "warn" : "ok", "Band", esc(l.band),
+          /^2/.test(l.band) ? "Reaches further, but crowded: neighbours' Wi-Fi shares it." : "The faster, less crowded one."));
       if (l.speed)
-        html += row(mb && mb < 100 ? "warn" : "ok", "Link speed", esc(l.speed),
+        rowsL.push(row(mb && mb < 100 ? "warn" : "ok", "Link speed", esc(l.speed),
           wifi ? "Between this PC and your router, right now. It drops as the signal does."
                : mb && mb < 100 ? "Slow for a cable. Usually a damaged cable or a plug not fully in."
-                                : "Between this PC and your router. More than any game needs.");
+                                : "Between this PC and your router. More than any game needs."));
       if (l.vpn !== undefined)
-        html += row(l.vpn ? "warn" : "ok", "VPN", l.vpn ? "On" : "Off",
+        rowsL.push(row(l.vpn ? "warn" : "ok", "VPN", l.vpn ? "On" : "Off",
           l.vpn ? "Everything goes through " + esc(l.vpn) + " first, a detour that adds ping."
-                : "Nothing is taking your games the long way round.");
-      html += '</div>';
+                : "Nothing is taking your games the long way round."));
+      html += nlist(rowsL);
       var weak = wifi && sig >= 0 && sig < 75;
       html += verdict(weak ? "bad" : wifi ? "warn" : l.vpn ? "warn" : "ok",
         (wifi ? (weak ? "Your Wi-Fi signal is weak, which is the most common cause of random spikes. A cable removes the whole question."
@@ -1399,7 +1388,7 @@ function renderTab(d){
   }
 
   else if (tab === "frames"){
-    html = renderFrames(d.frames || {});
+    html = thead(GLYPH.frame, "FPS", "Every frame your game draws, and how steady they are.") + renderFrames(d.frames || {});
   }
   if (b.dataset.k === html) return;
   b.dataset.k = html;
@@ -1553,7 +1542,7 @@ function addEventRow(item){
   }
   var li = document.createElement("li");
   var nm = key && cfg[key] ? cfg[key].name : "";
-  li.dataset.same = same;
+  li.dataset.same = same; li.dataset.k = ev.k;
   li.innerHTML = '<div class="head"><time>' + esc(ev.t) + '</time><span class="msg ' + ev.k + '">' + esc(ev.m) + '</span><em class="evn"></em>' +
     (key ? '<button class="evopen" data-open="' + esc(key) + '" title="Open ' + esc(nm) + '" aria-label="Open ' + esc(nm) + '">' + icon("open", 16) + '</button>' : '') +
     '<span class="chev">' + icon("chevronRight", 16) + '</span></div>' +
@@ -2241,91 +2230,56 @@ function ftSpark(pts, med){
 
 function renderFrames(f){
   /* not Windows - say so plainly and stop */
-  if (!f.supported){
-    return '<div class="ftcard"><div class="ftcardh">Frametimes are Windows only</div>' +
-      '<p class="note">' + esc(f.why || "") + '</p>' +
-      '<p class="note">Everything else in Nitpick works here as normal. The network half of the ' +
-      'picture is complete on this machine - it is only the frame-by-frame half that needs Windows.</p></div>';
-  }
-  if (!f.hasTool){
-    return '<div class="ftcard"><div class="ftcardh">The measuring tool is missing</div>' +
-      '<p class="note">Frametimes are read using Intel PresentMon, which should be bundled in ' +
-      '<code>tools/presentmon</code>. It is not there. Put <code>PresentMon-&lt;version&gt;-x64.exe</code> ' +
-      'in that folder and this tab will start working.</p></div>';
-  }
+  if (!f.supported)
+    return tempty(GLYPH.frame, "Frame times are Windows only", esc(f.why || "") + " Everything else in Nitpick works here as normal.");
+  if (!f.hasTool)
+    return tempty(GLYPH.frame, "The measuring tool is missing", "Frame times are read with Intel PresentMon, which should be bundled in tools/presentmon. It is not there.");
 
-  var st = f.stats, head = "";
-
-  /* idle - offer to start */
+  var st = f.stats;
+  /* idle: what it does, what it needs, and the one button */
   if (f.state === "idle" || f.state === "error"){
     var games = f.games || [];
-    head = '<div class="row" style="margin:0 0 var(--sp-8)">' +
-      '<button class="minibtn" onclick="askFrames()">Measure frametimes</button>' +
-      '<span style="color:var(--dim);font-weight:600">' +
-      (games.length ? esc(games[0].name) + " is running" : "No game detected - it will watch whatever starts") +
-      '</span>' +
+    return '<div class="tempty ftidle">' + ico(GLYPH.frame, 32) + '<b>Measure your frames</b>' +
+      '<p>' + (games.length ? esc(games[0].name) + " is running." : "No game is running yet; it will watch whatever starts.") + '</p>' +
+      '<button class="btn primary" onclick="askFrames()">Measure frametimes</button>' +
+      (f.error ? '<p class="fterr">' + esc(f.error) + '</p>' : '') +
+      '<p>It watches every frame your game draws and tells you whether your PC or your connection is what you are feeling. ' +
+      'It needs administrator rights for one reason' + (framesExplained() ? '.' : ', which it explains before it does anything.') + '</p>' +
       (framesExplained() ? '<button class="whylink" onclick="showFramesPanel(false)">Why does this need permission?</button>' : '') +
-      '</div>';
-    if (f.error) head += '<div class="verdict" style="color:var(--bad)">' + esc(f.error) + '</div>';
-    return head +
-      '<p class="note">This watches every frame your game draws and tells you whether your PC or your ' +
-      'connection is what you are feeling. It needs administrator rights for one reason' +
-      (framesExplained() ? ', explained above.' : ', which it will explain before it does anything.') +
-      '</p>' +
-      (games.length > 1 ? '<div class="note">Also running: ' +
-        esc(games.slice(1).map(function(g){ return g.name; }).join(", ")) + '</div>' : "");
+      (games.length > 1 ? '<p>Also running: ' + esc(games.slice(1).map(function(g){ return g.name; }).join(", ")) + '</p>' : '') + '</div>';
   }
-
-  if (f.state === "starting"){
-    return '<div class="note">Waiting for Windows to grant administrator rights. If you see a prompt, ' +
-           'that is the one. Nothing is measured until you say yes.</div>';
-  }
+  if (f.state === "starting")
+    return '<div class="tempty">' + orbHtml("working", 64, "frames") + '<b>Waiting for Windows</b><p>If you see a prompt asking for administrator rights, that is the one. Nothing is measured until you say yes.</p></div>';
 
   /* live or finished */
   var live = f.state === "live";
-  head = '<div class="row" style="margin:0 0 var(--sp-8)">' +
-    '<b>' + esc(f.game || f.exe || "Capturing") + '</b>' +
-    '<span class="tag pr">' + (live ? "LIVE" : "FINISHED") + '</span>' +
-    '<span style="color:var(--dim);font-weight:600">' + f.seconds + 's, ' + f.total + ' frames</span>' +
-    (live ? '<button class="minibtn" style="margin-left:auto" onclick="stopFrames()">Stop</button>'
-          : '<button class="minibtn" style="margin-left:auto" onclick="openReport()">Session report</button>') +
-    '</div>';
-
-  if (!st) return head + '<div class="note">Waiting for the first frames...</div>';
+  var head = '<div class="fthead"><div class="th1"><b>' + esc(f.game || f.exe || "Capturing") + '</b><span class="tag pr">' + (live ? "LIVE" : "FINISHED") + '</span></div>' +
+    '<div class="ftmeta"><span>' + f.seconds + 's, ' + f.total + ' frames</span>' +
+    (live ? '<button class="minibtn" onclick="stopFrames()">Stop</button>' : '<button class="minibtn" onclick="openReport()">Session report</button>') + '</div></div>';
+  if (!st) return head + '<div class="tempty">' + orbHtml("working", 64, "frames") + '<b>Waiting for the first frames</b></div>';
 
   var lowCol = st.low1 < st.fps * 0.5 ? "var(--badInk)" : st.low1 < st.fps * 0.7 ? "var(--slowInk)" : "var(--fastInk)";
   var boundTxt = f.bound === "cpu" ? "CPU bound" : f.bound === "gpu" ? "GPU bound" : "Shared";
   var boundCol = f.bound === "cpu" ? "var(--slowInk)" : f.bound === "gpu" ? "var(--fastInk)" : "var(--mute)";
   var boundBar = f.bound === "cpu" ? "var(--slow)" : f.bound === "gpu" ? "var(--fast)" : "var(--ctl)";
-
   return head +
-    '<div class="ftnow"><b>' + st.ft.toFixed(1) + '</b><span>ms this frame</span>' +
-    '<em>' + st.ftAvg.toFixed(1) + 'ms average over the last ' + st.window + ' frames</em></div>' +
+    '<div class="ftnow"><b>' + st.ft.toFixed(1) + '</b><span>ms this frame</span></div>' +
+    '<div class="ftavg">' + st.ftAvg.toFixed(1) + 'ms average over the last ' + st.window + ' frames</div>' +
     ftSpark(st.graph, st.ftMedian) +
-
     '<div class="ftrow">' +
       '<div class="ftstat"><span>AVERAGE</span><b>' + st.fps + '</b><i>fps</i></div>' +
       '<div class="ftstat"><span>1% LOW</span><b style="color:' + lowCol + '">' + st.low1 + '</b><i>fps</i></div>' +
       '<div class="ftstat"><span>0.1% LOW</span><b style="color:' + lowCol + '">' + st.low01 + '</b><i>fps</i></div>' +
       '<div class="ftstat"><span>DROPPED</span><b>' + f.dropped + '</b><i>frames</i></div>' +
-      '<div class="ftstat"><span>STUTTERS</span><b style="color:' + (f.stutters > 20 ? "var(--slowInk)" : "var(--mute)") + '">' + f.stutters + '</b><i>&gt;2x median</i></div>' +
+      '<div class="ftstat"><span>STUTTERS</span><b style="color:' + (f.stutters > 20 ? "var(--slowInk)" : "var(--mute)") + '">' + f.stutters + '</b><i>over 2x normal</i></div>' +
     '</div>' +
-    '<div class="note">The average is the number everyone quotes and it hides the problem. The lows are ' +
-    'the slowest 1 percent and 0.1 percent of your frames - those are the ones you actually feel as a ' +
-    'stutter. A big gap between the average and the lows means the game is uneven even when the average ' +
-    'looks fine.</div>' +
-
+    '<div class="note">The lows are the slowest 1 and 0.1 percent of your frames: the ones you feel as a stutter. A big gap between them and the average means the game is uneven even when the average looks fine.</div>' +
     (st.gpuBusy >= 0 ?
       '<div class="ftbound">' +
         '<div class="ftbar"><span>FRAME</span><div class="ftbt"><i style="width:100%;background:var(--ctl)"></i></div><b>' + st.ftAvg.toFixed(1) + 'ms</b></div>' +
         '<div class="ftbar"><span>GPU BUSY</span><div class="ftbt"><i style="width:' + Math.min(100, f.gpuShare) + '%;background:' + boundBar + '"></i></div><b>' + st.gpuBusy.toFixed(1) + 'ms</b></div>' +
-        '<div class="ftverd" style="color:' + boundCol + '">' + boundTxt + ' &middot; GPU busy for ' + f.gpuShare + '% of each frame</div>' +
-      '</div>' +
-      '<div class="note">GPU Busy is how long the graphics card actually works on a frame. The rest of ' +
-      'the frame is your processor. If the two bars nearly match, the graphics card is the limit. If GPU ' +
-      'Busy sits well short, the graphics card is waiting and your processor is the limit.</div>'
-    : '') +
-
+        '<div class="ftverd" style="color:' + boundCol + '">' + boundTxt + ' · the graphics card is busy for ' + f.gpuShare + '% of each frame</div>' +
+      '</div>' : '') +
     (f.verdict && f.verdict.text ? '<div class="verdict ftfinal">' + esc(f.verdict.text) + '</div>' : "");
 }
 
@@ -3648,229 +3602,192 @@ $("sfxSeg").addEventListener("click", function(ev){
 $("sfxTry").addEventListener("click", function(){ sfx("expand", false, true); });
 
 /* ============ the two panels ============
-   They stand one above the other on the right of the board. Each folds down
-   to a strip that keeps only what matters at a glance, and each can be held
-   by its head and carried, the way a card is: let go in the column on the
-   right and it settles there, above or below the other; let go anywhere else
-   and it stays where it was put, over the board. */
-var PANELS = {left:$("panelLeft"), right:$("panelRight")}, PKEYS = ["left", "right"];
-var pstate = {left:{c:0, f:null}, right:{c:0, f:null}, order:["left", "right"]};
+   Under the hood and Live events stand as two tall columns beside the boxes,
+   on the left of them or the right. Each folds sideways to a strip at its
+   outer edge that still says what is going on inside, and opens again from
+   it; neither can be hidden. Held for a moment, a column lifts and can be
+   carried to the other side, or past the other column; it only ever lands
+   to the left of every box or to the right of every box. */
+var PANES = {hood:$("panelHood"), events:$("panelEvents")}, PKEYS = ["hood", "events"];
+var pstate = {hood:{c:0, side:"right"}, events:{c:0, side:"right"}, order:["hood", "events"]};
 try {
-  var ps0 = JSON.parse(localStorage.getItem("nit.panels") || "null");
-  if (ps0 && ps0.left && ps0.right && ps0.order) pstate = ps0;
+  var ps0 = JSON.parse(localStorage.getItem("nit.panes") || "null");
+  if (ps0 && ps0.hood && ps0.events && ps0.order && ps0.order.length === 2) pstate = ps0;
+  localStorage.removeItem("nit.panels");
 } catch(e){}
-function savePanels(){ try { localStorage.setItem("nit.panels", JSON.stringify(pstate)); } catch(e){} }
-function docked(){ return pstate.order.filter(function(k){ return !pstate[k].f; }); }
-/* where everything is, so a change can be eased rather than jumped */
-function boardRects(){
-  var m = {cards:cardRects()};
-  PKEYS.forEach(function(k){ var r = PANELS[k].getBoundingClientRect(); m[k] = {l:r.left, t:r.top, w:r.width, h:r.height}; });
-  return m;
-}
-/* lay the panels out as pstate says: docked in order, folded or not, or floating */
+function savePanels(){ try { localStorage.setItem("nit.panes", JSON.stringify(pstate)); } catch(e){} }
+/* lay the columns out as pstate says: in order, each on its side, open or folded */
 function placePanels(){
-  var app = document.querySelector(".app"), dock = $("dock"), ar = app.getBoundingClientRect();
-  var k = ar.width / app.offsetWidth || 1;
-  pstate.order.forEach(function(key){ dock.appendChild(PANELS[key]); });
+  pstate.order.forEach(function(key){
+    $(pstate[key].side === "left" ? "dockL" : "dockR").appendChild(PANES[key]);
+  });
   PKEYS.forEach(function(key){
-    var p = PANELS[key], s = pstate[key];
+    var p = PANES[key], s = pstate[key];
     p.classList.toggle("collapsed", !!s.c);
-    p.classList.toggle("floating", !!s.f);
-    if (s.f){
-      var w = Math.min(s.f.w, app.offsetWidth - 2 * MO.px("--sp-16"));
-      var x = Math.max(0, Math.min(app.offsetWidth - w, s.f.x * app.offsetWidth));
-      var y = Math.max(0, Math.min(app.offsetHeight - MO.px("--sp-48"), s.f.y * app.offsetHeight));
-      p.style.left = Math.round(x) + "px"; p.style.top = Math.round(y) + "px"; p.style.width = Math.round(w) + "px";
-      p.style.height = s.c ? "" : Math.round(Math.min(s.f.h, app.offsetHeight - y)) + "px";
-    } else p.style.left = p.style.top = p.style.width = p.style.height = "";
+    p.classList.toggle("side-left", s.side === "left");
+    p.classList.toggle("side-right", s.side !== "left");
+    paintFold(key);
   });
-  app.classList.toggle("nodock", !docked().length);
-  snapTabs();
 }
-/* move from one layout to the next: each panel and each card eases from where it was */
-function easeBoard(before, skip){
-  var after = boardRects(), dur = MO.ms("--dur-expand"), ease = MO.tok("--ease");
-  setTimeout(snapTabs, dur + 20);
-  if (MO.still()) return;
-  /* In the column a panel's place follows the ones above it, so each one
-     eases its own height (its flex basis, held still for the while), and is
-     offset only by what that flow does not already carry it. */
-  var gap = MO.px("--sp-16"), dockTop = $("dock").getBoundingClientRect().top, y = dockTop;
-  docked().forEach(function(key){
-    var a = before[key], b = after[key], p = PANELS[key];
-    if (!a) return;
-    var off = key === skip ? 0 : a.t - y;
-    y += a.h + gap;
-    if (Math.abs(a.h - b.h) < 1 && Math.abs(off) < 1) return;
-    var k0 = {flexBasis:a.h + "px", flexGrow:0, flexShrink:0}, k1 = {flexBasis:b.h + "px", flexGrow:0, flexShrink:0};
-    if (key !== skip){ k0.transform = "translate3d(0," + off + "px,0)"; k1.transform = "none"; }
-    p.animate([k0, k1], {duration:dur, easing:ease});
-  });
-  PKEYS.forEach(function(key){
-    if (!pstate[key].f || key === skip) return;
-    var a = before[key], b = after[key], p = PANELS[key];
-    if (!a || Math.abs(a.l - b.l) + Math.abs(a.t - b.t) + Math.abs(a.w - b.w) + Math.abs(a.h - b.h) < 1) return;
-    p.animate([{transform:"translate3d(" + (a.l - b.l) + "px," + (a.t - b.t) + "px,0)", width:a.w + "px", height:a.h + "px"},
-               {transform:"none", width:b.w + "px", height:b.h + "px"}], {duration:dur, easing:ease});
-  });
-  var moved = false;
-  Object.keys(after.cards).forEach(function(c){ var a = before.cards[c], b = after.cards[c]; if (a && b && Math.abs(a.w - b.w) + Math.abs(a.l - b.l) > 1) moved = true; });
-  if (moved){ layout(order.length); morphCards(before.cards, cardRects(), [], 0); }
-}
-function setPanels(change){
-  var before = boardRects();
-  change();
-  savePanels(); placePanels(); layout(order.length);
-  easeBoard(before);
-  fitTabs();
-}
-/* the tab row sits on whole pixels, so its dots and counts line up with the letters at every height */
-function snapTabs(){
-  var t = $("tabs"); t.style.transform = "";
-  var y = t.getBoundingClientRect().top, f = y - Math.round(y);
-  if (Math.abs(f) > 0.01) t.style.transform = "translate3d(0," + (-f).toFixed(2) + "px,0)";
+/* the boxes take the room a column gives up or asks for: once it has
+   finished, they ease to the grid that suits their new size */
+function reflowBoard(before){
+  if (!built) return;
+  var b = before || cardRects();
+  layout(order.length);
+  morphCards(b, cardRects(), [], 0);
 }
 function paintFold(key){
-  var b = $(key === "left" ? "colLeft" : "colRight"), c = pstate[key].c;
-  b.innerHTML = icon(c ? "chevronDown" : "chevronUp", 16);
-  iconLabel(b, c ? "Show everything in this panel" : "Fold this panel down to a strip");
+  var b = $(key === "hood" ? "colHood" : "colEvents"), c = !!pstate[key].c, left = pstate[key].side === "left";
+  /* the chevron points the way the column will go */
+  b.innerHTML = icon(c === left ? "chevronRight" : "chevronLeft", 18);
+  iconLabel(b, c ? "Open " + (key === "hood" ? "Under the hood" : "Live events") : "Fold this column to a strip");
   b.setAttribute("aria-expanded", c ? "false" : "true");
 }
 function foldPanel(key, on){
   if (!!pstate[key].c === !!on) return;
   sfx(on ? "collapse" : "expand");
-  setPanels(function(){ pstate[key].c = on ? 1 : 0; });
-  paintFold(key);
+  pstate[key].c = on ? 1 : 0;
+  savePanels(); placePanels();
+  var p = PANES[key], before = null;
+  /* the grid is re-picked once the column has finished moving */
+  var done = function(ev){
+    if (ev && (ev.target !== p || ev.propertyName !== "width")) return;
+    p.removeEventListener("transitionend", done);
+    reflowBoard(before);
+  };
+  if (MO.still()) return reflowBoard();
+  before = null;
+  p.addEventListener("transitionend", done);
 }
-/* folded: the tabs become their marks, each with its dot */
-var TABGLYPH = {dns:"globe", relays:"relay", steam:"lock", path:"route", spikes:"spike", frames:"frame", rig:"chip", link:"cable"};
-function paintTabsMini(){
-  var box = $("tabsMini"), h = "";
-  Array.prototype.forEach.call($("tabs").querySelectorAll(":scope > button[data-t]"), function(b){
-    var s2 = tabSt[b.dataset.t] || {level:"idle", n:0};
-    var g = b.dataset.t === "link" && lastData && lastData.link && lastData.link.type === "Wi-Fi" ? "wifi" : TABGLYPH[b.dataset.t];
-    h += '<button class="tmini' + (b.dataset.t === tab ? " on" : "") + '" data-t="' + b.dataset.t + '" title="' + esc(b.title || b.dataset.label) + '">' +
-      ico(GLYPH[g], 16) + '<i class="tdot ' + s2.level + '"></i>' + (s2.n ? '<em class="tcount ' + s2.level + '">' + s2.n + '</em>' : '') + '</button>';
-  });
+/* folded: Live events says how many of each, then its newest moments */
+var EVGLYPH = {bad:"cross", good:"check", info:"dots"};
+function paintEvMini(){
+  var box = $("evStrip"), rows = Array.prototype.slice.call($("events").querySelectorAll("li:not(.empty)"));
+  var n = {bad:0, good:0, info:0};
+  rows.forEach(function(li){ var k = li.dataset.k || "info"; n[k] = (n[k] || 0) + (+li.dataset.n || 1); });
+  var word = {bad:["problem", "problems"], good:["recovery", "recoveries"], info:["note", "notes"]};
+  var h = '<div class="esum">' + ["bad", "good", "info"].map(function(k){
+    return '<span class="ek ' + k + (n[k] ? "" : " zero") + '" title="' + n[k] + " " + word[k][n[k] === 1 ? 0 : 1] + ' in the list">' +
+      ico(GLYPH[EVGLYPH[k]], 14) + '<b>' + n[k] + '</b></span>';
+  }).join("") + '</div><ol class="etl">' + rows.slice(0, 24).map(function(li){
+    var m = li.querySelector(".msg").textContent, t = li.querySelector("time").textContent, k = li.dataset.k || "info";
+    return '<li class="' + k + '" title="' + esc(t + "  " + m) + '">' + ico(GLYPH[EVGLYPH[k]], 14) +
+      '<time>' + esc(t.slice(0, 5)) + '</time>' + ((+li.dataset.n || 1) > 1 ? '<em class="etn">×' + li.dataset.n + '</em>' : '') + '</li>';
+  }).join("") + '</ol>';
   if (box.dataset.h !== h){ box.dataset.h = h; box.innerHTML = h; }
 }
-/* folded: the newest event, on one line */
-function paintEvMini(){
-  var top = $("events").querySelector("li:not(.empty)"), box = $("evMini");
-  if (!top){ box.innerHTML = '<span class="evnone">Nothing yet.</span>'; return; }
-  var msg = top.querySelector(".msg");
-  box.innerHTML = '<time>' + esc(top.querySelector("time").textContent) + '</time><span class="msg ' + esc(msg.className.replace("msg", "").trim()) + '">' + esc(msg.textContent) + '</span>';
-}
 
-/* ---- carrying a panel ----
-   Held by its head, a panel grows gently for a second and then pops out, as
-   a card does. A short press is still a click on whatever was pressed. */
+/* ---- carrying a column ----
+   Held, it grows a little for a second and then lifts, as a box does; a
+   wobble of the hand does not stop it, a real pull does. Carried, it moves
+   sideways only, as a column, and the room for it opens wherever it would
+   land: to the left of every box or to the right of them, before or after
+   the other column. A short press is still a click on whatever was pressed. */
 var pcarry = null;
 function panelPointer(key){
-  var p = PANELS[key], head = p.querySelector(".phead");
-  head.addEventListener("pointerdown", function(e){
-    if (e.button !== 0 || pcarry || carrying || (e.target.closest && e.target.closest(".pcol"))) return;
-    var sx = e.clientX, sy = e.clientY, moved = false;
-    var grow = MO.still() ? null : p.animate([{transform:"none"}, {transform:"scale(" + MO.tok("--hold-grow") + ")"}],
+  var p = PANES[key];
+  p.addEventListener("pointerdown", function(e){
+    if (e.button !== 0 || pcarry || carrying) return;
+    if (e.target.closest && e.target.closest("button,a,input,select,textarea,.copy,.evts li .head")) return;
+    var sx = e.clientX, sy = e.clientY, last = e;
+    var grow = MO.still() ? null : p.animate([{transform:"none"}, {transform:"scale(" + MO.tok("--pane-hold-grow") + ")"}],
                                              {duration:MO.ms("--hold"), easing:MO.tok("--ease-hold"), fill:"forwards"});
-    var hold = setTimeout(function(){ off(); liftPanel(key, e, grow); }, MO.ms("--hold"));
+    p.classList.add("held");
+    var hold = setTimeout(function(){ off(); liftPanel(key, e, grow, last); }, MO.ms("--hold"));
     function off(){
       document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up);
       document.removeEventListener("pointercancel", up);
     }
     function move(ev){
-      if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 7) return;
-      clearTimeout(hold); off(); if (grow) grow.cancel();
+      last = ev;
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < HOLDSLOP) return;
+      clearTimeout(hold); off(); if (grow) grow.cancel(); p.classList.remove("held");
     }
-    function up(){ clearTimeout(hold); off(); if (grow) grow.cancel(); }
+    function up(){ clearTimeout(hold); off(); if (grow) grow.cancel(); p.classList.remove("held"); }
     document.addEventListener("pointermove", move); document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
   });
 }
-function liftPanel(key, e, grow){
-  var p = PANELS[key], app = document.querySelector(".app");
-  var r = p.getBoundingClientRect(), ar = app.getBoundingClientRect(), k0 = scaleOf(p);
-  var nat = {w:p.offsetWidth, h:p.offsetHeight};
-  /* where it was taken, at its own size */
-  var gx = (e.clientX - r.left) / k0, gy = (e.clientY - r.top) / k0;
-  var before = boardRects(), wasDocked = !pstate[key].f;
+/* where everything sits across the stage, so a change can be eased */
+function stageRects(){
+  var m = {cards:$("cards").getBoundingClientRect().left};
+  PKEYS.forEach(function(k){ m[k] = PANES[k].getBoundingClientRect().left; });
+  return m;
+}
+function liftPanel(key, e, grow, at){
+  var p = PANES[key], app = document.querySelector(".app");
+  var big = "scale(" + MO.tok("--pane-lifted") + ")", s = parseFloat(MO.tok("--pane-lifted")) || 1;
+  var k0 = scaleOf(p), r0 = p.getBoundingClientRect();
+  /* where it was taken, across the column at its own size */
+  var gx = (e.clientX - r0.left) / k0;
   pcarry = {key:key};
   sfx("drag-start");
-  /* out of the column, on its own layer, where it is */
-  pstate[key].f = {x:(r.left + r.width / 2 - nat.w / 2 - ar.left) / app.offsetWidth, y:(r.top + r.height / 2 - nat.h / 2 - ar.top) / app.offsetHeight, w:nat.w, h:nat.h};
   app.classList.add("carrying");
-  placePanels();
-  if (wasDocked) easeBoard(before);
-  p.classList.add("lifted");
-  var big = "scale(" + MO.tok("--lifted") + ")";
+  p.classList.remove("held"); p.classList.add("lifted");
   if (grow) grow.cancel();
-  p.style.transform = big;
-  if (!MO.still()) p.animate([{transform:"scale(" + k0.toFixed(4) + ")"}, {transform:big}], {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")});
-  var s = parseFloat(MO.tok("--lifted")) || 1;
-  function at(ev){
-    var a = app.getBoundingClientRect(), kk = a.width / app.offsetWidth || 1;
-    /* the grip stays under the pointer, at the lifted size */
-    var vx = ev.clientX - gx * s, vy = ev.clientY - gy * s;
-    return {x:(vx - a.left) / kk + nat.w * (s - 1) / 2, y:(vy - a.top) / kk + nat.h * (s - 1) / 2};
+  var shift = function(ev){
+    var base = p.offsetLeft + p.parentNode.getBoundingClientRect().left - p.parentNode.offsetLeft;
+    return ev.clientX - gx * s - base - p.offsetWidth / 2 * (1 - s);
+  };
+  var put = function(ev){ p.style.transform = "translate3d(" + shift(ev).toFixed(1) + "px,0,0) " + big; };
+  var to0 = "translate3d(" + shift(at || e).toFixed(1) + "px,0,0) " + big;
+  p.style.transform = to0;
+  if (!MO.still()) p.animate([{transform:"scale(" + k0.toFixed(4) + ")"}, {transform:to0}], {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")});
+  /* where it would land for a pointer at x: a side, and a place among that side's columns */
+  function want(x){
+    var c = $("cards").getBoundingClientRect(), side = x < c.left + c.width / 2 ? "left" : "right";
+    var others = pstate.order.filter(function(k){ return k !== key && pstate[k].side === side; });
+    var at2 = others.length;
+    others.forEach(function(k, i){ var rr = PANES[k].getBoundingClientRect(); if (at2 === others.length && x < rr.left + rr.width / 2) at2 = i; });
+    var mine = pstate.order.filter(function(k){ return k !== key; });
+    /* left of the boxes the columns read left to right, and so on the right */
+    var lefts = mine.filter(function(k){ return pstate[k].side === "left"; }), rights = mine.filter(function(k){ return pstate[k].side !== "left"; });
+    if (side === "left") lefts.splice(at2, 0, key); else rights.splice(at2, 0, key);
+    return {side:side, order:lefts.concat(rights)};
   }
   function move(ev){
     if (ev.buttons === 0){ up(ev); return; }
-    var q = at(ev);
-    p.style.left = Math.round(q.x) + "px"; p.style.top = Math.round(q.y) + "px";
-    $("dock").classList.toggle("target", overDock(ev));
+    var w = want(ev.clientX);
+    if (w.side !== pstate[key].side || w.order.join() !== pstate.order.join()){
+      /* the room opens where it would land: everything else eases across */
+      var before = stageRects(), cw = $("cards").offsetWidth;
+      pstate[key].side = w.side; pstate.order = w.order;
+      placePanels();
+      var after = stageRects();
+      if (!MO.still()){
+        PKEYS.forEach(function(k){
+          if (k === key || Math.abs(before[k] - after[k]) < 1) return;
+          PANES[k].animate([{transform:"translate3d(" + (before[k] - after[k]) + "px,0,0)"}, {transform:"none"}], {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")});
+        });
+        if (Math.abs(before.cards - after.cards) >= 1)
+          $("cards").animate([{transform:"translate3d(" + (before.cards - after.cards) + "px,0,0)"}, {transform:"none"}], {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")});
+      }
+      if ($("cards").offsetWidth !== cw) layout(order.length);
+    }
+    put(ev);
   }
   function up(ev){
     document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up);
     document.removeEventListener("pointercancel", up); window.removeEventListener("blur", up);
-    /* the press that lifted it is not also a click on a tab */
+    /* the press that lifted it is not also a click on what was under it */
     var eat = function(ce){ ce.stopPropagation(); ce.preventDefault(); };
     document.addEventListener("click", eat, true); setTimeout(function(){ document.removeEventListener("click", eat, true); }, 0);
-    $("dock").classList.remove("target");
-    var into = ev && ev.clientX != null && overDock(ev), now = boardRects(), from = p.getBoundingClientRect();
-    p.classList.remove("lifted"); p.style.transform = "";
     app.classList.remove("carrying");
-    if (into){
-      /* back into the column, above or below the other by where it was let go */
-      var others = docked().filter(function(k){ return k !== key; }), at2 = others.length;
-      others.forEach(function(k, i){ var rr = PANELS[k].getBoundingClientRect(); if (at2 === others.length && ev.clientY < rr.top + rr.height / 2) at2 = i; });
-      others.splice(at2, 0, key);
-      pstate.order = others.concat(pstate.order.filter(function(k){ return others.indexOf(k) < 0; }));
-      pstate[key].f = null;
-    } else {
-      var a = app.getBoundingClientRect();
-      pstate[key].f.x = (parseFloat(p.style.left) || 0) / app.offsetWidth;
-      pstate[key].f.y = (parseFloat(p.style.top) || 0) / app.offsetHeight;
-    }
-    savePanels(); placePanels(); layout(order.length);
-    easeBoard(now, key);
-    /* it settles from where it was let go, at the size it was carried, into its place: one motion */
-    var to = p.getBoundingClientRect(), h0 = from.height / s;
-    var k0 = {transform:"translate3d(" + (from.left + from.width / 2 - to.left - to.width / 2) + "px," + (from.top + h0 / 2 - to.top - h0 / 2 + (from.height - h0) / 2) + "px,0) " + big},
-        k1 = {transform:"none"};
-    /* back in the column it eases to its height there, rather than taking it at once */
-    if (into){ k0.flexBasis = h0 + "px"; k1.flexBasis = to.height + "px"; k0.flexGrow = k1.flexGrow = 0; k0.flexShrink = k1.flexShrink = 0; }
-    if (!MO.still()) p.animate([k0, k1], {duration:into ? MO.ms("--dur-expand") : MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
+    var from = getComputedStyle(p).transform;
+    p.style.transform = ""; p.classList.remove("lifted");
+    if (!MO.still()) p.animate([{transform:from}, {transform:"none"}], {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
+    savePanels(); paintFold(key);
     sfx("drop");
-    fitTabs();
     pcarry = null;
   }
   document.addEventListener("pointermove", move); document.addEventListener("pointerup", up);
   document.addEventListener("pointercancel", up); window.addEventListener("blur", up);
 }
-/* over the column on the right, whether or not anything is in it */
-function overDock(ev){
-  var d = $("dock").getBoundingClientRect(), m = MO.px("--sp-16");
-  return d.width > 0 && ev.clientX >= d.left - m && ev.clientX <= d.right + m && ev.clientY >= d.top - m && ev.clientY <= d.bottom + m;
-}
 PKEYS.forEach(panelPointer);
-$("colLeft").addEventListener("click", function(){ foldPanel("left", !pstate.left.c); });
-$("colRight").addEventListener("click", function(){ foldPanel("right", !pstate.right.c); });
-$("tabsMini").addEventListener("click", function(ev){
-  var b = ev.target.closest(".tmini"); if (!b) return;
-  pickTab(b.dataset.t); foldPanel("left", false);
-});
-$("evMini").addEventListener("click", function(){ foldPanel("right", false); });
-window.addEventListener("resize", function(){ placePanels(); });
-placePanels(); paintFold("left"); paintFold("right");
+$("colHood").addEventListener("click", function(){ foldPanel("hood", !pstate.hood.c); });
+$("colEvents").addEventListener("click", function(){ foldPanel("events", !pstate.events.c); });
+$("evStrip").addEventListener("click", function(){ foldPanel("events", false); });
+placePanels();
 
 /* ============ wiring ============ */
 var wasOffline = false;
@@ -3955,47 +3872,18 @@ $("sTry").addEventListener("click", function(){
 });
 $("ovSet").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovSet"); });
 function pickTab(t){
-  if (!t || t === tab) return;
+  if (!t) return;
+  if (pstate.hood.c) foldPanel("hood", false);
+  if (t === tab) return;
   sfx("select");
   tab = t; localStorage.setItem("nit.tab", t);
-  fitTabs();
+  Array.prototype.forEach.call($("tabs").querySelectorAll(":scope > button[data-t]"), function(b){ b.classList.toggle("on", b.dataset.t === t); });
   if (lastData){ $("tabbody").dataset.k = ""; renderTab(lastData); }
 }
 $("tabs").addEventListener("click", function(ev){
-  var b = ev.target.closest ? ev.target.closest("button") : null; if (!b) return;
-  if (b.id === "tMore") return openTabMenu();
+  var b = ev.target.closest ? ev.target.closest("button[data-t]") : null; if (!b) return;
   pickTab(b.dataset.t);
 });
-/* ---- the tabs stay on one line ----
-   Every tab that fits is shown, in order. The rest go behind the last button,
-   which opens a menu of them; when the open tab is one of those, that button
-   wears its name, so the open tab is always visible and always marked. */
-function fitTabs(){
-  var row = $("tabs"), more = $("tMore"), tabs = Array.prototype.slice.call(row.querySelectorAll(":scope > button[data-t]"));
-  if (!row.offsetWidth) return;
-  tabs.forEach(function(b){ b.hidden = false; });
-  more.hidden = true;
-  var gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-  var room = row.clientWidth, used = 0, widths = tabs.map(function(b){ return b.offsetWidth; });
-  widths.forEach(function(w){ used += w + gap; });
-  if (used - gap <= room) return;
-  more.hidden = false;
-  var hidden = [], active = null;
-  var fits = function(){ var u = more.offsetWidth; tabs.forEach(function(b, i){ if (!b.hidden) u += widths[i] + gap; }); return u <= room; };
-  for (var i = tabs.length - 1; i >= 0 && !fits(); i--){ tabs[i].hidden = true; hidden.unshift(tabs[i]); }
-  hidden.forEach(function(b){ if (b.dataset.t === tab) active = b; });
-  more.classList.toggle("on", !!active);
-  more.innerHTML = (active ? active.innerHTML : "More") + icon("chevronDown", 14);
-  /* the active tab's name can be wider than "More": hide one more if it no longer fits */
-  for (var j = tabs.length - 1; j >= 0 && !fits(); j--){ if (!tabs[j].hidden){ tabs[j].hidden = true; hidden.unshift(tabs[j]); } }
-  more._hidden = hidden;
-}
-function openTabMenu(){
-  var more = $("tMore"), list = more._hidden || [];
-  morphMenu(more, list.map(function(b){ return {html:b.innerHTML, value:b.dataset.t, on:b.dataset.t === tab}; }),
-            function(v){ pickTab(v); }, "tabmenu");
-}
-try { new ResizeObserver(function(){ fitTabs(); }).observe($("panelLeft")); } catch(e){}
 $("dClose").addEventListener("click", function(){ closeDetail(); });
 $("dEdit").addEventListener("click", function(ev){ ev.stopPropagation(); if (detailKey) openEdit(detailKey); });
 $("dBell").addEventListener("click", function(ev){ ev.stopPropagation(); if (detailKey) setBoxAlerts(detailKey, !boxAlerts(detailKey)); });
@@ -4049,7 +3937,7 @@ document.addEventListener("keydown", function(ev){
 window.addEventListener("resize", function(){ Object.keys(els).forEach(function(k){ els[k].lastSample = -1; }); if (built) layout(order.length); });
 
 fillIcons(); enhanceNumbers(); enhanceSelects(); shapeModals(); fitScrolls(); watchSheet();
-indicator($("tabs"), "button.on:not([hidden])");
+indicator($("tabs"), "button.on");
 indicator($("setNav"), "button.on");
 indicator($("aTabs"), "button.on");
 indicator($("sfxSeg"), "button.on");

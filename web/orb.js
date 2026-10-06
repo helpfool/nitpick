@@ -4,9 +4,12 @@
    every orb, so they stay in phase and cost one animation frame between them.
 
    Two ways in:
-     markup   <i class="orb" data-orb="searching" data-size="20"></i>
-              then orbScan(container) after the innerHTML lands
+     markup   <i class="orb" data-orb="searching" data-size="48"></i>
+              found on its own as soon as it lands in the page
      by hand  orbAttach(el, "composing", 64)  /  orbDetach(el)
+
+   Any size: the library's 64 tuning draws anything from 40 up, its 20
+   tuning anything smaller.
 
    An orb means something is happening. It never means something is wrong, so
    it is always drawn in the library's neutral ink, never a status colour.
@@ -30,7 +33,7 @@ var ORB_RATE = { breathing: 0.28 };
 
 function orbAttach(el, state, size){
   if (!el || !window.THINKING_ORBS) return null;
-  size = (size === 20) ? 20 : 64;
+  size = Math.max(16, Math.round(+size || 64));
   var o = el._orb;
   if (o){ o.state = state; o.rate = ORB_RATE[state] || 1; return o; }
   var cv = document.createElement("canvas");
@@ -80,7 +83,7 @@ function orbDetach(el){
 function orbScan(root){
   var now = performance.now();
   (root || document).querySelectorAll("[data-orb]").forEach(function(el){
-    var state = el.dataset.orb, size = +el.dataset.size === 20 ? 20 : 64;
+    var state = el.dataset.orb, size = +el.dataset.size || 64;
     var key = el.dataset.orbKey || (state + ":" + size + ":" + (el.parentNode ? el.parentNode.className : ""));
     if (!ORBSEEN[key]) ORBSEEN[key] = now;
     ORBSEEN[key + "!"] = now;                        /* last seen, for pruning */
@@ -120,7 +123,7 @@ function orbFrame(now){
     }
     o.cv.style.opacity = "1";
     if (still && o.painted) continue;                /* one frame, then stop */
-    var r = TO.resolvePreset(o.state, o.size);
+    var r = TO.resolvePreset(o.state, o.size >= 40 ? 64 : 20);
     var ctx = o.ctx;
     ctx.setTransform(o.dpr, 0, 0, o.dpr, 0, 0);
     ctx.clearRect(0, 0, o.size, o.size);
@@ -131,6 +134,12 @@ function orbFrame(now){
      orb is still behind its wait and has not had that frame yet */
   if (!still || gated) orbRun();
 }
+/* orbs written into the page anywhere are found and started as they land */
+var orbQueued = false;
+new MutationObserver(function(){
+  if (orbQueued) return; orbQueued = true;
+  requestAnimationFrame(function(){ orbQueued = false; orbScan(document); });
+}).observe(document.documentElement, {childList:true, subtree:true});
 document.addEventListener("visibilitychange", function(){
   if (document.hidden){ if (orbRAF) cancelAnimationFrame(orbRAF); orbRAF = 0; } else orbRun();
 });
