@@ -268,11 +268,12 @@ function explainEvent(m){
 /* ============ layout / cards ============ */
 function layout(n){
   n = n + 1;                                   /* the location card sits among them */
-  var g = $("cards"), W = g.clientWidth, Hh = g.clientHeight, rows = n <= 4 ? 1 : n <= 12 ? 2 : 3;
-  /* the rows that give cards closest to their natural shape, a little wider than tall */
+  var g = $("cards"), W = g.clientWidth, Hh = g.clientHeight, rows = Math.max(1, Math.round(Math.sqrt(n / 1.35)));
+  /* the rows that give cards closest to their natural shape, a little wider
+     than tall, at any number of cards */
   if (W && Hh){
-    var best = 9;
-    for (var r = 1; r <= Math.min(4, n); r++){
+    var best = Infinity;
+    for (var r = 1; r <= n; r++){
       var c = Math.ceil(n / r), d = Math.abs(Math.log((W / c) / (Hh / r) / 1.35));
       if (d < best){ best = d; rows = r; }
     }
@@ -292,9 +293,9 @@ function makeCard(t){
   c.innerHTML =
     '<div class="top"><div class="who">' +
       '<div class="nmrow"><div class="nm"></div><i class="boxmute" title="This box is kept quiet: no notes, no sounds">' + icon("bellOff", 16) + '</i></div>' +
+      '<div class="addr"><span class="ip copy"></span></div>' +
       '<div class="sub"><div class="badge"><i></i><span>-</span></div>' +
-        '<span class="tags"><span class="tag grp"></span><span class="tag pr"></span></span></div>' +
-      '<div class="addr"><span class="ip copy"></span></div></div>' +
+        '<span class="tags"><span class="tag grp"></span><span class="tag pr"></span></span></div></div>' +
       '<div class="readout"><div class="val"><div class="now">--</div><div class="unit">ms</div></div><div class="trend"></div></div></div>' +
     '<div class="xtra x-what"></div>' +
     '<div class="xtra x-tools"></div>' +
@@ -431,19 +432,20 @@ function ensureLocCard(){
 }
 
 /* ---- picking a card up ----
-   Click and it opens. Pull it and it comes with you a little, then eases
-   back with no bounce. Hold it and it starts to grow at once, gently and
-   without stopping; after a second it pops out of the board, a step larger
-   on a soft shadow, and is yours to carry to its new place while the others
-   make room. Let go to drop it there. */
-var carrying = null;
+   Click and it opens. Hold it and it starts to grow at once, plainly and
+   without stopping; small wobbles of the hand do not stop it. After a second
+   it pops out of the board, a step larger on a soft shadow, straight under
+   the pointer, and every other card gives a tiny shake. Pull it further than
+   a wobble before then and it only comes with you a little, then eases back.
+   Let go of a lifted card to drop it where it is. */
+var carrying = null, HOLDSLOP = 16;
 function scaleOf(el){ var m = new DOMMatrixReadOnly(getComputedStyle(el).transform); return m.a || 1; }
 function cardPointer(card, key){
   card.addEventListener("pointerdown", function(e){
     if (e.button !== 0 || (e.target.closest && e.target.closest(".edit,.ask"))) return;
     if (card.classList.contains("open") || card.classList.contains("growing") || card.classList.contains("asking") || carrying) return;
     if (arrange) return carry(card, e);
-    var sx = e.clientX, sy = e.clientY, moved = false, x = 0, y = 0, held = false, t0 = performance.now();
+    var sx = e.clientX, sy = e.clientY, moved = false, x = 0, y = 0, held = false, t0 = performance.now(), last = e;
     if (card._spring){ card._spring.cancel(); card._spring = null; }
     var grow = MO.still() ? null : card.animate([{transform:"none"}, {transform:"scale(" + MO.tok("--hold-grow") + ")"}],
                                                 {duration:MO.ms("--hold"), easing:MO.tok("--ease-hold"), fill:"forwards"});
@@ -451,7 +453,7 @@ function cardPointer(card, key){
       if (moved) return;
       held = true;
       off();
-      carry(card, e, true, grow);
+      carry(card, e, true, grow, last);
     }, MO.ms("--hold"));
     function off(){
       document.removeEventListener("pointermove", move);
@@ -459,9 +461,10 @@ function cardPointer(card, key){
       document.removeEventListener("pointercancel", up);
     }
     function move(ev){
+      last = ev;
       var dx = ev.clientX - sx, dy = ev.clientY - sy;
       if (!moved){
-        if (Math.abs(dx) + Math.abs(dy) < 7) return;
+        if (Math.hypot(dx, dy) < HOLDSLOP) return;
         moved = true; clearTimeout(hold);
         if (grow){ grow.cancel(); grow = null; }
         if (!motion) return;
@@ -503,33 +506,49 @@ function settle(card){
                               {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
   card._spring.onfinish = card._spring.oncancel = function(){ card._spring = null; card.classList.remove("lifted"); };
 }
+/* the moment one pops, the rest give a tiny shake: side to side, no turn */
+function shakeOthers(skip){
+  if (MO.still()) return;
+  var k = MO.px("--shake");
+  $("cards").querySelectorAll(":scope > .card").forEach(function(c){
+    if (c === skip) return;
+    c.animate([{transform:"none"}, {transform:"translate3d(" + (-k) + "px,0,0)"}, {transform:"translate3d(" + k + "px,0,0)"},
+               {transform:"translate3d(" + (-k / 2) + "px,0,0)"}, {transform:"none"}],
+              {duration:MO.ms("--dur-shake"), easing:MO.tok("--ease")});
+  });
+}
+/* a card's place in the grid, without whatever transform it is wearing */
+function layoutRect(c){ return {l:c.offsetLeft, t:c.offsetTop, w:c.offsetWidth, h:c.offsetHeight}; }
 /* Carried, the card is followed on the document, not on itself: moving it
    in the board takes the pointer away from it, and a card that missed its
    own drop would stay half carried and jump about whenever the pointer next
-   crossed it. */
-function carry(card, e, lifted, grow){
+   crossed it. Where it goes is decided by the card, not the pointer: the
+   slot whose middle is nearest the middle of the card as it is drawn wins,
+   and its own slot keeps it until another is clearly nearer. */
+function carry(card, e, lifted, grow, at){
   var wrap = $("cards"), r0 = card.getBoundingClientRect(), k0 = scaleOf(card);
   /* where it was taken, on the card at its own size */
   var gx = (e.clientX - r0.left) / k0, gy = (e.clientY - r0.top) / k0, moved = false, start = order.join("|");
-  var big = "scale(" + MO.tok("--lifted") + ")";
+  var big = "scale(" + MO.tok("--lifted") + ")", s = parseFloat(MO.tok("--lifted")) || 1;
   carrying = card;
+  function target(ev){
+    var w = card.offsetWidth, h = card.offsetHeight, g = wrap.getBoundingClientRect(), L = layoutRect(card);
+    /* the box in the layout, from the grid, so a transform never skews it */
+    var tx = ev.clientX - gx * s - (g.left + L.l) - w / 2 * (1 - s), ty = ev.clientY - gy * s - (g.top + L.t) - h / 2 * (1 - s);
+    return "translate3d(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px,0) " + big;
+  }
+  function place(ev){ card.style.transform = target(ev); }
   if (lifted){
-    /* it pops out of the board where it is: a step larger, on its shadow */
+    /* it pops out of the board, a step larger, and lands under the pointer */
     moved = true; card.classList.add("lifted", "carried");
     var from = "scale(" + k0.toFixed(4) + ")";
     if (grow) grow.cancel();
     sfx("drag-start");
-    card.style.transform = big;
-    if (!MO.still()) card._spring = card.animate([{transform:from}, {transform:big}],
+    var to = target(at || e);
+    card.style.transform = to;
+    if (!MO.still()) card._spring = card.animate([{transform:from}, {transform:to}],
                                                  {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")});
-  }
-  function place(ev){
-    var r = card.getBoundingClientRect(), cur = new DOMMatrixReadOnly(getComputedStyle(card).transform);
-    var w = card.offsetWidth, h = card.offsetHeight, s = parseFloat(MO.tok("--lifted")) || 1;
-    /* the box in the layout, with whatever transform it has taken back out */
-    var L = r.left - cur.m41 - w / 2 * (1 - cur.a), T = r.top - cur.m42 - h / 2 * (1 - cur.d);
-    var tx = ev.clientX - gx * s - L - w / 2 * (1 - s), ty = ev.clientY - gy * s - T - h / 2 * (1 - s);
-    card.style.transform = "translate3d(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px,0) " + big;
+    shakeOthers(card);
   }
   function move(ev){
     if (ev.buttons === 0){ up(); return; }      /* the button came up somewhere we never heard */
@@ -539,17 +558,18 @@ function carry(card, e, lifted, grow){
     }
     if (card._spring){ card._spring.cancel(); card._spring = null; }
     place(ev);
-    card.style.pointerEvents = "none";
-    var hit = document.elementFromPoint(ev.clientX, ev.clientY);
-    card.style.pointerEvents = "";
-    var over = hit && hit.closest ? hit.closest(".card") : null;
-    if (!over || over === card || over.id === "loccard" || over.classList.contains("moving") || over.parentNode !== wrap) return;
-    var orr = over.getBoundingClientRect();
-    if (Math.abs(ev.clientX - (orr.left + orr.width / 2)) > orr.width * 0.3 || Math.abs(ev.clientY - (orr.top + orr.height / 2)) > orr.height * 0.3) return;
-    var before = {}; wrap.querySelectorAll(":scope > .card").forEach(function(c){ if (c !== card) before[c.dataset.key || c.id] = c.getBoundingClientRect(); });
-    var kids = Array.prototype.slice.call(wrap.children);
-    if (kids.indexOf(card) < kids.indexOf(over)) wrap.insertBefore(card, over.nextSibling);
-    else wrap.insertBefore(card, over);
+    /* the middle of the card as it is drawn, in the grid's own pixels */
+    var g = wrap.getBoundingClientRect(), w = card.offsetWidth * s, h = card.offsetHeight * s;
+    var cx = ev.clientX - gx * s + w / 2 - g.left, cy = ev.clientY - gy * s + h / 2 - g.top;
+    var cards = Array.prototype.filter.call(wrap.children, function(c){ return c.classList.contains("card") && !c.classList.contains("leaving"); });
+    var dist = function(c){ var r = layoutRect(c); return Math.hypot(cx - (r.l + r.w / 2), cy - (r.t + r.h / 2)); };
+    var mine = dist(card), best = null, bd = Infinity;
+    cards.forEach(function(c){ if (c === card) return; var d = dist(c); if (d < bd){ bd = d; best = c; } });
+    /* clearly nearer another slot: a fifth of a card nearer than its own */
+    if (!best || bd > mine - Math.min(card.offsetWidth, card.offsetHeight) * 0.2) return;
+    var before = {}; cards.forEach(function(c){ if (c !== card) before[c.dataset.key || c.id] = c.getBoundingClientRect(); });
+    if (cards.indexOf(card) < cards.indexOf(best)) wrap.insertBefore(card, best.nextSibling);
+    else wrap.insertBefore(card, best);
     slideOthers(before, card);
     place(ev);
   }
@@ -615,6 +635,13 @@ function chartScale(vals, hi){
   var top = niceUp(Math.max(peak * 1.1, knee * 2));
   return {lo:lo, knee:knee, top:top, split:0.72, ticks:ticks.concat([top])};
 }
+/* the same scale, reaching down to nothing */
+function floorAt0(s){
+  var step = niceStep(s.knee / 3), ticks = [];
+  for (var v = 0; v <= s.knee + 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
+  if (s.split < 1) ticks.push(s.top);
+  return {lo:0, knee:s.knee, top:s.top, split:s.split, ticks:ticks};
+}
 function niceStep(x){ var p = Math.pow(10, Math.floor(Math.log10(Math.max(x, 1e-9)))), m = x / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
 /* 0 at the floor of the chart, 1 at its top */
 function scaleY(s, v){
@@ -655,6 +682,7 @@ function drawLine(cv, vals, t, o){
      it eases into that scale as the card opens. Held while the line is dragged. */
   if (o.fixS) S1 = o.fixS;
   else if (o.withHi && a > 0 && hi >= S.top) S1 = chartScale(vals.concat([hi * 1.05]), hi);
+  if (!o.fixS && o.withHi && a > 0 && hi < (S1 || S).lo) S1 = floorAt0(S1 || S);
   var Y = function(v){ return S1 ? scaleY(S, v) + (scaleY(S1, v) - scaleY(S, v)) * a : scaleY(S, v); };
   var ticks = (S1 || S).ticks;
   g.font = "600 10px " + cssVar("--font");
@@ -683,8 +711,10 @@ function drawLine(cv, vals, t, o){
   var topV = (S1 || S).top;
   cv._thr = null;
   if (hi < topV || S1){
-    var hy = Math.round(ys(Math.min(hi, topV))) + .5;
-    g.strokeStyle = C.slow; g.globalAlpha = o.thrHot ? .95 : .5; g.lineWidth = o.thrHot ? 1.5 : 1; g.setLineDash([4, 4]);
+    /* held below the floor, it goes on down at the floor's own rate */
+    var hS = S1 || S, hy = hi >= hS.lo ? ys(Math.min(hi, topV)) : pad.t + ih - ((hi - hS.lo) / (hS.knee - hS.lo)) * hS.split * ih;
+    hy = Math.round(Math.min(H - 1, hy)) + .5;
+    g.strokeStyle = C.slow; g.globalAlpha = o.thrHot ? .95 : .2; g.lineWidth = o.thrHot ? 1.5 : 1; g.setLineDash([4, 4]);
     g.beginPath(); g.moveTo(pad.l, hy); g.lineTo(W - pad.r, hy); g.stroke();
     g.setLineDash([]); g.globalAlpha = 1; g.lineWidth = 1;
     if (a >= 1) cv._thr = {y:hy, l:pad.l, r:W - pad.r, t:pad.t, ih:ih, S:S1 || S};
@@ -779,7 +809,7 @@ function trendWord(vals){
    from a game (MOTION.md, never animated). */
 function paintLine(e, k){
   var t = cfg[e.card.dataset.key]; if (!t) return;
-  if (e.card.classList.contains("open")) return drawDetail();
+  if (e.card.classList.contains("open")) return drawDetail(e.card.dataset.key);
   var W = e.spark.clientWidth; if (!W || !e.spark.clientHeight) return;
   var cv = e.cv;
   cv.style.transition = "none"; cv.style.transform = "none"; cv.style.width = W + "px";
@@ -2353,7 +2383,7 @@ function openReport(){
    the tools, the range) opens out of nothing in the same motion. Closing is
    the same motion backwards, into the slot it left. One clock, one curve for
    every part, so nothing arrives early or late. */
-var detailSlot = null, detailGrow = null;
+var detailSlot = null, detailGrow = null, closingKey = null;
 function detailRect(){
   var gap = MO.px("--sp-32");
   var W = Math.min(1040, window.innerWidth - gap * 2), H = Math.min(760, window.innerHeight - gap * 2);
@@ -2508,7 +2538,7 @@ function closeDetail(instant){
   var key = detailKey, e = els[key], closedHist = detailHist;
   if (traceTimer){ clearInterval(traceTimer); traceTimer = null; }
   keepRange(key, detailMins);
-  detailKey = null;
+  detailKey = null; closingKey = key;
   if (!instant) sfx("collapse");
   hidePanel("ovDetail");
   var land = function(){
@@ -2522,7 +2552,7 @@ function closeDetail(instant){
       e.buf = (cfg[key] && cfg[key].history || []).slice(); e.lastSample = -1;
       e.long = cardMins(key) > 1 ? closedHist : null; e.longAt = Date.now();
     }
-    detailSlot = null;
+    detailSlot = null; closingKey = null;
     $("ovDetail").classList.remove("show");
     if (e) paintLine(e, 0);
   };
@@ -2533,13 +2563,15 @@ function refreshDetailStats(){
   var t = cfg[detailKey]; if (!t) return;
   $("dWhat").textContent = describeTarget(t);
 }
-function drawDetail(){
-  var e = els[detailKey]; if (!e) return;
+/* the open card's chart, and the closing one's all the way back into its slot */
+function drawDetail(key){
+  key = key || detailKey;
+  var e = els[key]; if (!e || (key !== detailKey && key !== closingKey)) return;
   var box = e.spark, W = box.clientWidth; if (!W) return;
   var span = e.chartTo - e.chartFrom, a = span > 1 ? (box.clientHeight - e.chartFrom) / span : 1;
   e.cv.style.transition = "none"; e.cv.style.transform = "none"; e.cv.style.width = W + "px";
   var vals = detailHist || e.buf, n = Math.round(detailMins * 60);
-  drawLine(e.cv, vals, cfg[detailKey], {n:n, axes:Math.max(0, Math.min(1, a)), mins:detailMins,
+  drawLine(e.cv, vals, cfg[key], {n:n, axes:Math.max(0, Math.min(1, a)), mins:detailMins,
                                         withHi:true, fixS:slowDrag ? slowDrag.S : null, thrHot:!!(slowHot || slowDrag)});
   e.trend.textContent = trendWord(vals.slice(-n));
 }
@@ -2549,7 +2581,10 @@ function drawDetail(){
    value follows the pointer, the chart recolours as it goes, and letting go
    saves it. The scale holds still under the drag. */
 var slowHot = false, slowDrag = null, slowHold = null;
-function snapMs(v){ var st = v < 100 ? 1 : v < 300 ? 5 : 10; return Math.max(10, Math.round(v / st) * st); }
+var SLOWMIN = 2;
+function snapMs(v){ var st = v < 100 ? 1 : v < 300 ? 5 : 10; return Math.max(SLOWMIN, Math.round(v / st) * st); }
+/* a height on the chart back to a value; below the floor it carries on at the floor's own rate */
+function dragValue(S, f){ return f >= 0 ? unscaleY(S, f) : S.lo + (f / S.split) * (S.knee - S.lo); }
 function wireSlowLine(e, key){
   var cv = e.cv, tip = null;
   var onLine = function(ev){
@@ -2561,15 +2596,18 @@ function wireSlowLine(e, key){
   var hot = function(on){ if (slowHot !== on){ slowHot = on; drawSoon(); } cv.style.cursor = on ? "ns-resize" : ""; };
   var value = function(ev){
     var r = cv.getBoundingClientRect(), y = ev.clientY - r.top, d = slowDrag;
-    return Math.min(snapMs(unscaleY(d.S, (d.t + d.ih - y) / d.ih)), Math.round(d.S.top));
+    return Math.min(snapMs(dragValue(d.S, (d.t + d.ih - y) / d.ih)), Math.round(d.S.top));
   };
   var showTip = function(ev, v){
-    if (!tip){ tip = document.createElement("div"); tip.className = "slowtip"; e.spark.appendChild(tip); }
-    tip.textContent = "Slow above " + v + "ms";
-    var r = e.spark.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
-    var w = tip.offsetWidth, h = tip.offsetHeight, gap = MO.px("--sp-16");
-    tip.style.left = Math.max(0, Math.min(r.width - w, x + gap)) + "px";
-    tip.style.top = Math.max(0, Math.min(r.height - h, y - h - MO.px("--sp-8"))) + "px";
+    if (!tip){
+      tip = document.createElement("div"); tip.className = "slowtip";
+      tip.innerHTML = '<span class="stl">Slow above</span><span class="stv"><b></b><i>ms</i></span>';
+      document.body.appendChild(tip);
+      cv.style.cursor = "none";
+    }
+    tip.querySelector("b").textContent = v;
+    /* centred on the pointer: it is the pointer while the line is held */
+    tip.style.transform = "translate3d(" + Math.round(ev.clientX - tip.offsetWidth / 2) + "px," + Math.round(ev.clientY - tip.offsetHeight / 2) + "px,0)";
   };
   cv.addEventListener("pointermove", function(ev){
     if (!slowDrag){ hot(onLine(ev)); return; }
@@ -2593,6 +2631,7 @@ function wireSlowLine(e, key){
     if (!slowDrag) return;
     var d = slowDrag; slowDrag = null;
     if (tip){ tip.remove(); tip = null; }
+    cv.style.cursor = slowHot ? "ns-resize" : "";
     drawSoon();
     if (d.v !== d.from){ sfx("drop"); saveSlow(key, d.v); }
     else slowHold = null;

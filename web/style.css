@@ -154,8 +154,9 @@ body.arrange .card.lifted{border-style:solid}
 /* A card is a size container: what it shows follows the room it has. At
    rest it is the name, the address, the status and the number. */
 .card{container:card / size}
-/* the name and what describes it on the left, the ping on the right */
-.top{display:flex;align-items:flex-start;gap:var(--sp-8);min-width:0;flex:none}
+/* the name, its address and its tags on the left, the ping and its word on
+   the right; the tags and the word share one bottom edge */
+.top{display:flex;align-items:flex-end;gap:var(--sp-8);min-width:0;flex:none}
 .who{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-4)}
 .nmrow{position:relative;display:flex;align-items:center;min-width:0}
 .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
@@ -190,7 +191,7 @@ body.arrange .card.lifted{border-style:solid}
 .k-bad .now{color:var(--badInk)}
 .k-idle .now{color:var(--dim)}
 .unit{color:var(--dim)}
-.trend{color:var(--dim);white-space:nowrap}
+.trend{color:var(--dim);white-space:nowrap;text-box:trim-end cap alphabetic}
 /* the last minute as one connected line, the same chart the detail grows */
 .spark{flex:1;min-height:0;margin-top:var(--sp-8);overflow:hidden;position:relative}
 /* on the board the chart has no inset: card edge to card edge, and down to its floor */
@@ -258,9 +259,12 @@ body.detail .stats{opacity:1}
 .boxmute{display:none;flex:none;color:var(--dim);margin-left:var(--sp-4)}
 .card.quiet .boxmute{display:flex}
 .dacts .dclose{margin-left:0}
-/* the value under the pointer while the slow line is dragged */
-.slowtip{position:absolute;z-index:2;pointer-events:none;white-space:nowrap;padding:var(--sp-4) var(--sp-8);border-radius:var(--r-sm);
-  background:var(--elev);border:var(--bw-1) solid var(--line2);color:var(--slowInk)}
+/* the slow line held: this stands in for the pointer, with the exact value */
+.slowtip{position:fixed;left:0;top:0;z-index:210;pointer-events:none;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);
+  padding:var(--sp-4) var(--sp-8);border-radius:var(--r-sm);background:var(--elev);border:var(--bw-1) solid var(--line2)}
+.slowtip .stl{color:var(--dim)}
+.slowtip .stv{display:flex;align-items:baseline;gap:var(--sp-4);color:var(--slowInk)}
+.slowtip .stv i{font-style:normal;color:var(--dim)}
 .xtra{height:0;overflow:hidden;flex:none}
 .card.open .xtra{height:auto}
 .dwhat{margin:var(--sp-8) 0 0}
@@ -1379,6 +1383,9 @@ body.nitout .nithome{opacity:.5}
   font-size:calc(var(--t-heading-size) * var(--fontSize));
   font-weight:var(--t-heading-weight);line-height:var(--t-heading-line);letter-spacing:calc(var(--t-heading-track) + var(--fontTrack))}
 
+/* a card's name: the Heading role, a little larger */
+.nm{font-size:calc(var(--t-heading-size) * 1.12 * var(--fontSize))}
+
 /* Subheading */
 .rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.relhead b,.hname b,.akind .atx b,.bxrow .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an{
   font-size:calc(var(--t-subheading-size) * var(--fontSize));
@@ -1426,7 +1433,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
 
 /* Inline metric */
 .tcount,.unit,.trend,.meta,.spval i,.sprow b,.mct b i,.evts time,.evts .evn,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
-.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn,.slowtip{
+.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn,.slowtip .stv i{
   font-size:calc(var(--t-metric-size) * var(--fontSize));
   font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
@@ -1445,7 +1452,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
   font-variant-numeric:tabular-nums}
 
 /* Large metric */
-.ftnow b,.tile b,.ftstat b,.bigstats b.big,.mct b,.abnow b,.abval b{
+.ftnow b,.tile b,.ftstat b,.bigstats b.big,.mct b,.abnow b,.abval b,.slowtip b{
   font-size:calc(var(--t-metric-lg-size) * var(--fontSize));
   font-weight:var(--t-metric-lg-weight);line-height:var(--t-metric-lg-line);letter-spacing:calc(var(--t-metric-lg-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
@@ -1470,7 +1477,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
   text-transform:uppercase}
 
 /* Micro label (uppercase) */
-table.t th,.planet em,.splab,.badge,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
+table.t th,.slowtip .stl,.planet em,.splab,.badge,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
 .verrow .vnums span,.heatax .cells,.relhead em,.ahead{
   font-size:calc(var(--t-label-micro-size) * var(--fontSize));
   font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));
