@@ -32,10 +32,9 @@ There is no build step. From a checkout:
 python3 nitpick.py
 ```
 
-On a Mac you can double-click **Nitpick (dev).command** instead. It pulls the latest
-from GitHub, then starts the app from source, so what you are looking at is always the
-current code and never a published build. If the pull cannot run it says so plainly and
-carries on with the code you already have.
+On Windows you can double-click **Start Nitpick.vbs** instead. It starts the app from
+source with no console window, so what you are looking at is always the code in your
+checkout and never a published build.
 
 ## Before you open a pull request
 
