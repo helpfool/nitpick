@@ -7,6 +7,37 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 1.8.0 — Panels side by side, a new welcome, and a speed test that stops
+
+- Under the hood (the panel with the address book, routes, spikes and the
+  rest) and Live events now stand side by side as two tall columns. Fold
+  either one to a thin strip that still shows its counts and newest events,
+  and hold one to move it to the left or the right of your boxes.
+- Holding a box to move it: it grows clearly, a small wobble no longer
+  cancels it, it pops out right under your mouse, and swapping places with
+  other boxes is much easier. Add as many boxes as you like.
+- In an open box, the slow line drags down to 2ms with the exact number
+  following your mouse, and closing a box no longer makes its chart jump.
+- See every check now looks exactly like ping running in a terminal.
+- The speed test has a new layout, Stop really stops, and you can save a
+  picture of a result. Keep watching has Start and Stop buttons and the
+  same zoom slider as your boxes.
+- Game servers worldwide shows just the number for each service, quickest
+  first, and keeps checking only while it is open.
+- The welcome is one page now: planet, country, then as many games as you
+  play from a list of over a hundred, and the servers they use are added
+  to the boxes you already have.
+- Add a box is a proper button. It remembers everything you added before,
+  suggests servers for your region, and has a scroll wheel for numbers.
+- Every window from the sidebar opens at the same size, the sidebar has
+  shorter names with a line under each, and dragging its edge folds it.
+- About shows your connection live behind Nit, who now watches your mouse
+  and blinks. The update offer links to what is new in that version.
+- With a game theme on, triple-click an empty spot to pile your boxes in a
+  corner and see the picture; one click brings them back.
+- New, quieter sounds throughout (JC Sounds, CC BY 4.0), loading orbs you
+  can actually see, and Saira as the only font.
+
 ## 1.7.0 — Calmer sounds, panels you can move, and your games as themes
 
 - The shading under each chart line is back, and on your boxes the chart
