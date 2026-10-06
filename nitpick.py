@@ -2942,7 +2942,10 @@ def jitter_of(v):
 
 
 class SpeedTest:
-    """One test, start to finish, in the background. The page reads state()."""
+    """One test, start to finish, in the background. The page reads state().
+    Each run keeps its own state and its own stop switch, so Stop takes
+    effect at once: the page sees the test stopped straight away, and a run
+    still winding down can never write into the next one."""
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -2953,38 +2956,46 @@ class SpeedTest:
         with self.lock:
             return dict(self.st)
 
-    def _set(self, **kw):
+    def _copy(self, st):
         with self.lock:
-            self.st.update(kw)
+            return dict(st)
+
+    def _put(self, st, **kw):
+        with self.lock:
+            st.update(kw)
 
     def start(self, seconds):
-        if self.st.get("state") == "running":
-            return
-        seconds = seconds if seconds in (10, 20, 30, 60) else 10
-        self.cancel.clear()
-        self.st = {"state": "running", "phase": "latency", "seconds": seconds, "started": time.time(),
-                   "progress": 0.0, "idle": [], "down": [], "up": [], "pingDown": [], "pingUp": []}
-        threading.Thread(target=self._run, args=(seconds,), daemon=True).start()
+        with self.lock:
+            if self.st.get("state") == "running":
+                return
+            seconds = seconds if seconds in (10, 20, 30, 60) else 10
+            self.cancel = cancel = threading.Event()
+            self.st = st = {"state": "running", "phase": "latency", "seconds": seconds, "started": time.time(),
+                            "progress": 0.0, "idle": [], "down": [], "up": [], "pingDown": [], "pingUp": []}
+        threading.Thread(target=self._run, args=(seconds, st, cancel), daemon=True).start()
 
     def stop(self):
-        self.cancel.set()
+        with self.lock:
+            self.cancel.set()
+            if self.st.get("state") == "running":
+                self.st = {"state": "idle", "stopped": True}
 
-    def _run(self, seconds):
+    def _run(self, seconds, st, cancel):
         stun = Stun(20)
         try:
             stun.start()
-            self._latency(seconds)
-            rest = max(6.0, seconds - (time.time() - self.st["started"]))
-            if not self.cancel.is_set():
-                self._phase("download", rest / 2.0, seconds)
-            if not self.cancel.is_set():
-                self._phase("upload", max(3.0, self.st["started"] + seconds - time.time()), seconds)
+            self._latency(seconds, st, cancel)
+            rest = max(6.0, seconds - (time.time() - st["started"]))
+            if not cancel.is_set():
+                self._phase("download", rest / 2.0, seconds, st, cancel)
+            if not cancel.is_set():
+                self._phase("upload", max(3.0, st["started"] + seconds - time.time()), seconds, st, cancel)
             sent, got = stun.finish()
-            if self.cancel.is_set():
-                return self._set(state="idle", phase="")
-            s = self.state()
+            if cancel.is_set():
+                return self._put(st, state="idle", phase="")
+            s = self._copy(st)
             idle = s["idle"]
-            self._set(state="done", phase="done", progress=1.0, finished=time.time(),
+            self._put(st, state="done", phase="done", progress=1.0, finished=time.time(),
                       pingIdle=round(median(idle), 1), jitterIdle=round(jitter_of(idle), 1),
                       pingDownMs=round(median(s["pingDown"]), 1), pingUpMs=round(median(s["pingUp"]), 1),
                       jitterLoaded=round(jitter_of(s["pingDown"] + s["pingUp"]), 1),
@@ -2993,32 +3004,32 @@ class SpeedTest:
         except Exception as e:
             stun.finish()
             log("speed test: %s" % e)
-            self._set(state="error", phase="", error="The test could not reach Cloudflare's speed test. "
+            self._put(st, state="error", phase="", error="The test could not reach Cloudflare's speed test. "
                       "Check that the internet works, then try again.")
 
-    def _latency(self, seconds):
+    def _latency(self, seconds, st, cancel):
         c = speed_conn()
         try:
             speed_ping(c)                                   # opens the connection; not counted
             try:
                 c.request("GET", "/meta", headers=SPEED_HDR)
                 m = json.loads(c.getresponse().read().decode("utf-8", "replace"))
-                self._set(colo=(m.get("colo") or {}).get("iata", ""), city=(m.get("colo") or {}).get("city", "") or m.get("city", ""))
+                self._put(st, colo=(m.get("colo") or {}).get("iata", ""), city=(m.get("colo") or {}).get("city", "") or m.get("city", ""))
             except Exception:
                 c.close()
                 c = speed_conn()
             for i in range(20):
-                if self.cancel.is_set():
+                if cancel.is_set():
                     return
                 ms, r = speed_ping(c)
                 with self.lock:
-                    self.st["idle"].append(round(ms, 1))
-                    self.st["progress"] = (i + 1) / 20.0 * 0.12
+                    st["idle"].append(round(ms, 1))
+                    st["progress"] = (i + 1) / 20.0 * 0.12
         finally:
             c.close()
 
-    def _phase(self, kind, secs, total):
-        self._set(**{"phase": kind, kind + "Secs": round(secs, 2)})
+    def _phase(self, kind, secs, total, st, cancel):
+        self._put(st, **{"phase": kind, kind + "Secs": round(secs, 2)})
         end = time.time() + secs
         moved = [0]
         mlock = threading.Lock()
@@ -3034,7 +3045,7 @@ class SpeedTest:
                 return
             first = None
             try:
-                while time.time() < end and not self.cancel.is_set():
+                while time.time() < end and not cancel.is_set():
                     t0 = time.perf_counter()
                     if kind == "download":
                         c.request("GET", "/__down?bytes=%d" % size, headers=SPEED_HDR)
@@ -3050,7 +3061,7 @@ class SpeedTest:
                                 break
                             with mlock:
                                 moved[0] += len(b)
-                            if time.time() > end + 0.5 or self.cancel.is_set():
+                            if time.time() > end + 0.5 or cancel.is_set():
                                 c.close()
                                 raise EOFError
                     else:
@@ -3067,7 +3078,7 @@ class SpeedTest:
                             left -= n
                             with mlock:
                                 moved[0] += n
-                            if time.time() > end + 0.5 or self.cancel.is_set():
+                            if time.time() > end + 0.5 or cancel.is_set():
                                 c.close()
                                 raise EOFError
                         r = c.getresponse()
@@ -3095,11 +3106,11 @@ class SpeedTest:
             try:
                 c = speed_conn()
                 speed_ping(c)
-                while time.time() < end and not self.cancel.is_set():
+                while time.time() < end and not cancel.is_set():
                     t0 = time.time()
                     ms, _ = speed_ping(c)
                     with self.lock:
-                        self.st[lat].append(round(ms, 1))
+                        st[lat].append(round(ms, 1))
                     time.sleep(max(0.0, 0.4 - (time.time() - t0)))
                 c.close()
             except Exception:
@@ -3109,7 +3120,7 @@ class SpeedTest:
         for t in ths:
             t.start()
         series, last, t_last, t_start = [], 0, time.time(), time.time()
-        while time.time() < end and not self.cancel.is_set():
+        while time.time() < end and not cancel.is_set():
             time.sleep(0.25)
             with mlock:
                 got = moved[0]
@@ -3118,8 +3129,8 @@ class SpeedTest:
             last, t_last = got, now
             series.append(round(mbps, 2))
             with self.lock:
-                self.st["down" if kind == "download" else "up"] = list(series)
-                self.st["progress"] = base + 0.44 * min(1.0, (now - t_start) / secs)
+                st["down" if kind == "download" else "up"] = list(series)
+                st["progress"] = base + 0.44 * min(1.0, (now - t_start) / secs)
         # a request still running is left to finish on its own; it no longer counts
         stop_at = time.time() + 0.6
         for t in ths:
@@ -3128,9 +3139,9 @@ class SpeedTest:
         rate = steady[int(len(steady) * 0.9)] if steady else 0
         ratio = round(resent["b"] * 100.0 / resent["a"], 2) if resent["a"] else -1
         if kind == "download":
-            self._set(downMbps=round(rate, 1), resentDown=ratio)
+            self._put(st, downMbps=round(rate, 1), resentDown=ratio)
         else:
-            self._set(upMbps=round(rate, 1), resentUp=ratio)
+            self._put(st, upMbps=round(rate, 1), resentUp=ratio)
 
 
 SPEED = SpeedTest()

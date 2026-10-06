@@ -2773,6 +2773,57 @@ function rangeWheel(ev){
     if (ev.key === "ArrowLeft" || ev.key === "ArrowDown"){ setRange(RANGES[Math.max(0, i - 1)], true); ev.preventDefault(); }
   });
 })();
+/* The same slider anywhere else a chart needs it (Keep watching): the same
+   milestones, the same drag, click, keys and wheel, built into host.
+   onChange(minutes) is called as it moves. */
+function rangeSlider(host, start, onChange){
+  host.innerHTML = '<div class="rbody"><div class="rtrack"><i class="rfill"></i><span class="rthumb" role="slider" tabindex="0" aria-label="How far back the charts go" aria-valuemin="1" aria-valuemax="240"></span></div>' +
+    '<div class="rticks">' + RANGES.map(function(m){ return '<button data-m="' + m + '" style="left:' + (rangePos(m) * 100).toFixed(3) + '%">' + (m >= 60 ? m / 60 + "h" : m + "m") + '</button>'; }).join("") + '</div></div>';
+  var track = host.querySelector(".rtrack"), thumb = host.querySelector(".rthumb"), fill = host.querySelector(".rfill"), ticks = host.querySelector(".rticks");
+  var cur = start || 10, target = cur, tween = 0, drag = false;
+  function paint(m){
+    cur = Math.max(RANGES[0], Math.min(RANGES[RANGES.length - 1], m));
+    var p = rangePos(cur) * 100;
+    thumb.style.left = p + "%"; fill.style.width = p + "%";
+    thumb.setAttribute("aria-valuenow", String(Math.round(cur))); thumb.setAttribute("aria-valuetext", rangeWords(cur));
+    ticks.querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", +b.dataset.m === Math.round(target)); });
+    onChange(cur);
+  }
+  function set(m, animate){
+    m = Math.max(RANGES[0], Math.min(RANGES[RANGES.length - 1], m)); target = m;
+    cancelAnimationFrame(tween);
+    if (!animate || reduced()){ paint(m); return; }
+    var from = cur, t0 = performance.now(), dur = msVar("--dur-quick");
+    (function step(now){
+      var k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      paint(Math.exp(Math.log(from) + (Math.log(m) - Math.log(from)) * e));
+      if (k < 1) tween = requestAnimationFrame(step);
+    })(t0);
+  }
+  function at(ev){ var r = track.getBoundingClientRect(); return rangeMins((ev.clientX - r.left) / r.width); }
+  track.addEventListener("pointerdown", function(ev){
+    drag = true; track.setPointerCapture(ev.pointerId); thumb.classList.add("held");
+    if (ev.target !== thumb) set(at(ev), true);
+  });
+  track.addEventListener("pointermove", function(ev){ if (!drag) return; cancelAnimationFrame(tween); target = at(ev); paint(target); });
+  var up = function(){ drag = false; thumb.classList.remove("held"); };
+  track.addEventListener("pointerup", up); track.addEventListener("pointercancel", up);
+  ticks.addEventListener("click", function(ev){ var b = ev.target.closest("button"); if (b) set(+b.dataset.m, true); });
+  thumb.addEventListener("keydown", function(ev){
+    var i = RANGES.indexOf(nearestRange(target));
+    if (ev.key === "ArrowRight" || ev.key === "ArrowUp"){ set(RANGES[Math.min(RANGES.length - 1, i + 1)], true); ev.preventDefault(); }
+    if (ev.key === "ArrowLeft" || ev.key === "ArrowDown"){ set(RANGES[Math.max(0, i - 1)], true); ev.preventDefault(); }
+  });
+  paint(cur);
+  return {set:set, get:function(){ return cur; },
+    wheel:function(ev){
+      ev.preventDefault();
+      var steps = ev.deltaMode === 1 ? ev.deltaY / 3 : ev.deltaY / 100;
+      cancelAnimationFrame(tween);
+      target = Math.max(RANGES[0], Math.min(RANGES[RANGES.length - 1], target * Math.pow(1.15, steps)));
+      paint(target);
+    }};
+}
 function loadHistory(){
   var key = detailKey;
   fetch("/history.json?key=" + encodeURIComponent(key) + "&mins=240&t=" + Date.now(), {cache:"no-store"})
