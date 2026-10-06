@@ -108,8 +108,7 @@ scale, every role, every rung, the radius ladder on both paths, the durations
 with a replay, and the shared components in each state they support. It links
 `web/tokens.css` and reads values with `getComputedStyle`, so it shows what
 the product is painting and cannot show anything the product is not. It has
-the same theme and typeface switches as the app, on the same `localStorage`
-keys. `nitpick.py` serves it at `/design-system.html`; it is a repository tool and
+the same theme switch as the app, on the same `localStorage` key. `nitpick.py` serves it at `/design-system.html`; it is a repository tool and
 is not in the packed single file.
 
 Every preview carries its exact token name. `tools/check_design_system.py` fails
@@ -336,27 +335,21 @@ The exemption is narrow.
 
 ## Typography
 
-**Saira is the default face of the app.** Everything the app ships as
-designed — verdicts, buttons, labels, prose and every measured number — is set
-in Saira unless the user picks otherwise.
+**Saira is the app's one face.** Everything the app ships — verdicts,
+buttons, labels, prose and every measured number — is set in Saira, and it
+cannot be changed. Barlow and Inter were offered as alternates and are gone,
+with their picker. Any face considered for the product has to hold every
+digit at one width with tabular figures on; Comfortaa, Orbitron and Exo 2
+were removed for failing that, and Atkinson Hyperlegible Next after its trial.
 
-**Two alternates are user selectable**, in this order after Saira: Barlow
-and Inter. They are a preference, not a design decision. A face only belongs
-in the picker if every digit is the same width with tabular figures on;
-Comfortaa, Orbitron and Exo 2 were removed for failing that, and Atkinson
-Hyperlegible Next after its trial.
+**The face is one token.** `--font` in `web/tokens.css` holds it, and every
+text style inherits it. **No font family is declared anywhere else in the
+product.** The root element carries `data-font="saira"`; a choice an older
+version saved is cleared at start.
 
-**The active face is one token.** `--font` in `web/tokens.css` holds it, and
-every text style inherits it. **No font family is declared anywhere else in
-the product.** A `data-font` attribute on the root element selects the face;
-with no attribute the token resolves to Saira, then Figtree. Adding a face is
-a change to this file and to `tokens.css`, and to nothing else.
-
-All three are self-hosted in `web/fonts/` as `woff2`, subset to latin and
-latin-ext, with the weight axis instanced to 400–700. Each is one variable
-file except Barlow, which has no variable version and ships as four static
-files, one per weight. Inter's optical size axis is pinned to 14, its text
-size. Nothing requests an external server at runtime.
+Saira is self-hosted in `web/fonts/` as one variable `woff2`, subset to latin
+and latin-ext, with the weight axis instanced to 400–700. Nothing requests an
+external server at runtime.
 
 **Figtree is the download page's face only.** Its file and `@font-face` stay
 in `web/fonts/` and `tokens.css` because `worker/build.py` builds the page's
@@ -365,8 +358,7 @@ of the packed app.
 
 **Weights: 400 for body, 500 for labels, 600 for section titles, 700 for
 headings.** No light weights (100–300) and nothing above 700. All four are real
-instances in every shipped face: the variable faces cover 400–700 continuously,
-and Barlow has a file for each.
+instances: the variable face covers 400–700 continuously.
 
 **700 is the Wordmark and Heading roles only**, on both surfaces, and
 **Subheading is 600.** Nothing else in the scale reaches 700 — not a button,
@@ -389,13 +381,7 @@ scale never changes:
 | Face | `--fontSize` | `--fontTrack` | Why |
 | --- | --- | --- | --- |
 | Figtree | `1` | `0em` | the reference the sizes were drawn against |
-| Saira | `0.980` | `-0.007em` | the default |
-| Barlow | `0.988` | `0.012em` | narrow, DIN-like; opened a little, not widened to match |
-| Inter | `0.916` | `0.005em` | the tallest x-height of the three |
-
-Barlow and Inter were measured from the shipped files at 400: the size from
-the height of `x`, the tracking from one sentence of running text after the
-size correction. Saira's tracking predates that rule and is kept.
+| Saira | `0.980` | `-0.007em` | the app's face |
 
 ### Tabular figures
 
@@ -410,17 +396,13 @@ number: live readings, timers and elapsed times, percentages, byte counts,
 frame times, latencies, and any column of figures in a table. Numbers inside
 running prose do not need it.
 
-**All three app faces hold every digit at one width.** Measured two ways: the shipped files shaped
+**Saira holds every digit at one width.** Measured two ways: the shipped files shaped
 with HarfBuzz at 400, 500, 600 and 700, and every number on the running board
 measured in the browser in its own element and style.
 
 | Face | Digit widths with `tabular-nums` |
 | --- | --- |
 | Saira | identical at 400, 500, 600 and 700 |
-| Barlow | identical at 400, 500, 600 and 700 |
-| Inter | identical at 400, 500, 600 and 700 |
-A face whose digits differ at all has no place in the picker; Exo 2 was
-removed because its 4 was a fraction of a pixel narrower.
 
 ### The card
 
@@ -503,10 +485,7 @@ token**:
 ```
 
 A custom property resolves its own `var()` references at the element it is
-declared on, so a size token that already carried the multiplication would be
-stuck with `:root`'s face. Keeping the `calc` at the use site is what lets a
-nested `[data-font]` — the font picker, setting each option's name in its own
-face — correct itself.
+declared on, so the `calc` stays at the use site.
 
 **A metadata row takes Secondary body, never Label.** Label is for text that
 names a value coming after it — a form label, a column header, a section title.
@@ -866,7 +845,9 @@ when the kinds differ, that switch sits part way. Each box can also be kept
 quiet on its own, from the bell on its open card or in Settings: it sends no
 note and no sound. The header carries a mute button that silences every sound
 at once without touching those choices. The small sounds for what the person
-does are the CC0 "soft" pack from UI SFX, played very quietly, and Settings
+does, and the alert tones too, are set 11 of JC Sounds' UI Utility Pack
+(CC BY 4.0, credited in CREDITS.md and About), played very quietly at the
+quietest level by default, and Settings
 can turn them off.
 Confirmations of things the person did use the same line; a question gets a
 line of its own just under it, with its answers, and stays until answered.
@@ -978,7 +959,7 @@ something to grab.
 
 ## Licensing
 
-All four faces (three in the app, Figtree on the download page) are under the
+Both faces (Saira in the app, Figtree on the download page) are under the
 **SIL Open Font License 1.1**, and none declares a Reserved Font Name. The licence
 permits bundling, subsetting and instancing, which is what the build does, on
 two conditions this product has to keep meeting.
@@ -1054,12 +1035,8 @@ The download page is done too. `worker/public/index.html:21` sets
 and `:1299` reads the same token into the canvas rather than repeating a family
 string. No surface names a typeface any more.
 
-There is a picker now. Settings carries a Typeface block built from
-`FONTLIST` in `web/app.js`, the same shape as the theme picker: `setFont`
-writes `data-font` on the root element and `nit.font` to `localStorage`, boot
-restores it, and Figtree is the default. Each option is set in its own face,
-and the two that cannot hold digit widths steady say so in words under the
-name rather than in a footnote.
+There is no picker any more. Saira is the app's only face; `setFont` in
+`web/app.js` pins `data-font="saira"` and clears the old `nit.font` choice.
 
 ### Tabular figures
 

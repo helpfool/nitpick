@@ -10,15 +10,11 @@ License 1.1**, which asks that they be credited.
 
 | Family | Authors | Where |
 | --- | --- | --- |
-| Saira | The Saira Project Authors | the app's default |
-| Barlow | The Barlow Project Authors | the app |
-| Inter | The Inter Project Authors | the app |
+| Saira | The Saira Project Authors | the app |
 | Figtree | The Figtree Project Authors | the download page |
 
 The files shipped here are subset to latin and latin-ext and have their weight
-axis instanced to 400–700. Barlow has no variable version, so it ships as four
-static weights, 400 to 700. Inter's optical size axis is pinned to its text
-size. Subsetting and instancing are permitted by the licence and do not change
+axis instanced to 400–700. Subsetting and instancing are permitted by the licence and do not change
 it, and none of these families declares a Reserved Font Name. Each family's
 full licence text is in `web/fonts/` as `OFL-<family>.txt`, and the app's list
 appears in the app under Settings → About.
@@ -72,12 +68,18 @@ when they are needed. Nitpick does not carry them.
 
 ## Sounds
 
-The small sounds for what you do (hovering, clicking, switching, moving a
-card) are the "soft" pack from [UI SFX](https://github.com/romainsimon/uisfx)
-by Yuki Capital, dedicated to the **public domain** under **CC0 1.0**. Twelve
-of its files are carried unmodified in `web/sounds/`, with the dedication as
-`LICENSE-uisfx.txt`; Nitpick plays them very quietly, through a low pass and a
-short fade in. The alert tones are Nitpick's own.
+Every sound in the app — the small sounds for what you do and the alert
+tones — is set 11 of **"UI Utility Pack Vol 1"** by **JC Sounds**, from
+[OpenGameArt](https://opengameart.org/content/jc-sounds-ui-utility-pack-vol-1),
+used under the [**Creative Commons Attribution 4.0 International**](https://creativecommons.org/licenses/by/4.0/)
+licence (CC BY 4.0). Credit: JC Sounds.
+
+Changes made: the seven files of set 11 were mixed down to mono and converted
+from WAV to Ogg Vorbis, and renamed (`web/sounds/`). Nothing else in them was
+changed. Nitpick plays them very quietly, through a low pass and a short fade
+in. The licence notice ships beside them as `web/sounds/LICENSE-jcsounds.txt`
+and the credit appears in the app under About. The material is provided as
+is, with no warranties, as the licence says.
 
 ## Colour
 

@@ -1,0 +1,21 @@
+The sounds in this folder are set 11 of "UI Utility Pack Vol 1" by JC Sounds.
+
+  Source:  https://opengameart.org/content/jc-sounds-ui-utility-pack-vol-1
+  Author:  JC Sounds (X: @xjcsounds)
+  Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+           https://creativecommons.org/licenses/by/4.0/
+  Credit:  JC Sounds
+
+Changes made for Nitpick: the seven WAV files of set 11 were mixed down to
+mono, converted to Ogg Vorbis and renamed:
+
+  UI_Single_Set 11_01.wav        -> single-a.ogg
+  UI_Single_Set 11_02.wav        -> single-b.ogg
+  UI_Single_Set 11_03.wav        -> single-c.ogg
+  UI_TwoNote Up_Set 11_01.wav    -> up-a.ogg
+  UI_TwoNote Up_Set 11_02.wav    -> up-b.ogg
+  UI_TwoNote Up_Set 11_03.wav    -> up-c.ogg
+  UI_TwoNote Down_Set 11_01.wav  -> down-a.ogg
+
+Nothing else in them was changed. The material is offered as-is and
+as-available, without warranties of any kind, as the licence states.

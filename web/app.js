@@ -65,7 +65,6 @@ var muted = localStorage.getItem("nit.mute") === "1";   /* every sound, at once 
 var alertPrefs = loadAlertPrefs();
 var pinned = localStorage.getItem("nit.pin") !== "0";   /* open unless collapsed */
 var motion = localStorage.getItem("nit.motion") !== "0";
-var fontId = localStorage.getItem("nit.font") || "saira";
 var editingKey = null, detailKey = null, detailMins = 1, traceTimer = null, audio = null;
 var tab = localStorage.getItem("nit.tab") || "dns", toolMode = null;
 var uiPaused = false, waitingResume = false, resumeFrom = -1;
@@ -167,21 +166,11 @@ function skTable(rows, cols){
   }
   return h;
 }
-/* ============ faces ============ */
-/* Names only. Every value lives in web/tokens.css. Every face here holds
-   its digits at one width, or live numbers would shift as they tick. */
-var FONTLIST = [
-  {id:"saira",  name:"Saira", note:"The default. Clear and even."},
-  {id:"barlow", name:"Barlow", note:"Plain and slightly rounded, like a road sign."},
-  {id:"inter",  name:"Inter", note:"Neutral, made for screens full of numbers."}
-];
-function setFont(id){
-  var f = null; FONTLIST.forEach(function(x){ if (x.id === id) f = x; });
-  fontId = f ? f.id : "saira";
-  localStorage.setItem("nit.font", fontId);
-  document.documentElement.dataset.font = fontId;
-  document.querySelectorAll(".font").forEach(function(b){ b.className = "font" + (b.dataset.id === fontId ? " on" : ""); });
-  Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
+/* ============ the face ============ */
+/* Saira is the only face. A choice left by an older version is cleared. */
+function setFont(){
+  try { localStorage.removeItem("nit.font"); } catch(e){}
+  document.documentElement.dataset.font = "saira";
 }
 /* ============ game themes ============
    Each is that game's own poster, Steam's key art for it, shown behind the
@@ -1652,7 +1641,7 @@ function announce(ev, key){
   if (gate === "drop") return;
   if (key && !boxAlerts(key) && gate !== "storm") return;     /* this box was asked to keep quiet */
   var pref = alertPrefs[kind] || {on:true, snd:false};
-  if (alerty && pref.snd) beep(ev.k);                  /* a sound needs no note, and a note no sound */
+  if (alerty && pref.snd) beep(ALERTTONE[kind] || ev.k);   /* a sound needs no note, and a note no sound */
   if (!pref.on) return;
   var where = "";
   /* the note at the top is the alert; the board itself does not flash */
@@ -1701,24 +1690,21 @@ function ask(question, choices, detail){
   });
 }
 
-function beep(kind){
-  if (muted) return;
-  try{
-    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
-    var t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
-    o.type = "sine"; o.connect(g); g.connect(audio.destination);
-    var f = kind === "good" ? [660,880] : [440,300];
-    o.frequency.setValueAtTime(f[0], t); o.frequency.setValueAtTime(f[1], t+.14);
-    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.2, t+.02); g.gain.exponentialRampToValueAtTime(.0001, t+.32);
-    o.start(t); o.stop(t+.34);
-  }catch(e){}
-}
+/* an alert's own tone, from the same pack: good rises, bad falls, the rest is
+   one quiet tick or a soft two-note. Mute silences it; the sound switch for
+   what you do does not. */
+var ALERTSND = {good:"up-c", bad:"down-a", warn:"single-c", info:"up-b"};
+var ALERTTONE = {down:"bad", back:"good", timeout:"warn", dns:"info"};
+function beep(kind){ sfx(ALERTSND[kind] || "down-a", false, true, 1.4); }
 /* ============ sounds for what you do ============
-   The "soft" pack from UI SFX (CC0), played very quietly through a low pass
-   and a short fade in, so nothing arrives with an edge. Mute silences these
-   too; they can be turned off on their own in Settings. */
-var SFX = ["hover", "press", "select", "toggle-on", "toggle-off", "open", "close", "expand", "collapse", "drag-start", "drop", "delete"];
-var SFXGAIN = {whisper:0.1, soft:0.2, clear:0.32};
+   JC Sounds' UI Utility Pack, set 11 (CC BY 4.0): seven short files, each
+   moment mapped to one. Played very quietly through a low pass and a short
+   fade in, so nothing arrives with an edge. Mute silences these too; they can
+   be turned off on their own in Settings. */
+var SFXFILE = ["single-a", "single-b", "single-c", "up-a", "up-b", "up-c", "down-a"];
+var SFXMAP = {hover:"single-b", press:"single-a", select:"single-c", "toggle-on":"up-a", "toggle-off":"down-a",
+              open:"up-a", close:"down-a", expand:"up-b", collapse:"down-a", "drag-start":"single-c", drop:"single-a", "delete":"down-a"};
+var SFXGAIN = {whisper:0.05, soft:0.1, clear:0.17};
 var sfxOn = localStorage.getItem("nit.sfx") !== "0";
 var sfxLevel = SFXGAIN[localStorage.getItem("nit.sfxlevel")] ? localStorage.getItem("nit.sfxlevel") : "whisper";
 var sfxBuf = {}, sfxLast = 0, sfxHoverAt = 0;
@@ -1729,8 +1715,8 @@ function actx(){
 }
 /* decoded off to the side, so nothing asks to play before the first click */
 function loadSfx(){
-  var dec = new OfflineAudioContext(1, 1, 48000);
-  SFX.forEach(function(n){
+  var dec = new OfflineAudioContext(1, 1, 44100);
+  SFXFILE.forEach(function(n){
     var url = (window.SOUNDURI && SOUNDURI[n]) || "sounds/" + n + ".ogg";
     fetch(url).then(function(r){ return r.arrayBuffer(); })
       .then(function(b){ return dec.decodeAudioData(b); })
@@ -1738,8 +1724,9 @@ function loadSfx(){
   });
 }
 /* quiet: half as loud again, for things that happen often, like hovering */
-function sfx(n, quiet, force){
+function sfx(n, quiet, force, boost){
   sfxLast = performance.now();
+  n = SFXMAP[n] || n;
   if (muted || (!sfxOn && !force) || !sfxBuf[n]) return;
   if (!audio && !(navigator.userActivation && navigator.userActivation.hasBeenActive)) return;
   try {
@@ -1747,7 +1734,7 @@ function sfx(n, quiet, force){
     src.buffer = sfxBuf[n];
     lp.type = "lowpass"; lp.frequency.value = 2600; lp.Q.value = 0.5;
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(SFXGAIN[sfxLevel] * (quiet ? 0.5 : 1), t + 0.012);
+    g.gain.linearRampToValueAtTime(SFXGAIN[sfxLevel] * (quiet ? 0.5 : 1) * (boost || 1), t + 0.012);
     src.connect(lp); lp.connect(g); g.connect(c.destination);
     src.start(t);
   } catch(e){}
@@ -2856,7 +2843,7 @@ function buildAlerts(){
       b.addEventListener("click", function(){
         var f = b.dataset.f;
         alertPrefs[id][f] = !alertPrefs[id][f]; saveAlertPrefs(); buildAlerts(); sfx(alertPrefs[id][f] ? "toggle-on" : "toggle-off");
-        if (f === "snd" && alertPrefs[id].snd) beep(id === "back" ? "good" : "bad");
+        if (f === "snd" && alertPrefs[id].snd) beep(ALERTTONE[id]);
       });
     });
   });
@@ -3589,15 +3576,6 @@ function doQuit(){
 
 /* ============ settings ============ */
 function buildSettings(){
-  var fl = $("fontList"); fl.innerHTML = "";
-  FONTLIST.forEach(function(f){
-    var b = document.createElement("button");
-    b.className = "font" + (f.id === fontId ? " on" : ""); b.dataset.id = f.id;
-    b.innerHTML = '<span class="fname" data-font="' + f.id + '">' + esc(f.name) + '</span>' +
-      '<small>' + esc(f.note) + '</small>';
-    b.addEventListener("click", function(){ setFont(f.id); });
-    fl.appendChild(b);
-  });
   var gl = $("gthemeList"); gl.innerHTML = "";
   GTHEMES.forEach(function(t){
     var b = document.createElement("button");
@@ -4039,7 +4017,7 @@ indicator($("sfxSeg"), "button.on");
 loadSfx();
 document.documentElement.dataset.theme = "dark";
 try { localStorage.removeItem("nit.theme"); localStorage.removeItem("nit.down"); localStorage.removeItem("nit.idleorb"); } catch(e){}
-setFont(fontId);
+setFont();
 setGTheme(gtheme);
 setDetail(detail);
 document.body.classList.toggle("pinned", pinned);
