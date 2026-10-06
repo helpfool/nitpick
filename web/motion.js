@@ -287,8 +287,9 @@ function morphMenu(trigger, opts, onPick, cls){
   var edge = MO.px("--sp-8");
   var W = Math.max(r.width, list.offsetWidth), H = list.offsetHeight;
   var anchor = list.querySelector(".mopt.on") || list.querySelector(".mopt");
-  /* the chosen row lands on the control: its middle on the control's middle */
-  var top = r.top + r.height / 2 - (anchor ? anchor.offsetTop + anchor.offsetHeight / 2 : r.height / 2);
+  /* it opens downward from the control; with no room below it centres on the control */
+  var top = r.bottom + MO.px("--sp-4");
+  if (top + H > window.innerHeight - edge) top = r.top + r.height / 2 - H / 2;
   top = Math.max(edge, Math.min(top, window.innerHeight - edge - H));
   if (H > window.innerHeight - edge * 2){ top = edge; H = window.innerHeight - edge * 2; list.classList.add("scrolls"); }
   var left = Math.min(Math.max(edge, r.left), window.innerWidth - W - edge);
@@ -329,15 +330,8 @@ function morphMenu(trigger, opts, onPick, cls){
     list.querySelectorAll(".mopt").forEach(function(b){
       if (b !== chosen) b.animate([{opacity:1}, {opacity:0}], {duration:MO.ms("--dur-exit") * .6, easing:MO.tok("--ease-in"), fill:"forwards"});
     });
-    if (chosen && !still && !/\baction\b/.test(cls || "")){
-      /* the chosen option slides onto the control's value */
-      var cr = chosen.getBoundingClientRect(), lab = trigger.querySelector("[data-val]");
-      var tx = lab ? lab.getBoundingClientRect().left : r.left + (parseFloat(cs.paddingLeft) || 0);
-      var dx = tx - cr.left - (parseFloat(getComputedStyle(chosen).paddingLeft) || 0);
-      var dy = (r.top + r.height / 2) - (cr.top + cr.height / 2);
-      chosen.classList.remove("on");
-      chosen.animate([{transform:"none"}, {transform:"translate3d(" + dx + "px," + dy + "px,0)"}], o2);
-    }
+    /* the choice is simply the control's new value: the menu closing is the only motion */
+    if (chosen) chosen.animate([{opacity:1}, {opacity:0}], {duration:MO.ms("--dur-exit") * .6, easing:MO.tok("--ease-in"), fill:"forwards"});
     var end = function(){
       trigger.classList.remove("menuon");
       if (pick != null && onPick) onPick(opts[pick].value);

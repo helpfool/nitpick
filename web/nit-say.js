@@ -129,7 +129,6 @@ var NITMAP = [
   [".card .sub .pr", "How this one gets tested.", "Ping is a tiny message with an echo. TCP connect opens a real connection instead, for servers that ignore pings."],
   [".card .rm", "Remove this box.", "It asks first, right here in the card. Say yes and it stops being tested and its history goes with it."],
   [".card .edit", "Change this box.", "Rename it, point it at something else, change when it counts as slow, or remove it."],
-  ["#loccard", "Servers near you.", "Nitpick can work out which game relays and address books are closest to where you play, and offer to watch those instead of the defaults."],
   [".card", "One box, one address.", "Tested once a second, forever, and it tells you what it found. That is genuinely the whole idea behind this app."],
 
   /* --- the header --- */
@@ -227,7 +226,6 @@ var NITMAP = [
   ["#aQ,.asearch", "Search for something to watch.", "Type a game, a platform or a service. Nitpick knows the addresses so you do not have to."],
   [".alist .arow,.alist .item", "One thing you can add.", "Click it and it goes on the main screen and starts being tested a second later."],
   [".lregions .lreg", "A region.", "Pick where you actually play and Nitpick suggests the servers nearest to you rather than the defaults."],
-  ["#lAllow", "Use your location.", "Only to sort a list, only on this machine. It is never sent anywhere and you are never asked again."],
   [".form label", "One setting for this box.", "The small grey line underneath each one says what it does."],
   [".ftcmd", "The exact command that gets run.", "Nothing hidden. That is the whole thing, written out, so you can see there is nothing else in it."],
 

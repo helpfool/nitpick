@@ -109,6 +109,7 @@ var ICONPATH = {
   pin:      '<path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/>',
   info:     '<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2M12 7.8v.1"/>',
   sparkle:  '<path d="M12 4v4M12 16v4M4 12h4M16 12h4M7 7l2.2 2.2M14.8 14.8L17 17M17 7l-2.2 2.2M9.2 14.8L7 17"/>',
+  updown:   '<path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4"/>',
   copy:     '<rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8"/>'
 };
 function icon(name, size){
@@ -267,7 +268,6 @@ function explainEvent(m){
 
 /* ============ layout / cards ============ */
 function layout(n){
-  n = n + 1;                                   /* the location card sits among them */
   var g = $("cards"), W = g.clientWidth, Hh = g.clientHeight, rows = Math.max(1, Math.round(Math.sqrt(n / 1.35)));
   /* the rows that give cards closest to their natural shape, a little wider
      than tall, at any number of cards */
@@ -370,7 +370,6 @@ function build(list){
               {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"}).onfinish = function(){ c.remove(); };
   });
   list.forEach(function(t){ wrap.appendChild(els[t.key].card); });
-  ensureLocCard(); wrap.appendChild($("loccard"));
   layout(list.length);
   var after = cardRects();
   var wait0 = gone.length ? MO.ms("--dur-exit") * parseFloat(MO.tok("--overlap")) : 0;
@@ -423,15 +422,6 @@ function morphCards(before, after, fresh, delay){
   }
   enterCards(news, after, delay + (moved.length ? MO.ms("--dur-exit") : 0));
 }
-function ensureLocCard(){
-  if ($("loccard")) { paintLocCard(); return; }
-  var lc = document.createElement("div");
-  lc.id = "loccard"; lc.className = "card loccard empty";
-  lc.addEventListener("click", function(){ if (!arrange) openLoc(); });
-  $("cards").appendChild(lc);
-  paintLocCard();
-}
-
 /* ---- picking a card up ----
    Click and it opens. Hold it and it starts to grow at once, plainly and
    without stopping; small wobbles of the hand do not stop it. After a second
@@ -1039,9 +1029,25 @@ function aboutLine(vals, t, k){
   g.fillStyle = cssVar("--fast"); g.globalAlpha = .07; g.fill(); g.globalAlpha = 1;
 }
 
+/* ---- everything ever added ----
+   Each box that appears on the board is remembered here, so one removed and
+   forgotten can be found and added again. Kept on this PC only. */
+var ADDED = [];
+try { ADDED = JSON.parse(localStorage.getItem("nit.added") || "[]") || []; } catch(e){ ADDED = []; }
+function rememberAdded(targets){
+  var have = {}, changed = false;
+  ADDED.forEach(function(a){ have[a.key] = a; });
+  targets.forEach(function(t){
+    var a = have[t.key];
+    if (!a){ ADDED.unshift({key:t.key, name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port, dyn:t.dyn || "", at:Date.now()}); changed = true; }
+    else if (a.name !== t.name || (t.host && a.host !== t.host)){ a.name = t.name; if (t.host) a.host = t.host; changed = true; }
+  });
+  if (changed){ ADDED = ADDED.slice(0, 300); try { localStorage.setItem("nit.added", JSON.stringify(ADDED)); } catch(e){} if (addPane === "history") renderHistory(); }
+}
 var booted = false;
 function render(d){
   lastData = d;
+  rememberAdded(d.targets);
   if (!booted){ booted = true; if (needWelcome(d)) openWelcome(false); else revealBoard(); }
   var key = d.targets.map(function(t){ return t.key; }).join("|");
   cfg = {}; d.targets.forEach(function(t){ cfg[t.key] = t; });
@@ -1075,7 +1081,6 @@ function render(d){
   $("healthTxt").textContent = {"ALL CLEAR":"ALL CLEAR", "DEGRADED":"SOMETHING SLOW", "OUTAGE":"SOMETHING DOWN"}[d.health] || d.health;
   $("diagTxt").textContent = d.diag.text; $("diag").className = "diag " + d.diag.level;
 
-  ensureLocCard();
   watchFrameState(d.frames);
   if (d.update) paintUpdate(d.update);
 
@@ -1919,9 +1924,13 @@ function askRemove(c, key){
 function groupOptions(sel, current){
   var groups = ["LOCAL","NEARBY","INTERNET","STEAM","ROUTE","OTHER"];
   Object.keys(cfg).forEach(function(k){ if (groups.indexOf(cfg[k].group) < 0) groups.push(cfg[k].group); });
-  sel.innerHTML = ""; groups.forEach(function(g){ var o = document.createElement("option"); o.value = g; o.textContent = g; sel.appendChild(o); });
+  sel.innerHTML = ""; groups.forEach(function(g){ var o = document.createElement("option"); o.value = g; o.textContent = groupWord(g); sel.appendChild(o); });
   sel.value = current && groups.indexOf(current) >= 0 ? current : "OTHER";
 }
+/* a group as a person would write it, not as it is stored */
+var GROUPWORD = {LOCAL:"Local", NEARBY:"Nearby", INTERNET:"Internet", STEAM:"Steam", ROUTE:"Route", OTHER:"Other", GAME:"Game",
+                 PLATFORM:"Platform", VOICE:"Voice", DNS:"DNS", STREAM:"Streaming", DOMESTIC:"Nearby"};
+function groupWord(g){ return GROUPWORD[g] || (String(g).charAt(0) + String(g).slice(1).toLowerCase()); }
 function syncProbe(){ $("portLabel").className = $("eProbe").value === "tcp" ? "" : "off"; }
 function openEdit(key){
   editingKey = key; var t = key ? cfg[key] : null;
@@ -2073,8 +2082,36 @@ function wireRows(box, pairs){
 /* Search and browse are one list: the categories narrow it, the search
    field narrows it further, and with nothing typed a category is simply
    everything in it. Each count says how many match what is typed. */
+function paintRegion(){
+  $("aRegion").querySelector("[data-val]").textContent = loc ? loc.name : "Your region";
+  $("aRegion").classList.toggle("unset", !loc);
+}
+$("aRegion").addEventListener("click", function(){
+  var b = this;
+  morphMenu(b, [{html:"No region", value:"", on:!loc}].concat(REGIONS.map(function(r){ return {html:esc(r.name), value:r.id, on:!!loc && loc.region === r.id}; })),
+    function(v){
+      if (!v){ loc = null; try { localStorage.removeItem("nit.loc"); } catch(e){} if (browseCat === "near") browseCat = "all"; }
+      else { var r = regionById(v); saveLoc({region:r.id, name:r.name, how:"picked"}); browseCat = "near"; }
+      paintRegion(); renderFind();
+    }, "selmenu");
+});
+/* what is near the region picked, as rows that can be added */
+function nearRows(q){
+  return locSuggestions().filter(function(s){ return !q || (s.name + " " + s.host + " " + (s.note || "")).toLowerCase().indexOf(q) >= 0; });
+}
+function nearRow(s){
+  var on = watching(s.host, s.probe, s.port);
+  return '<div class="arow"><div class="atext"><div class="an">' + esc(s.name) +
+    (s.ms != null && s.ms >= 0 ? '<em class="acat">' + s.ms + 'ms</em>' : '') + '</div>' +
+    '<div class="ah">' + esc(s.host + (s.probe === "tcp" ? "  ·  TCP " + s.port : "  ·  ping")) + '</div>' +
+    (s.note ? '<div class="anote">' + esc(s.note) + '</div>' : '') + '</div>' +
+    '<button class="aadd' + (on ? " got" : "") + '">' + (on ? "On the board" : "Add") + '</button></div>';
+}
 function renderFind(){
   var q = $("aQ").value.trim().toLowerCase(), cats = $("aCats"), box = $("aResults"), hits = [], counts = {}, total = 0;
+  paintRegion();
+  var near = loc ? nearRows(q) : [];
+  if (!loc && browseCat === "near") browseCat = "all";
   CATALOG.forEach(function(c){
     counts[c.id] = 0;
     c.items.forEach(function(it){
@@ -2085,12 +2122,22 @@ function renderFind(){
     });
   });
   cats.innerHTML = '<button class="acatb' + (browseCat === "all" ? " on" : "") + '" data-c="all">Everything<em>' + total + '</em></button>' +
+    (loc ? '<button class="acatb' + (browseCat === "near" ? " on" : "") + '" data-c="near">Near you<em>' + near.length + '</em></button>' : '') +
     CATALOG.map(function(c){
       return '<button class="acatb' + (c.id === browseCat ? " on" : "") + '" data-c="' + c.id + '">' + esc(c.name) + '<em>' + counts[c.id] + '</em></button>';
     }).join("");
   Array.prototype.forEach.call(cats.querySelectorAll(".acatb"), function(b){
     b.addEventListener("click", function(){ if (browseCat !== b.dataset.c){ browseCat = b.dataset.c; sfx("select"); renderFind(); } });
   });
+  if (browseCat === "near"){
+    box.innerHTML = '<div class="ahint">Picked for ' + esc(loc.name) + ': your fastest measured Valve relays, the services that answer there, and the quickest address books.</div>' +
+      (near.length ? near.map(nearRow).join("") : '<div class="aempty">Still measuring. Give it a few seconds.</div>');
+    box.querySelectorAll(".arow").forEach(function(row, i){
+      var s = near[i], b = row.querySelector(".aadd");
+      if (b && !b.classList.contains("got")) b.addEventListener("click", function(){ addTarget(s.name, s.host, s.group, s.highMs, s.probe, s.port).then(function(ok){ if (ok) renderFind(); }); });
+    });
+    return;
+  }
   if (!hits.length){
     box.innerHTML = '<div class="aempty">Nothing matches that here. Try <b>Paste an address</b> - anything you can name, Nitpick can watch.</div>';
     return;
@@ -2102,8 +2149,31 @@ function renderFind(){
 }
 function refreshAdd(){
   if (addPane === "find") renderFind();
+  if (addPane === "history") renderHistory();
 }
-var ADDPANES = ["find","paste"];
+function renderHistory(){
+  var q = $("aHq").value.trim().toLowerCase(), box = $("aHist");
+  var list = ADDED.filter(function(a){ return !q || (a.name + " " + (a.host || "") + " " + groupWord(a.group)).toLowerCase().indexOf(q) >= 0; });
+  if (!list.length){ box.innerHTML = '<div class="aempty">' + (ADDED.length ? "Nothing you added before matches that." : "Everything you add is remembered here, so a box you remove can be found again.") + '</div>'; return; }
+  box.innerHTML = list.map(function(a, i){
+    var on = !!cfg[a.key], when = new Date(a.at);
+    return '<div class="arow"><div class="atext"><div class="an">' + esc(a.name) + '<em class="acat">' + esc(groupWord(a.group)) + '</em></div>' +
+      '<div class="ah">' + esc((a.host || "found on this PC") + (a.probe === "tcp" ? "  ·  TCP " + a.port : "  ·  ping")) + '</div>' +
+      '<div class="anote">First added ' + esc(when.toLocaleDateString("en-GB", {day:"numeric", month:"long", year:"numeric"})) + '</div></div>' +
+      '<button class="aadd' + (on ? " got" : "") + '" data-i="' + i + '">' + (on ? "On the board" : "Add again") + '</button></div>';
+  }).join("");
+  box.querySelectorAll(".aadd:not(.got)").forEach(function(b){
+    b.addEventListener("click", function(){
+      var a = list[+b.dataset.i];
+      if (a.dyn){
+        var item = {name:a.name, host:"", dyn:a.dyn, group:a.group, highMs:a.highMs, probe:a.probe, port:a.port};
+        var l2 = boardList(); l2.push(item); pendingAdds.push(item);
+        api("/targets", {targets:l2}).then(function(){ notifyConfirm("Added " + a.name + ".", "It is on the main screen now."); setTimeout(tick, 900); });
+      } else addTarget(a.name, a.host, a.group, a.highMs, a.probe, a.port).then(function(ok){ if (ok) renderHistory(); });
+    });
+  });
+}
+var ADDPANES = ["find","paste","history"];
 function paneEl(x){ return $("ap" + x.charAt(0).toUpperCase() + x.slice(1)); }
 /* the panes hand off inside the window, in tab order; instant when it is opening */
 function setAddPane(p, instant){
@@ -2119,13 +2189,29 @@ function setAddPane(p, instant){
     handoff(out, inn, ADDPANES.indexOf(p) > ADDPANES.indexOf(was) ? 1 : -1, "x", null, function(){ inn.classList.add("on"); }, true);
   }
   if (p === "find") setTimeout(function(){ $("aQ").focus(); }, 40);
+  if (p === "history") setTimeout(function(){ $("aHq").focus(); }, 40);
 }
+function paintPreview(){
+  var host = $("aHost").value.trim(), name = $("aName").value.trim() || host || "Your new box", tcp = $("aProbe").value === "tcp";
+  var hi = parseInt($("aHigh").value, 10) || 300;
+  $("aPrev").innerHTML = '<div class="card pcard k-idle"><div class="top"><div class="who"><div class="nmrow"><div class="nm">' + esc(name) + '</div></div>' +
+      '<div class="addr"><span class="ip">' + esc(host || "its address") + '</span></div>' +
+      '<div class="sub"><div class="badge"><i></i><span>NEW</span></div><span class="tags"><span class="tag">' + esc(groupWord($("aGroup").value).toUpperCase()) + '</span>' +
+      '<span class="tag">' + (tcp ? "TCP " + (parseInt($("aPort").value, 10) || 443) : "PING") + '</span></span></div></div>' +
+      '<div class="readout"><div class="val"><div class="now">--</div><div class="unit">ms</div></div><div class="trend">waiting</div></div></div>' +
+    '<div class="pline"><span>slow above ' + hi + ' ms</span></div></div>' +
+    '<p class="fnote dim">' + (host ? "Once it is added, Nitpick checks " + esc(host) + (tcp ? " by opening a connection to it" : " by pinging it") + " every second, and turns it gold when it takes longer than " + hi + " ms."
+                                    : "Type the address on the left and this fills in as you go.") + '</p>';
+}
+["aHost", "aName", "aHigh", "aPort"].forEach(function(id){ $(id).addEventListener("input", paintPreview); });
+["aGroup", "aProbe"].forEach(function(id){ $(id).addEventListener("change", paintPreview); });
 function openAdd(){
-  browseCat = "all";
+  browseCat = loc ? "near" : "all";
   $("aQ").value = ""; $("aHost").value = ""; $("aName").value = "";
   groupOptions($("aGroup"), "OTHER");
   syncSelects();
   setAddPane("find", true);
+  paintPreview();
   showPanel("ovAdd");
 }
 function closeAdd(){ hidePanel("ovAdd"); }
@@ -2144,7 +2230,7 @@ function nearestRegion(lat, lon){
   });
   return best;
 }
-function saveLoc(v){ loc = v; try { localStorage.setItem("nit.loc", JSON.stringify(v)); } catch(e){} paintLocCard(); }
+function saveLoc(v){ loc = v; try { localStorage.setItem("nit.loc", JSON.stringify(v)); } catch(e){} }
 
 /* What to offer for a region: measured relays first, then verified regional hosts. */
 function locSuggestions(){
@@ -2175,99 +2261,6 @@ function locSuggestions(){
   }); });
   dns.sort(function(a, b){ return (a.ms == null ? 9999 : a.ms) - (b.ms == null ? 9999 : b.ms); });
   return out.concat(dns.slice(0, 3));
-}
-
-function paintLocCard(){
-  var c = $("loccard"); if (!c) return;
-  if (!loc){
-    setCardClass(c, "card loccard empty");
-    c.innerHTML = '<div class="locmid"><div class="locicon">' + icon("pin", 24) + '</div>' +
-      '<div class="loctitle">Local servers</div>' +
-      '<div class="locsub">Add the game relays and DNS closest to you.</div>' +
-      '<div class="loccta">Set this up</div></div>';
-    return;
-  }
-  var sug = locSuggestions(), added = 0;
-  sug.forEach(function(s){ if (watching(s.host, s.probe, s.port)) added++; });
-  setCardClass(c, "card loccard");
-  c.innerHTML = '<div class="top"><div class="nm">Local servers</div><div class="badge"><i></i><span>NEARBY</span></div></div>' +
-    '<div class="sub"><span class="ip">' + esc(loc.name) + '</span><b class="grp">' + sug.length + ' SUGGESTED</b></div>' +
-    '<div class="locrows">' + sug.slice(0, 5).map(function(s){
-      var on = watching(s.host, s.probe, s.port);
-      return '<div class="locrow' + (on ? " on" : "") + '"><span>' + esc(s.name) + '</span>' +
-             '<em>' + (s.ms != null && s.ms >= 0 ? s.ms + "ms" : (on ? "added" : "")) + '</em></div>';
-    }).join("") + '</div>' +
-    '<div class="loccta small">' + (added >= sug.length && sug.length ? "All added - open to review" : "Open the list") + '</div>';
-}
-
-function renderRegionPicker(){
-  var box = $("lRegions");
-  box.innerHTML = REGIONS.map(function(r){
-    return '<button class="lreg' + (loc && loc.region === r.id ? " on" : "") + '" data-r="' + r.id + '">' + esc(r.name) + '</button>';
-  }).join("");
-  Array.prototype.forEach.call(box.querySelectorAll(".lreg"), function(b){
-    b.addEventListener("click", function(){
-      var r = regionById(b.dataset.r);
-      saveLoc({region:r.id, name:r.name, how:"picked"});
-      showLocStep("sug");
-    });
-  });
-}
-function renderLocList(){
-  var sug = locSuggestions(), box = $("lList");
-  $("lWhere").textContent = loc ? loc.name : "";
-  if (!sug.length){ box.innerHTML = '<div class="aempty">Still measuring. Give it a few seconds and open this again.</div>'; return; }
-  box.innerHTML = sug.map(function(s){
-    var on = watching(s.host, s.probe, s.port);
-    return '<div class="arow"><div class="atext"><div class="an">' + esc(s.name) +
-      (s.ms != null && s.ms >= 0 ? '<em class="acat">' + s.ms + 'ms</em>' : '') + '</div>' +
-      '<div class="ah">' + esc(s.host + (s.probe === "tcp" ? "  ·  TCP " + s.port : "  ·  ping")) + '</div>' +
-      (s.note ? '<div class="anote">' + esc(s.note) + '</div>' : '') + '</div>' +
-      '<button class="aadd' + (on ? " got" : "") + '">' + (on ? "On the board" : "Add") + '</button></div>';
-  }).join("");
-  Array.prototype.forEach.call(box.querySelectorAll(".arow"), function(row, i){
-    var s = sug[i];
-    row.querySelector(".aadd").addEventListener("click", function(){
-      addTarget(s.name, s.host, s.group, s.highMs, s.probe, s.port).then(function(ok){ if (ok){ renderLocList(); paintLocCard(); } });
-    });
-  });
-}
-var LOCSTEPS = {ask:"lAsk", pick:"lPick", sug:"lSug"}, locStep = "";
-/* each step hands off to the next inside the window; instant when it is opening */
-function showLocStep(step, instant){
-  var was = locStep; locStep = step;
-  swapText($("lTitle"), step === "sug" ? "Servers near you" : "Local servers");
-  if (step === "pick") renderRegionPicker();
-  if (step === "sug") renderLocList();
-  var out = was && $(LOCSTEPS[was]), inn = $(LOCSTEPS[step]);
-  if (instant || !out || out === inn || out.style.display === "none"){
-    Object.keys(LOCSTEPS).forEach(function(k){ $(LOCSTEPS[k]).style.display = k === step ? "" : "none"; });
-    return;
-  }
-  var order = ["ask", "pick", "sug"];
-  out._gone = function(){ out.style.cssText = "display:none"; };
-  handoff(out, inn, order.indexOf(step) > order.indexOf(was) ? 1 : -1, "y", null, function(){ inn.style.display = ""; });
-}
-function openLoc(){
-  if (loc) showLocStep("sug", true);
-  else if (localStorage.getItem("nit.locdenied") === "1") showLocStep("pick", true);
-  else showLocStep("ask", true);
-  showPanel("ovLoc");
-}
-function closeLoc(){ hidePanel("ovLoc"); }
-function askLocation(){
-  if (!navigator.geolocation){ showLocStep("pick"); return; }
-  $("lAllow").disabled = true; $("lAllow").textContent = "Waiting for your browser...";
-  navigator.geolocation.getCurrentPosition(function(p){
-    $("lAllow").disabled = false; $("lAllow").textContent = "Use my location";
-    var r = nearestRegion(p.coords.latitude, p.coords.longitude);
-    saveLoc({region:r.id, name:r.name, how:"gps"});
-    showLocStep("sug");
-  }, function(){
-    $("lAllow").disabled = false; $("lAllow").textContent = "Use my location";
-    try { localStorage.setItem("nit.locdenied", "1"); } catch(e){}
-    showLocStep("pick");
-  }, {timeout:9000, maximumAge:600000});
 }
 
 /* ============ frametime ============ */
@@ -3004,7 +2997,7 @@ function bumpNotice(who){
    top one goes back to it instead of dumping you on the dashboard. */
 var panels = [];
 var PANELNAME = { ovSet:"Settings", ovAbout:"About", ovNotes:"Release notes", ovFrames:"Frametimes", ovReport:"Session report",
-                  ovAdd:"Add something to watch", ovEdit:"Edit", ovLoc:"Local servers", ovSpeed:"Speed test" };
+                  ovAdd:"Add something to watch", ovEdit:"Edit", ovSpeed:"Speed test" };
 function panelLabel(id){
   if (id === "ovTool") return $("tTitle").textContent || "back";
   if (id === "ovDetail") return detailKey && cfg[detailKey] ? cfg[detailKey].name : "the box";
@@ -3202,34 +3195,96 @@ function paintBack(){
   if (t) t.dataset.from = panelLabel(under);
   h.classList.add("layered");
 }
-/* ---- number fields: the product's own stepper, not Windows' ----
-   Minus and plus inside the field, the same quiet squares as every other
-   small control. Held, they repeat. The keyboard arrows still work. */
+/* ---- number fields: a drum to pick from ----
+   A handle sits in the field's corner. Held, it opens a drum of values over
+   the field, like a phone's clock: drag up and down while holding and the
+   drum turns under a fixed band; let go and the number in the band is the
+   field's. The faster the drag, the further it turns. Typing still works. */
+var DRUMS = {
+  slow: function(){ var v = [], i; for (i = 2; i <= 100; i++) v.push(i); for (i = 105; i <= 300; i += 5) v.push(i);
+                    for (i = 310; i <= 1000; i += 10) v.push(i); for (i = 1100; i <= 5000; i += 100) v.push(i);
+                    return v.map(function(n){ return {v:n}; }); },
+  /* the doors games actually knock on, each named, rather than sixty thousand numbers */
+  port: function(){ return [[80, "ordinary web"], [443, "secure web"], [1119, "Battle.net"], [1935, "video streams"], [3074, "Xbox and Call of Duty"],
+                     [3478, "voice and matchmaking"], [3659, "EA games"], [5222, "chat"], [6112, "Blizzard games"], [7777, "many game servers"],
+                     [8080, "web, again"], [8443, "secure web, again"], [9000, "many game servers"], [25565, "Minecraft"],
+                     [27015, "Steam games"], [27016, "Steam games"], [27036, "Steam streaming"], [28015, "Rust"], [30000, "many game servers"]]
+                    .map(function(p){ return {v:p[0], say:p[1]}; }); }
+};
 function enhanceNumbers(){
   document.querySelectorAll(".form input[type=number]").forEach(function(inp){
     if (inp.parentNode.classList.contains("num")) return;
     var w = document.createElement("span"); w.className = "num";
     inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
-    w.insertAdjacentHTML("beforeend",
-      '<button type="button" class="nstep" data-d="-1" tabindex="-1" aria-label="Less">' + icon("minus", 16) + '</button>' +
-      '<button type="button" class="nstep" data-d="1" tabindex="-1" aria-label="More">' + icon("add", 16) + '</button>');
-    w.querySelectorAll(".nstep").forEach(function(b){
-      var hold = 0, rep = 0;
-      var step = function(){
-        var st = parseFloat(inp.step) || 1, min = inp.min !== "" ? +inp.min : -Infinity, max = inp.max !== "" ? +inp.max : Infinity;
-        var v = Math.round(((parseFloat(inp.value) || 0) + st * +b.dataset.d) / st) * st;
-        inp.value = Math.max(min, Math.min(max, v));
-        inp.dispatchEvent(new Event("input", {bubbles:true}));
-      };
-      var stop = function(){ clearTimeout(hold); clearInterval(rep); };
-      b.addEventListener("pointerdown", function(e){
-        if (e.button !== 0) return;
-        e.preventDefault(); step();
-        hold = setTimeout(function(){ rep = setInterval(step, 70); }, 420);
-      });
-      b.addEventListener("pointerup", stop); b.addEventListener("pointerleave", stop); b.addEventListener("pointercancel", stop);
-    });
+    w.insertAdjacentHTML("beforeend", '<button type="button" class="ndrum" tabindex="-1" aria-label="Hold and drag to pick a number" title="Hold and drag up or down">' + icon("updown", 16) + '</button>');
+    var h = w.querySelector(".ndrum");
+    h.addEventListener("pointerdown", function(e){ if (e.button === 0 && !inp.closest(".off")){ e.preventDefault(); drum(inp, h, e); } });
   });
+}
+function drum(inp, handle, e){
+  var kind = inp.dataset.drum, list = DRUMS[kind] ? DRUMS[kind]() : null;
+  if (!list){
+    var lo = inp.min !== "" ? +inp.min : 0, hi = inp.max !== "" ? Math.min(+inp.max, lo + 2000) : lo + 1000, st = parseFloat(inp.step) || 1;
+    list = []; for (var x = lo; x <= hi; x += st) list.push({v:x});
+  }
+  var cur = parseFloat(inp.value);
+  if (!isNaN(cur) && !list.some(function(o){ return o.v === cur; })){ list.push({v:cur, say:"what it is now"}); list.sort(function(a, b){ return a.v - b.v; }); }
+  var at = 0, best = Infinity;
+  list.forEach(function(o, i){ var d = Math.abs(o.v - (isNaN(cur) ? 300 : cur)); if (d < best){ best = d; at = i; } });
+  var ROW = 32, SHOW = 4, fr = inp.getBoundingClientRect();
+  var el = document.createElement("div"); el.className = "drum";
+  el.innerHTML = '<i class="dband"></i>' + list.map(function(o){ return '<div class="dv"><b>' + o.v + '</b>' + (o.say ? '<span>' + esc(o.say) + '</span>' : '') + '</div>'; }).join("");
+  document.body.appendChild(el);
+  var H = ROW * (SHOW * 2 + 1), top = Math.max(MO.px("--sp-8"), Math.min(window.innerHeight - H - MO.px("--sp-8"), fr.top + fr.height / 2 - H / 2));
+  el.style.left = fr.left + "px"; el.style.top = top + "px"; el.style.width = fr.width + "px"; el.style.height = H + "px";
+  var rows = el.querySelectorAll(".dv"), pos = at, shown = -1;
+  /* each row sits on the drum's curve: turned away and dimmer the further it is from the band */
+  var paint = function(){
+    var mid = Math.round(pos);
+    for (var i = Math.max(0, mid - SHOW - 2); i <= Math.min(rows.length - 1, mid + SHOW + 2); i++){
+      var d = i - pos, a = Math.max(-80, Math.min(80, d * 18));
+      rows[i].style.transform = "translate3d(0," + (Math.sin(a * Math.PI / 180) * ROW * 3.2).toFixed(2) + "px,0) rotateX(" + (-a).toFixed(2) + "deg)";
+      rows[i].style.opacity = Math.max(0, Math.cos(a * Math.PI / 180)).toFixed(3);
+      rows[i].classList.toggle("on", i === mid);
+    }
+    for (var j = 0; j < rows.length; j++) if (j < mid - SHOW - 2 || j > mid + SHOW + 2) rows[j].style.opacity = "0";
+    if (mid !== shown){ if (shown >= 0) sfx("hover", true); shown = mid; }
+  };
+  paint();
+  /* it opens out of the field: the band is the field, the drum grows above and below it */
+  var inset = ((H - fr.height) / 2).toFixed(1) + "px";
+  if (!MO.still()) el.animate([{clipPath:"inset(" + inset + " 0 " + inset + " 0 round " + cssVar("--r-md") + ")", opacity:.6},
+                               {clipPath:"inset(0 0 0 0 round " + cssVar("--r-md") + ")", opacity:1}],
+                              {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
+  try { handle.setPointerCapture(e.pointerId); } catch(err){}
+  document.body.classList.add("drumming");
+  var lastY = e.clientY, lastT = performance.now();
+  var move = function(ev){
+    var dy = ev.clientY - lastY, now = performance.now(), v = Math.abs(dy) / Math.max(1, now - lastT);
+    lastY = ev.clientY; lastT = now;
+    /* a slow drag is one row at a time; a quick one carries further */
+    pos = Math.max(0, Math.min(list.length - 1, pos - dy / ROW * (1 + Math.min(5, v * 2.2))));
+    paint();
+  };
+  var up = function(){
+    handle.removeEventListener("pointermove", move); handle.removeEventListener("pointerup", up); handle.removeEventListener("pointercancel", up);
+    document.body.classList.remove("drumming");
+    var to = Math.round(pos), from = pos, t0 = performance.now(), dur = MO.ms("--dur-quick");
+    var done = function(){
+      inp.value = list[to].v;
+      inp.dispatchEvent(new Event("input", {bubbles:true})); inp.dispatchEvent(new Event("change", {bubbles:true}));
+      sfx("select");
+      var a = el.animate([{opacity:1}, {opacity:0}], {duration:MO.ms("--dur-quick-exit"), easing:MO.tok("--ease-in"), fill:"forwards"});
+      a.onfinish = function(){ el.remove(); };
+    };
+    if (MO.still() || Math.abs(to - from) < 0.01){ pos = to; paint(); return done(); }
+    (function settleDrum(now){
+      var k = Math.min(1, (now - t0) / dur), ez = 1 - Math.pow(1 - k, 3);
+      pos = from + (to - from) * ez; paint();
+      if (k < 1) requestAnimationFrame(settleDrum); else done();
+    })(t0);
+  };
+  handle.addEventListener("pointermove", move); handle.addEventListener("pointerup", up); handle.addEventListener("pointercancel", up);
 }
 /* ---- dropdowns: the control grows into its menu (morphMenu) ----
    The <select> stays as the value's home and is hidden; a button in its
@@ -3279,7 +3334,6 @@ function closeTopPanel(){
   if (id === "ovDetail") return closeDetail();
   if (id === "ovEdit") return closeEdit();
   if (id === "ovAdd") return closeAdd();
-  if (id === "ovLoc") return closeLoc();
   if (id === "ovSpeed") return closeSpeed();
   hidePanel(id);
 }
@@ -4075,6 +4129,7 @@ Array.prototype.forEach.call($("aTabs").querySelectorAll("button"), function(b){
   b.addEventListener("click", function(){ setAddPane(b.dataset.p); });
 });
 $("aQ").addEventListener("input", renderFind);
+$("aHq").addEventListener("input", renderHistory);
 $("aProbe").addEventListener("change", function(){ $("aPortLabel").className = $("aProbe").value === "tcp" ? "" : "off"; });
 $("aPasteAdd").addEventListener("click", function(){
   var host = $("aHost").value.trim(); if (!host){ $("aHost").focus(); return; }
@@ -4083,11 +4138,6 @@ $("aPasteAdd").addEventListener("click", function(){
             parseInt($("aHigh").value, 10) || 300, probe, parseInt($("aPort").value, 10) || 443)
     .then(function(ok){ if (ok){ $("aHost").value = ""; $("aName").value = ""; } });
 });
-$("lClose").addEventListener("click", closeLoc);
-$("ovLoc").addEventListener("click", function(ev){ if (ev.target === this) closeLoc(); });
-$("lAllow").addEventListener("click", askLocation);
-$("lManual").addEventListener("click", function(){ showLocStep("pick"); });
-$("lChange").addEventListener("click", function(){ showLocStep("pick"); });
 $("fClose").addEventListener("click", function(){ hidePanel("ovFrames"); });
 $("fNo").addEventListener("click", function(){ hidePanel("ovFrames"); });
 $("fOk").addEventListener("click", function(){ hidePanel("ovFrames"); });
