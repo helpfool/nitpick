@@ -250,7 +250,7 @@ stages them again, which is what stops a page change from taking the download wi
 single asset over 25 MiB, so the release workflow checks the size before staging it and
 fails the build rather than deploying something the site cannot serve.
 
-`python3 worker/build.py` assembles `worker/public` for both: it copies Nit's rig in from
+`python worker/build.py` assembles `worker/public` for both: it copies Nit's rig in from
 `web/nit-core.js` so the page and the dashboard cannot drift apart, and writes the version
 out as a file the page reads. Neither output is committed.
 

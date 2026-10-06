@@ -1084,7 +1084,7 @@ decided by reading that directory, not by a list kept in step by hand: drop a
 `.woff2` in and its face comes back. Nothing else is stripped; all 92 tokens
 cross intact.
 
-**The two cannot drift silently.** `python3 worker/build.py --check` fails if
+**The two cannot drift silently.** `python worker/build.py --check` fails if
 the committed copy is not what the source would generate, and
 `.github/workflows/page.yml` runs it before anything else. `web/tokens.css` is
 also in that workflow's trigger paths now — it was not, so editing the source
