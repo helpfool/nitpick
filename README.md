@@ -211,23 +211,22 @@ own services respond.
 
 ## The logo
 
-Nit's angry eyes. It is drawn by the same rig that animates him in the app, so
-the mark on the download page, the mark in the sidebar, the favicons and the
-Windows executable icon are all one shape and cannot drift.
+Nit's eyes. The shape is defined once, in `logo/source`, and everything else is
+made from it: the logo files, the app's copy of the shape (`web/nit-shape.js`)
+and the icons in `assets/`. The rules and which file to use where are in
+[`logo/LOGO.md`](logo/LOGO.md).
 
-`assets/logo.svg` is the mark, in `currentColor`, for anywhere it sits in the
-interface. `assets/icon.svg` is the same eyes white on near-black, squared up,
-used for favicons. `assets/nitpick.ico` is that icon at seven sizes, stamped
-into the executable by the release build. `assets/nitpick.icns` is the same
-icon at ten sizes for macOS, carried inside **Nitpick Dev.app**.
+`assets/logo.svg` is the mark for anywhere it sits in the interface (a copy of
+`logo/exports/nit-eyes-on-light.svg`; the app uses it as a mask, so the colour
+comes from the page). `assets/icon.svg` is the browser tab icon (a copy of
+`logo/exports/favicon.svg`). `assets/nitpick.ico` is the Windows icon at six
+sizes, stamped into the executable by the release build (a copy of
+`logo/exports/nitpick.ico`). `assets/nitpick.icns` is the macOS icon, carried
+inside **Nitpick Dev.app**.
 
-    node packaging/make_logo.mjs     # redraws both SVGs from web/nit-core.js
-    node packaging/make_icon.mjs     # redraws the .ico from assets/icon.svg
+    node logo/generate.mjs           # redraws every logo file and the three in assets/
     node packaging/make_icns.mjs     # redraws the .icns from assets/icon.svg
     cp assets/nitpick.icns "Nitpick Dev.app/Contents/Resources/nitpick.icns"
-
-Nothing else in the project defines the shape. Change the pose in
-`packaging/make_logo.mjs`, run all three, and every mark follows.
 
 ## Updating
 

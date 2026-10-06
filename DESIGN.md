@@ -602,54 +602,43 @@ bound.
 ### The superellipse
 
 Canvas and SVG geometry — Nit's eyes, the logo mark, the download button
-outline, the cards in the corridor — is cut with the superellipse in
-`web/nit-core.js`. That file is the source of truth for curvature; this section
-records it rather than redefining it.
+outline, the cards in the corridor — is cut with the superellipse defined in
+`logo/source/eye.js`. That file is the only place the eye shape is defined; the
+app and the download page load the generated copy `web/nit-shape.js`, and the
+logo's sizes live beside it in `logo/source/shape.json`. This section describes
+the curve rather than copying the code; read `seCorner` in `logo/source/eye.js`
+for it.
 
-```js
-/* web/nit-core.js:75 */
-/* Superellipse corner, to match the CSS. 2 is a circle, 4 a squircle. */
-var SEN = 4, SESTEP = 12;
-function seCorner(c, s, v, e){
-  var cx = s[0] + e[0] - v[0], cy = s[1] + e[1] - v[1];
-  var ax = s[0] - cx, ay = s[1] - cy, bx = e[0] - cx, by = e[1] - cy;
-  var k = 2 / SEN, i, t, u, w;
-  for (i = 1; i <= SESTEP; i++){
-    t = (i / SESTEP) * (Math.PI / 2);
-    u = Math.pow(Math.cos(t), k); w = Math.pow(Math.sin(t), k);
-    c.lineTo(cx + ax*u + bx*w, cy + ay*u + by*w);
-  }
-}
-```
+The exact values:
 
-Read out of the code, the exact values are:
-
-| Quantity | Value | Where |
+| Quantity | Value | Where in `logo/source/eye.js` |
 | --- | --- | --- |
-| Exponent `n` | **4** (`SEN = 4`) | `web/nit-core.js:76` |
+| Exponent `n` | **4** | `SEN` |
 | Curve | `\|x\|⁴ + \|y\|⁴ = R⁴` | derived: `k = 2/n = 0.5`, so `u = cos(t)^0.5`, `w = sin(t)^0.5`, and `u⁴ + w⁴ = cos²t + sin²t = 1` |
-| Samples per corner | **12** (`SESTEP = 12`) | `web/nit-core.js:76` |
-| Corner centre | `c = s + e − v` (tangent points minus the vertex) | `web/nit-core.js:78` |
-| Default corner radii | `r0 = r1 = r2 = r3 = 0.07` | `reye()`, `web/nit-core.js:35` |
-| Radius unit | a fraction of `min(w, h) / 2` — so `0.07` is 3.5% of the shorter side | `rEyePath`, `web/nit-core.js:90` |
-| Radius clamp | `min(r · m, len · 0.46)` — a corner never eats more than 46% of the edge it sits on | `web/nit-core.js:94` |
-| Edge bow | `amt = b · min(w, h) · 2`, applied as a single `quadraticCurveTo` per edge | `web/nit-core.js:103` |
+| Samples per corner | **12** | `SESTEP` |
+| Corner centre | `c = s + e − v` (tangent points minus the vertex) | `seCorner` |
+| Default corner radii | `r0 = r1 = r2 = r3 = 0.07` | `reye()` |
+| Radius unit | a fraction of `min(w, h) / 2` — so `0.07` is 3.5% of the shorter side | `rEyePath` |
+| Radius clamp | `min(r · m, len · 0.46)` — a corner never eats more than 46% of the edge it sits on | `rEyePath` |
+| Edge bow | `amt = b · min(w, h) · 2`, applied as a single `quadraticCurveTo` per edge | `rEyePath` |
 
-The same path is emitted as SVG by `rEyeSvg()` (`web/nit-core.js:111`, rounded
-to 2 decimal places) so markup hosts and canvas hosts cannot drift apart.
+The same path is emitted as SVG by `rEyeSvg()` (rounded to 2 decimal places) so
+markup hosts and canvas hosts cannot drift apart.
 
 Current consumers of this geometry:
 
-- Nit's eyes, download page: `EYE = { w:150, h:186, r:48, gap:76 }`, radii fed
-  in as a fraction `rr = r / (min(EYE.w, h) / 2)` and then scaled per corner —
-  `rr*0.56`, `rr*0.04`, `rr*0.52`, `rr*0.52`
-  (`worker/public/index.html:674`, `:757`).
+- The logo files: `logo/generate.mjs`, with the sizes in `logo/source/shape.json`.
+- Nit's eyes, download page and the app's About window: sizes read from
+  `NITSHAPE` in `web/nit-shape.js`, radii fed in as a fraction
+  `rr = r / (min(EYE.w, h) / 2)` and then scaled per corner —
+  `rr*0.56`, `rr*0.04`, `rr*0.52`, `rr*0.52` (`worker/public/index.html` and
+  `web/nit-eyes.js`).
 - Download button outline: `r = min(h * 0.46, w * 0.28)`, corners re-fitted as
   real cubics so the browser can re-cut the edge at any size
-  (`ctaSquircle`, `worker/public/index.html:961`).
+  (`ctaSquircle`, `worker/public/index.html`).
 - Corridor cards: `CARD_R = 46` design units, with the silhouette inset
   computed as `CARD_R * (1 − (1 − t^SEN)^(1/SEN))`
-  (`worker/public/index.html:1298`, `:1345`).
+  (`worker/public/index.html`).
 
 ### Plain border radius
 
@@ -1187,7 +1176,7 @@ gone. `web/app.js` sets no radius at all.
 - The download page is on the ladder and, since it took the shared token file,
   on the squircle set too — both surfaces now draw the same curve. The cursor
   took `var(--r-circle)`; no raw radius is left on either surface.
-- The `nit-core.js` comment says the superellipse exists "to match the CSS".
+- The comment in `logo/source/eye.js` says the superellipse exists "to match the CSS".
   On a browser with `corner-shape` that is now literally true — the DOM draws
   the same n=4 curve at the same radii. On one without, it is the arc
   approximation, sub-pixel across every rung.
@@ -1315,7 +1304,7 @@ CSS halos (`.robot.hot`, `.robot.held`) went with them — his eye glow is drawn
 in canvas and is untouched.
 
 **`--lift`, `--liftHi` and `--shadowSoft` are deleted**; nothing referenced
-them. **`--shadow` stays** (`web/tokens.css:206-216`): `nit-core.js:28` reads
+them. **`--shadow` stays** (`web/tokens.css:206-216`): `nit-core.js` reads
 it through `rTheme()` and `robot.js:76` paints it as `rctx.shadowColor` so Nit
 sits on a surface rather than floating. It is his, and the block is named for
 him now rather than "legacy".

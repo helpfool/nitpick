@@ -22,7 +22,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUBLIC = os.path.join(ROOT, "worker", "public")
-COPY = [("web", "nit-core.js"), ("assets", "logo.svg"), ("assets", "icon.svg"),
+COPY = [("web", "nit-shape.js"), ("web", "nit-core.js"), ("assets", "logo.svg"), ("assets", "icon.svg"),
         ("web/fonts", "figtree.woff2"), ("web/fonts", "OFL-figtree.txt")]
 SUBDIR = {"figtree.woff2": "fonts", "OFL-figtree.txt": "fonts"}
 

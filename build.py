@@ -24,7 +24,7 @@ DIST = os.path.join(HERE, "dist")
 
 TOKENS_TAG = '<link rel="stylesheet" href="tokens.css">\n'
 CSS_TAG = '<link rel="stylesheet" href="style.css">\n'
-JS_FILES = ("thinking-orbs.js", "orb.js", "nit-core.js", "nit-eyes.js", "catalog.js", "motion.js", "app.js", "export.js", "flags.js", "welcome.js", "speed.js")
+JS_FILES = ("thinking-orbs.js", "orb.js", "nit-shape.js", "nit-core.js", "nit-eyes.js", "catalog.js", "motion.js", "app.js", "export.js", "flags.js", "welcome.js", "speed.js")
 JS_TAGS = "".join('<script src="%s"></script>\n' % f for f in JS_FILES)
 
 

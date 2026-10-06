@@ -39,6 +39,7 @@ version.txt
 # staged beside the page by the release build, never committed
 worker/public/Nitpick.exe
 
+worker/public/nit-shape.js
 worker/public/nit-core.js
 worker/public/version.js
 worker/public/logo.svg
