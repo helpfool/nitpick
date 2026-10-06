@@ -1,9 +1,11 @@
 /* ===========================================================================
    THE WELCOME
-   Shown once, before the dashboard, the first time Nitpick runs. Three
-   questions - where, which country, which games - and the board is filled
-   with boxes for that person instead of the generic ones. Skipped or left
-   half way, the generic boxes stay.
+   Shown once, before the dashboard, the first time Nitpick runs, and again
+   from Settings. One screen that builds downward: the planets first; a
+   planet picked, they shrink up out of the way and the countries arrive
+   below; a country picked, it settles on its own row and the games arrive
+   below that; the games picked, one button shows the servers they use, all
+   ticked, and adds them to the boxes already there. Nothing is ever removed.
    =========================================================================== */
 var PLANETS = [
   {id:"mercury", name:"Mercury", d:58},
@@ -38,13 +40,13 @@ var WBOX = {
   relay:    {name:"Closest Valve relay", host:"", dyn:"relay", group:"GAME", highMs:120, probe:"icmp", port:0,
              why:"The fastest of Valve's game relays from where you are. CS2, Dota 2 and PUBG matches run through these."},
   xbox:     {name:"Xbox network", host:"title.mgt.xboxlive.com", group:"PLATFORM", highMs:300, probe:"tcp", port:443,
-             why:"Halo signs in and finds matches through the Xbox network."},
+             why:"Microsoft's games sign in and find matches through the Xbox network."},
   psn:      {name:"PlayStation Network", host:"auth.api.sonyentertainmentnetwork.com", group:"PLATFORM", highMs:300, probe:"tcp", port:443,
              why:"Sony's account service, which its PC games sign in to."},
   ea:       {name:"EA", host:"signin.ea.com", group:"PLATFORM", highMs:300, probe:"tcp", port:443,
-             why:"EA's sign-in. Apex Legends will not start without it."},
+             why:"EA's sign-in. Its games will not start without it."},
   rockstar: {name:"Rockstar", host:"prod.ros.rockstargames.com", group:"GAME", highMs:250, probe:"tcp", port:443,
-             why:"Rockstar's online services. Red Dead Online will not start without them."},
+             why:"Rockstar's online services. GTA Online and Red Dead Online will not start without them."},
   rust:     {name:"Rust", host:"companion-rust.facepunch.com", group:"GAME", highMs:250, probe:"tcp", port:443,
              why:"Facepunch's own Rust service."},
   pubg:     {name:"PUBG", host:"api.pubg.com", group:"GAME", highMs:250, probe:"tcp", port:443,
@@ -52,41 +54,157 @@ var WBOX = {
   epic:     {name:"Epic Games", host:"account-public-service-prod.ol.epicgames.com", group:"PLATFORM", highMs:300, probe:"tcp", port:443,
              why:"The Epic account every Epic game signs in through."},
   riot:     {name:"Riot", host:"auth.riotgames.com", group:"PLATFORM", highMs:300, probe:"tcp", port:443,
-             why:"Riot's login, shared by Valorant and League."},
+             why:"Riot's login, shared by Valorant, League and Teamfight Tactics."},
+  ubisoft:  {name:"Ubisoft Connect", host:"public-ubiservices.ubi.com", group:"PLATFORM", highMs:300, probe:"tcp", port:443,
+             why:"Ubisoft's services, which Rainbow Six Siege signs in through."},
+  cod:      {name:"Call of Duty", host:"my.callofduty.com", group:"GAME", highMs:300, probe:"tcp", port:443,
+             why:"Activision's Call of Duty services."},
+  mojang:   {name:"Minecraft", host:"sessionserver.mojang.com", group:"GAME", highMs:300, probe:"tcp", port:443,
+             why:"Mojang's sign-in service, which every Minecraft server checks you against."},
+  roblox:   {name:"Roblox", host:"gamejoin.roblox.com", group:"GAME", highMs:300, probe:"tcp", port:443,
+             why:"Where Roblox sends you when you join a game."},
   discord:  {name:"Discord voice", host:"discord.media", group:"VOICE", highMs:150, probe:"tcp", port:443,
              why:"Where your voice goes when you play with friends."}
 };
-/* the curated games: Steam's own art, the same size and shape for every one */
+/* The games, in the order they are offered. app: its Steam app, for its
+   picture; site: where its picture comes from when it is not on Steam. Both
+   are fetched straight from the internet when the list is shown; a picture
+   that cannot be had is a plain tile with the game's first letter. boxes:
+   what it talks to, from WBOX, "bnet" for Blizzard's own. */
 var WGAMES = [
-  {id:"halo",  name:"Halo: The Master Chief Collection", app:976730,  boxes:["xbox","steam"]},
-  {id:"vt2",   name:"Warhammer: Vermintide 2",         app:552500,  boxes:["steam"]},
-  {id:"gow",   name:"God of War",                       app:1593500, boxes:["psn","steam"]},
-  {id:"cp77",  name:"Cyberpunk 2077",                   app:1091500, boxes:["steam"]},
-  {id:"doom",  name:"DOOM: The Dark Ages",              app:3017860, boxes:["steam"]},
-  {id:"rdr2",  name:"Red Dead Redemption 2",            app:1174180, boxes:["rockstar","steam"]},
-  {id:"cs2",   name:"Counter-Strike 2",                 app:730,     boxes:["relay","steam"]},
-  {id:"dota2", name:"Dota 2",                           app:570,     boxes:["relay","steam"]},
-  {id:"apex",  name:"Apex Legends",                     app:1172470, boxes:["ea","steam"]},
-  {id:"rust",  name:"Rust",                             app:252490,  boxes:["rust","steam"]},
-  {id:"pubg",  name:"PUBG: BATTLEGROUNDS",              app:578080,  boxes:["pubg","relay","steam"]},
-  {id:"rivals",name:"Marvel Rivals",                    app:2767030, boxes:["steam"]}
-];
-/* games people search for that are not on Steam, and what they talk to */
-var WOTHER = [
-  {name:"Fortnite", boxes:["epic"], host:"fortnite-public-service-prod11.ol.epicgames.com"},
-  {name:"Valorant", boxes:["riot"]},
-  {name:"League of Legends", boxes:["riot"]},
-  {name:"Minecraft", host:"sessionserver.mojang.com"},
-  {name:"Roblox", host:"gamejoin.roblox.com"},
-  {name:"Call of Duty", host:"my.callofduty.com"},
-  {name:"GTA Online", boxes:["rockstar"]},
-  {name:"World of Warcraft", boxes:["bnet"]},
-  {name:"Overwatch 2", boxes:["bnet"]},
-  {name:"Diablo IV", boxes:["bnet"]}
-];
-function steamArt(app){ return "https://cdn.cloudflare.steamstatic.com/steam/apps/" + app + "/library_600x900.jpg"; }
+  ["cs2", "Counter-Strike 2", 730, "", ["relay", "steam"]],
+  ["valorant", "Valorant", 0, "playvalorant.com", ["riot"]],
+  ["fortnite", "Fortnite", 0, "fortnite.com", ["epic"]],
+  ["pubg", "PUBG: Battlegrounds", 578080, "", ["pubg", "relay", "steam"]],
+  ["apex", "Apex Legends", 1172470, "", ["ea", "steam"]],
+  ["warzone", "Call of Duty: Warzone", 1962663, "callofduty.com", ["cod", "bnet", "steam"]],
+  ["bo7", "Call of Duty: Black Ops 7", 3606480, "callofduty.com", ["cod", "bnet", "steam"]],
+  ["bf6", "Battlefield 6", 2807960, "", ["ea", "steam"]],
+  ["ow2", "Overwatch 2", 2357570, "", ["bnet", "steam"]],
+  ["r6", "Rainbow Six Siege", 359550, "", ["ubisoft", "steam"]],
+  ["rivals", "Marvel Rivals", 2767030, "", ["steam"]],
+  ["deltaforce", "Delta Force", 2507950, "", ["steam"]],
+  ["finals", "The Finals", 2073850, "", ["steam"]],
+  ["tarkov", "Escape from Tarkov", 3932890, "escapefromtarkov.com", []],
+  ["arc", "ARC Raiders", 1808500, "", ["steam"]],
+  ["destiny2", "Destiny 2", 1085660, "", ["steam"]],
+  ["halo", "Halo Infinite", 1240440, "", ["xbox", "steam"]],
+  ["tf2", "Team Fortress 2", 440, "", ["relay", "steam"]],
+  ["splitgate2", "Splitgate 2", 2972550, "", ["steam"]],
+  ["hunt", "Hunt: Showdown 1896", 594650, "", ["steam"]],
+  ["helldivers2", "Helldivers 2", 553850, "", ["psn", "steam"]],
+  ["drg", "Deep Rock Galactic", 548430, "", ["steam"]],
+  ["sandstorm", "Insurgency: Sandstorm", 581320, "", ["steam"]],
+  ["squad", "Squad", 393380, "", ["steam"]],
+  ["hll", "Hell Let Loose", 686810, "", ["steam"]],
+  ["warthunder", "War Thunder", 236390, "", ["steam"]],
+  ["wot", "World of Tanks", 1407200, "", ["steam"]],
+  ["wows", "World of Warships", 552990, "", ["steam"]],
+  ["enlisted", "Enlisted", 2051620, "", ["steam"]],
+  ["rust", "Rust", 252490, "", ["rust", "steam"]],
+  ["dota2", "Dota 2", 570, "", ["relay", "steam"]],
+  ["lol", "League of Legends", 0, "leagueoflegends.com", ["riot"]],
+  ["tft", "Teamfight Tactics", 0, "teamfighttactics.leagueoflegends.com", ["riot"]],
+  ["smite2", "Smite 2", 2437170, "", ["steam"]],
+  ["aoe4", "Age of Empires IV", 1466860, "", ["xbox", "steam"]],
+  ["sc2", "StarCraft II", 0, "starcraft2.blizzard.com", ["bnet"]],
+  ["coh3", "Company of Heroes 3", 1677280, "", ["steam"]],
+  ["twwh3", "Total War: Warhammer III", 1142710, "", ["steam"]],
+  ["civ7", "Sid Meier's Civilization VII", 1295660, "", ["steam"]],
+  ["vt2", "Warhammer: Vermintide 2", 552500, "", ["steam"]],
+  ["wow", "World of Warcraft", 0, "worldofwarcraft.blizzard.com", ["bnet"]],
+  ["ffxiv", "Final Fantasy XIV", 39210, "", ["steam"]],
+  ["gw2", "Guild Wars 2", 1284210, "", ["steam"]],
+  ["eso", "The Elder Scrolls Online", 306130, "", ["steam"]],
+  ["bdo", "Black Desert Online", 582660, "", ["steam"]],
+  ["lostark", "Lost Ark", 1599340, "", ["steam"]],
+  ["newworld", "New World: Aeternum", 1063730, "", ["steam"]],
+  ["albion", "Albion Online", 761890, "", ["steam"]],
+  ["osrs", "Old School RuneScape", 1343370, "", ["steam"]],
+  ["rs3", "RuneScape", 1343400, "", ["steam"]],
+  ["tl", "Throne and Liberty", 2429640, "", ["steam"]],
+  ["eve", "EVE Online", 8500, "", ["steam"]],
+  ["starcitizen", "Star Citizen", 0, "robertsspaceindustries.com", []],
+  ["poe2", "Path of Exile 2", 2694490, "", ["steam"]],
+  ["d4", "Diablo IV", 2344520, "", ["bnet", "steam"]],
+  ["lastepoch", "Last Epoch", 899770, "", ["steam"]],
+  ["warframe", "Warframe", 230410, "", ["steam"]],
+  ["genshin", "Genshin Impact", 0, "genshin.hoyoverse.com", []],
+  ["hsr", "Honkai: Star Rail", 0, "hsr.hoyoverse.com", []],
+  ["zzz", "Zenless Zone Zero", 0, "zenless.hoyoverse.com", []],
+  ["wuwa", "Wuthering Waves", 3513350, "wutheringwaves.kurogames.com", ["steam"]],
+  ["nightreign", "Elden Ring Nightreign", 2622380, "", ["steam"]],
+  ["mhwilds", "Monster Hunter Wilds", 2246340, "", ["steam"]],
+  ["minecraft", "Minecraft", 0, "minecraft.net", ["mojang"]],
+  ["roblox", "Roblox", 0, "roblox.com", ["roblox"]],
+  ["valheim", "Valheim", 892970, "", ["steam"]],
+  ["palworld", "Palworld", 1623730, "", ["steam"]],
+  ["asa", "ARK: Survival Ascended", 2399830, "", ["steam"]],
+  ["7dtd", "7 Days to Die", 251570, "", ["steam"]],
+  ["conan", "Conan Exiles", 440900, "", ["steam"]],
+  ["dayz", "DayZ", 221100, "", ["steam"]],
+  ["pz", "Project Zomboid", 108600, "", ["steam"]],
+  ["vrising", "V Rising", 1604030, "", ["steam"]],
+  ["enshrouded", "Enshrouded", 1203620, "", ["steam"]],
+  ["sotf", "Sons of the Forest", 1326470, "", ["steam"]],
+  ["corekeeper", "Core Keeper", 1621690, "", ["steam"]],
+  ["terraria", "Terraria", 105600, "", ["steam"]],
+  ["satisfactory", "Satisfactory", 526870, "", ["steam"]],
+  ["grounded2", "Grounded 2", 2661300, "", ["xbox", "steam"]],
+  ["stardew", "Stardew Valley", 413150, "", ["steam"]],
+  ["nms", "No Man's Sky", 275850, "", ["steam"]],
+  ["gtao", "Grand Theft Auto Online", 271590, "", ["rockstar", "steam"]],
+  ["fivem", "FiveM", 0, "fivem.net", ["rockstar"]],
+  ["rdo", "Red Dead Online", 1404210, "", ["rockstar", "steam"]],
+  ["sot", "Sea of Thieves", 1172620, "", ["xbox", "steam"]],
+  ["dbd", "Dead by Daylight", 381210, "", ["steam"]],
+  ["phasmo", "Phasmophobia", 739630, "", ["steam"]],
+  ["lethal", "Lethal Company", 1966720, "", ["steam"]],
+  ["outlast", "The Outlast Trials", 1304930, "", ["steam"]],
+  ["amongus", "Among Us", 945360, "", ["steam"]],
+  ["fallguys", "Fall Guys", 1097150, "", ["epic", "steam"]],
+  ["rl", "Rocket League", 252950, "rocketleague.com", ["epic"]],
+  ["fc26", "EA Sports FC 26", 3405690, "", ["ea", "steam"]],
+  ["efootball", "eFootball", 1665460, "", ["steam"]],
+  ["nba2k26", "NBA 2K26", 3472040, "", ["steam"]],
+  ["madden26", "Madden NFL 26", 3230400, "", ["ea", "steam"]],
+  ["f125", "F1 25", 3059520, "", ["ea", "steam"]],
+  ["fh6", "Forza Horizon 6", 0, "forza.net", ["xbox"]],
+  ["gt7", "Gran Turismo 7", 0, "gran-turismo.com", ["psn"]],
+  ["iracing", "iRacing", 266410, "", ["steam"]],
+  ["trackmania", "Trackmania", 2225070, "", ["ubisoft", "steam"]],
+  ["sf6", "Street Fighter 6", 1364780, "", ["steam"]],
+  ["tekken8", "Tekken 8", 1778820, "", ["steam"]],
+  ["mk1", "Mortal Kombat 1", 1971870, "", ["steam"]],
+  ["hearthstone", "Hearthstone", 0, "hearthstone.blizzard.com", ["bnet"]],
+  ["snap", "Marvel Snap", 1997040, "", ["steam"]],
+  ["tcgp", "Pokemon TCG Pocket", 0, "tcgpocket.pokemon.com", []],
+  ["freefire", "Free Fire", 0, "ff.garena.com", []],
+  ["pubgm", "PUBG Mobile", 0, "pubgmobile.com", []],
+  ["codm", "Call of Duty: Mobile", 0, "callofduty.com", ["cod"]],
+  ["mlbb", "Mobile Legends: Bang Bang", 0, "mobilelegends.com", []],
+  ["hok", "Honor of Kings", 0, "honorofkings.com", []],
+  ["arenabreakout", "Arena Breakout", 0, "arenabreakout.com", []],
+  ["clashroyale", "Clash Royale", 0, "clashroyale.com", []],
+  ["coc", "Clash of Clans", 0, "clashofclans.com", []],
+  ["brawlstars", "Brawl Stars", 0, "brawlstars.com", []],
+  ["pogo", "Pokemon GO", 0, "pokemongolive.com", []],
+  ["candycrush", "Candy Crush Saga", 0, "candycrushsaga.com", []],
+  ["monopolygo", "Monopoly Go", 0, "monopolygo.com", []]
+].map(function(g){ return {id:g[0], name:g[1], app:g[2], site:g[3], boxes:g[4]}; });
+/* a game's picture, straight from the internet: Steam's header for a Steam
+   game, the game's own site icon for the rest */
+function gameArt(g){ return g.app ? "https://cdn.cloudflare.steamstatic.com/steam/apps/" + g.app + "/header.jpg" : g.site ? siteIcon(g.site) : ""; }
+function siteIcon(site){ return "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(site) + "&sz=128"; }
+/* a picture that will not load tries the next source, then gives way to the plain tile */
+function artFallback(img, g){
+  img.addEventListener("error", function(){
+    if (g && g.app && g.site && img.dataset.tried !== "site"){ img.dataset.tried = "site"; img.src = siteIcon(g.site); return; }
+    img.closest(".gthumb").classList.add("noart");
+  });
+}
 
-/* where a country plays from, for Battle.net and the Local servers card */
+/* where a country plays from, for Battle.net and the region in Add a box */
 var CREGION = {
   euw:"gb ie fr be nl lu pt es ad mc gi im je gg",
   eun:"se no dk fi is ee lv lt ax sj gl fo",
@@ -119,107 +237,247 @@ function needWelcome(d){
 function openWelcome(again){
   if (W) return;
   try { localStorage.setItem("nit.welcomed", "shown"); } catch(e){}
-  W = {step:"planet", planet:"", country:"", games:{}, extra:[], again:!!again, q:"", off:{}};
+  W = {planet:"", country:"", games:{}, extra:[], again:!!again, q:"", gq:"", off:{}, stage:"planet"};
   var el = $("welcome");
   el.innerHTML =
     '<div class="wtop"><span class="wbrand"><i class="logo"></i>Nitpick</span>' +
-      '<ol class="wsteps" id="wSteps"><li data-s="planet"></li><li data-s="games"></li><li data-s="ready"></li></ol>' +
       '<button class="wskip" id="wSkip">' + (again ? "Close" : "Skip setup") + '</button></div>' +
-    '<div class="wstage" id="wStage"></div>' +
-    '<div class="wfoot"><button class="btn wback" id="wBack">Back</button>' +
-      '<span class="wsay" id="wSay"></span><button class="btn primary wnext" id="wNext">Continue</button></div>';
+    '<div class="wscroll" id="wScroll"><div class="wcol" id="wCol">' +
+      '<section class="wsec wwhere" id="wWhere"><div class="whead"><h1 class="wtitle">Where are you playing from?</h1>' +
+        '<p class="wlead">Nitpick watches your connection while you play and tells you, in plain words, whether a problem is yours or the game\'s.</p></div>' +
+        '<div class="planets">' + PLANETS.map(function(p, i){
+          return '<button class="planet' + (p.on ? "" : " off") + '" data-p="' + p.id + '"' + (p.on ? "" : ' disabled aria-disabled="true"') +
+            ' style="--pd:' + p.d + 'px;--i:' + i + '"><span class="porb"><span class="pimg"><img src="' + planetImg(p.id) + '" alt="" draggable="false"></span></span>' +
+            '<b>' + p.name + '</b><i class="psoon">' + (p.soon ? "Coming soon" : "") + '</i></button>';
+        }).join("") + '</div>' +
+        '<p class="wmars" id="wMars">Nitpick does not reach Mars yet. Pick Earth to carry on.</p></section>' +
+    '</div></div>' +
+    '<div class="wdock" id="wDock"><button class="btn primary wgo" id="wGo" hidden></button></div>';
   document.body.classList.add("welcoming");
   el.classList.add("on");
   $("wSkip").addEventListener("click", skipWelcome);
-  $("wBack").addEventListener("click", function(){ welcomeGo(WSTEPS[Math.max(0, WSTEPS.indexOf(W.step) - 1)], -1); });
-  $("wNext").addEventListener("click", welcomeNext);
-  welcomeGo("planet", 0);
-}
-var WSTEPS = ["planet", "games", "ready"];
-function welcomeNext(){
-  if (!W) return;
-  if (W.step === "planet"){ if (W.planet === "earth") welcomeGo("games", 1); }
-  else if (W.step === "games"){ if (pickedGames().length) welcomeGo("ready", 1); }
-  else if (W.step === "ready") finishWelcome();
-}
-/* Each step lives in its own wrapper, which leaves and arrives whole and is
-   never unpacked afterwards: moving finished content out of a wrapper starts
-   its entrance again, and the games played theirs twice. */
-function welcomeGo(step, dir){
-  var stage = $("wStage"), neu = document.createElement("div");
-  neu.className = "wstep"; neu.innerHTML = welcomeHtml(step);
-  W.step = step;
-  $("wSteps").querySelectorAll("li").forEach(function(li){
-    var i = WSTEPS.indexOf(li.dataset.s), at = WSTEPS.indexOf(step);
-    li.className = i < at ? "done" : i === at ? "on" : "";
-  });
-  var old = stage.querySelector(":scope > .wstep:not([data-frozen])");
-  if (!dir || !old){ stage.innerHTML = ""; stage.appendChild(neu); }
-  else {
-    old._gone = function(){ old.remove(); };
-    handoff(old, neu, dir, "x", null, function(){ stage.appendChild(neu); });
-  }
-  welcomeWire(step, neu);
-  welcomeFoot();
-}
-function welcomeFoot(){
-  var next = $("wNext"), say = "", ok = true, label = "Continue";
-  if (W.step === "planet"){
-    ok = W.planet === "earth";
-    say = W.mars ? "Mars is coming soon. Nitpick does not reach that far yet."
-        : !W.planet ? "Pick a planet to carry on."
-        : W.country ? "" : "Your country is optional. It helps pick servers near you.";
-  } else if (W.step === "games"){
-    var n = pickedGames().length;
-    ok = n > 0;
-    say = n ? n + (n === 1 ? " game picked" : " games picked") : "Pick at least one.";
-  } else {
-    var n = welcomeBoxes().filter(function(b){ return !onBoard(b) && !W.off[boxId(b)]; }).length;
-    ok = n > 0;
-    label = n ? "Add " + n + (n === 1 ? " box" : " boxes") : "Nothing to add";
-    say = "Added to the boxes you already have. Nothing is removed.";
-  }
-  next.disabled = !ok; next.textContent = label;
-  $("wBack").style.visibility = W.step === "planet" ? "hidden" : "";
-  swapText($("wSay"), say || " ");
+  $("wGo").addEventListener("click", welcomeGo);
+  wireWhere();
 }
 
-function welcomeHtml(step){
-  if (step === "planet"){
-    return '<div class="wpane wwhere' + (W.planet === "earth" ? " picked" : "") + '"><div class="whead"><h1 class="wtitle">Where are you playing from?</h1>' +
-      '<p class="wlead">Nitpick watches your connection while you play and tells you, in plain words, whether a problem is yours or the game\'s.</p></div>' +
-      '<div class="planets">' + PLANETS.map(function(p, i){
-        var st = !p.on ? " off" : (W.planet === p.id ? " on" : "");
-        return '<button class="planet' + st + '" data-p="' + p.id + '"' + (p.on ? "" : ' disabled aria-disabled="true"') +
-          ' style="--pd:' + p.d + 'px;--i:' + i + '"><span class="porb"><span class="pimg"><img src="' + planetImg(p.id) + '" alt="" draggable="false"></span></span>' +
-          '<b>' + p.name + '</b>' + (p.soon ? '<em>Coming soon</em>' : !p.on ? '<i>Not yet</i>' : '<i>&nbsp;</i>') + '</button>';
-      }).join("") + '</div>' +
-      '<div class="wcountry"><div class="wchead"><b>Which country?</b><span>So Nitpick can pick servers that answer where you are. It stays on this PC.</span></div>' +
-      '<div class="wsearch"><input id="wQ" placeholder="Search for your country" autocomplete="off" spellcheck="false" value="' + esc(W.q) + '"></div>' +
-      '<div class="clist fade" id="wCountries" data-fit></div></div></div>';
-  }
-  if (step === "games"){
-    return '<div class="wpane"><div class="whead"><h1 class="wtitle">What do you play?</h1>' +
-      '<p class="wlead">Pick as many as you like. Nitpick watches the servers each one uses.</p></div>' +
-      '<div class="games">' + WGAMES.map(function(g, i){
-        return '<button class="game' + (W.games[g.id] ? " on" : "") + '" data-g="' + g.id + '" style="--i:' + i + '" aria-pressed="' + (W.games[g.id] ? "true" : "false") + '">' +
-          '<span class="gart"><img src="' + steamArt(g.app) + '" alt="" draggable="false" loading="eager"></span>' +
-          '<span class="gname">' + esc(g.name) + '</span><i class="gtick">' + ico(GLYPH.check, 14) + '</i></button>';
-      }).join("") + '</div>' +
-      '<div class="gmore"><button class="btn gfind" id="wFind">' + icon("add", 16) + 'Another game</button>' +
-      '<div class="gextra" id="wExtra"></div></div></div>';
-  }
-  var list = welcomeBoxes();
-  return '<div class="wpane"><div class="whead"><h1 class="wtitle">Ready.</h1>' +
-    '<p class="wlead">' + (W.country ? flagImg(W.country) + ' ' + esc(countryName(W.country)) + '. ' : '') +
-    'Each one ticked joins your board and is tested every second. Untick any you do not want.</p></div>' +
-    '<ol class="wboxes fade" data-fit>' + list.map(function(b, i){
+/* ---- the planets ---- */
+function wireWhere(){
+  var sec = $("wWhere");
+  sec.querySelectorAll(".planet:not(.off)").forEach(function(b){
+    b.addEventListener("click", function(){
+      var p = b.dataset.p, first = !W.planet;
+      if (W.planet === p) return;
+      W.planet = p;
+      sec.querySelectorAll(".planet").forEach(function(x){ x.classList.toggle("on", x === b); });
+      /* the planets shrink up out of the way, Earth or Mars alike */
+      sec.classList.add("compact");
+      sec.classList.toggle("mars", p === "mars");
+      if (p === "earth") addCountry(first);
+      else dropBelow(sec);
+    });
+  });
+}
+/* everything under a section goes when the choice above it changes */
+function dropBelow(sec){
+  var n = sec.nextElementSibling;
+  while (n){ var x = n.nextElementSibling; n.remove(); n = x; }
+  W.stage = sec.id === "wWhere" ? "planet" : W.stage;
+  paintGo();
+}
+/* a new section arrives under the last, and the page brings it into view */
+function arrive(sec, delay){
+  $("wCol").appendChild(sec);
+  if (!MO.still()) sec.animate([{opacity:0, transform:"translate3d(0," + MO.px("--rise") + "px,0)"}, {opacity:1, transform:"none"}],
+                               {duration:MO.ms("--dur-enter"), delay:delay || 0, easing:MO.tok("--ease-out"), fill:"backwards"});
+  setTimeout(function(){ showSec(sec); }, (delay || 0) + 40);
+}
+function showSec(sec){
+  var sc = $("wScroll"); if (!sc || !sec.isConnected) return;
+  sc.scrollTo({top:Math.max(0, sec.offsetTop - MO.px("--sp-32")), behavior:MO.still() ? "auto" : "smooth"});
+}
+
+/* ---- the country ---- */
+function addCountry(){
+  if ($("wCountry")) return;
+  var sec = document.createElement("section");
+  sec.className = "wsec wcountry"; sec.id = "wCountry";
+  sec.innerHTML = '<div class="wchead"><b>Which country?</b><span>So Nitpick can pick servers that answer where you are. It stays on this PC.</span></div>' +
+    '<div class="wpicked" id="wPicked"></div>' +
+    '<div class="wcbody"><div class="wcin"><div class="wsearch"><input id="wQ" placeholder="Search for your country" autocomplete="off" spellcheck="false"></div>' +
+    '<div class="wframe"><div class="clist" id="wCountries"></div></div></div></div>';
+  arrive(sec, MO.ms("--dur-quick"));
+  var q = sec.querySelector("#wQ");
+  paintCountries($("wCountries"));
+  q.addEventListener("input", function(){ W.q = q.value; paintCountries($("wCountries"), true); });
+  q.addEventListener("keydown", function(e){ if (e.key === "Enter"){ var f = $("wCountries").querySelector(".cty"); if (f) f.click(); } });
+  setTimeout(function(){ try { q.focus({preventScroll:true}); } catch(e){} }, MO.ms("--dur-enter"));
+}
+function countryName(cc){ var n = cc; (window.COUNTRIES || []).forEach(function(c){ if (c[0] === cc) n = c[1]; }); return n; }
+function flagImg(cc, cls){
+  var svg = window.FLAGS && FLAGS[cc];
+  return svg ? '<img class="flag' + (cls ? " " + cls : "") + '" alt="" decoding="async" src="data:image/svg+xml,' + encodeURIComponent(svg) + '">' : '<i class="flag' + (cls ? " " + cls : "") + '"></i>';
+}
+function plain(s){ return String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+/* The rows that fill the view are built at once; the rest follow a few at a
+   time, below the fold, so the list never stalls the page as it arrives. */
+var ctyRun = 0;
+function paintCountries(box, replaced){
+  var q = plain(W.q.trim()), list = (window.COUNTRIES || []).filter(function(c){ return !q || plain(c[1]).indexOf(q) >= 0 || c[0] === q; });
+  list.sort(function(a, b){ return (plain(b[1]).indexOf(q) === 0) - (plain(a[1]).indexOf(q) === 0) || a[1].localeCompare(b[1]); });
+  var row = function(c){
+    return '<button class="cty' + (W.country === c[0] ? " on" : "") + '" data-c="' + c[0] + '">' + flagImg(c[0]) + '<span>' + esc(c[1]) + '</span></button>';
+  };
+  var run = ++ctyRun, first = 40, step = 40;
+  box.innerHTML = list.length ? list.slice(0, first).map(row).join("") : '<p class="wnone">No country by that name. Try its name in English.</p>';
+  box.parentNode.scrollTop = 0;
+  if (replaced && !MO.still()) box.animate([{opacity:.4}, {opacity:1}], {duration:MO.ms("--dur-state"), easing:MO.tok("--ease")});
+  (function more(at){
+    if (at >= list.length || run !== ctyRun) return;
+    setTimeout(function(){
+      if (run !== ctyRun) return;
+      box.insertAdjacentHTML("beforeend", list.slice(at, at + step).map(row).join(""));
+      more(at + step);
+    }, at === first ? MO.ms("--dur-enter") : 16);
+  })(first);
+}
+/* a country clicked is chosen, and the page moves straight on */
+document.addEventListener("click", function(ev){
+  var b = ev.target.closest ? ev.target.closest("#wCountries .cty") : null;
+  if (!b || !W) return;
+  pickCountry(b.dataset.c);
+});
+function pickCountry(cc){
+  W.country = cc;
+  var sec = $("wCountry");
+  $("wPicked").innerHTML = flagImg(cc, "big") + '<b>' + esc(countryName(cc)) + '</b><button class="btn wchange" id="wChange">Change</button>';
+  $("wChange").addEventListener("click", function(){ sec.classList.remove("picked"); dropBelow(sec); setTimeout(function(){ showSec(sec); }, 40); });
+  sec.classList.add("picked");
+  addGames();
+}
+
+/* ---- the games ---- */
+function addGames(){
+  if ($("wGames")) { showSec($("wGames")); paintGo(); return; }
+  var sec = document.createElement("section");
+  sec.className = "wsec wgames"; sec.id = "wGames";
+  sec.innerHTML = '<div class="whead"><h2 class="wtitle2">What do you play?</h2><p class="wlead">Pick as many as you like. Nitpick watches the servers each one uses.</p></div>' +
+    '<div class="wframe gframe"><div class="glist" id="wGameList">' + WGAMES.map(gameRow).join("") + '</div></div>' +
+    '<div class="gfind"><div class="wsearch"><input id="wG" placeholder="Not in the list? Search for any game" autocomplete="off" spellcheck="false"></div>' +
+    '<div class="gres" id="wRes"></div></div>';
+  arrive(sec, MO.ms("--dur-quick"));
+  sec.querySelectorAll("#wGameList .grow").forEach(wireGame);
+  var g = sec.querySelector("#wG"), t = 0;
+  g.addEventListener("input", function(){ clearTimeout(t); t = setTimeout(paintSearch, 220); });
+  W.stage = "games";
+  paintGo();
+}
+function gameRow(g){
+  var art = gameArt(g);
+  return '<button class="grow' + (W.games[g.id] ? " on" : "") + '" data-g="' + esc(g.id) + '" aria-pressed="' + (W.games[g.id] ? "true" : "false") + '">' +
+    '<span class="gthumb' + (art ? "" : " noart") + '">' + (art ? '<img src="' + esc(art) + '" alt="" draggable="false" loading="lazy" decoding="async">' : '') + '<i>' + esc(g.name.charAt(0)) + '</i></span>' +
+    '<span class="gname">' + esc(g.name) + '</span><i class="gtick">' + ico(GLYPH.check, 12) + '</i></button>';
+}
+function wireGame(b){
+  var g = gameById(b.dataset.g), img = b.querySelector("img");
+  if (img) artFallback(img, g);
+  b.addEventListener("click", function(){
+    var id = b.dataset.g;
+    if (W.games[id]) delete W.games[id]; else W.games[id] = 1;
+    b.classList.toggle("on", !!W.games[id]); b.setAttribute("aria-pressed", W.games[id] ? "true" : "false");
+    if (W.stage === "servers") dropBelow($("wGames"));
+    W.stage = "games";
+    paintGo();
+  });
+}
+function gameById(id){ var hit = null; WGAMES.concat(W ? W.extra : []).forEach(function(g){ if (g.id === id) hit = g; }); return hit; }
+/* a game not in the list, looked for right here: Steam's store answers */
+var gSeq = 0;
+function paintSearch(){
+  var box = $("wRes"); if (!box) return;
+  var q = $("wG").value.trim(), seq = ++gSeq;
+  if (q.length < 2){ box.innerHTML = ""; return; }
+  var mine = WGAMES.filter(function(g){ return plain(g.name).indexOf(plain(q)) >= 0; });
+  var show = function(items, note){
+    if (seq !== gSeq) return;
+    box.innerHTML = (items.length ? items.slice(0, 12).map(function(it){
+      var got = W.games[it.id];
+      return '<button class="gr' + (got ? " got" : "") + '" data-id="' + esc(it.id) + '"><span class="gthumb">' + (it.img ? '<img src="' + esc(it.img) + '" alt="">' : '') + '<i>' + esc(it.name.charAt(0)) + '</i></span>' +
+        '<span>' + esc(it.name) + '</span><em>' + (got ? "Picked" : it.where) + '</em></button>';
+    }).join("") : '') + (note ? '<div class="gnote">' + orbHtml("searching", 48, "gsearch") + '<span>' + esc(note) + '</span></div>' : '');
+    box.querySelectorAll(".gr").forEach(function(b){
+      var img = b.querySelector("img"); if (img) img.addEventListener("error", function(){ b.querySelector(".gthumb").classList.add("noart"); });
+      b.addEventListener("click", function(){
+        var it = items.filter(function(x){ return x.id === b.dataset.id; })[0]; if (!it) return;
+        var row = $("wGameList").querySelector('.grow[data-g="' + it.id + '"]');
+        if (!row){
+          /* a new game joins the list, picked, at its top */
+          W.extra.push({id:it.id, name:it.name, app:it.app || 0, site:"", boxes:["steam"]});
+          $("wGameList").insertAdjacentHTML("afterbegin", gameRow(W.extra[W.extra.length - 1]));
+          row = $("wGameList").firstElementChild; wireGame(row);
+        }
+        if (!W.games[it.id]) row.click();
+        row.closest(".wframe").scrollTop = row.offsetTop - MO.px("--sp-8");
+        b.classList.add("got"); b.querySelector("em").textContent = "Picked";
+      });
+    });
+  };
+  var local = mine.map(function(g){ return {id:g.id, name:g.name, img:gameArt(g), where:"In the list"}; });
+  show(local, "Looking on Steam");
+  fetch("/gamesearch?q=" + encodeURIComponent(q), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(d){
+    var seen = {}; local.forEach(function(m){ seen[plain(m.name)] = 1; });
+    var steam = (d.items || []).filter(function(x){ return !seen[plain(x.name)]; })
+      .map(function(x){ return {id:"steam" + x.id, name:x.name, img:x.img, app:x.id, where:"On Steam"}; });
+    var all = local.concat(steam);
+    show(all, all.length ? "" : "Nothing by that name, in the list or on Steam.");
+  }).catch(function(){ show(local, local.length ? "" : "Steam's store did not answer. Any game's server can be added later with Add a box."); });
+}
+function pickedGames(){ return WGAMES.concat(W.extra).filter(function(g){ return W.games[g.id]; }); }
+
+/* ---- the big button, bottom centre ---- */
+function paintGo(){
+  var b = $("wGo"), n = pickedGames().length;
+  if (W.stage === "games"){
+    b.hidden = !n;
+    b.textContent = "Show the servers for " + (n === 1 ? "this game" : "these " + n + " games");
+  } else if (W.stage === "servers"){
+    var k = welcomeBoxes().filter(function(x){ return !onBoard(x) && !W.off[boxId(x)]; }).length;
+    b.hidden = false; b.disabled = !k;
+    b.textContent = k ? "Add " + k + (k === 1 ? " box" : " boxes") + " to my board" : "Nothing new to add";
+  } else b.hidden = true;
+  if (!b.hidden) b.disabled = W.stage === "servers" ? b.disabled : false;
+  $("welcome").classList.toggle("hasgo", !b.hidden);
+}
+function welcomeGo(){
+  if (W.stage === "games") addServers();
+  else if (W.stage === "servers") finishWelcome();
+}
+
+/* ---- the servers, all ticked ---- */
+function addServers(){
+  var old = $("wServers"); if (old) old.remove();
+  W.stage = "servers";
+  var list = welcomeBoxes(), sec = document.createElement("section");
+  sec.className = "wsec wservers"; sec.id = "wServers";
+  sec.innerHTML = '<div class="whead"><h2 class="wtitle2">Your servers</h2><p class="wlead">' +
+    (W.country ? flagImg(W.country) + ' ' + esc(countryName(W.country)) + '. ' : '') +
+    'Each one ticked joins the boxes you already have and is tested every second. Untick any you do not want. Nothing is removed.</p></div>' +
+    '<ol class="wboxes">' + list.map(function(b, i){
       var have = onBoard(b), on = !have && !W.off[boxId(b)];
       return '<li style="--i:' + i + '"><button class="wbox' + (on ? " on" : "") + (have ? " have" : "") + '" data-b="' + esc(boxId(b)) + '"' +
         (have ? ' disabled' : '') + ' role="checkbox" aria-checked="' + (on || have ? "true" : "false") + '">' +
         '<i class="dtick">' + ico(GLYPH.check, 12) + '</i><span class="wbt"><b>' + esc(b.name) + '</b>' +
         '<span>' + esc(have ? "Already on your board." : b.why) + '</span></span></button></li>';
-    }).join("") + '</ol></div>';
+    }).join("") + '</ol>';
+  arrive(sec, 0);
+  sec.querySelectorAll(".wbox:not(.have)").forEach(function(b){
+    b.addEventListener("click", function(){
+      var id = b.dataset.b;
+      if (W.off[id]) delete W.off[id]; else W.off[id] = 1;
+      b.classList.toggle("on", !W.off[id]); b.setAttribute("aria-checked", W.off[id] ? "false" : "true");
+      paintGo();
+    });
+  });
+  paintGo();
 }
 /* one box's own name, so a tick can be taken off it */
 function boxId(b){ return b.dyn ? "@" + b.dyn : b.host + "|" + b.probe + "|" + (b.port || 0); }
@@ -231,232 +489,21 @@ function onBoard(b){
            (b.host && t.host === b.host && t.probe === b.probe && (b.probe !== "tcp" || +t.port === +b.port));
   });
 }
-
-function welcomeWire(step, root){
-  if (step === "planet"){
-    root.querySelectorAll(".planet:not(.off)").forEach(function(b){
-      b.addEventListener("click", function(){
-        var p = b.dataset.p;
-        W.mars = p === "mars";
-        /* once Earth is open, Mars only says it is coming; Earth stays chosen */
-        if (p === "mars" && W.planet === "earth"){ welcomeFoot(); return; }
-        W.planet = p;
-        root.querySelectorAll(".planet").forEach(function(x){ x.classList.toggle("on", x === b); });
-        if (p === "earth") openCountries(root, true);
-        welcomeFoot();
-      });
-      b.addEventListener("dblclick", function(){ if (b.dataset.p === "earth") welcomeNext(); });
-    });
-    if (W.planet === "earth") openCountries(root, false);
-  } else if (step === "games"){
-    root.querySelectorAll(".game").forEach(function(b){
-      var img = b.querySelector("img");
-      img.addEventListener("error", function(){ b.classList.add("noart"); });
-      b.addEventListener("click", function(){
-        var id = b.dataset.g;
-        if (W.games[id]) delete W.games[id]; else W.games[id] = 1;
-        b.classList.toggle("on", !!W.games[id]); b.setAttribute("aria-pressed", W.games[id] ? "true" : "false");
-        welcomeFoot();
-      });
-    });
-    root.querySelector("#wFind").addEventListener("click", openPicker);
-    paintExtra();
-  } else {
-    root.querySelectorAll(".wbox:not(.have)").forEach(function(b){
-      b.addEventListener("click", function(){
-        var id = b.dataset.b;
-        if (W.off[id]) delete W.off[id]; else W.off[id] = 1;
-        b.classList.toggle("on", !W.off[id]); b.setAttribute("aria-checked", W.off[id] ? "false" : "true");
-        welcomeFoot();
-      });
-    });
-    fitScrolls(root);
-  }
-}
-/* Earth chosen: the page slides up as one, and the country list arrives
-   beneath it in the same movement */
-function openCountries(root, animate){
-  var pane = root.querySelector(".wwhere"), first = !pane.dataset.wired;
-  if (!first && pane.classList.contains("picked")) return;
-  var movers = [pane.querySelector(".whead"), pane.querySelector(".planets")];
-  var before = movers.map(function(el){ return el.getBoundingClientRect().top; });
-  pane.classList.add("picked");
-  if (first){
-    pane.dataset.wired = "1";
-    var q = pane.querySelector("#wQ");
-    paintCountries(pane.querySelector("#wCountries"));
-    q.addEventListener("input", function(){ W.q = q.value; paintCountries($("wCountries"), true); });
-    q.addEventListener("keydown", function(e){
-      if (e.key === "Enter"){ var f = $("wCountries").querySelector(".cty"); if (f) f.click(); }
-    });
-    fitScrolls(pane);
-  }
-  if (!animate || MO.still()) return;
-  var after = movers.map(function(el){ return el.getBoundingClientRect().top; });
-  var opt = {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")};
-  movers.forEach(function(el, i){
-    el.animate([{transform:"translate3d(0," + (before[i] - after[i]) + "px,0)"}, {transform:"none"}], opt);
-  });
-  pane.querySelector(".wcountry").animate([{opacity:0, transform:"translate3d(0," + (before[1] - after[1] + MO.px("--rise")) + "px,0)"},
-                                           {opacity:1, transform:"none"}], opt);
-  setTimeout(function(){ try { pane.querySelector("#wQ").focus({preventScroll:true}); } catch(e){} }, opt.duration);
-}
-
-function countryName(cc){ var n = cc; (window.COUNTRIES || []).forEach(function(c){ if (c[0] === cc) n = c[1]; }); return n; }
-function flagImg(cc){
-  var svg = window.FLAGS && FLAGS[cc];
-  return svg ? '<img class="flag" alt="" decoding="async" src="data:image/svg+xml,' + encodeURIComponent(svg) + '">' : '<i class="flag"></i>';
-}
-function plain(s){ return String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
-/* The rows that fill the view are built at once; the rest follow a few at a
-   time, below the fold, so the list never stalls the page as it arrives. */
-var ctyRun = 0;
-function paintCountries(box, replaced){
-  var q = plain(W.q.trim()), list = (window.COUNTRIES || []).filter(function(c){ return !q || plain(c[1]).indexOf(q) >= 0 || c[0] === q; });
-  list.sort(function(a, b){ return (plain(b[1]).indexOf(q) === 0) - (plain(a[1]).indexOf(q) === 0) || a[1].localeCompare(b[1]); });
-  var row = function(c){
-    return '<button class="cty' + (W.country === c[0] ? " on" : "") + '" data-c="' + c[0] + '">' + flagImg(c[0]) + '<span>' + esc(c[1]) + '</span>' +
-      '<i class="ctick">' + ico(GLYPH.check, 14) + '</i></button>';
-  };
-  var run = ++ctyRun, first = 32, step = 24;
-  box.innerHTML = list.length ? list.slice(0, first).map(row).join("") : '<p class="wnone">No country by that name. Try its name in English.</p>';
-  box.scrollTop = 0;
-  if (replaced && !MO.still()) box.animate([{opacity:.4}, {opacity:1}], {duration:MO.ms("--dur-state"), easing:MO.tok("--ease")});
-  (function more(at){
-    if (at >= list.length || run !== ctyRun) return;
-    setTimeout(function(){
-      if (run !== ctyRun) return;
-      box.insertAdjacentHTML("beforeend", list.slice(at, at + step).map(row).join(""));
-      more(at + step);
-    }, at === first ? MO.ms("--dur-enter") : 16);
-  })(first);
-}
-/* one listener for every row, wherever it came from */
-document.addEventListener("click", function(ev){
-  var b = ev.target.closest ? ev.target.closest("#wCountries .cty") : null;
-  if (!b || !W) return;
-  W.country = W.country === b.dataset.c ? "" : b.dataset.c;
-  $("wCountries").querySelectorAll(".cty").forEach(function(x){ x.classList.toggle("on", x.dataset.c === W.country); });
-  welcomeFoot();
-});
-
-/* Games not in the grid, picked the way a box is added: one search field over
-   a list you can also browse, with categories beside it. Nitpick's own list
-   of games not on Steam is there to browse; Steam's store answers a search. */
-var PICKCATS = [["all", "Everything"], ["other", "Not on Steam"], ["steam", "Steam store"]], pickCat = "all", pickSeq = 0;
-function openPicker(){
-  var el = document.createElement("div");
-  el.className = "wpick"; el.id = "wPick";
-  el.innerHTML = '<div class="wpickbox" role="dialog" aria-label="Another game">' +
-    '<h2><span class="ttl">Another game</span><button class="x" id="wPickX" title="Close" aria-label="Close">' + icon("close", 18) + '</button></h2>' +
-    '<input class="asearch" id="wG" placeholder="Search for any game" autocomplete="off" spellcheck="false">' +
-    '<div class="acats" id="wCats"></div>' +
-    '<div class="alist" id="wRes" data-fit></div>' +
-    '<div class="wpickfoot"><span id="wPickN"></span><button class="btn primary" id="wPickDone">Done</button></div></div>';
-  $("welcome").appendChild(el);
-  var box = el.querySelector(".wpickbox");
-  if (!MO.still()){
-    el.animate([{opacity:0}, {opacity:1}], {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
-    box.animate([{opacity:0, transform:"translate3d(0," + MO.px("--rise") + "px,0) scale(.98)"}, {opacity:1, transform:"none"}],
-                {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
-  }
-  var g = $("wG"), t = 0;
-  g.addEventListener("input", function(){ clearTimeout(t); t = setTimeout(paintPicker, 200); });
-  g.addEventListener("keydown", function(e){ if (e.key === "Escape"){ e.stopPropagation(); closePicker(); } });
-  $("wPickX").addEventListener("click", closePicker);
-  $("wPickDone").addEventListener("click", closePicker);
-  el.addEventListener("click", function(ev){ if (ev.target === el) closePicker(); });
-  fitScrolls(el);
-  paintPicker();
-  setTimeout(function(){ try { g.focus({preventScroll:true}); } catch(e){} }, 40);
-}
-function closePicker(){
-  var el = $("wPick"); if (!el || el._going) return;
-  el._going = true;
-  if (MO.still()){ el.remove(); return; }
-  el.animate([{opacity:1}, {opacity:0}], {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"}).onfinish = function(){ el.remove(); };
-}
-function paintPicker(){
-  var box = $("wRes"); if (!box) return;
-  var q = $("wG").value.trim(), seq = ++pickSeq;
-  var mine = WOTHER.filter(function(o){ return !q || plain(o.name).indexOf(plain(q)) >= 0; })
-    .map(function(o){ return {name:o.name, other:o, where:"Not on Steam"}; });
-  $("wCats").innerHTML = PICKCATS.map(function(c){
-    var n = c[0] === "other" ? '<em>' + mine.length + '</em>' : "";
-    return '<button class="acatb' + (c[0] === pickCat ? " on" : "") + '" data-c="' + c[0] + '">' + c[1] + n + '</button>';
-  }).join("");
-  $("wCats").querySelectorAll(".acatb").forEach(function(b){
-    b.addEventListener("click", function(){ pickCat = b.dataset.c; paintPicker(); });
-  });
-  var rows = function(items, note){
-    if (seq !== pickSeq || !$("wRes")) return;
-    box.innerHTML = items.length ? items.slice(0, 40).map(function(it, i){
-      var got = W.extra.some(function(x){ return x.name === it.name; });
-      return '<div class="arow"><span class="gthumb">' + (it.img ? '<img src="' + esc(it.img) + '" alt="">' : '<i>' + esc(it.name.charAt(0)) + '</i>') + '</span>' +
-        '<div class="atext"><div class="an">' + esc(it.name) + '</div><div class="ah">' + esc(it.where) + '</div></div>' +
-        '<button class="aadd' + (got ? " got" : "") + '" data-i="' + i + '">' + (got ? "Added" : "Add") + '</button></div>';
-    }).join("") : '<div class="aempty">' + esc(note) + '</div>';
-    box.querySelectorAll(".aadd").forEach(function(b){
-      b.addEventListener("click", function(){
-        var it = items[+b.dataset.i], at = -1;
-        W.extra.forEach(function(x, j){ if (x.name === it.name) at = j; });
-        if (at >= 0) W.extra.splice(at, 1); else W.extra.push(it);
-        b.classList.toggle("got", at < 0); b.textContent = at < 0 ? "Added" : "Add";
-        paintExtra(); welcomeFoot(); pickCount();
-      });
-    });
-    pickCount();
-  };
-  var local = pickCat === "steam" ? [] : mine;
-  if (pickCat === "other" || q.length < 2){
-    rows(local, pickCat === "steam" ? "Type a name to search Steam's store." : q ? "Nothing by that name here. Try the Steam store." : "Nothing here yet.");
-    return;
-  }
-  rows(local, "Looking...");
-  fetch("/gamesearch?q=" + encodeURIComponent(q), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(d){
-    var seen = {};
-    local.forEach(function(m){ seen[plain(m.name)] = 1; });
-    var steam = (d.items || []).filter(function(x){ return !seen[plain(x.name)]; })
-      .map(function(x){ return {name:x.name, img:x.img, app:x.id, where:"On Steam"}; });
-    rows(local.concat(steam), "Nothing by that name, here or on Steam.");
-  }).catch(function(){ rows(local, "Steam's store did not answer. You can add any game's server later from the + at the top."); });
-}
-function pickCount(){
-  var n = W.extra.length, el = $("wPickN");
-  if (el) el.textContent = n ? n + (n === 1 ? " game added" : " games added") : "";
-}
-function paintExtra(){
-  var box = $("wExtra"); if (!box) return;
-  box.innerHTML = W.extra.map(function(x, i){
-    return '<span class="gchip">' + esc(x.name) + '<button data-i="' + i + '" aria-label="Remove ' + esc(x.name) + '">' + icon("close", 14) + '</button></span>';
-  }).join("");
-  box.querySelectorAll("button").forEach(function(b){
-    b.addEventListener("click", function(){ W.extra.splice(+b.dataset.i, 1); paintExtra(); welcomeFoot(); });
-  });
-}
-function pickedGames(){
-  return WGAMES.filter(function(g){ return W.games[g.id]; }).concat(W.extra);
-}
-
 /* the answers, as boxes: your own line first, then the internet, then each game's servers */
 function welcomeBoxes(){
   var keys = ["router", "isp"], extra = [], cc = W.country, reg = cc ? regionOf(cc) : "";
   keys = keys.concat(cc === "cn" ? ["alidns", "dnspod"] : ["cloudflare", "google"]);
-  var add = function(k){ if (keys.indexOf(k) < 0) keys.push(k); };
+  var add = function(k){ if (keys.indexOf(k) < 0 && WBOX[k]) keys.push(k); };
   pickedGames().forEach(function(g){
-    var o = g.other;
-    (g.boxes || (o && o.boxes) || ["steam"]).forEach(function(k){
+    (g.boxes || []).forEach(function(k){
       if (k === "bnet"){
         var h = (BNET[reg] || "eu") + ".actual.battle.net";
         if (!extra.some(function(x){ return x.host === h; }))
           extra.push({name:"Battle.net", host:h, group:"PLATFORM", highMs:300, probe:"tcp", port:1119, why:"Blizzard's servers for your part of the world."});
       } else add(k);
     });
-    if (o && o.host && !extra.some(function(x){ return x.host === o.host; }))
-      extra.push({name:o.name, host:o.host, group:"GAME", highMs:250, probe:"tcp", port:443, why:o.name + "'s own service, the one the game connects to first."});
   });
-  if (!pickedGames().some(function(g){ return g.boxes && g.boxes.indexOf("steam") >= 0; }) && pickedGames().some(function(g){ return !g.other; })) add("steam");
-  return keys.map(function(k){ return WBOX[k]; }).concat(extra).slice(0, 11);
+  return keys.map(function(k){ return WBOX[k]; }).concat(extra);
 }
 
 function closeWelcome(after){
@@ -493,6 +540,7 @@ function finishWelcome(){
     if (b.dyn) o.dyn = b.dyn;
     return o;
   });
+  /* added to what is there, never in place of it */
   var targets = boardList().concat(fresh);
   api("/targets", {targets:targets}).then(function(){ setTimeout(tick, 300); });
   closeWelcome(function(){
