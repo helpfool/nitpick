@@ -3468,10 +3468,11 @@ function addConn(ip, port){
   api("/targets", {targets:list}).then(function(){ closeTool(); notifyConfirm("Watching " + ip + " now.", "It is on the main screen, tested once a second alongside everything else."); setTimeout(tick, 1100); });
 }
 /* ============ game servers worldwide ============
-   The big game services, each asked from this PC right now, and Valve's game
-   relays around the world with the ping to each. Asked again every minute
-   while it is open. */
-var WORLDTITLE = "Game servers worldwide", worldTimer = 0;
+   The big game services, each asked from this PC, and Valve's game relays
+   around the world with the ping to each. Live while the window is open:
+   asked again a few seconds after each answer lands. Closed, nothing is
+   asked at all. */
+var WORLDTITLE = "Game servers worldwide", worldTimer = 0, WORLDEVERY = 4000;
 var CONTINENT = [
   ["Europe", /England|France|Germany|Netherlands|Spain|Sweden|Poland|Austria|Finland|Italy|Romania|Czech|Denmark|Ireland|Portugal|Norway|Switzerland|Belgium/],
   ["North America", /Georgia|Illinois|Texas|California|Washington|Virginia|New York|Oklahoma|Florida|Canada/],
@@ -3480,55 +3481,49 @@ var CONTINENT = [
   ["Asia", /Japan|Korea|Singapore|Hong Kong|India|China|Taiwan|Philippines|Malaysia|Thailand|Indonesia|Vietnam/],
   ["Oceania", /Australia|New Zealand|Guam/]
 ];
-/* the finished page's own shape, with nothing in it yet: the verdict line,
-   the services two by two, then the relays by continent */
+/* the finished page's own shape, with nothing in it yet */
 function worldSkeleton(){
   var n = (lastData && lastData.world && lastData.world.rows && lastData.world.rows.length) || 20, cells = "";
   for (var i = 0; i < n; i++)
-    cells += '<div class="wsvc"><span class="wlogo"></span><div class="wsn"><b><span class="sk skt" style="width:' + (35 + i * 17 % 40) + '%"></span></b>' +
-      '<span><span class="sk skt" style="width:' + (20 + i * 11 % 25) + '%"></span></span></div><em><span class="sk skt" style="width:3em"></span></em>' + meter(0, "transparent", true) + '</div>';
-  var rel = "";
-  for (var j = 0; j < 3; j++){
-    rel += '<div class="wcont"><span><span class="sk skt" style="width:' + (5 + j * 2) + 'em"></span></span><div class="chips">';
-    for (var k = 0; k < 5 - j; k++) rel += '<span class="chip"><span class="sk skt" style="width:' + (6 + (j + k) % 4) + 'em"></span></span>';
-    rel += '</div></div>';
-  }
-  return verdict("idle", "Asking each service from your PC now. This takes a few seconds.").replace('class="tverd', 'class="tverd top') +
-    '<p class="fnote dim"><span class="sk skt" style="width:70%"></span></p>' +
-    '<div class="wgrid">' + cells + '</div>' +
-    '<div class="sechead">VALVE\'S GAME RELAYS AROUND THE WORLD</div><div class="wrelays">' + rel + '</div>';
+    cells += '<div class="wsvc"><span class="wlogo"></span><div class="wsn"><b><span class="sk skt" style="width:' + (45 + i * 17 % 40) + '%"></span></b>' +
+      '<span><span class="sk skt" style="width:' + (30 + i * 11 % 25) + '%"></span></span></div><em class="wms"><span class="sk skt" style="width:2.4em"></span></em></div>';
+  return '<div class="wohead"><div class="tload">' + orbHtml("connecting", 48, "world") + '<span>Asking each service from your PC now. This takes a few seconds.</span></div></div>' +
+    '<div class="wgrid">' + cells + '</div>';
 }
 function openWorld(){
   openTool(WORLDTITLE, worldSkeleton(), 0, "world", "", "side");
-  api("/world", {});
   clearTimeout(worldTimer);
-  var poll = function(n){
+  var asked = 0;
+  var poll = function(){
     if (toolMode !== WORLDTITLE) return;
     fetch("/world.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(w){
       if (toolMode !== WORLDTITLE) return;
-      if (w.rows && w.rows.length && !w.busy) renderWorld(w);
-      worldTimer = setTimeout(function(){ poll(n + 1); }, w.busy || !w.rows.length ? 800 : 5000);
-      if (n && n % 12 === 0) api("/world", {});           /* every minute while open */
-    }).catch(function(){ worldTimer = setTimeout(function(){ poll(n + 1); }, 2000); });
+      if (w.rows && w.rows.length && (!w.busy || asked)) renderWorld(w);
+      /* each answer, once it lands, is asked again a moment later */
+      if (!w.busy && w.updated !== asked){ asked = w.updated; worldTimer = setTimeout(function(){ if (toolMode === WORLDTITLE){ api("/world", {}); poll(); } }, WORLDEVERY); return; }
+      worldTimer = setTimeout(poll, 600);
+    }).catch(function(){ worldTimer = setTimeout(poll, 2000); });
   };
-  poll(0);
+  asked = "";
+  api("/world", {}).then(function(){ setTimeout(poll, 400); });
 }
 function renderWorld(w){
-  var rows = w.rows || [], up = rows.filter(function(r){ return r.ms >= 0; }), worst = 60;
-  up.forEach(function(r){ if (r.ms > worst) worst = r.ms; });
+  var rows = w.rows || [];
   var down = rows.filter(function(r){ return r.ms < 0; });
   var level = !down.length ? "ok" : down.length === rows.length ? "bad" : "warn";
   var say = !down.length ? "All " + rows.length + " answer you right now." :
     down.length === rows.length ? "None of them answer. That is your connection, not the games." :
     down.length + " of " + rows.length + " do not answer you: " + nameList(down) + ". The rest do, so your connection is working; those services are down or blocked where you are.";
-  var html = verdict(level, esc(say)).replace('class="tverd', 'class="tverd top') +
-    '<p class="fnote dim">Asked at ' + esc(w.updated) + ' from your PC: a connection is opened to each service the way its own app does, three times, and the middle time is shown.</p>' +
-    '<div class="wgrid">' + rows.map(function(r){
+  /* quickest first within each state, so the board reads top to bottom */
+  var sorted = rows.slice().sort(function(a, b){ return (a.ms < 0) - (b.ms < 0) || a.ms - b.ms; });
+  var html = '<div class="wohead">' + verdict(level, esc(say)).replace('class="tverd', 'class="tverd top') +
+    '<p class="wlive">Live while this is open: each one is asked again every few seconds, three times, and the middle time is shown. Last asked at ' + esc(w.updated) + '.</p></div>' +
+    '<div class="wgrid">' + sorted.map(function(r){
       var lvl = r.ms < 0 ? "bad" : r.ms < 120 ? "ok" : r.ms < 260 ? "warn" : "bad";
       return '<div class="wsvc ' + lvl + '"><span class="wlogo">' + brandMark(window.BRANDOF && BRANDOF[r.name], r.name) + '</span>' +
         '<div class="wsn"><b>' + esc(r.name) + '</b><span>' + esc(r.who) + '</span></div>' +
-        (r.ms < 0 ? '<em>' + (r.state === "name" ? "cannot be found" : "no answer") + '</em>' : '<em style="color:' + msInk(r.ms) + '">' + r.ms + 'ms</em>') +
-        meter(r.ms < 0 ? 100 : r.ms / worst * 100, r.ms < 0 ? "var(--bad)" : msFill(r.ms), true) + '</div>';
+        (r.ms < 0 ? '<em class="wms down">' + (r.state === "name" ? "cannot be found" : "no answer") + '</em>'
+                  : '<em class="wms" style="color:' + msInk(r.ms) + '">' + r.ms + '<i>ms</i></em>') + '</div>';
     }).join("") + '</div>';
   var rl = (w.relays || []).filter(function(r){ return r.ms >= 0; });
   if (rl.length){
@@ -3536,9 +3531,9 @@ function renderWorld(w){
     CONTINENT.forEach(function(c){
       var mine = rl.filter(function(r){ return c[1].test(r.desc); }).sort(function(a, b){ return a.ms - b.ms; });
       if (!mine.length) return;
-      html += '<div class="wcont"><span>' + c[0] + '</span><div class="chips">' + mine.slice(0, 6).map(function(r){
-        return '<span class="chip"><b>' + esc(r.desc.replace(/\s*\(.*\)$/, "")) + '</b> <i style="color:' + msInk(r.ms) + '">' + r.ms + 'ms</i></span>';
-      }).join("") + '</div></div>';
+      html += '<div class="wcont"><span class="splab">' + c[0].toUpperCase() + '</span><ol>' + mine.slice(0, 5).map(function(r){
+        return '<li><span>' + esc(r.desc.replace(/\s*\(.*\)$/, "")) + '</span><b style="color:' + msInk(r.ms) + '">' + r.ms + 'ms</b></li>';
+      }).join("") + '</ol></div>';
     });
     html += '</div>';
   } else html += '<p class="fnote dim">Valve\'s relays are still being measured; they appear here once they have been.</p>';
