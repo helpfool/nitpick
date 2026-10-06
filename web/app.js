@@ -2876,31 +2876,67 @@ function openRaw(){
   rawPoll();
 }
 var rawKey = null, rawSeen = "";
+/* each check written as the same tool would print it in a terminal: Windows'
+   own ping for a ping, tcping for a connection; oldest at the top, newest at
+   the bottom, and the totals under them as ping prints them when stopped */
+function termLines(t, x, rows){
+  var tcp = t.probe === "tcp", ip = x.address || t.host, port = t.port || 443, out = [];
+  var named = t.host && x.address && t.host !== x.address;
+  out.push('<span class="tp">C:\\Users\\you&gt;</span> ' + (tcp ? "tcping -t " + esc(t.host) + " " + port : "ping -t " + esc(t.host)), "");
+  out.push(tcp ? "Probing " + esc(ip) + ":" + port + "/tcp - every second:" : "Pinging " + esc(t.host) + (named ? " [" + esc(ip) + "]" : "") + " with 32 bytes of data:");
+  rows.slice().reverse().forEach(function(r){
+    var k = r.kind || (r.ms < 0 ? "lost" : "reply"), l;
+    if (tcp){
+      if (k === "reply") l = "Probing " + esc(ip) + ":" + port + "/tcp - Port is open - time=" + r.ms.toFixed(3) + "ms";
+      else if (k === "refused") l = "Probing " + esc(ip) + ":" + port + "/tcp - Port is closed";
+      else if (k === "name") l = "DNS: Could not find host - " + esc(t.host) + ", aborting";
+      else l = "Probing " + esc(ip) + ":" + port + "/tcp - No response - time=" + (x.lostMs || 4000).toFixed(3) + "ms";
+    } else {
+      if (k === "reply") l = "Reply from " + esc(ip) + ": bytes=32 time" + (r.ms < 1 ? "<1" : "=" + r.ms) + "ms" + (r.ttl ? " TTL=" + r.ttl : "");
+      else if (k === "lost") l = "Request timed out.";
+      else if (k === "unreach") l = "Destination host unreachable.";
+      else if (k === "name") l = "Ping request could not find host " + esc(t.host) + ". Please check the name and try again.";
+      else l = "General failure.";
+    }
+    out.push('<span class="' + (r.ms < 0 ? "tl" : "") + '" title="sent at ' + esc(r.t) + '">' + l + '</span>');
+  });
+  var ok = rows.filter(function(r){ return r.ms >= 0; }).map(function(r){ return r.ms; });
+  var lost = rows.length - ok.length;
+  out.push("", (tcp ? "Probe statistics for " : "Ping statistics for ") + esc(ip) + ":",
+    "    " + (tcp ? "Probes" : "Packets") + ": Sent = " + rows.length + ", Received = " + ok.length + ", Lost = " + lost +
+    " (" + (rows.length ? Math.round(lost * 100 / rows.length) : 0) + "% loss),");
+  if (ok.length){
+    var mn = Math.min.apply(null, ok), mx = Math.max.apply(null, ok), av = Math.round(ok.reduce(function(a, b){ return a + b; }, 0) / ok.length);
+    out.push("Approximate round trip times in milli-seconds:", "    Minimum = " + mn + "ms, Maximum = " + mx + "ms, Average = " + av + "ms");
+  }
+  return out.join("\n");
+}
 function rawPoll(){
   if (toolMode !== RAWTITLE || !rawKey) return;
   fetch("/raw.json?key=" + encodeURIComponent(rawKey) + "&t=" + Date.now(), {cache:"no-store"})
     .then(function(r){ return r.json(); }).then(function(x){
       if (toolMode !== RAWTITLE) return;
-      var t = cfg[rawKey] || {}, rows = x.rows || [];
+      var t = cfg[rawKey] || {}, rows = (x.rows || []).slice(0, 300);
       var stamp = (rows[0] ? rows[0].t : "") + "|" + x.waiting;
       if (stamp === rawSeen) return;
       rawSeen = stamp;
       var lost = 0; rows.forEach(function(r){ if (r.ms < 0) lost++; });
       var secs = Math.round((x.lostMs || 4000) / 1000);
-      var html = '<p class="fnote">' + esc(t.name) + ' is checked once a second at <b class="copy">' + esc(x.address || t.host) + '</b>' +
+      var term = $("tBody").querySelector(".termbody"), atEnd = !term || term.scrollTop + term.clientHeight >= term.scrollHeight - 4;
+      var html = '<div class="rawpage"><div class="rawtext"><p class="fnote">' + esc(t.name) + ' is checked once a second at <b class="copy">' + esc(x.address || t.host) + '</b>' +
         (t.host && x.address && t.host !== x.address ? ' (' + esc(t.host) + ')' : '') +
         (t.probe === "tcp" ? ', by opening a connection to it' : ', by pinging it') +
         '. Each check waits up to ' + secs + ' seconds for an answer. Only a check that gets nothing back in that time counts as lost - a slow answer counts as slow.</p>' +
         '<p class="fnote dim">Down means three checks in a row got nothing back. Slow means the last three answers were all over ' + esc(t.highMs) + 'ms. ' +
         'Unstable means at least one in twenty of the last minute of checks were lost.' +
         (x.waiting > 1 ? ' ' + (x.waiting - 1) + ' check' + (x.waiting > 2 ? "s are" : " is") + ' still waiting for an answer right now.' : '') + '</p>' +
-        '<p class="fnote dim">The last ' + rows.length + ' checks, newest first. ' + lost + ' lost.</p>' +
-        '<table class="t raw copy"><tr><th>SENT AT</th><th class="n">ANSWER</th><th>WHAT HAPPENED</th></tr>' +
-        rows.map(function(r){
-          return '<tr class="' + (r.ms < 0 ? "lost" : "") + '"><td>' + esc(r.t) + '</td><td class="n">' +
-            (r.ms < 0 ? "--" : r.ms + "ms") + '</td><td>' + esc(r.how) + '</td></tr>';
-        }).join("") + '</table>';
+        '<p class="fnote dim">Below is exactly what you would see if you ran this yourself in a terminal: the last ' + rows.length + ' checks, oldest first. ' + lost + ' lost.</p></div>' +
+        '<div class="term"><div class="termbar"><span>' + (t.probe === "tcp" ? "tcping" : "Command Prompt") + '</span><i></i><i></i><i></i></div>' +
+        '<pre class="termbody copy">' + termLines(t, x, rows) + '<span class="tcur"></span></pre></div></div>';
       setBody($("tBody"), html);
+      /* it follows the newest line, as a terminal does, unless you have scrolled up to read */
+      var toEnd = function(){ $("tBody").querySelectorAll(".termbody").forEach(function(tb){ tb.scrollTop = tb.scrollHeight; }); };
+      if (atEnd){ toEnd(); setTimeout(toEnd, MO.ms("--dur-enter") + MO.ms("--dur-exit")); }
     }).catch(function(){});
 }
 
