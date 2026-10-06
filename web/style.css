@@ -52,14 +52,28 @@ input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number
 
 /* ---------------- sidebar ---------------- */
 .rail{position:fixed;left:0;top:0;bottom:0;width:var(--railw);z-index:60;background:var(--rail);border-right:var(--bw-1) solid var(--line);
-  display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) var(--sp-8) var(--sp-64);overflow:hidden;transition:width var(--dur-move) var(--ease)}
-.rail:hover,body.pinned .rail{width:var(--railOpen)}
-.rail .ri{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-8);border-radius:var(--r-md);color:var(--mute);white-space:nowrap;transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease);width:100%}
+  display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) var(--sp-4) var(--sp-64) var(--sp-8);overflow:hidden;transition:width var(--dur-move) var(--ease)}
+.rail:not(.nohover):hover,body.pinned .rail{width:var(--railOpen)}
+/* each item: its icon, then a name and, open, one line on what it is. The
+   icon and its words are a tight pair; the words never run past the item */
+.rail .ri{display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-8) var(--sp-4) var(--sp-8) var(--sp-8);border-radius:var(--r-md);color:var(--mute);white-space:nowrap;transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease);width:100%;flex:none}
 .rail .ri:hover{background:var(--ctl);color:var(--txt)}
-.rail .ri span{opacity:0;transition:opacity var(--dur-state) var(--ease)}
-.rail:hover .ri span,body.pinned .ri span{opacity:1}
+.rail .rt{display:flex;flex-direction:column;min-width:0;flex:1;text-align:left;opacity:0;transition:opacity var(--dur-state) var(--ease)}
+.rail .rt b,.rail .rt small{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rail .rt b{font-weight:inherit;color:inherit}
+.rail .rt small{color:var(--dim)}
+.rail:not(.nohover):hover .rt,body.pinned .rt{opacity:1}
+/* too short a window for two lines each: the names alone */
+@media (max-height:720px){ .rail .rt small{display:none} }
+/* the edge, held and pulled left, folds the sidebar away */
+.redge{position:absolute;top:0;bottom:0;right:0;width:var(--sp-8);cursor:ew-resize;z-index:2;display:none}
+body.pinned .redge{display:block}
+body.raildrag #rail{width:var(--railLive);transition:none}
+body.raildrag div.app{margin-left:var(--railLive);transition:none}
+body.raildrag div.poster{left:var(--railLive);transition:none}
+body.raildrag,body.raildrag *{cursor:ew-resize !important}
 .rail .ri.on{color:var(--txt)}
-.rail .ri.on::before{content:"";position:absolute;left:0;width:3px;height:20px;border-radius:0 var(--r-xs) var(--r-xs) 0;background:var(--txt)}
+.rail .ri.on::before{content:"";position:absolute;left:0;top:calc(50% - 10px);width:3px;height:20px;border-radius:0 var(--r-xs) var(--r-xs) 0;background:var(--txt)}
 .rail .ri{position:relative}
 .rail .ri.warn{color:var(--slowInk)} .rail .ri.warn::before{background:var(--slow)}
 .rail .ri.danger:hover{color:var(--badInk)}
@@ -71,7 +85,7 @@ input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number
 .logo{display:inline-block;flex:none;width:22px;height:11.6px;background:currentColor;
   -webkit-mask:var(--logo) no-repeat center/contain;mask:var(--logo) no-repeat center/contain}
 .rail .brandmini .logo{color:var(--logoInk)}
-.rail .brandmini{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-4) var(--sp-4) var(--sp-8) var(--sp-8);color:var(--txt);white-space:nowrap}
+.rail .brandmini{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-4) 0 var(--sp-8) var(--sp-8);color:var(--txt);white-space:nowrap}
 .rail .brandmini span{opacity:0;transition:opacity var(--dur-state) var(--ease)}
 .rail:hover .brandmini span,body.pinned .brandmini span{opacity:1}
 .rchev{width:28px;height:28px;border-radius:var(--r-sm);margin-left:auto;flex:none;color:var(--dim);
@@ -958,7 +972,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .mct b i{font-style:normal;color:var(--dim);margin-left:var(--sp-4)}
 .mcell > canvas{position:relative;flex:1;min-height:0;height:auto}
 .mnote{color:var(--dim);flex:none}
-.ri .mondot{position:absolute;left:23px;top:7px;width:7px;height:7px;border-radius:var(--r-circle);background:var(--mute)}
+.ri .mondot{position:absolute;left:23px;top:var(--sp-8);width:7px;height:7px;border-radius:var(--r-circle);background:var(--mute)}
 
 /* ---------------- the welcome ----------------
    Shown once, before the dashboard. One surface the size of the window, so
@@ -1214,7 +1228,7 @@ body.booting .app,body.booting .rail,body.welcoming .app,body.welcoming .rail{vi
 /* ---------------- something new is waiting ----------------
    One colour, used by nothing else in the product, so it never reads as a
    status. A dot on Settings, and a tab at the edge that does it directly. */
-.ri .newdot{position:absolute;left:23px;top:7px;width:7px;height:7px;border-radius:var(--r-circle);
+.ri .newdot{position:absolute;left:23px;top:var(--sp-8);width:7px;height:7px;border-radius:var(--r-circle);
   background:var(--new);flex:none}
 .edgeup{position:fixed;right:0;top:50%;transform:translate(110%,-50%);z-index:118;
   display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16) var(--sp-8) var(--sp-16);
@@ -1497,7 +1511,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
   font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
 
 /* Secondary body */
-.ftmeta,.ftavg,.sub,.addr,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,.nn,.n2,.tempty p,.tload span,.chiplab,
+.ftmeta,.ftavg,.rail .rt small,.sub,.addr,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,.nn,.n2,.tempty p,.tload span,.chiplab,
 .thead .tsub,.panel h3 small,.tile i,.ftstat i,.ftnow span,.acatb em,
 .sw2,.sw2 small,.mlist:not(.selmenu) .mopt,.askq small,.dtx small,.dgone,.dbox,.clearrow div,.clearrow small,.form .help,
 .ahint,.aempty,.empty,.waiting,.note,.anote,.locsub,.locrow,.loccta,.lnote.dim,

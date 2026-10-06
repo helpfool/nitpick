@@ -854,7 +854,7 @@ function paintUpdate(u){
   /* just updated: a quiet item in the sidebar until the notes have been read */
   var fresh = !!u.fresh && !notesOffered;
   $("riNew").hidden = !fresh;
-  if (fresh) $("riNewTxt").textContent = "What's new in " + u.version;
+  if (fresh) $("riNewTxt").textContent = "What " + u.version + " changed.";
   if (Date.now() - bootAt < 2500) return;
   if (!u.failed) failSaid = "";
   else if (u.failed !== failSaid) return sayFailed(u);
@@ -3807,12 +3807,50 @@ function paintPin(){
   $("bPin").innerHTML = icon(pinned ? "chevronLeft" : "chevronRight");
   iconLabel($("bPin"), pinned ? "Collapse the sidebar" : "Keep the sidebar open");
 }
-$("bPin").addEventListener("click", function(){
-  pinned = !pinned; localStorage.setItem("nit.pin", pinned ? "1" : "0");
+function setPinned(on){
+  pinned = on; localStorage.setItem("nit.pin", pinned ? "1" : "0");
   document.body.classList.toggle("pinned", pinned);
   paintPin();
   Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
-});
+}
+$("bPin").addEventListener("click", function(){ setPinned(!pinned); });
+/* ---- the sidebar's edge ----
+   Its right edge is a handle: held and pulled left, the sidebar follows the
+   pointer, and let go it folds away the rest of the way. Let go after only a
+   nudge and it settles back open. */
+(function railEdge(){
+  var edge = $("railEdge"), rail = $("rail");
+  edge.addEventListener("pointerdown", function(e){
+    if (e.button !== 0 || !pinned) return;
+    e.preventDefault();
+    try { edge.setPointerCapture(e.pointerId); } catch(err){}
+    var open = MO.px("--railOpen") || rail.offsetWidth, shut = MO.px("--railw"), x0 = e.clientX, w = open;
+    var set = function(v){ document.body.style.setProperty("--railLive", v + "px"); };
+    set(open); document.body.classList.add("raildrag");
+    var move = function(ev){ w = Math.max(shut, Math.min(open, open + ev.clientX - x0)); set(w); };
+    var up = function(){
+      edge.removeEventListener("pointermove", move); edge.removeEventListener("pointerup", up); edge.removeEventListener("pointercancel", up);
+      var fold = open - w > MO.px("--sp-24");
+      /* the rest of the way, from where it was let go, on the same curve the sidebar always moves on */
+      var from = w + "px", to = (fold ? shut : open) + "px", dur = MO.ms("--dur-expand"), ease = MO.tok("--ease");
+      document.body.classList.remove("raildrag");
+      document.body.style.removeProperty("--railLive");
+      if (fold){
+        /* the pointer is still over it: it must not open again under the pointer */
+        rail.classList.add("nohover");
+        var leave = function(){ rail.classList.remove("nohover"); rail.removeEventListener("pointerleave", leave); };
+        rail.addEventListener("pointerleave", leave);
+        setPinned(false); sfx("collapse");
+      }
+      if (!MO.still() && from !== to){
+        rail.animate([{width:from}, {width:to}], {duration:dur, easing:ease});
+        document.querySelector(".app").animate([{marginLeft:from}, {marginLeft:to}], {duration:dur, easing:ease});
+        $("poster").animate([{left:from}, {left:to}], {duration:dur, easing:ease});
+      }
+    };
+    edge.addEventListener("pointermove", move); edge.addEventListener("pointerup", up); edge.addEventListener("pointercancel", up);
+  });
+})();
 $("rail").addEventListener("click", function(ev){
   var btn = ev.target.closest ? ev.target.closest("[data-a]") : null; if (!btn) return;
   var a = btn.dataset.a;
