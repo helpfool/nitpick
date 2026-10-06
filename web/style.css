@@ -3,6 +3,10 @@
   --railw:54px; --railOpen:212px;
   --hoodw:clamp(340px, 25vw, 460px);   /* Under the hood, open */
   --evw:clamp(260px, 18vw, 340px);     /* Live events, open */
+  /* every window the sidebar opens: one size, 1.618 wide to 1 tall, as large
+     as the window allows up to 1120 wide */
+  --sidew:min(1120px, calc(100vw - 2 * var(--sp-32)), calc((100vh - 2 * var(--sp-32)) * 1.618));
+  --sideh:calc(var(--sidew) / 1.618);
   --stripw:88px;                       /* either one, folded to a strip; also Under the hood's tab rail */
   --rsize:48px; --rfree:84px; --rpad:64px;   /* rpad: canvas overhang, so the glow never meets an edge */
   --logo:url("logo.svg");
@@ -720,7 +724,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 
 /* ---------------- settings ----------------
    As tall as the group showing, so the window reshapes between groups. */
-.mo.set{width:min(860px,94vw)}
+/* the sidebar's windows: one shape for all of them */
+.mo.side{width:var(--sidew);height:var(--sideh);max-height:none}
+.mo.side .mb{flex:1;min-height:0}
 /* a window that keeps one height: what is inside scrolls, the window never moves */
 .mo.fixedh .mb{flex:1;min-height:0}
 .setwrap{flex:1;min-height:0;display:grid;grid-template-columns:200px minmax(0,1fr);align-items:start}
@@ -760,8 +766,28 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .tgl.on .tg{background:color-mix(in srgb,var(--txt) 45%,transparent)}
 .tgl.on .tg::after{transform:translateX(18px);background:var(--txt)}
 .setfoot .btn{flex:none;white-space:nowrap}
-/* which boxes can alert you: one row each, the switch in the sound column */
-.bxrow{display:grid;grid-template-columns:minmax(0,1fr) 96px;align-items:center;column-gap:var(--sp-8);min-height:56px;padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
+/* alerts: what gets your attention on the left, which boxes may on the right */
+.setcols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:var(--sp-32);align-items:start}
+.setcol{min-width:0}
+/* which boxes can alert you: one switch for all of them, then each one, folded away until asked for */
+.bxall{display:grid;grid-template-columns:minmax(0,1fr) 72px;align-items:center;column-gap:var(--sp-8);padding:var(--sp-8) 0 var(--sp-8) var(--sp-16);
+  border:var(--bw-1) solid var(--line2);border-radius:var(--r-md)}
+.bxall .atx b{display:block;color:var(--txt)}
+.bxall .atx small{display:block;color:var(--dim);margin-top:var(--sp-4)}
+.bxmore{display:flex;align-items:center;gap:var(--sp-8);width:100%;margin-top:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);color:var(--mute);text-align:left;
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+.bxmore:hover{background:var(--ctl);color:var(--txt)}
+.bxmore span{flex:1}
+.bxmore em{font-style:normal;color:var(--dim)}
+.bxmore .ic{color:var(--dim);transition:transform var(--dur-open) var(--ease-open)}
+.bxmore.open .ic{transform:rotate(180deg)}
+.bxlist{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--dur-expand) var(--ease)}
+.bxlist.open{grid-template-rows:1fr;transition:grid-template-rows var(--dur-open) var(--ease-open)}
+.bxin{overflow:hidden;min-height:0;margin-left:var(--sp-16);padding-left:var(--sp-16);border-left:var(--bw-2) solid var(--line);
+  opacity:0;transition:opacity var(--dur-expand) var(--ease)}
+.bxlist.open .bxin{opacity:1;transition:opacity var(--dur-open) var(--ease-open)}
+.bxrow{display:grid;grid-template-columns:minmax(0,1fr) 72px;align-items:center;column-gap:var(--sp-8);min-height:56px;padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
+.bxrow:first-child{border-top:0}
 .bxrow .atx b{display:block;color:var(--txt)}
 .bxrow .atx small{display:block;color:var(--dim);margin-top:var(--sp-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sfxrow{display:flex;align-items:center;gap:var(--sp-16);padding:var(--sp-8) 0}
@@ -787,16 +813,36 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .gtheme small{color:var(--dim)}
 
 /* ---- tools: a shape each, and a title row that holds their tabs ---- */
-.mo[data-kind="mtu"]{width:min(520px,94vw)}
-.mo[data-kind="heat"]{width:min(900px,94vw)}
-.mo[data-kind="conns"]{width:min(860px,94vw)}
+/* a box's own pages open at exactly the box's size (openTool, size "box") */
 .mo h2 .thead2{display:flex;align-items:center;margin-left:var(--sp-16)}
 .mo h2 .thead2:empty{display:none}
 /* a placeholder the height of the line of text it stands for */
 .sk.skt{display:inline-block;vertical-align:middle;height:.9em;max-width:100%}
 
-/* ---- the packet size test ---- */
-.mtu{display:flex;flex-direction:column;padding:var(--sp-8) var(--sp-16) 0}
+/* ---- the packet size test ----
+   Two halves: the number and what it means for you on the left, the sizes a
+   line usually has on the right, so the number is never on its own. */
+.mtu{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--sp-48);padding:var(--sp-8) var(--sp-16) 0}
+.mtuL,.mtuR{display:flex;flex-direction:column;min-width:0}
+.mtuwait{color:var(--mute)}
+.mtubar{position:relative}
+.mtubar u{position:absolute;top:0;bottom:0;width:var(--bw-1);background:var(--bg);text-decoration:none}
+.mtuact{padding-top:var(--sp-16)}
+.mtufacts{margin-top:auto !important}
+.mtusizes{list-style:none;display:flex;flex-direction:column;flex:1;margin-top:var(--sp-8)}
+.mtusizes li{flex:1;display:grid;grid-template-columns:120px minmax(0,1fr);gap:var(--sp-16);align-items:center;padding:var(--sp-8) var(--sp-16);
+  border-top:var(--bw-1) solid var(--line);border-radius:var(--r-md);color:var(--mute)}
+.mtusizes li:first-child{border-top-color:transparent}
+.mtusizes li.on{background:var(--ctl);border-top-color:transparent}
+.mtusizes li.on + li{border-top-color:transparent}
+.mtusizes li > b{color:var(--txt)}
+.mtusizes span{display:flex;align-items:center;gap:var(--sp-8);color:var(--txt)}
+.mtusizes em{font-style:normal;color:var(--dim)}
+.mtusizes p{color:var(--dim);margin-top:var(--sp-4)}
+/* the tool window's body fills its fixed shape, so a page can use the whole height */
+.mo.side .mbi,.mo.boxsize .mbi{min-height:100%;display:flex;flex-direction:column}
+#tBody{flex:1;display:flex;flex-direction:column;min-height:0}
+#tBody > .swap-new,#tBody > .swap-old{display:flex;flex-direction:column;flex:1 0 auto}
 .mtunum{display:flex;align-items:baseline;gap:var(--sp-8);margin:var(--sp-4) 0 var(--sp-16)}
 .mtunum i{font-style:normal;color:var(--dim)}
 .mtusk{width:3.2em}
@@ -805,7 +851,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .mtuscale{display:flex;justify-content:space-between;margin-top:var(--sp-8);color:var(--dim)}
 .mtu .tverd{margin-top:var(--sp-24);padding-top:0}
 .mtufacts{margin-top:var(--sp-24)}
-.mtufacts div{display:flex;justify-content:space-between;gap:var(--sp-16);padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
+.mtufacts div{display:flex;justify-content:space-between;gap:var(--sp-24);padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
+.mtufacts dd{text-align:right;max-width:70%}
 .mtufacts dt{color:var(--dim)}
 .mtufacts dd{color:var(--txt)}
 
@@ -842,21 +889,30 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wcont .chip i{font-style:normal}
 
 /* ---- about ---- */
-.mo.about{width:min(760px,94vw);height:min(760px,calc(100vh - var(--sp-32)))}
-.mo.notes{width:min(720px,94vw);height:min(720px,calc(100vh - var(--sp-32)))}
-.abhero{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:var(--sp-24);height:150px;padding:var(--sp-16);
-  border-radius:var(--r-lg);border:var(--bw-1) solid var(--line);background:var(--panel);overflow:hidden}
-.abline{position:absolute;left:0;top:0;pointer-events:none}
-.abid{position:relative;display:flex;align-items:center;gap:var(--sp-16)}
-.ablogo{width:56px;height:30px;color:var(--logoInk)}
+
+/* About: the window's own background carries the line of your connection,
+   fading into the window colour, with Nit and the live numbers over it */
+.mo.about{position:relative}
+.abbg{position:absolute;left:0;right:0;top:0;height:300px;z-index:0;pointer-events:none;border-radius:var(--r-lg) var(--r-lg) 0 0;overflow:hidden;
+  -webkit-mask-image:linear-gradient(to bottom,black 40%,transparent);mask-image:linear-gradient(to bottom,black 40%,transparent)}
+.abline{position:absolute;left:0;top:0}
+.mo.about > h2,.mo.about > .mb{position:relative;z-index:1}
+.abhero{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:var(--sp-24);min-height:180px;padding:var(--sp-16) var(--sp-16) var(--sp-24)}
+.abid{position:relative;display:flex;align-items:center;gap:var(--sp-24)}
+.abeyes{width:160px;height:68px;display:block}
 .abname{color:var(--txt)}
 .abtag{color:var(--mute)}
-.abnow{position:relative;display:flex;gap:var(--sp-24)}
-.abnow div{display:flex;flex-direction:column;align-items:flex-end}
+.abnow{position:relative;display:flex;gap:var(--sp-32)}
+.abnow div{display:flex;flex-direction:column;align-items:flex-end;min-width:0}
 .abnow b{color:var(--txt)}
-.abnow span{color:var(--dim)}
+.abnow span{color:var(--dim);white-space:nowrap}
+/* under it, three columns: your version, the facts, what it is made with */
+.abcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr);gap:var(--sp-24);padding:0 var(--sp-16)}
+.abstack{display:flex;flex-direction:column;gap:var(--sp-16);min-width:0}
+.abmade{min-width:0}
+.abmade .sechead{margin-top:0}
 /* two cards built the same way: a label, a number, one line, one button */
-.abgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-16);margin-top:var(--sp-16)}
+
 .abcard{display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line);min-width:0}
 .abval{display:flex;align-items:baseline;gap:var(--sp-8);min-width:0}
 .abval b{color:var(--txt)}
@@ -872,8 +928,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .abcopy{flex:none;width:28px;height:28px;border-radius:var(--r-sm);color:var(--dim);display:flex;align-items:center;justify-content:center;
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .abcopy:hover{background:var(--ctl);color:var(--txt)}
-.abfacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-24);margin-top:var(--sp-16)}
+.abfacts{display:flex;flex-direction:column;min-width:0}
 .abfacts div{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line);min-width:0}
+.abfacts div:first-child{border-top:0;padding-top:0}
 .abfacts dt{color:var(--dim)}
 .abfacts dd{color:var(--txt);overflow-wrap:anywhere}
 .rinew{color:var(--txt)}
@@ -892,11 +949,24 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .heatkey{display:flex;flex-wrap:wrap;gap:var(--sp-8) var(--sp-24);padding:var(--sp-4) 0 var(--sp-16);color:var(--mute)}
 .heatkey span{display:inline-flex;align-items:center;gap:var(--sp-8)}
 .heatkey i{width:12px;height:12px;border-radius:var(--r-xs)}
-.heat{display:grid;gap:var(--sp-8);margin-top:var(--sp-4)}
+/* the day: one row per box, stretching to the room there is, then the whole line hour by hour */
+.heatview{flex:1;display:flex;flex-direction:column;min-height:0}
+.heat{display:flex;flex-direction:column;gap:var(--sp-8);margin-top:var(--sp-4);flex:1 1 auto;min-height:0}
+.heatrow{flex:1 1 0;max-height:64px;min-height:24px}
+.heat .cells i{min-height:24px}
+.heatday{display:flex;flex-direction:column;gap:var(--sp-8);flex:1 1 0;min-height:96px;margin-top:var(--sp-24)}
+.heatbars{flex:1;display:grid;grid-template-columns:150px 1fr;gap:var(--sp-16);min-height:0}
+.heatbars .cells{display:grid;grid-template-columns:repeat(24,1fr);gap:var(--sp-4);align-items:end;height:100%}
+.hb{position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-bottom:var(--bw-1) solid var(--line)}
+.hb i{display:block;width:100%;border-radius:var(--r-xs) var(--r-xs) 0 0;background:var(--line2)}
+.hb b{color:var(--txt);margin-bottom:var(--sp-4)}
+.hbax{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;color:var(--dim)}
+.hb.cur{border-bottom-color:var(--mute)}
 .heat .lbl{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.heatrow{display:grid;grid-template-columns:150px 1fr;gap:var(--sp-16);align-items:center}
+.heatrow{display:grid;grid-template-columns:150px 1fr;gap:var(--sp-16);align-items:stretch}
+.heatrow .lbl{align-self:center}
 .heat .cells{display:grid;grid-template-columns:repeat(24,1fr);gap:var(--sp-4)}
-.heat .cells i{height:24px;border-radius:var(--r-xs);background:var(--ctl)}
+.heat .cells i{border-radius:var(--r-xs);background:var(--ctl)}
 .heat .cells i.cur{box-shadow:0 0 0 var(--bw-1) var(--bg),0 0 0 var(--bw-2) var(--mute)}
 .heat .cells i.sk{background:var(--line)}
 .heatax{display:grid;grid-template-columns:150px 1fr;gap:var(--sp-16);margin-top:var(--sp-8)}
@@ -911,7 +981,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* ---------------- the speed test ----------------
    One height from the moment it opens: every number, grade and bar has its
    place before there is anything to put in it. */
-.mo.speed{width:min(1080px,94vw);height:min(800px,calc(100vh - var(--sp-32)))}
+
 .mo.speed h2 .ttl{flex:none}
 .spseg{margin-left:var(--sp-16)}
 .spbody{flex:1;min-height:0;position:relative;padding:var(--sp-8) var(--sp-24) var(--sp-24)}
@@ -1223,6 +1293,9 @@ body.booting .app,body.booting .rail,body.welcoming .app,body.welcoming .rail{vi
 .asknote .aq{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
 .asknote .aq b{color:var(--txt)}
 .asknote .aq span{color:var(--dim)}
+.asknote .aqlink{align-self:flex-start;color:var(--txt);text-decoration:underline;text-decoration-color:var(--dim);text-underline-offset:3px;
+  transition:text-decoration-color var(--dur-state) var(--ease)}
+.asknote .aqlink:hover{text-decoration-color:var(--txt)}
 .asknote .aqb{display:flex;gap:var(--sp-8);flex:none}
 
 /* ---------------- something new is waiting ----------------
@@ -1259,6 +1332,9 @@ body.hasnew .edgeup{transform:translate(0,-50%)}
 .relhead{width:100%;display:flex;align-items:baseline;gap:var(--sp-8);padding:var(--sp-16) var(--sp-8);border-radius:var(--r-md);text-align:left;
   transition:background var(--dur-state) var(--ease)}
 .relhead:hover{background:var(--ctl)}
+/* the lines above and below a hovered head step aside, so none pokes out past its rounded corners */
+.rel:has(> .relhead:hover){border-top-color:transparent}
+.rel:not(.open):has(> .relhead:hover) + .rel{border-top-color:transparent}
 .relhead b{color:var(--txt);flex:none}
 .relhead span{color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .relhead em{font-style:normal;color:var(--btnTxt);background:var(--new);padding:0 var(--sp-8);border-radius:var(--r-pill);flex:none}
@@ -1480,7 +1556,7 @@ body.nitout .nithome{opacity:.5}
 .nm{font-size:calc(var(--t-heading-size) * 1.12 * var(--fontSize))}
 
 /* Subheading */
-.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.tempty b,.relhead b,.hname b,.akind .atx b,.bxrow .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an{
+.mtusizes li > b,.mtusizes span,.bxall .atx b,.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.tempty b,.relhead b,.hname b,.akind .atx b,.bxrow .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an{
   font-size:calc(var(--t-subheading-size) * var(--fontSize));
   font-weight:var(--t-subheading-weight);line-height:var(--t-subheading-line);letter-spacing:calc(var(--t-subheading-track) + var(--fontTrack))}
 
@@ -1505,13 +1581,13 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
   font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 
 /* Button */
-.mlist.savemenu .mopt b,.btn,.wskip,.aadd,.gtheme b,.tb,.seg button,.acatb,.lreg,.achip,.edgeup,.setnav button,.cwho b,
+.asknote .aqlink,.bxmore span,.mlist.savemenu .mopt b,.btn,.wskip,.aadd,.gtheme b,.tb,.seg button,.acatb,.lreg,.achip,.edgeup,.setnav button,.cwho b,
 .mbub .asks button{
   font-size:calc(var(--t-button-size) * var(--fontSize));
   font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
 
 /* Secondary body */
-.ftmeta,.ftavg,.rail .rt small,.sub,.addr,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,.nn,.n2,.tempty p,.tload span,.chiplab,
+.ftmeta,.ftavg,.bxall .atx small,.bxmore em,.hbax,.mtusizes p,.mtusizes em,.mtuwait,.rail .rt small,.sub,.addr,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,.nn,.n2,.tempty p,.tload span,.chiplab,
 .thead .tsub,.panel h3 small,.tile i,.ftstat i,.ftnow span,.acatb em,
 .sw2,.sw2 small,.mlist:not(.selmenu) .mopt,.askq small,.dtx small,.dgone,.dbox,.clearrow div,.clearrow small,.form .help,
 .ahint,.aempty,.empty,.waiting,.note,.anote,.locsub,.locrow,.loccta,.lnote.dim,
@@ -1526,7 +1602,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
 
 /* Inline metric */
 .tcount,.unit,.trend,.meta,.spval i,.sprow b,.mct b i,.evts time,.evts .evn,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
-.nv,.nstats b,.ek b,.etl time,.etl .etn,.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn,.slowtip .stv i{
+.nv,.nstats b,.ek b,.etl time,.etl .etn,.hb b,.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn,.slowtip .stv i{
   font-size:calc(var(--t-metric-size) * var(--fontSize));
   font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
@@ -1538,9 +1614,9 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
   font-weight:var(--t-metric-xl-weight);line-height:var(--t-metric-xl-line);letter-spacing:calc(var(--t-metric-xl-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
 
-/* the packet size: one number, the size of the ping on a card */
+/* the packet size: one number, larger than the ping on a card: it is the whole answer */
 .mtunum b{
-  font-size:calc(var(--t-metric-xl-size) * var(--fontSize));
+  font-size:calc(var(--t-metric-xl-size) * 1.6 * var(--fontSize));
   font-weight:var(--t-metric-xl-weight);line-height:var(--t-metric-xl-line);letter-spacing:calc(var(--t-metric-xl-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
 

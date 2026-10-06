@@ -897,7 +897,8 @@ function offerUpdate(u){
   ask("Version " + u.latest + " is out. Want it?",
          [{label:"Update now", value:"go", go:true}, {label:"Skip this one", value:"skip"}],
          "You are on " + u.version + ". It is " + (u.size || "a small download") +
-         " and it happens in the background - nothing restarts until you say so.")
+         " and it happens in the background - nothing restarts until you say so.",
+         {label:"What is new in " + u.latest, go:function(){ showNotes(u.latest); }})
     .then(function(v){
       if (v === "go") startDownload();
       else if (v === "skip") updApi("skip").then(function(){
@@ -927,6 +928,20 @@ function notesRead(){
   updApi("seen");
 }
 
+/* once a note has opened, it is scrolled to wholly in view, or to its head if it is taller than the view */
+function showRel(sec){
+  var mb = sec.closest(".mb"); if (!mb) return;
+  var body = sec.querySelector(".relbody"), done = false;
+  var go = function(){
+    if (done) return; done = true;
+    if (mb._fitScroll) mb._fitScroll();
+    var r = sec.getBoundingClientRect(), v = mb.getBoundingClientRect(), pad = MO.px("--sp-16");
+    var by = r.bottom > v.bottom - pad ? Math.min(r.bottom - v.bottom + pad, r.top - v.top - pad) : r.top < v.top ? r.top - v.top - pad : 0;
+    if (by) mb.scrollBy({top:by, behavior:MO.still() ? "auto" : "smooth"});
+  };
+  body.addEventListener("transitionend", go, {once:true});
+  setTimeout(go, MO.ms("--dur-quick") + 80);
+}
 function vnum(v){ return String(v || "").split(".").map(function(x){ return parseInt(x, 10) || 0; }); }
 function vcmp(a, b){ var x = vnum(a), y = vnum(b); for (var i = 0; i < 3; i++){ if ((x[i]||0) !== (y[i]||0)) return (y[i]||0) - (x[i]||0); } return 0; }
 /* Release notes have their own window. Each version opens and closes, and
@@ -953,42 +968,75 @@ function showNotes(ver){
         var sec = h.parentNode, on = !sec.classList.contains("open");
         box.querySelectorAll(".rel.open").forEach(function(o){ if (o !== sec){ o.classList.remove("open"); o.querySelector(".relhead").setAttribute("aria-expanded", "false"); } });
         sec.classList.toggle("open", on); h.setAttribute("aria-expanded", on ? "true" : "false");
+        if (on) showRel(sec);
       });
     });
+    var first = box.querySelector(".rel.open");
+    if (first && ver) setTimeout(function(){ showRel(first); }, MO.ms("--dur-open"));
   }).catch(function(){
     box.innerHTML = '<p class="fnote">The notes could not be loaded.</p>';
   });
 }
-/* About: who and what, with the line of your own connection drawn under it */
+/* About: who and what, over the line of your own connection. The line, the
+   numbers and Nit's eyes are live for as long as About is open, and stop the
+   moment it closes. */
+var abLive = null;
 function openAbout(){
   if (UPD) paintVerRow(UPD);
   fetch("/notes.json").then(function(r){ return r.json(); }).then(function(d){
     var n = ((d && d.releases) || []).length;
-    $("abRels").textContent = n || "\u00a0";
+    $("abRels").textContent = n || " ";
   }).catch(function(){});
-  var d = lastData, n = d ? d.targets.length : 0;
-  $("abNow").innerHTML = d ? '<div><b>' + n + '</b><span>' + (n === 1 ? "box" : "boxes") + ' watched</span></div>' +
-    '<div><b>' + esc(runFor(d.runtime)) + '</b><span>running</span></div>' +
-    '<div><b>' + (d.sample * n).toLocaleString() + '</b><span>checks so far</span></div>' : "";
+  paintAbNow();
   showPanel("ovAbout");
-  requestAnimationFrame(aboutLine);
+  startAbout();
 }
-function aboutLine(){
+/* the box whose line runs behind About: the liveliest one past the router */
+function aboutBox(){
+  var t = lastData && lastData.targets.filter(function(x){ return x.group !== "LOCAL" && x.history && x.history.some(function(v){ return v >= 0; }); })[0];
+  return t || (lastData && lastData.targets[0]) || null;
+}
+function paintAbNow(){
+  var d = lastData, n = d ? d.targets.length : 0, t = aboutBox();
+  var secs = d ? (function(p){ return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : 0; })(String(d.runtime || "").split(":").map(Number)) : 0;
+  var run = secs >= 3600 ? Math.floor(secs / 3600) + "h " + Math.floor(secs % 3600 / 60) + "m" : secs >= 60 ? Math.floor(secs / 60) + "m " + (secs % 60) + "s" : secs + "s";
+  $("abNow").innerHTML = d ? '<div><b>' + n + '</b><span>' + (n === 1 ? "box" : "boxes") + ' watched</span></div>' +
+    '<div><b>' + run + '</b><span>running</span></div>' +
+    '<div><b>' + (d.sample * n).toLocaleString() + '</b><span>checks so far</span></div>' +
+    (t ? '<div><b style="color:' + (t.now == null ? "var(--dim)" : msInk(t.now)) + '">' + (t.now == null ? "--" : t.now + "ms") + '</b><span>' + esc(t.name) + ', now</span></div>' : '') : "";
+}
+function startAbout(){
+  stopAbout();
+  var eyes = NITEYES.run($("abEyes"), function(){ return cssVar("--logoInk"); });
+  /* the background scrolls with the page it belongs to */
+  var mb = $("ovAbout").querySelector(".mb");
+  if (mb && !mb._bg){ mb._bg = 1; mb.addEventListener("scroll", function(){ $("abBg").style.transform = "translate3d(0," + (-mb.scrollTop) + "px,0)"; }); }
+  var raf = 0, at = performance.now(), seen = -1, vals = [];
+  /* the line scrolls on: each new reading slides in over the second it takes */
+  (function frame(now){
+    var t = aboutBox();
+    if (t && lastData && lastData.sample !== seen){ seen = lastData.sample; vals = t.history.slice(-61); at = now; paintAbNow(); }
+    aboutLine(vals, t, Math.min(1, (now - at) / 1000));
+    raf = requestAnimationFrame(frame);
+  })(at);
+  abLive = {stop:function(){ eyes.stop(); cancelAnimationFrame(raf); }};
+}
+function stopAbout(){ if (abLive){ abLive.stop(); abLive = null; } }
+function aboutLine(vals, t, k){
   var cv = $("abLine"), box = cv.parentNode, W = box.clientWidth, H = box.clientHeight;
   if (!W || !H) return;
   var dpr = window.devicePixelRatio || 1;
-  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + "px"; cv.style.height = H + "px";
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + "px"; cv.style.height = H + "px"; }
   var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-  /* the liveliest line on the board, from somewhere past the router */
-  var t = lastData && lastData.targets.filter(function(x){ return x.group !== "LOCAL" && x.history && x.history.some(function(v){ return v >= 0; }); })[0];
-  var vals = t ? t.history.slice(-60) : [];
-  if (vals.length < 2) return;
-  var S = chartScale(vals, t.highMs), xs = function(i){ return W * i / (vals.length - 1); }, ys = function(v){ return H - 8 - scaleY(S, v) * (H * 0.55); };
-  g.beginPath(); var on = false;
-  vals.forEach(function(v, i){ if (v < 0){ on = false; return; } if (on) g.lineTo(xs(i), ys(v)); else { g.moveTo(xs(i), ys(v)); on = true; } });
-  g.strokeStyle = cssVar("--off"); g.globalAlpha = .6; g.lineWidth = 1.5; g.lineJoin = "round"; g.stroke(); g.globalAlpha = 1;
-  if (!MO.still()) cv.animate([{clipPath:"inset(0 100% 0 0)"}, {clipPath:"inset(0 0 0 0)"}],
-                              {duration:MO.ms("--dur-open"), easing:MO.tok("--ease-out")});
+  if (!t || vals.length < 3) return;
+  var S = chartScale(vals, t.highMs), n = 59, step = W / (n - 1);
+  /* drawn one step wider than the window and slid left as the second passes */
+  var xs = function(i){ return (i - (vals.length - 1 - n)) * step - k * step; }, ys = function(v){ return H * 0.92 - scaleY(S, v) * (H * 0.6); };
+  g.beginPath(); var on = false, first = -1;
+  vals.forEach(function(v, i){ if (v < 0){ on = false; return; } if (on) g.lineTo(xs(i), ys(v)); else { g.moveTo(xs(i), ys(v)); on = true; if (first < 0) first = i; } });
+  g.strokeStyle = cssVar("--fast"); g.globalAlpha = .55; g.lineWidth = 1.75; g.lineJoin = "round"; g.stroke();
+  g.lineTo(xs(vals.length - 1), H); g.lineTo(xs(first), H); g.closePath();
+  g.fillStyle = cssVar("--fast"); g.globalAlpha = .07; g.fill(); g.globalAlpha = 1;
 }
 
 var booted = false;
@@ -1638,14 +1686,32 @@ function paintBell(){
   b.setAttribute("aria-pressed", on ? "true" : "false");
   iconLabel(b, on ? "Alerts from this box are on. Click to keep it quiet" : "This box is kept quiet. Click to let it alert you again");
 }
+/* One switch for every box, and under it the boxes one by one, folded away
+   until asked for; they open to their own height, smoothly */
+var boxListOpen = false;
 function buildBoxAlerts(){
   var box = $("boxAlertList"), list = order.map(function(k){ return cfg[k]; }).filter(Boolean);
   if (!list.length){ box.innerHTML = '<p class="fnote dim">No boxes yet.</p>'; return; }
-  box.innerHTML = list.map(function(t){
-    var on = boxAlerts(t.key);
-    return '<div class="bxrow" data-k="' + esc(t.key) + '"><div class="atx"><b>' + esc(t.name) + '</b><small>' + esc(t.host || "finding its address") + '</small></div>' +
-      sw(on, "Alerts from " + t.name, ' data-box="1"') + '</div>';
-  }).join("");
+  var on = list.filter(function(t){ return boxAlerts(t.key); }).length, all = on === list.length ? true : on === 0 ? false : null;
+  box.innerHTML = '<div class="bxall"><div class="atx"><b>Alerts from every box</b><small>' +
+      (all === true ? "Every box can alert you." : all === false ? "Every box is kept quiet." : on + " of " + list.length + " boxes can alert you.") + '</small></div>' +
+      sw(all, "Alerts from every box", ' data-all="1"') + '</div>' +
+    '<button class="bxmore' + (boxListOpen ? " open" : "") + '" aria-expanded="' + boxListOpen + '"><span>Box by box</span><em>' + on + ' of ' + list.length + ' on</em>' + icon("chevronDown", 16) + '</button>' +
+    '<div class="bxlist' + (boxListOpen ? " open" : "") + '"><div class="bxin">' + list.map(function(t){
+      return '<div class="bxrow" data-k="' + esc(t.key) + '"><div class="atx"><b>' + esc(t.name) + '</b><small>' + esc(t.host || "finding its address") + '</small></div>' +
+        sw(boxAlerts(t.key), "Alerts from " + t.name, ' data-box="1"') + '</div>';
+    }).join("") + '</div></div>';
+  box.querySelector('[data-all]').addEventListener("click", function(){
+    var to = all !== true;
+    list.forEach(function(t){ if (to) delete boxQuiet[t.key]; else boxQuiet[t.key] = 1; if (els[t.key]) els[t.key].card.classList.toggle("quiet", !to); });
+    try { localStorage.setItem("nit.boxquiet", JSON.stringify(boxQuiet)); } catch(e){}
+    sfx(to ? "toggle-on" : "toggle-off"); paintBell(); buildBoxAlerts();
+  });
+  box.querySelector(".bxmore").addEventListener("click", function(){
+    boxListOpen = !boxListOpen; sfx(boxListOpen ? "expand" : "collapse");
+    this.classList.toggle("open", boxListOpen); this.setAttribute("aria-expanded", boxListOpen);
+    box.querySelector(".bxlist").classList.toggle("open", boxListOpen);
+  });
   box.querySelectorAll(".bxrow").forEach(function(row){
     row.querySelector(".tgl").addEventListener("click", function(){ setBoxAlerts(row.dataset.k, !boxAlerts(row.dataset.k)); });
   });
@@ -1689,11 +1755,14 @@ function notifyConfirm(msg, sub){ notify(msg, "good", sub); }
 /* A question: the same place at the top, with its answers, until one is
    picked or it is dismissed (null). One at a time. */
 var asking = null;
-function ask(question, choices, detail){
+/* link: an optional {label, go} shown under the detail; it does something
+   without answering, so the question stays up */
+function ask(question, choices, detail, link){
   if (asking) asking.settle(null);
   return new Promise(function(res){
     var n = $("asknote");
-    n.innerHTML = '<div class="aq"><b>' + esc(question) + '</b>' + (detail ? '<span>' + esc(detail) + '</span>' : '') + '</div>' +
+    n.innerHTML = '<div class="aq"><b>' + esc(question) + '</b>' + (detail ? '<span>' + esc(detail) + '</span>' : '') +
+      (link ? '<button class="aqlink" type="button">' + esc(link.label) + '</button>' : '') + '</div>' +
       '<div class="aqb">' + choices.map(function(c, i){
         return '<button class="btn' + (c.go ? " primary" : "") + '" data-i="' + i + '">' + esc(c.label) + '</button>';
       }).join("") + '</div>';
@@ -1702,9 +1771,10 @@ function ask(question, choices, detail){
       asking = null; n.classList.remove("on"); placeNotice(); res(v);
     }};
     asking = me;
-    n.querySelectorAll("button").forEach(function(b){
+    n.querySelectorAll("button[data-i]").forEach(function(b){
       b.addEventListener("click", function(){ me.settle(choices[+b.dataset.i].value); });
     });
+    if (link) n.querySelector(".aqlink").addEventListener("click", link.go);
     void n.offsetWidth; n.classList.add("on"); placeNotice();
   });
 }
@@ -2606,6 +2676,8 @@ function saveSlow(key, v){
 var drawQueued = 0;
 function drawSoon(){ if (!drawQueued) drawQueued = requestAnimationFrame(function(){ drawQueued = 0; if (detailKey) drawDetail(); }); }
 window.addEventListener("resize", function(){
+  var tm = $("ovTool").querySelector(".mo");
+  if (tm.classList.contains("boxsize")){ var r = detailRect(); tm.style.width = r.w + "px"; tm.style.height = r.h + "px"; }
   var e = detailKey && els[detailKey];
   if (e && e.card.classList.contains("open") && !detailGrow){ placeCard(e.card, detailRect()); }
 });
@@ -2711,7 +2783,7 @@ var ROUTETITLE = "The route";
 function runTrace(){
   var t = cfg[detailKey]; if (!t) return;
   var host = t.host, dest = t.name;
-  openTool(ROUTETITLE, routeSkeleton("Following the route to " + dest + "..."));
+  openTool(ROUTETITLE, routeSkeleton("Following the route to " + dest + "..."), 0, "route", "", "box");
   api("/trace", {host:host}).then(function(){
     if (traceTimer) clearInterval(traceTimer);
     traceTimer = setInterval(function(){
@@ -2752,10 +2824,11 @@ function setBody(el, html){
    The raw probes the numbers are built from, newest first, so a number that
    looks wrong can be traced back to exactly what was sent and what came back. */
 var RAWTITLE = "Every check";
+function rawSkeleton(t){ return loadingLine("Getting every check for " + t.name) + skRows(8); }
 function openRaw(){
   var t = cfg[detailKey]; if (!t) return;
   rawKey = t.key; rawSeen = "";
-  openTool(RAWTITLE, '<p class="fnote">Getting the checks for ' + esc(t.name) + '...</p>');
+  openTool(RAWTITLE, rawSkeleton(t), 0, "raw", "", "box");
   rawPoll();
 }
 var rawKey = null, rawSeen = "";
@@ -3041,6 +3114,7 @@ function showPanel(id){
   }
 }
 function hidePanel(id){
+  if (id === "ovAbout") stopAbout();
   var i = panels.indexOf(id);
   if (i < 0){ panelOut(id, 0); paintBack(); return; }
   var wasTop = i === panels.length - 1;
@@ -3133,16 +3207,10 @@ function shapeModals(){
   document.querySelectorAll(".mo").forEach(function(mo){
     if (mo.querySelector(":scope > .mb")) return;
     if (mo.classList.contains("fixed")) return;      /* one height, set by its stylesheet */
-    if (mo.classList.contains("set")){
-      /* one height, set by the group that needs the most room; the groups
-         hand off inside it and the window never changes size */
-      mo._fit = sizeSettings;
-      window.addEventListener("resize", sizeSettings);
-      return;
-    }
+    if (mo.classList.contains("set")) return;       /* the shared shape; its groups scroll inside it */
     var mb = document.createElement("div"); mb.className = "mb"; mb.dataset.fit = "";
     var mbi = document.createElement("div"); mbi.className = "mbi";
-    Array.prototype.slice.call(mo.children).forEach(function(c){ if (c.tagName !== "H2") mbi.appendChild(c); });
+    Array.prototype.slice.call(mo.children).forEach(function(c){ if (c.tagName !== "H2" && !c.classList.contains("mokeep")) mbi.appendChild(c); });
     mb.appendChild(mbi); mo.appendChild(mb);
     var h2 = mo.querySelector("h2");
     mo._extra = function(){
@@ -3152,18 +3220,6 @@ function shapeModals(){
     mo._fit = followHeight(mo, mbi, function(){ return window.innerHeight * 0.92; });
   });
   document.querySelectorAll(".mo .x,.dclose").forEach(function(x){ x.innerHTML = icon("close", 18); });
-}
-function sizeSettings(){
-  var mo = document.querySelector(".mo.set"), pages = $("setPages"), nav = $("setNav"), hs = mo.querySelector("h2");
-  var cs = getComputedStyle(pages), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), tall = nav.offsetHeight;
-  var was = mo.style.display;
-  pages.querySelectorAll(".setpage").forEach(function(p){
-    var keep = p.style.cssText;
-    p.style.cssText = "display:block;position:absolute;visibility:hidden;left:0;right:0;top:0";
-    tall = Math.max(tall, p.offsetHeight + pad);
-    p.style.cssText = keep;
-  });
-  mo.style.height = Math.round(Math.min(hs.offsetHeight + 2 * MO.px("--bw-1") + tall, window.innerHeight * 0.92)) + "px";
 }
 /* one step back, whatever is on top */
 function closeTopPanel(){
@@ -3181,13 +3237,19 @@ function closeTopPanel(){
    so the window never moves when its results land */
 /* kind: the tool's own shape (its width, set in style.css). head: what stays
    fixed in the title row while the body scrolls, such as its tabs. */
-function openTool(title, html, h, kind, head){
+/* size: "side" for a window the sidebar opens, one shape for all of them;
+   "box" for a page an open box opens, exactly the box's own size, so the
+   window never changes size, only what is in it */
+function openTool(title, html, h, kind, head, size){
   var b = $("tBody"), open = topPanel() === "ovTool", mo = $("ovTool").querySelector(".mo");
   mo.dataset.kind = kind || "";
   $("tHead").innerHTML = head || "";
-  mo.classList.toggle("fixedh", !!h);
-  mo.style.height = h ? Math.round(Math.min(h, window.innerHeight * 0.92)) + "px" : "";
-  if (!h && mo._fit) mo._fit(true);
+  mo.classList.toggle("side", size === "side");
+  mo.classList.toggle("boxsize", size === "box");
+  mo.classList.toggle("fixedh", !!h || !!size);
+  if (size === "box"){ var r = detailRect(); mo.style.width = r.w + "px"; mo.style.height = r.h + "px"; }
+  else { mo.style.width = ""; mo.style.height = h && !size ? Math.round(Math.min(h, window.innerHeight * 0.92)) + "px" : ""; }
+  if (!h && !size && mo._fit) mo._fit(true);
   toolMode = title; swapText($("tTitle"), title);
   b.dataset.k = ""; b.dataset.sk = "";
   if (open) setBody(b, html); else { b.innerHTML = html; b.dataset.k = html; }
@@ -3202,7 +3264,7 @@ function closeTool(){
 function openPath(){
   var t = cfg[detailKey]; if (!t) return;
   var host = t.host;
-  openTool("Each step, live", routeSkeleton("Finding each step between you and " + t.name + "..."));
+  openTool("Each step, live", routeSkeleton("Finding each step between you and " + t.name + "..."), 0, "path", "", "box");
   api("/path", {host:host});
 }
 function pathPoll(){
@@ -3213,27 +3275,46 @@ function pathPoll(){
     setBody($("tBody"), '<p class="fnote">Every step is checked once a second, live. A step that loses checks while the steps after it are fine is only ignoring them.</p>' + renderPath(p, false));
   }).catch(function(){});
 }
-/* One number, large, against the full size it should be, and one line on what
-   it means. m is the result, or null while it is being found. */
+/* One number, large, against the full size it should be, and what it means:
+   the sizes a line usually has beside it, so the number has company. m is
+   the result, or null while it is being found. */
+var MTUSIZES = [[1500, "Full size", "Nothing in the way. The normal size for a cable or fibre line."],
+                [1492, "PPPoE", "Some DSL and fibre lines wrap every packet in a little extra. Usually harmless."],
+                [1420, "A VPN", "A VPN wraps every packet in its own envelope, so less of it is left for you."],
+                [1280, "Squeezed hard", "Something in the way is cutting packets down a lot. Games can stutter, or fail to connect."]];
 function mtuView(m, host){
   var v = m && m.value > 0 ? m.value : 0, lvl = v >= 1500 ? "ok" : v > 0 ? "warn" : "bad";
   var ink = lvl === "ok" ? "var(--fastInk)" : lvl === "warn" ? "var(--slowInk)" : "var(--badInk)";
   var fill = lvl === "ok" ? "var(--fast)" : lvl === "warn" ? "var(--slow)" : "var(--bad)";
+  var near = -1;
+  if (v) MTUSIZES.forEach(function(s, i){ if (near < 0 && v >= s[0] - 30) near = i; });
+  if (v && near < 0) near = MTUSIZES.length - 1;
   return '<div class="mtu">' +
-    '<span class="splab">BIGGEST PACKET THAT GETS THROUGH</span>' +
-    '<div class="mtunum">' + (m ? '<b style="color:' + ink + '">' + (v || "--") + '</b><i>bytes</i>'
-                                : '<b><span class="sk skt mtusk"></span></b>') + '</div>' +
-    '<div class="mtubar"><i style="width:' + (m ? Math.min(100, v / 15) : 0).toFixed(1) + '%;background:' + fill + '"></i></div>' +
-    '<div class="mtuscale"><span>0</span><span>1500, full size</span></div>' +
-    (m ? verdict(lvl, esc(m.text)) : '<div class="tverd"><span class="ti"></span><div><span class="sk skt" style="width:24em"></span></div></div>') +
-    '<dl class="mtufacts"><div><dt>Tested against</dt><dd class="copy">' + esc(host) + '</dd></div></dl>' +
+    '<div class="mtuL">' +
+      '<span class="splab">BIGGEST PACKET THAT GETS THROUGH</span>' +
+      '<div class="mtunum">' + (m ? '<b style="color:' + ink + '">' + (v || "--") + '</b><i>bytes</i>'
+                                  : orbHtml("searching", 64, "mtu") + '<span class="mtuwait">Trying packet sizes on the way to ' + esc(host) + '...</span>') + '</div>' +
+      '<div class="mtubar"><i style="width:' + (m ? Math.min(100, v / 15) : 0).toFixed(1) + '%;background:' + fill + '"></i>' +
+        MTUSIZES.slice(0, 3).map(function(s){ return '<u style="left:' + (s[0] / 15).toFixed(2) + '%"></u>'; }).join("") + '</div>' +
+      '<div class="mtuscale"><span>0</span><span>1500, full size</span></div>' +
+      (m ? verdict(lvl, esc(m.text)) : '<div class="tverd"><span class="ti"></span><div><span class="sk skt" style="width:24em"></span></div></div>') +
+      '<dl class="mtufacts"><div><dt>Tested against</dt><dd class="copy">' + esc(host) + '</dd></div>' +
+        '<div><dt>Why it matters</dt><dd>A packet too big for the line is chopped up or dropped. Games feel that as stutter, or as a server that never connects.</dd></div></dl>' +
+      (m ? '<div class="mtuact"><button class="btn" onclick="openMtu(' + (toolSize() === "side") + ')">Test again</button></div>' : '') +
+    '</div>' +
+    '<div class="mtuR"><span class="splab">THE SIZES A LINE USUALLY HAS</span><ol class="mtusizes">' +
+      MTUSIZES.map(function(s, i){
+        return '<li class="' + (i === near ? "on" : "") + '"><b>' + (i === MTUSIZES.length - 1 ? "Under 1400" : s[0]) + '</b><div><span>' + s[1] + (i === near ? '<em>Yours is closest to this</em>' : '') + '</span><p>' + s[2] + '</p></div></li>';
+      }).join("") + '</ol></div>' +
   '</div>';
 }
-function openMtu(){
-  var t = cfg[detailKey] || (lastData && lastData.targets.length ? lastData.targets[0] : null);
+/* which shape the tool window has right now */
+function toolSize(){ var mo = $("ovTool").querySelector(".mo"); return mo.classList.contains("side") ? "side" : mo.classList.contains("boxsize") ? "box" : ""; }
+function openMtu(fromSide){
+  var t = (!fromSide && cfg[detailKey]) || (lastData && lastData.targets.length ? lastData.targets[0] : null);
   if (!t) return;
   var host = t.host;
-  openTool("Packet size test", mtuView(null, host), 0, "mtu");
+  openTool("Packet size test", mtuView(null, host), 0, "mtu", "", fromSide === true ? "side" : "box");
   api("/mtu", {host:host});
   var poll = setInterval(function(){
     if (toolMode !== "Packet size test"){ clearInterval(poll); return; }
@@ -3266,7 +3347,7 @@ function connSkeleton(){
   return h;
 }
 function openConns(){
-  openTool(CONNTITLE, connSkeleton(), 720, "conns", connHead());
+  openTool(CONNTITLE, connSkeleton(), 0, "conns", connHead(), "side");
   $("connSeg").addEventListener("click", function(ev){
     var b = ev.target.closest("button"); if (!b) return;
     $("connSeg").querySelectorAll("button").forEach(function(x){ x.classList.toggle("on", x === b); });
@@ -3367,7 +3448,7 @@ function worldSkeleton(){
     '<div class="sechead">VALVE\'S GAME RELAYS AROUND THE WORLD</div><div class="wrelays">' + rel + '</div>';
 }
 function openWorld(){
-  openTool(WORLDTITLE, worldSkeleton(), 780, "world");
+  openTool(WORLDTITLE, worldSkeleton(), 0, "world", "", "side");
   api("/world", {});
   clearTimeout(worldTimer);
   var poll = function(n){
@@ -3421,7 +3502,7 @@ function heatView(h){
   var now = new Date().getHours(), bad = [], seen = 0;
   for (var b = 0; b < 24; b++) bad.push(0);
   var key = [["var(--fast)", "Fast"], ["var(--slow)", "Slow"], ["var(--bad)", "Too slow, or losing checks"], ["var(--line2)", "No data yet"]];
-  var html = '<div class="heatkey">' + key.map(function(k){ return '<span><i style="background:' + k[0] + '"></i>' + k[1] + '</span>'; }).join("") + '</div>';
+  var html = '<div class="heatview"><div class="heatkey">' + key.map(function(k){ return '<span><i style="background:' + k[0] + '"></i>' + k[1] + '</span>'; }).join("") + '</div>';
   html += '<div class="heat">';
   rows.forEach(function(r){
     html += '<div class="heatrow"><div class="lbl">' + esc(r.name) + '</div><div class="cells">';
@@ -3442,17 +3523,24 @@ function heatView(h){
   html += '</div><div class="heatax"><div></div><div class="cells">';
   for (var j = 0; j < 24; j++) html += '<div' + (j === now ? ' class="cur"' : '') + '>' + (j === now ? "now" : j % 3 === 0 ? j : "") + '</div>';
   html += '</div></div>';
-  if (!h) return html + '<div class="tverd"><span class="ti"></span><div><span class="sk skt" style="width:30em"></span></div></div>';
+  /* the whole line, hour by hour: how many boxes had a bad hour, so a time of day stands out */
+  var top = Math.max(1, rows.length);
+  html += '<div class="heatday"><span class="splab">HOW MANY BOXES HAD A BAD HOUR</span><div class="heatbars"><div class="hbax"><span>all ' + rows.length + '</span><span>none</span></div><div class="cells">';
+  for (var k = 0; k < 24; k++)
+    html += '<div class="hb' + (k === now ? " cur" : "") + '" title="' + k + ':00, ' + bad[k] + ' of ' + rows.length + '">' + (h && bad[k] ? '<b>' + bad[k] + '</b>' : '') + '<i style="height:' + (h ? Math.max(bad[k] ? 6 : 2, bad[k] / top * 100) : 2).toFixed(1) + '%' +
+      (bad[k] ? ';background:' + (bad[k] * 2 >= rows.length ? "var(--bad)" : "var(--slow)") : '') + '"></i></div>';
+  html += '</div></div></div>';
+  if (!h) return html + '<div class="tverd">' + orbHtml("working", 48, "heat") + '<div>Putting the day together.</div></div></div>';
   var worst = 0; bad.forEach(function(n, i){ if (n > bad[worst]) worst = i; });
   var say = !seen ? verdict("idle", "It fills in hour by hour as Nitpick runs. Hours are your local time.")
     : bad[worst] >= 2 && bad[worst] * 2 >= rows.length
       ? verdict("warn", "Worst so far: " + worst + ":00 to " + (worst + 1) % 24 + ":00, bad on " + bad[worst] + " of " + rows.length +
                 " boxes. A time of day when the whole line drops is worth showing your internet provider.")
       : verdict("ok", "No hour has been bad across your boxes so far. A column bad on every row would mean the whole line drops at that time.");
-  return html + say;
+  return html + say + '</div>';
 }
 function openHeat(){
-  openTool(HEATTITLE, heatView(null), 0, "heat");
+  openTool(HEATTITLE, heatView(null), 0, "heat", "", "side");
   fetch("/heatmap.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(h){
     if (toolMode !== HEATTITLE) return;
     setBody($("tBody"), heatView(h));
@@ -3855,11 +3943,11 @@ $("rail").addEventListener("click", function(ev){
   var btn = ev.target.closest ? ev.target.closest("[data-a]") : null; if (!btn) return;
   var a = btn.dataset.a;
   if (a === "speed") openSpeed();
-  else if (a === "mtu") openMtu();
+  else if (a === "mtu") openMtu(true);
   else if (a === "heat") openHeat();
   else if (a === "conns") openConns();
   else if (a === "world") openWorld();
-  else if (a === "settings"){ buildSettings(); $("ovSet").classList.add("show"); sizeSettings(); $("ovSet").classList.remove("show"); showPanel("ovSet"); }
+  else if (a === "settings"){ buildSettings(); showPanel("ovSet"); }
   else if (a === "about") openAbout();
   else if (a === "notes"){ showNotes(UPD && UPD.version); notesRead(); }
   else if (a === "reset") askReset();
@@ -3878,7 +3966,7 @@ function setDetail(on){
 $("bDetail").addEventListener("click", function(){ setDetail(!detail); sfx(detail ? "toggle-on" : "toggle-off"); });
 $("sNotes").addEventListener("click", function(){ showNotes(); });   /* layers over About */
 /* the address on its own, to paste somewhere */
-$("abCopyWeb").addEventListener("click", function(){
+document.querySelectorAll(".abcopy").forEach(function(b){ b.addEventListener("click", function(){
   var text = this.dataset.copy;
   var said = function(){ notifyConfirm("Copied the address.", text); };
   var old = function(){
@@ -3888,11 +3976,12 @@ $("abCopyWeb").addEventListener("click", function(){
     t.remove();
   };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(said, old); else old();
-});
+}); });
 $("nClose").addEventListener("click", function(){ hidePanel("ovNotes"); });
 $("ovNotes").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovNotes"); });
 $("abClose").addEventListener("click", function(){ hidePanel("ovAbout"); });
 $("ovAbout").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovAbout"); });
+
 $("bEdgeUp").addEventListener("click", function(){
   if (!UPD || UPD.state === "installing") return;
   if (UPD.state === "ready") updApi("apply");
@@ -3928,7 +4017,7 @@ $("dBell").addEventListener("click", function(ev){ ev.stopPropagation(); if (det
 $("dRm").addEventListener("click", function(ev){ ev.stopPropagation(); if (detailKey && els[detailKey]) askRemove(els[detailKey].card, detailKey); }); $("eClose").addEventListener("click", closeEdit); $("eCancel").addEventListener("click", closeEdit);
 $("eSave").addEventListener("click", saveEdit); $("eDelete").addEventListener("click", deleteEdit);
 $("dRaw").addEventListener("click", openRaw);
-$("dTrace").addEventListener("click", runTrace); $("dPath").addEventListener("click", openPath); $("dMtu").addEventListener("click", openMtu);
+$("dTrace").addEventListener("click", runTrace); $("dPath").addEventListener("click", openPath); $("dMtu").addEventListener("click", function(){ openMtu(false); });
 $("tClose").addEventListener("click", closeTool);
 $("spClose").addEventListener("click", function(){ closeSpeed(); });
 $("ovSpeed").addEventListener("click", function(ev){ if (ev.target === this) closeSpeed(); });
