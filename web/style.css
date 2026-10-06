@@ -875,19 +875,26 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .cnotes{margin-top:var(--sp-16);display:flex;flex-direction:column;gap:var(--sp-4)}
 .cnotes p{color:var(--dim)}
 
-/* ---- game servers worldwide ---- */
-.wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-4) var(--sp-24);margin-top:var(--sp-8)}
-.wsvc{display:grid;grid-template-columns:32px minmax(0,1fr) 64px 96px;align-items:center;gap:var(--sp-8) var(--sp-16);padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
+/* ---- game servers worldwide ----
+   Each service a tile with its own number, quickest first; no bars. Then
+   Valve's relays, a column per part of the world. */
+.wohead{flex:none}
+.wlive{color:var(--dim);margin:0 0 var(--sp-16)}
+.wgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-8);flex:none}
+.wsvc{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:var(--sp-8) var(--sp-16);padding:var(--sp-8) var(--sp-16) var(--sp-8) var(--sp-8);
+  border-radius:var(--r-md);border:var(--bw-1) solid var(--line)}
+.wsvc.bad{border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
 .wsn{display:flex;flex-direction:column;min-width:0}
 .wsn b{color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wsn span{color:var(--dim)}
-.wsvc em{font-style:normal;text-align:right;color:var(--badInk);white-space:nowrap}
-.wrelays{display:flex;flex-direction:column;gap:var(--sp-8)}
-.wcont{display:grid;grid-template-columns:150px minmax(0,1fr);gap:var(--sp-8);align-items:start}
-.wcont > span{color:var(--mute);padding-top:var(--sp-4)}
-.wcont .chip b{font-weight:inherit;color:var(--txt)}
-.wcont .chip i{font-style:normal}
-
+.wsn span{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wms{font-style:normal;text-align:right;white-space:nowrap}
+.wms i{font-style:normal;color:var(--dim);margin-left:var(--sp-4)}
+.wms.down{color:var(--badInk)}
+.wrelays{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-16) var(--sp-24)}
+.wcont{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
+.wcont ol{list-style:none;display:flex;flex-direction:column}
+.wcont li{display:flex;justify-content:space-between;gap:var(--sp-8);padding:var(--sp-4) 0;border-top:var(--bw-1) solid var(--line);color:var(--mute)}
+.wcont li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ---- about ---- */
 
 /* About: the window's own background carries the line of your connection,
@@ -1611,7 +1618,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
 .fnote.dim,.evts .head,.evts .chev,.evts .body .inner,.evmini,.rel h4 i,.rel ul,.edit,
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.edgeup em,.ftcmd,table.t td,.about .credits li,.about .fine,
-.wsn,.wsvc em,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spstate span,.mwait span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
+.wsn,.wlive,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spstate span,.mwait span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
 .gtheme small,.akind .atx small,.bxrow .atx small,.abval em,.ptip span,.pfoot span,.hname small,.setfoot small,.rel ul,.asknote .aq span,.wchead span,.wpickfoot span,.gthumb i,
 .mtuscale,.mtufacts,.heatkey,.cgn,.cwho em,.ckind,.cnotes p,.cav i,.wlogo i{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
@@ -1619,7 +1626,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
 
 /* Inline metric */
 .tcount,.unit,.trend,.meta,.spval i,.sprow b,.mct b i,.evts time,.evts .evn,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
-.nv,.nstats b,.ek b,.etl time,.etl .etn,.hb b,.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn,.slowtip .stv i{
+.wms i,.wcont li b,.nv,.nstats b,.ek b,.etl time,.etl .etn,.hb b,.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn,.slowtip .stv i{
   font-size:calc(var(--t-metric-size) * var(--fontSize));
   font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
@@ -1638,7 +1645,7 @@ body,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.planet b,.cty,
   font-variant-numeric:tabular-nums}
 
 /* Large metric */
-.ftnow b,.tile b,.ftstat b,.bigstats b.big,.mct b,.abnow b,.abval b,.slowtip b{
+.wms,.ftnow b,.tile b,.ftstat b,.bigstats b.big,.mct b,.abnow b,.abval b,.slowtip b{
   font-size:calc(var(--t-metric-lg-size) * var(--fontSize));
   font-weight:var(--t-metric-lg-weight);line-height:var(--t-metric-lg-line);letter-spacing:calc(var(--t-metric-lg-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
