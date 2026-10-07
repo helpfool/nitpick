@@ -112,7 +112,6 @@ function speedBuild(){
           '<div><dt>Tested against</dt><dd id="spf_srv">Cloudflare</dd></div></dl>' +
       '</div></div>';
   indicator($("spDur"), "button.on");
-  indicator($("spSeg"), "button.on");
   $("spDur").addEventListener("click", function(ev){
     var bt = ev.target.closest("button"); if (!bt || SPD.st && SPD.st.state === "running") return;
     SPD.secs = +bt.dataset.s; try { localStorage.setItem("nit.speedSecs", SPD.secs); } catch(e){}
@@ -149,7 +148,8 @@ function speedBuild(){
   $("monStart").addEventListener("click", function(){ monSet(true); });
   $("monStop").addEventListener("click", function(){ monSet(false); });
   $("monSave").addEventListener("click", function(){ saveMenu($("monSave"), monReport); });
-  $("spSeg").addEventListener("click", function(ev){ var bt = ev.target.closest("button"); if (bt) speedView(bt.dataset.v); });
+  /* one plain button to the other half: it names where it goes */
+  $("spView").addEventListener("click", function(){ speedView(this.dataset.v); });
   try { new ResizeObserver(function(){ speedPaint(SPD.st); monPaint(SPD.mon); }).observe($("spBody")); } catch(e){}
 }
 function monSet(on){
@@ -160,7 +160,8 @@ function monSet(on){
 }
 function speedView(v, instant){
   var was = SPD.view; SPD.view = v;
-  $("spSeg").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.v === v); });
+  $("spView").dataset.v = v === "test" ? "watch" : "test";
+  $("spView").textContent = v === "test" ? "Keep watching" : "Test now";
   var out = $(was === "test" ? "spTest" : "spWatch"), inn = $(v === "test" ? "spTest" : "spWatch");
   if (instant || was === v){ out.classList.remove("on"); inn.classList.add("on"); }
   else {

@@ -1,13 +1,15 @@
 /* Colours and shadows come from tokens.css. Only the non-colour knobs live here. */
 :root{
-  --railw:54px; --railOpen:212px;
-  --hoodw:clamp(340px, 25vw, 460px);   /* Under the hood, open */
+  --railw:54px; --railOpen:232px;
+  --hoodrail:168px;                    /* Under the hood's tab rail, open: an icon and its name on each row */
+  --hoodw:calc(clamp(252px, calc(25vw - 88px), 372px) + var(--hoodrail));   /* Under the hood, open */
   --evw:clamp(260px, 18vw, 340px);     /* Live events, open */
   /* every window the sidebar opens: one size, 1.618 wide to 1 tall, as large
      as the window allows up to 1120 wide */
   --sidew:min(1120px, calc(100vw - 2 * var(--sp-32)), calc((100vh - 2 * var(--sp-32)) * 1.618));
   --sideh:calc(var(--sidew) / 1.618);
-  --stripw:88px;                       /* either one, folded to a strip; also Under the hood's tab rail */
+  --pcol:24px;                         /* the fold button at the top of either column */
+  --stripw:calc(var(--pcol) + 2 * var(--sp-8) + 2 * var(--bw-1));   /* either one, folded: the button and 8 all round */
   --rsize:48px; --rfree:84px; --rpad:64px;   /* rpad: canvas overhang, so the glow never meets an edge */
   --logo:url("logo.svg");
 }
@@ -62,6 +64,7 @@ input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number
    icon and its words are a tight pair; the words never run past the item */
 .rail .ri{display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-8) var(--sp-4) var(--sp-8) var(--sp-8);border-radius:var(--r-md);color:var(--mute);white-space:nowrap;transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease);width:100%;flex:none}
 .rail .ri:hover{background:var(--ctl);color:var(--txt)}
+/* the two lines sit close, as one block centred on the icon */
 .rail .rt{display:flex;flex-direction:column;min-width:0;flex:1;text-align:left;opacity:0;transition:opacity var(--dur-state) var(--ease)}
 .rail .rt b,.rail .rt small{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .rail .rt b{font-weight:inherit;color:inherit}
@@ -343,11 +346,14 @@ body.paused .grid{
    off at the inner edge rather than squeezed */
 .pmain{flex:none;display:flex;flex-direction:column;min-height:0;padding:var(--sp-8) var(--sp-16) var(--sp-16);
   transition:opacity var(--dur-quick) var(--ease)}
-.hood .pmain{width:calc(var(--hoodw) - var(--stripw) - 2 * var(--bw-1))}
+.hood .pmain{width:calc(var(--hoodw) - var(--hoodrail) - 2 * var(--bw-1))}
 .events .pmain{width:calc(var(--evw) - 2 * var(--bw-1))}
 .panel.collapsed .pmain{opacity:0;pointer-events:none}
-.prail{flex:none;width:var(--stripw);display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);min-height:0;padding:var(--sp-8) var(--sp-4)}
-.hood .prail{border-inline:var(--bw-1) solid transparent}
+/* the strip is the button and 8 all round it: inside the column's own edge, 8 above, 8 either side */
+.prail{flex:none;width:calc(var(--stripw) - 2 * var(--bw-1));display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);min-height:0;padding:var(--sp-8);
+  transition:width var(--dur-expand) var(--ease)}
+.hood .prail{width:var(--hoodrail);border-inline:var(--bw-1) solid transparent}
+.hood.collapsed .prail{width:calc(var(--stripw) - 2 * var(--bw-1));border-inline-width:0}
 .hood.side-right .prail{border-left-color:var(--line)} .hood.side-left .prail{border-right-color:var(--line)}
 .panel.collapsed .prail{border-color:transparent}
 /* Live events has no rail while open: it lies over the outer edge, and only its button shows */
@@ -357,11 +363,12 @@ body.paused .grid{
 .events:not(.collapsed) .evstrip,.events:not(.collapsed) .pname{opacity:0;pointer-events:none}
 .evstrip,.pname{transition:opacity var(--dur-quick) var(--ease)}
 /* the title keeps clear of the button standing in the middle of the strip */
-.events.side-right .phead{padding-inline:0 calc(var(--stripw) - var(--sp-24))}
-.events.side-left .phead{padding-inline:calc(var(--stripw) - var(--sp-24)) 0}
-.phead{display:flex;align-items:center;gap:var(--sp-8);flex:none;min-width:0;min-height:36px;margin-bottom:var(--sp-8)}
+.events.side-right .phead{padding-inline:0 calc(var(--stripw) - var(--sp-16))}
+.events.side-left .phead{padding-inline:calc(var(--stripw) - var(--sp-16)) 0}
+/* the title row is the button's height, so a title sits level with its button */
+.phead{display:flex;align-items:center;gap:var(--sp-8);flex:none;min-width:0;min-height:var(--pcol);margin-bottom:var(--sp-8)}
 .phead h3{flex:1;min-width:0;margin:0}
-.pcol{flex:none;width:36px;height:36px;border-radius:var(--r-md);color:var(--dim);display:flex;align-items:center;justify-content:center;
+.pcol{flex:none;width:var(--pcol);height:var(--pcol);border-radius:var(--r-sm);color:var(--dim);display:flex;align-items:center;justify-content:center;
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .pcol:hover{background:var(--ctl);color:var(--txt)}
 /* the strip's name, set down its length, at the foot */
@@ -373,18 +380,23 @@ body.paused .grid{
 .panel.held{z-index:45}
 .panel.lifted{z-index:45;box-shadow:var(--lift);border-color:var(--line2);cursor:grabbing}
 .app.carrying{cursor:grabbing}
-/* Under the hood's tabs: a column of icons down the rail, each named small
-   underneath, with how it is doing beside it */
+/* Under the hood's tabs: a column down the rail. Open, each is its icon with
+   its name beside it and how many things need a look at the end; folded, the
+   icon alone, larger, with that count under it */
 .tabs{position:relative;display:flex;flex-direction:column;gap:var(--sp-4);width:100%;min-height:0}
-.tabs button{position:relative;display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);width:100%;padding:var(--sp-8) 0;border-radius:var(--r-md);color:var(--dim);
+.tabs button{position:relative;display:flex;align-items:center;gap:var(--sp-8);width:100%;min-width:0;padding:var(--sp-8);border-radius:var(--r-md);color:var(--dim);
   transition:color var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
 .tabs button:hover{color:var(--mute);background:var(--ctl)}
 .tabs button.on{color:var(--txt)}
-.tabs .tic{position:relative;display:flex;align-items:center;justify-content:center;height:20px}
+.tabs .tic{position:relative;flex:none;display:flex;align-items:center;justify-content:center;height:20px}
 .tabs .tic .tdot{position:absolute;right:-4px;top:-2px}
-.tabs .tlab{display:block;max-width:100%;text-align:center;white-space:normal}
-/* the count sits beside the icon */
-.tabs .tcount{position:absolute;left:calc(50% + var(--sp-16));top:var(--sp-8)}
+.tabs .tlab{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs .tcount{margin-left:auto}
+.panel.collapsed .tabs button{flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) 0}
+.panel.collapsed .tabs .tlab{display:none}
+.panel.collapsed .tabs .tcount{margin-left:0}
+.panel.collapsed .tabs .tic{height:24px}
+.panel.collapsed .tabs .tic .ti{width:22px;height:22px}
 /* each tab says how it is doing without being opened */
 .tdot{width:6px;height:6px;border-radius:var(--r-circle);background:var(--dim);flex:none}
 .tdot.ok{background:var(--fast)} .tdot.warn{background:var(--slow)} .tdot.bad{background:var(--bad)}
@@ -400,7 +412,8 @@ body.paused .grid{
 /* Live events, folded: how many of each, then the newest moments down the strip */
 .evstrip{display:flex;flex-direction:column;align-items:center;gap:var(--sp-8);width:100%;min-height:0;flex:1;overflow:hidden;cursor:pointer;padding-top:var(--sp-8)}
 .esum{display:flex;flex-direction:column;gap:var(--sp-4);width:100%}
-.ek{display:flex;align-items:center;justify-content:center;gap:var(--sp-4);height:28px;border-radius:var(--r-sm);color:var(--dim)}
+/* each count stands under its mark, to fit the strip */
+.ek{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-4);padding:var(--sp-4) 0;border-radius:var(--r-sm);color:var(--dim)}
 .ek.bad{color:var(--badInk)} .ek.good{color:var(--fastInk)} .ek.info{color:var(--infoInk)}
 .ek b{font-weight:inherit}
 .ek.zero{color:var(--off)}
@@ -1014,7 +1027,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
    place before there is anything to put in it. */
 
 .mo.speed h2 .ttl{flex:none}
-.spseg{margin-left:var(--sp-16)}
+.spview{margin-left:var(--sp-16);flex:none}
 .spbody{flex:1;min-height:0;position:relative;padding:var(--sp-8) var(--sp-24) var(--sp-24)}
 .sppane{display:none;position:absolute;inset:var(--sp-8) var(--sp-24) var(--sp-24);flex-direction:column;gap:var(--sp-16)}
 .sppane.on{display:flex}
@@ -1451,6 +1464,8 @@ body.nitout .nithome{opacity:.5}
 .pgrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:var(--sp-32);align-items:start;margin-top:var(--sp-8)}
 .pform{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
 .pform .pwide{grid-column:span 2}
+/* here the fields are named in sentence case, not as labels */
+.form.pform label{text-transform:none}
 .pprev{display:flex;flex-direction:column;gap:var(--sp-8);min-width:0}
 .pcard{height:200px;pointer-events:none}
 .pline{position:relative;flex:1;margin:var(--sp-8) calc(var(--sp-16) * -1) calc(var(--sp-8) * -1);border-top:var(--bw-1) dashed color-mix(in srgb,var(--slow) 35%,transparent)}
@@ -1576,6 +1591,9 @@ body.nitout .nithome{opacity:.5}
   font-size:calc(var(--t-heading-size) * var(--fontSize));
   font-weight:var(--t-heading-weight);line-height:var(--t-heading-line);letter-spacing:calc(var(--t-heading-track) + var(--fontTrack))}
 
+/* a planet's name in the welcome: the Heading role, somewhat larger */
+.planet b{font-size:calc(var(--t-heading-size) * 1.2 * var(--fontSize))}
+
 /* a card's name: the Heading role, a little larger */
 .nm{font-size:calc(var(--t-heading-size) * 1.12 * var(--fontSize))}
 
@@ -1630,6 +1648,14 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
   font-size:calc(var(--t-metric-size) * var(--fontSize));
   font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
+
+/* a moment's time on folded Live events, and its count: far under the inline
+   metric, so it fits the strip under its mark */
+.etl time,.etl .etn{font-size:calc(var(--t-metric-size) * .62 * var(--fontSize));line-height:1}
+
+/* the sidebar: each name a touch over Body, the line under it a touch under Secondary body */
+.rail .rt b{font-size:calc(var(--t-body-size) * 1.07 * var(--fontSize));line-height:1.25}
+.rail .rt small{font-size:calc(var(--t-body-sm-size) * .92 * var(--fontSize));line-height:1.25}
 
 /* Hero metric: the ping on a card. Twice the large metric, and never more;
    a narrow card takes it down with its width */

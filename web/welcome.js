@@ -281,7 +281,8 @@ function wireWhere(){
 function dropBelow(sec){
   var n = sec.nextElementSibling;
   while (n){ var x = n.nextElementSibling; n.remove(); n = x; }
-  W.stage = sec.id === "wWhere" ? "planet" : W.stage;
+  /* back at the countries there is nothing to press: a country picked moves on by itself */
+  W.stage = sec.id === "wWhere" ? "planet" : sec.id === "wCountry" ? "country" : W.stage;
   paintGo();
 }
 /* a new section arrives under the last, and the page brings it into view */
@@ -440,7 +441,7 @@ function paintGo(){
     b.hidden = !n;
     b.textContent = "Show the servers for " + (n === 1 ? "this game" : "these " + n + " games");
   } else if (W.stage === "servers"){
-    var k = welcomeBoxes().filter(function(x){ return !onBoard(x) && !W.off[boxId(x)]; }).length;
+    var k = welcomePicks().length;
     b.hidden = false; b.disabled = !k;
     b.textContent = k ? "Add " + k + (k === 1 ? " box" : " boxes") + " to my board" : "Nothing new to add";
   } else b.hidden = true;
@@ -462,11 +463,12 @@ function addServers(){
     (W.country ? flagImg(W.country) + ' ' + esc(countryName(W.country)) + '. ' : '') +
     'Each one ticked joins the boxes you already have and is tested every second. Untick any you do not want. Nothing is removed.</p></div>' +
     '<ol class="wboxes">' + list.map(function(b, i){
-      var have = onBoard(b), on = !have && !W.off[boxId(b)];
+      var twin = list.slice(0, i).filter(function(x){ return sameBox(x, b); })[0];
+      var have = onBoard(b) || !!twin, on = !have && !W.off[boxId(b)];
       return '<li style="--i:' + i + '"><button class="wbox' + (on ? " on" : "") + (have ? " have" : "") + '" data-b="' + esc(boxId(b)) + '"' +
         (have ? ' disabled' : '') + ' role="checkbox" aria-checked="' + (on || have ? "true" : "false") + '">' +
         '<i class="dtick">' + ico(GLYPH.check, 12) + '</i><span class="wbt"><b>' + esc(b.name) + '</b>' +
-        '<span>' + esc(have ? "Already on your board." : b.why) + '</span></span></button></li>';
+        '<span>' + esc(onBoard(b) ? "Already on your board." : twin ? "The same address as " + twin.name + "." : b.why) + '</span></span></button></li>';
     }).join("") + '</ol>';
   arrive(sec, 0);
   sec.querySelectorAll(".wbox:not(.have)").forEach(function(b){
@@ -481,13 +483,12 @@ function addServers(){
 }
 /* one box's own name, so a tick can be taken off it */
 function boxId(b){ return b.dyn ? "@" + b.dyn : b.host + "|" + b.probe + "|" + (b.port || 0); }
-/* already being watched: the same address, or the same router or provider found on this PC */
-function onBoard(b){
-  if (b.dyn === "relay") return false;
-  return currentList().some(function(t){
-    return (b.dyn && t.dyn === b.dyn) ||
-           (b.host && t.host === b.host && t.probe === b.probe && (b.probe !== "tcp" || +t.port === +b.port));
-  });
+/* already being watched, or on its way: the same address, or the same thing found on this PC */
+function onBoard(b){ return !!boxThere(b); }
+/* the ticked boxes, exactly as the board's one door will take them: the button promises this many */
+function welcomePicks(){
+  var list = welcomeBoxes();
+  return newBoxes(list.filter(function(b, i){ return !W.off[boxId(b)] && !list.slice(0, i).some(function(x){ return sameBox(x, b); }); }));
 }
 /* the answers, as boxes: your own line first, then the internet, then each game's servers */
 function welcomeBoxes(){
@@ -525,29 +526,23 @@ function skipWelcome(){
   });
 }
 function finishWelcome(){
-  var list = welcomeBoxes(), wantRelay = list.some(function(b){ return b.dyn === "relay" && !W.off[boxId(b)]; });
   var reg = W.country ? regionOf(W.country) : "";
   try {
     localStorage.setItem("nit.welcomed", "done");
     if (W.country) localStorage.setItem("nit.country", W.country);
-    if (wantRelay) localStorage.setItem("nit.wantRelay", "1");
   } catch(e){}
   if (reg && typeof saveLoc === "function"){
     var r = regionById(reg); if (r) saveLoc({region:r.id, name:r.name, how:"welcome"});
   }
-  var fresh = list.filter(function(b){ return b.dyn !== "relay" && !onBoard(b) && !W.off[boxId(b)]; }).map(function(b){
-    var o = {name:b.name, host:b.host, group:b.group, highMs:b.highMs, probe:b.probe, port:b.port};
-    if (b.dyn) o.dyn = b.dyn;
-    return o;
-  });
-  /* added to what is there, never in place of it */
-  var targets = boardList().concat(fresh);
-  api("/targets", {targets:targets}).then(function(){ setTimeout(tick, 300); });
+  /* added to what is there, never in place of it, all at once and through the
+     board's one door, so a box added straight after cannot drop any of them.
+     The closest relay is one of them, waiting for its address like the router. */
+  var fresh = welcomePicks(), n = fresh.length;
+  addBoxes(fresh);
   closeWelcome(function(){
     revealBoard();
-    var n = fresh.length + (wantRelay ? 1 : 0);
     notifyConfirm(n ? "Added " + n + (n === 1 ? " box" : " boxes") + " to your board." : "Your board already had all of these.",
-                  wantRelay ? "Your closest Valve relay joins them once it has been measured." : "Nothing you had was removed.");
+                  "Nothing you had was removed.");
   });
 }
 /* once Valve's relays are measured, the closest one joins the board, once */

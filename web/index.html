@@ -164,12 +164,12 @@
   <div class="apane" id="apPaste">
     <div class="pgrid">
       <div class="form pform">
-        <label class="pwide"><span class="lb">ADDRESS</span><input id="aHost" placeholder="e.g. 203.0.113.10 or my-server.example.com"><span class="help">An IP address, or a name like play.example.com.</span></label>
-        <label class="pwide"><span class="lb">NAME</span><input id="aName" placeholder="Whatever you want to call it"><span class="help">Leave it blank and the address is used.</span></label>
-        <label><span class="lb">GROUP</span><select id="aGroup"></select><span class="help">What it means when this one fails.</span></label>
-        <label><span class="lb">HOW TO TEST</span><select id="aProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">TCP connect, if it ignores pings.</span></label>
-        <label><span class="lb">SLOW ABOVE (ms)</span><input id="aHigh" type="number" min="2" step="10" value="300" data-drum="slow"><span class="help">Slower than this turns it gold.</span></label>
-        <label id="aPortLabel" class="off"><span class="lb">TCP PORT</span><input id="aPort" type="number" min="1" max="65535" value="443" data-drum="port"><span class="help">443 is a safe default.</span></label>
+        <label class="pwide"><span class="lb">Address</span><input id="aHost" placeholder="e.g. 203.0.113.10 or my-server.example.com"><span class="help">An IP address, or a name like play.example.com.</span></label>
+        <label class="pwide"><span class="lb">Name</span><input id="aName" placeholder="Whatever you want to call it"><span class="help">Leave it blank and the address is used.</span></label>
+        <label><span class="lb">Group</span><select id="aGroup"></select><span class="help">What it means when this one fails.</span></label>
+        <label><span class="lb">How to test</span><select id="aProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">TCP connect, if it ignores pings.</span></label>
+        <label><span class="lb">Slow above (ms)</span><input id="aHigh" type="number" min="2" step="10" value="300" data-drum="slow"><span class="help">Slower than this turns it gold.</span></label>
+        <label id="aPortLabel" class="off"><span class="lb">TCP port</span><input id="aPort" type="number" min="1" max="65535" value="443" data-drum="port"><span class="help">443 is a safe default.</span></label>
       </div>
       <div class="pprev"><span class="splab">ON YOUR BOARD IT WILL LOOK LIKE THIS</span><div id="aPrev"></div></div>
     </div>
@@ -316,7 +316,7 @@
 
 <div class="ov" id="ovSpeed"><div class="mo fixed speed side">
   <h2><span class="ttl">Speed test</span>
-    <div class="seg spseg" id="spSeg"><button class="on" data-v="test">Test now</button><button data-v="watch">Keep watching</button></div>
+    <button class="btn spview" id="spView" data-v="watch">Keep watching</button>
     <button class="x" id="spClose" title="Close" aria-label="Close"></button></h2>
   <div class="spbody" id="spBody">
     <section class="sppane on" id="spTest"></section>
