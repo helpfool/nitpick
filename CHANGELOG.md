@@ -7,6 +7,39 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 1.9.0 — Tidier panels, a quicker hold, and no box added twice
+
+- A box is never added twice. Add an address you already watch, from Add a
+  box, the welcome, a relay or a connection, and Nitpick tells you which box
+  already has it instead.
+- The welcome adds every box you ticked, all at once, including your closest
+  Valve relay, and none of them can go missing if you add another straight
+  after.
+- In the welcome, planet names are larger, and going back to the countries
+  no longer leaves you a button to press: picking a country moves on by
+  itself.
+- Iran is shown with the Lion and Sun flag.
+- Under the hood and Live events fold to a slimmer strip that fits snugly
+  around the fold button, and their titles line up with it.
+- Under the hood's title fits, and its tabs read better: open, each shows its
+  icon with the name beside it and its count at the end; folded, a larger
+  icon with the count underneath.
+- Folded Live events show each time and count small enough to fit under its
+  mark.
+- The sidebar's names are a little larger and no longer spill over.
+- Dropdowns in the paste tab open downward and take your choice at once,
+  without the menu sliding around.
+- Add a box names its fields in plain words rather than capitals.
+- The speed test switches to Keep watching, and back, with one plain button.
+- About links to Nitpick's source code, with a button to copy the address.
+- In the release notes, the lines either side of a version step aside while
+  you hover it.
+- Holding a box picks it up sooner, in well under a second, and it grows
+  more clearly while you hold. Moving a panel still takes a full second's
+  hold.
+- In an open box, the slow line now really drags all the way down to 2 ms,
+  and it sits back fainter on the small boxes.
+
 ## 1.8.0 — Panels side by side, a new welcome, and a speed test that stops
 
 - Under the hood (the panel with the address book, routes, spikes and the

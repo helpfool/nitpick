@@ -640,7 +640,7 @@ var REST = [
   ["Scrim", ["--ovBg"], "The only overlay backdrop in the product."],
   ["Growing", ["--dur-grow", "--dur-shrink"], "A card into its detail and back: it answers the click at once and decelerates into place."],
   ["Grain", ["--grain"], "A 4% monochrome grain over a shallow gradient, so it never bands into lines."],
-  ["Holding", ["--hold"], "How long a card is held before it lifts out to be moved. It grows gently the whole time, then pops out."],
+  ["Holding", ["--hold", "--pane-hold"], "How long a card, or a panel column, is held before it lifts out to be moved. It grows the whole time, then pops out."],
   ["Hover edge", ["--lineHover"], "A hovered field or tile: its edge goes one step up, never to a bright outline."],
   ["Game themes", ["--gt"],
    "One hue per game theme, used only to tint the dark fade over that game's poster behind the board."],

@@ -1600,6 +1600,7 @@ def worker():
             if S.cmd["relayscan"] or tick == 12:
                 S.cmd["relayscan"] = 0
                 scan_relays()
+                fill_dyn()
 
             # rig, on demand and every 5 minutes
             if S.cmd["rig"] or tick % 300 == 15:
@@ -1990,17 +1991,22 @@ def scan_netinfo():
 
 
 def fill_dyn():
-    """Boxes that stand for this machine's own router or provider learn their
-    address here, the moment it is known."""
+    """Boxes that stand for this machine's own router or provider, or its
+    closest Valve relay, learn their address here, the moment it is known."""
     found = {"gateway": S.netinfo.get("gateway"), "isp": S.netinfo.get("isp"),
-             "resolver": (S.netinfo.get("resolvers") or [""])[0]}
+             "resolver": (S.netinfo.get("resolvers") or [""])[0],
+             "relay": next((r["ip"] for r in S.relays.get("best") or [] if r.get("ms", -1) >= 0), "")}
     changed = False
     with S.lock:
-        for t in S.targets:
+        for t in list(S.targets):
             d = t.cfg.get("dyn")
             if d in found and found[d] and not t.cfg["host"]:
-                t.cfg["host"] = found[d]
-                t.ip = ""
+                # an address another box already watches is never watched twice
+                if any(o is not t and (o.cfg.get("host") or "").lower() == found[d].lower() for o in S.targets):
+                    S.targets.remove(t)
+                else:
+                    t.cfg["host"] = found[d]
+                    t.ip = ""
                 changed = True
         if changed:
             S.save()
@@ -3506,12 +3512,15 @@ class Handler(BaseHTTPRequestHandler):
             with S.lock:
                 old = {t.key: t for t in S.targets}
                 before = set(old)
-                fresh, seen = [], set()
+                fresh, seen, addrs = [], set(), set()
                 for cfg in items:
                     t = Target(dict(cfg))
-                    if t.key in seen:          # the same box twice is one box
+                    # the same box twice is one box: one address, or one thing found on this PC
+                    same = (cfg.get("host") or "").strip().lower() or "@" + cfg.get("dyn", "")
+                    if t.key in seen or same in addrs:
                         continue
                     seen.add(t.key)
+                    addrs.add(same)
                     if t.key in old:
                         # the same object, so probes still in flight land on it
                         t = old.pop(t.key)

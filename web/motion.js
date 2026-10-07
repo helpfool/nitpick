@@ -267,13 +267,11 @@ function indicator(row, sel){
 })();
 
 /* ---- a menu that grows out of its control ----
-   The control's own box opens into the menu. The menu is placed so the
-   option already chosen sits exactly where the control shows it, and the box
-   grows up and down from the control's outline around it: the value never
-   moves, the other options are uncovered on either side. Choosing one, the
-   others go, the chosen option slides to the control's value, and the box
-   closes back to the control's outline around it. The box is one surface
-   whose outline is animated; the options sit still beneath it, clipped to it. */
+   The control's own box opens into the menu, downward from the control, or
+   centred on it where there is no room below. A dropdown's value chosen is
+   the control's at once and the menu fades where it is; anything else closes
+   the box back to the control's outline. The box is one surface whose
+   outline is animated; the options sit still beneath it, clipped to it. */
 var openMenu = null;
 function morphMenu(trigger, opts, onPick, cls){
   if (openMenu) openMenu.close(null);
@@ -325,6 +323,16 @@ function morphMenu(trigger, opts, onPick, cls){
     if (done) return; done = true; openMenu = null;
     document.removeEventListener("pointerdown", away, true);
     document.removeEventListener("keydown", key, true);
+    /* a dropdown's value, chosen: it is the field's at once and the menu fades where it is. Nothing slides */
+    if (pick != null && cls === "selmenu"){
+      cancelAnimationFrame(clip); surf.getAnimations().forEach(function(x){ x.cancel(); }); list.style.clipPath = "";
+      trigger.classList.remove("menuon");
+      if (onPick) onPick(opts[pick].value);
+      var fade = {duration:MO.ms("--dur-quick-exit"), easing:MO.tok("--ease-in"), fill:"forwards"};
+      surf.animate([{opacity:1}, {opacity:0}], fade);
+      list.animate([{opacity:1}, {opacity:0}], fade).onfinish = function(){ surf.remove(); list.remove(); };
+      return;
+    }
     var o2 = {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease"), fill:"forwards"};
     var chosen = pick != null ? list.querySelector('.mopt[data-i="' + pick + '"]') : null;
     list.querySelectorAll(".mopt").forEach(function(b){

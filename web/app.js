@@ -223,7 +223,7 @@ function setGTheme(id){
    into a loose pile in the bottom-left corner, so the poster shows whole: a
    little turned each, each one a touch up and across from the one under it,
    so the edges of the lower ones show. One click anywhere puts them back. */
-var piled = null;
+var piled = null, pileEnds = 0;
 function bareClick(t){
   return !!t && (t === document.body || t.classList.contains("app") || t.id === "stage" || t.id === "cards" ||
                  t.id === "dockL" || t.id === "dockR" || t.tagName === "HEADER" || t.classList.contains("meta") || t.classList.contains("hacts"));
@@ -236,6 +236,7 @@ function pileBoxes(){
   if (!cards.length) return;
   var pad = MO.px("--sp-24"), still = MO.still();
   piled = cards;
+  pileEnds = performance.now() + (still ? 0 : MO.ms("--dur-enter") + (cards.length - 1) * MO.ms("--stagger"));
   sfx("collapse");
   cards.forEach(function(c, i){
     var r = c.getBoundingClientRect(), k = c.dataset.key || String(i);
@@ -263,9 +264,14 @@ function unpileBoxes(){
   });
   document.body.classList.remove("piled");
 }
-/* three clicks on nothing gather them; while they are gathered, any click puts them back and does nothing else */
+/* three clicks on nothing gather them; while they are gathered, any click puts them back and does nothing else.
+   A fourth click and on in the same burst, or any click while they are still gathering, changes nothing. */
 document.addEventListener("click", function(ev){
-  if (piled){ ev.stopPropagation(); ev.preventDefault(); unpileBoxes(); return; }
+  if (piled){
+    ev.stopPropagation(); ev.preventDefault();
+    if (ev.detail <= 3 && performance.now() >= pileEnds) unpileBoxes();
+    return;
+  }
   if (ev.detail === 3 && gtheme && bareClick(ev.target)) pileBoxes();
 }, true);
 document.addEventListener("pointerdown", function(ev){ if (piled) ev.stopPropagation(); }, true);
@@ -758,12 +764,13 @@ function drawLine(cv, vals, t, o){
   cv._thr = null;
   if (hi < topV || S1){
     /* held below the floor, it goes on down at the floor's own rate */
-    var hS = S1 || S, hy = hi >= hS.lo ? ys(Math.min(hi, topV)) : pad.t + ih - ((hi - hS.lo) / (hS.knee - hS.lo)) * hS.split * ih;
+    var hS = S1 || S, yb = pad.t + ih, hy = hi >= hS.lo ? ys(Math.min(hi, topV)) : yb + (hS.lo - hi) / belowRate(hS, ih, H - yb);
     hy = Math.round(Math.min(H - 1, hy)) + .5;
-    g.strokeStyle = C.slow; g.globalAlpha = o.thrHot ? .95 : .2; g.lineWidth = o.thrHot ? 1.5 : 1; g.setLineDash([4, 4]);
+    /* on the board it is 60% fainter than open, so it sits back into the box */
+    g.strokeStyle = C.slow; g.globalAlpha = o.thrHot ? .95 : .08 + .12 * a; g.lineWidth = o.thrHot ? 1.5 : 1; g.setLineDash([4, 4]);
     g.beginPath(); g.moveTo(pad.l, hy); g.lineTo(W - pad.r, hy); g.stroke();
     g.setLineDash([]); g.globalAlpha = 1; g.lineWidth = 1;
-    if (a >= 1) cv._thr = {y:hy, l:pad.l, r:W - pad.r, t:pad.t, ih:ih, S:S1 || S};
+    if (a >= 1) cv._thr = {y:hy, l:pad.l, r:W - pad.r, t:pad.t, ih:ih, H:H, S:S1 || S};
   }
   if (!m){
     if (a > 0){ g.globalAlpha = a; g.fillStyle = cDim; g.textAlign = "center"; g.fillText("no data yet", W / 2, H / 2); g.globalAlpha = 1; }
@@ -1610,9 +1617,9 @@ function openRig(idx){
 }
 function rescanRelays(btn){ btn.innerHTML = 'scanning'; api("/relayscan", {}); }
 function addRelay(code, ip){
-  var list = currentList();
-  list.push({name:"Relay " + code, host:ip, group:"STEAM", highMs:250, probe:"icmp", port:0});
-  api("/targets", {targets:list}).then(function(){ notifyConfirm("Watching relay " + code + " now.", "It is on the main screen, tested once a second like the rest."); setTimeout(tick, 1100); });
+  addBoxes([{name:"Relay " + code, host:ip, group:"STEAM", highMs:250, probe:"icmp", port:0}]).then(function(got){
+    if (got.length) notifyConfirm("Watching relay " + code + " now.", "It is on the main screen, tested once a second like the rest.");
+  });
 }
 
 /* ============ events: one at a time, expandable ============ */
@@ -2007,6 +2014,9 @@ function saveEdit(){
   if (!host){ $("eHost").focus(); return; }
   if (!name) name = host;
   var was = editingKey, list = boardList(), item = {name:name, host:host, group:group, highMs:hi, probe:probe, port:(probe === "tcp" ? port : 0)};
+  /* an address another box already watches is not taken a second time */
+  var there = was && cfg[was] && boxAddr(cfg[was]) === boxAddr(item) ? null : boxThere(item, was);
+  if (there){ notify(host + " is already on the board.", "info", "It is the box called " + there.name + "."); $("eHost").focus(); return; }
   if (was){ var i = list.findIndex(function(t){ return tkey(t.host, t.probe, t.port, t.dyn) === was; }); if (i >= 0) list[i] = item; else list.push(item); }
   else list.push(item);
   editBusy = true;
@@ -2034,19 +2044,53 @@ function sdrList(){ var r = lastData && lastData.relays; return (r && r.best) ||
    send a list built before the other landed, and the first would be lost. */
 var pendingAdds = [];
 function tkey(host, probe, port, dyn){ return (host || "@" + (dyn || "")) + "|" + probe + "|" + (probe === "tcp" ? port : 0); }
+/* the address a box watches: its own, or the one found on this PC for it */
+function boxAddr(t){ return String(t.host || (t.dyn ? dynHost({dyn:t.dyn}) : "") || "").trim().toLowerCase(); }
+/* one box, however it was added: the same address, or the same thing found on this PC */
+function sameBox(a, b){
+  if (a.dyn && a.dyn === b.dyn) return true;
+  var x = boxAddr(a);
+  return !!x && x === boxAddr(b);
+}
 function dropSettled(){
-  pendingAdds = pendingAdds.filter(function(t){ return !cfg[tkey(t.host, t.probe, t.port, t.dyn)]; });
+  pendingAdds = pendingAdds.filter(function(t){ return !Object.keys(cfg).some(function(k){ return sameBox(t, cfg[k]); }); });
 }
 function boardList(){
-  var list = currentList(), seen = {};
-  list.forEach(function(t){ seen[tkey(t.host, t.probe, t.port, t.dyn)] = 1; });
-  pendingAdds.forEach(function(t){ if (!seen[tkey(t.host, t.probe, t.port, t.dyn)]) list.push(t); });
+  var list = currentList();
+  pendingAdds.forEach(function(t){ if (!list.some(function(x){ return sameBox(x, t); })) list.push(t); });
   return list;
 }
-function watching(host, probe, port){
-  var k = tkey(host, probe, port);
-  if (cfg[k]) return true;
-  return pendingAdds.some(function(t){ return tkey(t.host, t.probe, t.port, t.dyn) === k; });
+/* the box on the board, or on its way there, that item would repeat; skip: a key to leave out */
+function boxThere(item, skip){
+  return boardList().filter(function(t){ return tkey(t.host, t.probe, t.port, t.dyn) !== skip && sameBox(item, t); })[0] || null;
+}
+function watching(host){ return !!host && !!boxThere({host:host}); }
+/* ---- the one door every new box comes through ----
+   An address already watched, or already on its way, is never added twice:
+   the board is left as it is and the note says the box is there. Resolves to
+   the boxes actually added. */
+function newBoxes(items){
+  var out = [];
+  items.forEach(function(it){
+    if (!it || (!it.host && !it.dyn) || boxThere(it) || out.some(function(o){ return sameBox(o, it); })) return;
+    var o = {name:it.name || it.host, host:it.host || "", group:it.group, highMs:it.highMs, probe:it.probe, port:it.probe === "tcp" ? it.port : 0};
+    if (it.dyn) o.dyn = it.dyn;
+    out.push(o);
+  });
+  return out;
+}
+function addBoxes(items){
+  var fresh = newBoxes(items), list = boardList();
+  if (fresh.length < items.length){
+    var dup = items.filter(function(it){ return !fresh.some(function(o){ return sameBox(o, it); }); });
+    var there = dup[0] && boxThere(dup[0]);
+    if (dup.length === 1) notify((dup[0].name || dup[0].host) + " is already on the board.", "info",
+                                there && there.name !== dup[0].name ? "It is the box called " + there.name + "." : "It is one of the boxes on the main screen.");
+    else notify(dup.length + " of these are already on the board.", "info", "Nothing was added twice.");
+  }
+  if (!fresh.length) return Promise.resolve([]);
+  pendingAdds = pendingAdds.concat(fresh);
+  return api("/targets", {targets:list.concat(fresh)}).then(function(){ setTimeout(tick, 900); return fresh; });
 }
 
 function dynHost(item){
@@ -2054,6 +2098,7 @@ function dynHost(item){
   if (item.dyn === "gateway") return n.gateway || "";
   if (item.dyn === "isp") return n.isp || "";
   if (item.dyn === "resolver") return (n.resolvers && n.resolvers[0]) || "";
+  if (item.dyn === "relay"){ var r = sdrList().filter(function(x){ return x.ms >= 0; })[0]; return r ? r.ip : ""; }
   return item.host || "";
 }
 /* Region or relay choices for an entry, when it genuinely has more than one address. */
@@ -2078,13 +2123,9 @@ function itemWhyNot(item){
 
 function addTarget(name, host, group, highMs, probe, port){
   if (!host) return Promise.resolve(false);
-  if (watching(host, probe, port)){ notify(name + " is already on the board.", "info", "It is one of the boxes on the main screen."); return Promise.resolve(false); }
-  var item = {name:name, host:host, group:group, highMs:highMs, probe:probe, port:(probe === "tcp" ? port : 0)};
-  var list = boardList();
-  list.push(item);
-  pendingAdds.push(item);
-  return api("/targets", {targets:list}).then(function(){
-    notifyConfirm("Added " + name + ".", "It is on the main screen now."); setTimeout(tick, 900); return true;
+  return addBoxes([{name:name, host:host, group:group, highMs:highMs, probe:probe, port:port}]).then(function(got){
+    if (got.length) notifyConfirm("Added " + name + ".", "It is on the main screen now.");
+    return got.length > 0;
   });
 }
 function addCatalogItem(item, opt){
@@ -2211,7 +2252,7 @@ function renderHistory(){
   var list = ADDED.filter(function(a){ return !q || (a.name + " " + (a.host || "") + " " + groupWord(a.group)).toLowerCase().indexOf(q) >= 0; });
   if (!list.length){ box.innerHTML = '<div class="aempty">' + (ADDED.length ? "Nothing you added before matches that." : "Everything you add is remembered here, so a box you remove can be found again.") + '</div>'; return; }
   box.innerHTML = list.map(function(a, i){
-    var on = !!cfg[a.key], when = new Date(a.at);
+    var on = !!cfg[a.key] || !!boxThere(a), when = new Date(a.at);
     return '<div class="arow"><div class="atext"><div class="an">' + esc(a.name) + '<em class="acat">' + esc(groupWord(a.group)) + '</em></div>' +
       '<div class="ah">' + esc((a.host || "found on this PC") + (a.probe === "tcp" ? "  ·  TCP " + a.port : "  ·  ping")) + '</div>' +
       '<div class="anote">First added ' + esc(when.toLocaleDateString("en-GB", {day:"numeric", month:"long", year:"numeric"})) + '</div></div>' +
@@ -2220,11 +2261,10 @@ function renderHistory(){
   box.querySelectorAll(".aadd:not(.got)").forEach(function(b){
     b.addEventListener("click", function(){
       var a = list[+b.dataset.i];
-      if (a.dyn){
-        var item = {name:a.name, host:"", dyn:a.dyn, group:a.group, highMs:a.highMs, probe:a.probe, port:a.port};
-        var l2 = boardList(); l2.push(item); pendingAdds.push(item);
-        api("/targets", {targets:l2}).then(function(){ notifyConfirm("Added " + a.name + ".", "It is on the main screen now."); setTimeout(tick, 900); });
-      } else addTarget(a.name, a.host, a.group, a.highMs, a.probe, a.port).then(function(ok){ if (ok) renderHistory(); });
+      /* a router or provider is found on this PC again, not at the address it had */
+      addBoxes([{name:a.name, host:a.dyn ? "" : a.host, dyn:a.dyn || "", group:a.group, highMs:a.highMs, probe:a.probe, port:a.port}]).then(function(got){
+        if (got.length){ notifyConfirm("Added " + a.name + ".", "It is on the main screen now."); renderHistory(); }
+      });
     });
   });
 }
@@ -2654,8 +2694,10 @@ function drawDetail(key){
 var slowHot = false, slowDrag = null, slowHold = null;
 var SLOWMIN = 2;
 function snapMs(v){ var st = v < 100 ? 1 : v < 300 ? 5 : 10; return Math.max(SLOWMIN, Math.round(v / st) * st); }
-/* a height on the chart back to a value; below the floor it carries on at the floor's own rate */
-function dragValue(S, f){ return f >= 0 ? unscaleY(S, f) : S.lo + (f / S.split) * (S.knee - S.lo); }
+/* below the chart's floor the slow line carries on at the floor's own rate, or
+   faster where it must, so it always reaches SLOWMIN by the chart's bottom edge
+   (room: the pixels from the floor to that edge). Milliseconds per pixel. */
+function belowRate(S, ih, room){ return Math.max((S.knee - S.lo) / (S.split * ih), (S.lo - SLOWMIN) / Math.max(1, room)); }
 function wireSlowLine(e, key){
   var cv = e.cv, tip = null;
   var onLine = function(ev){
@@ -2666,8 +2708,9 @@ function wireSlowLine(e, key){
   };
   var hot = function(on){ if (slowHot !== on){ slowHot = on; drawSoon(); } cv.style.cursor = on ? "ns-resize" : ""; };
   var value = function(ev){
-    var r = cv.getBoundingClientRect(), y = ev.clientY - r.top, d = slowDrag;
-    return Math.min(snapMs(dragValue(d.S, (d.t + d.ih - y) / d.ih)), Math.round(d.S.top));
+    var r = cv.getBoundingClientRect(), y = ev.clientY - r.top, d = slowDrag, yb = d.t + d.ih;
+    var v = y <= yb ? unscaleY(d.S, (yb - y) / d.ih) : d.S.lo - (y - yb) * belowRate(d.S, d.ih, d.H - yb);
+    return Math.min(snapMs(v), Math.round(d.S.top));
   };
   var showTip = function(ev, v){
     if (!tip){
@@ -2694,7 +2737,7 @@ function wireSlowLine(e, key){
     ev.preventDefault(); ev.stopPropagation();
     try { cv.setPointerCapture(ev.pointerId); } catch(err){}
     var th = cv._thr, now = cfg[key] ? cfg[key].highMs : 0;
-    slowDrag = {S:th.S, t:th.t, ih:th.ih, v:now, from:now};
+    slowDrag = {S:th.S, t:th.t, ih:th.ih, H:th.H, v:now, from:now};
     showTip(ev, now);
     drawSoon();
   });
@@ -3607,9 +3650,9 @@ function renderConns(c){
   });
 }
 function addConn(ip, port){
-  var list = currentList();
-  list.push({name:ip, host:ip, group:"STEAM", highMs:300, probe:"tcp", port:port});
-  api("/targets", {targets:list}).then(function(){ closeTool(); notifyConfirm("Watching " + ip + " now.", "It is on the main screen, tested once a second alongside everything else."); setTimeout(tick, 1100); });
+  addBoxes([{name:ip, host:ip, group:"STEAM", highMs:300, probe:"tcp", port:port}]).then(function(got){
+    if (got.length){ closeTool(); notifyConfirm("Watching " + ip + " now.", "It is on the main screen, tested once a second alongside everything else."); }
+  });
 }
 /* ============ game servers worldwide ============
    The big game services, each asked from this PC, and Valve's game relays
@@ -3970,9 +4013,9 @@ function panelPointer(key){
     if (e.target.closest && e.target.closest("button,a,input,select,textarea,.copy,.evts li .head")) return;
     var sx = e.clientX, sy = e.clientY, last = e;
     var grow = MO.still() ? null : p.animate([{transform:"none"}, {transform:"scale(" + MO.tok("--pane-hold-grow") + ")"}],
-                                             {duration:MO.ms("--hold"), easing:MO.tok("--ease-hold"), fill:"forwards"});
+                                             {duration:MO.ms("--pane-hold"), easing:MO.tok("--ease-hold"), fill:"forwards"});
     p.classList.add("held");
-    var hold = setTimeout(function(){ off(); liftPanel(key, e, grow, last); }, MO.ms("--hold"));
+    var hold = setTimeout(function(){ off(); liftPanel(key, e, grow, last); }, MO.ms("--pane-hold"));
     function off(){
       document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up);
       document.removeEventListener("pointercancel", up);

@@ -54,7 +54,8 @@ the sources are listed in `web/img/planets/SOURCES.md`.
 
 The country flags are from [flag-icons](https://github.com/lipis/flag-icons)
 by Panayiotis Lipiridis, under the **MIT** licence; the licence text is at the
-top of `web/flags.js`.
+top of `web/flags.js`. Iran's Lion and Sun flag is Wikimedia Commons' "State
+flag of Iran (1964–1980)", in the **public domain**.
 
 The marks beside each service in Game servers worldwide, and beside the
 programs Nitpick recognises, are from [Simple Icons](https://simpleicons.org)
