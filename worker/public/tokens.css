@@ -91,17 +91,18 @@
   --stagger:30ms;      /* between the items of one group, top to bottom */
   --recede:0.985;      /* the board behind a dialog */
   --press:1.015;       /* something pulled: barely larger */
-  --hold-grow:1.06;    /* a card being held, by the time it lifts: plainly growing */
-  --lifted:1.09;       /* a card lifted out of the board: the same pop on top of that */
+  --hold-grow:1.12;    /* a card being held, by the time it lifts: plainly growing */
+  --lifted:1.15;       /* a card lifted out of the board: the same pop on top of that */
   --shake:2px;         /* how far the other cards give when one pops */
   --pane-hold-grow:1.01; /* a panel column being held: a tall thing grows less */
   --pile-w:240px;      /* a box in the pile, at most this wide */
-  --pile-step:26px;    /* each box in the pile, up and across from the one beneath */
+  --pile-step:12px;    /* under the pointer, each box in the pile shows this much more of itself */
   --pane-lifted:1.025;   /* and lifted, ready to carry */
   --dur-shake:260ms;   /* and for how long */
   --planet-hover:1.04; /* a planet under the pointer in the welcome */
   --lift:0 12px 32px color-mix(in srgb,var(--black) 70%,transparent);   /* its very soft shadow */
-  --hold:1000ms;       /* holding a card this long picks it up */
+  --hold:646ms;        /* holding a card this long picks it up; with the pop after it, 826ms in all */
+  --pane-hold:1000ms;  /* holding a panel column this long lifts it */
 }
 /* Windows' animation effects off: nothing travels, things fade, quickly */
 @media (prefers-reduced-motion: reduce){
