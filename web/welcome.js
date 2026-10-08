@@ -537,12 +537,12 @@ function finishWelcome(){
   /* added to what is there, never in place of it, all at once and through the
      board's one door, so a box added straight after cannot drop any of them.
      The closest relay is one of them, waiting for its address like the router. */
-  var fresh = welcomePicks(), n = fresh.length;
+  var fresh = welcomePicks(), n = Math.min(fresh.length, boxRoom()), left = fresh.length - n;
   addBoxes(fresh);
   closeWelcome(function(){
     revealBoard();
-    notifyConfirm(n ? "Added " + n + (n === 1 ? " box" : " boxes") + " to your board." : "Your board already had all of these.",
-                  "Nothing you had was removed.");
+    notifyConfirm(n ? "Added " + n + (n === 1 ? " box" : " boxes") + " to your board." : left ? "The board is full." : "Your board already had all of these.",
+                  left ? "The board holds " + MAXBOXES + " boxes at most, so " + left + (left === 1 ? " was" : " were") + " left out. Nothing you had was removed." : "Nothing you had was removed.");
   });
 }
 /* once Valve's relays are measured, the closest one joins the board, once */

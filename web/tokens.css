@@ -99,7 +99,7 @@
   --shake:2px;         /* how far the other cards give when one pops */
   --pane-hold-grow:1.01; /* a panel column being held: a tall thing grows less */
   --pile-w:240px;      /* a box in the pile, at most this wide */
-  --pile-step:26px;    /* each box in the pile, up and across from the one beneath */
+  --pile-step:12px;    /* under the pointer, each box in the pile shows this much more of itself */
   --pane-lifted:1.025;   /* and lifted, ready to carry */
   --dur-shake:260ms;   /* and for how long */
   --planet-hover:1.04; /* a planet under the pointer in the welcome */

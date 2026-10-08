@@ -63,6 +63,7 @@ DEFAULT_TARGETS = [
     {"name": "Steam",                  "host": "api.steampowered.com", "group": "STEAM",  "highMs": 400, "probe": "tcp",  "port": 443},
 ]
 NEVER_AFTER = 10        # probes with no answer at all before a box is "never answered", not down
+MAX_BOXES = 9           # the board never grows past this; a longer board from an older version is kept
 
 SITE = "https://nitpick.helpfool.dev"   # where the download page lives
 # --site <url> points the updater somewhere else. Only for testing a release
@@ -3341,6 +3342,7 @@ STATIC = {
     "/nit-eyes.js": ("nit-eyes.js","application/javascript; charset=utf-8"),
     "/catalog.js":  ("catalog.js", "application/javascript; charset=utf-8"),
     "/motion.js":   ("motion.js",  "application/javascript; charset=utf-8"),
+    "/burn.js":     ("burn.js",    "application/javascript; charset=utf-8"),
     "/export.js":   ("export.js",  "application/javascript; charset=utf-8"),
     "/flags.js":    ("flags.js",   "application/javascript; charset=utf-8"),
     "/welcome.js":  ("welcome.js", "application/javascript; charset=utf-8"),
@@ -3528,6 +3530,13 @@ class Handler(BaseHTTPRequestHandler):
                             t.ip = ""
                         t.cfg = dict(cfg)
                     fresh.append(t)
+                # past the limit, the newest additions are the ones left out; an edit is never one
+                cap = max(MAX_BOXES, len(before))
+                while len(fresh) > cap:
+                    extra = [x for x in fresh if x.key not in before]
+                    if not extra:
+                        break
+                    fresh.remove(extra[-1])
                 S.targets = fresh
                 S.fresh = False
                 S.save()
@@ -3752,6 +3761,33 @@ def say_engine_missing():
     print("\n" + text + "\n")
 
 
+def no_autofill():
+    """The engine's own form memory off: no list of what was typed before and
+    no autofill colours. The page keeps its own history, drawn as Nitpick."""
+    if not IS_WIN:
+        return
+    try:
+        from webview.platforms import edgechromium
+    except Exception as e:
+        log("could not reach the engine's settings: %s" % e)
+        return
+    ready = edgechromium.EdgeChrome.on_webview_ready
+    if getattr(ready, "_no_autofill", False):
+        return
+
+    def on_ready(self, sender, args):
+        if args.IsSuccess:
+            try:
+                s = sender.CoreWebView2.Settings
+                s.IsGeneralAutofillEnabled = False
+                s.IsPasswordAutosaveEnabled = False
+            except Exception as e:
+                log("could not turn the engine's autofill off: %s" % e)
+        return ready(self, sender, args)
+    on_ready._no_autofill = True
+    edgechromium.EdgeChrome.on_webview_ready = on_ready
+
+
 def run_window(url):
     """Opens the window and does not return until it is closed. The engine owns
        the main thread, so ours runs behind it."""
@@ -3766,6 +3802,7 @@ def run_window(url):
         except Exception:
             pass
 
+    no_autofill()
     win = webview.create_window(
         "Nitpick", url,
         width=1500, height=940, min_size=(1000, 640),

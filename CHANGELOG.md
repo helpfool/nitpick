@@ -7,6 +7,32 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.0.0 — Poster view, a fiery reset, and one zoom for every box
+
+- Dragging to select text in a field no longer closes the window when you let
+  go outside it. A window only closes when you click outside it to begin with.
+- Text fields remember what you typed in them before and offer it back in a
+  list drawn like the rest of Nitpick. The engine's own white autofill list is
+  gone for good.
+- Closing a box no longer makes its chart sit low and then jump into place.
+  The chart stays put all the way back into the board.
+- The board holds at most nine boxes. When it is full, Nitpick says so
+  instead of adding another.
+- Moving the mouse while you hold a box no longer cancels the lift. It pops
+  out as usual and then comes to wherever your pointer is.
+- With a game theme on, triple-click an empty spot to reveal the poster. Your
+  boxes now stack neatly in the corner in your own order, each one's name and
+  ping still showing, and Under the hood and Live events tuck in together
+  too. Hover a pile to fan it out; click the boxes to bring everything back,
+  or click the two panels to bring back just them. The poster sits softly
+  blurred behind your boxes and turns sharp while you look at it, and the
+  header slims down to the essentials.
+- A new Reset stats button in the header. It asks first, right where you
+  clicked; confirm and every box's old readings burn away, then fresh ones
+  slide in from the right, every chart back to its last minute.
+- A new button in the header puts every box on the same zoom at once, easing
+  each chart there.
+
 ## 1.9.0 — Tidier panels, a quicker hold, and no box added twice
 
 - A box is never added twice. Add an address you already watch, from Add a

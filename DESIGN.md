@@ -280,7 +280,9 @@ sides, the way a streaming service darkens its hero art, so everything on
 top keeps its contrast; the theme's one hue, `--gt`, tints that fade by 6%.
 It never touches a card, text, a control, a status colour or the font, so
 the product reads exactly the same in every theme. The poster is fetched
-from Steam when the theme is picked and fades in once it has loaded.
+from Steam when the theme is picked and fades in once it has loaded. Behind
+the boxes it is softly blurred, a backdrop; with the boxes gathered into
+poster view it eases to fully sharp.
 
 ### The logo has its own token
 
