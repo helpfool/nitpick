@@ -278,11 +278,25 @@ behind the main area only: it starts where the sidebar ends and never sits
 under it. A dark fade lies over it, heaviest at the top, the bottom and both
 sides, the way a streaming service darkens its hero art, so everything on
 top keeps its contrast; the theme's one hue, `--gt`, tints that fade by 6%.
-It never touches a card, text, a control, a status colour or the font, so
-the product reads exactly the same in every theme. The poster is fetched
+The same hue swaps three of the colour roles that carry the most weight: the
+window (`--canvas`, 5% of the hue), the surfaces of cards, panels and
+dialogs (`--surface` and `--raised`, 8%) and the main action (`--primary`,
+72%, with black text on it). Text, every status colour, the hairlines and
+the font never change, so good and bad read exactly the same in every theme.
+The poster is fetched
 from Steam when the theme is picked and fades in once it has loaded. Behind
 the boxes it is softly blurred, a backdrop; with the boxes gathered into
 poster view it eases to fully sharp.
+
+### Colour roles
+
+Between the scales and the product names sits a small set of roles, named
+for what they do: `--canvas` (the window and the sidebar), `--surface`
+(cards and panels), `--raised` (dialogs and popovers), `--primary` and
+`--primaryInk` (the main action and the text on it), `--secondary` (quiet
+controls, chips and wells) and `--accent` (the mark beside what is
+selected). Product names resolve to a role where one fits, so a game theme
+changes a role and everything built on it follows.
 
 ### The logo has its own token
 
@@ -820,10 +834,16 @@ are 12px. HTML never carries a hand-written `<svg>`: it carries an
 
 Every dialog is a fixed title row over one scrolling body (`.mo h2`, then
 `.mo .mb`). The scrollbar belongs to the body, so it stays inside the rounded
-edge and clear of the corners. Close is a 36px square with the close icon,
-quiet until the pointer is on it. A dialog opened from another one gets a
-36px back control on its title line, and the name of where it goes back to
-sits above the title as a label.
+edge and clear of the corners. Close is a 32px square with the close icon,
+quiet until the pointer is on it, the same size as every icon button in the
+product. A dialog opened from another one gets a 32px back control on its
+title line, and the name of where it goes back to sits above the title as a
+label.
+
+Every window over the app (never the two board panels) carries two large,
+faint radial glows from the status hues on its sheet, at `--glow-strong`
+(13%) and `--glow-soft` (7%). Each window places its own pair, so the light
+moves when the sheet reshapes from one window into the next.
 
 ## Alerts
 

@@ -31,20 +31,6 @@ No engine is shipped inside Nitpick and nothing is installed on the machine.
 pywebview is used unmodified, as a library, which is what its licence allows
 alongside Nitpick's own GPL-3.0.
 
-## The busy orb
-
-The animated dotted orb is not shown anywhere in the app for now; the library
-stays in the project for later. It is
-[thinking-orbs](https://github.com/Jakubantalik/thinking-orbs) by **Jakub Antalik**,
-under the **MIT** licence, pinned at **0.3.1**.
-
-Only the library's framework-free engine is used — `dist/engine.cjs` from the
-published package, vendored unmodified at `web/thinking-orbs.js` with its
-copyright notice intact. The React component is not used and React is not a
-dependency. `web/orb.js` is Nitpick's own host: the canvas, the shared clock,
-the theme, and the rule that nothing quicker than a third of a second is worth
-an orb at all.
-
 ## Pictures
 
 The planets in the welcome are photographs taken by NASA spacecraft

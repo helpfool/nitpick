@@ -3,8 +3,10 @@
    MOTION.md is the language; web/tokens.css holds its words (durations,
    curves, distances). Everything here reads them, so one change to a token
    changes every movement. With Windows' animation effects off, movement
-   becomes a quick fade and nothing travels.
+   becomes a quick fade and nothing travels. With every animation turned off
+   in Settings, nothing moves at all.
    =========================================================================== */
+try { if (localStorage.getItem("nit.still") === "1") document.documentElement.dataset.motion = "off"; } catch(e){}
 var MO = {
   /* a cubic-bezier token as a function of 0..1, for motion driven frame by frame */
   curve: function(n){
@@ -21,7 +23,7 @@ var MO = {
   tok: function(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); },
   ms: function(n){ var v = MO.tok(n); return v.indexOf("ms") > 0 ? parseFloat(v) : parseFloat(v) * 1000; },
   px: function(n){ return parseFloat(MO.tok(n)) || 0; },
-  still: function(){ return !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
+  still: function(){ return document.documentElement.dataset.motion === "off" || !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
 };
 
 /* ---- a hand-off: the outgoing state leaves, then the incoming one arrives ----

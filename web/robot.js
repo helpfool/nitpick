@@ -7,8 +7,7 @@
    He has a parking space in the bottom-left. Click him to let him out, drag
    him back in to park him. Where you left him is remembered.
    =========================================================================== */
-var rcv, rctx, rbox, bubEl, homeEl, orbBox, nitOrbState = null;
-var robotIdleOrb = localStorage.getItem("nit.idleorb") !== "0";
+var rcv, rctx, rbox, bubEl, homeEl;
 var RDPR = Math.min(2.5, window.devicePixelRatio || 1);
 var free = false, hot = false, mx = -400, my = -400, lastMoveAt = 0;
 var homing = false, glanceUntil = 0, glance = null;
@@ -103,8 +102,6 @@ function rFrame(now){
     rPlace(pos.x, pos.y);
   }
   rDraw();
-  if (!thinking && !talking && !asking && !bubEl.classList.contains("on")) nitOrb("breathing");
-  else if (nitOrbState === "breathing") nitOrb(null);
   if (free && now - spotAt > 2500){ spotAt = now; saveSpot(); }   /* where he ended up */
   if (bubWant && !bubEl.classList.contains("on")){
     var d = anchorRect();
@@ -117,35 +114,8 @@ function rPlace(x, y){
   var by = Math.max(4, Math.min(window.innerHeight-sz-4, y));
   pos.x = bx; pos.y = by;
   rbox.style.transform = "translate3d("+bx.toFixed(1)+"px,"+by.toFixed(1)+"px,0)";
-  orbPlace(bx, by, sz);
 }
 
-/* His orb stands next to him. Parked in his corner it goes above him rather
-   than to the right, where it would sit on top of the panel's text. */
-function orbPlace(x, y, sz){
-  if (!orbBox) return;
-  var gap = 12, w = 64, ox, oy;
-  if (!free){
-    ox = x + sz/2 - w/2; oy = y - gap - w;
-  } else {
-    ox = (x + sz + gap + w < window.innerWidth) ? x + sz + gap : x - gap - w;
-    oy = y + sz/2 - w/2;
-  }
-  orbBox.style.transform = "translate3d(" +
-    Math.max(4, Math.min(window.innerWidth - w - 4, ox)).toFixed(1) + "px," +
-    Math.max(4, Math.min(window.innerHeight - w - 4, oy)).toFixed(1) + "px,0)";
-}
-
-/* composing while he works out what to say, breathing while he just watches */
-function nitOrb(state){
-  if (!orbBox) return;
-  if (state === "breathing" && !robotIdleOrb) state = null;
-  if (nitOrbState === state) return;
-  nitOrbState = state;
-  if (typeof orbSlot === "function") orbSlot(orbBox, state, 64, "nit");
-  var sz = rSize();
-  orbPlace(pos.x, pos.y, sz);
-}
 function rSize(){ return rbox.offsetWidth || 48; }
 /* far enough off both edges that his glow fades out rather than being cut */
 function homePoint(){ return { x:18, y:window.innerHeight - HOMESZ - 18 }; }
@@ -505,7 +475,6 @@ function say(roast, lead, text, mood, choices, extra){
     if (i === leadEnd && leadEnd) wait += 260;          /* a beat after the lead */
     typeTimer = setTimeout(step, wait);
   };
-  nitOrb(null);
   rBusyUntil = Date.now() + 600000;
   typeTimer = setTimeout(step, 40);
 }
@@ -805,7 +774,6 @@ function askAbout(x, y){
   live = { group:null, n:1, at:Date.now(), kind:"info", sticky:true };
   thinking = true;
   robot("thinking", false); rPlaySound("thinking");
-  nitOrb("composing");
   thinkTimer = setTimeout(function(){
     thinking = false; thinkTimer = null;
     if (asking) return;
@@ -827,7 +795,7 @@ document.addEventListener("contextmenu", function(e){
 var drag = null;
 function initRobot(){
   rbox = $("robot"); rcv = $("rcv"); rctx = rcv.getContext("2d");
-  bubEl = $("mbub"); homeEl = $("nithome"); orbBox = $("nitorb");
+  bubEl = $("mbub"); homeEl = $("nithome");
   rTheme();
   placeHome(); rResize(); dockRobot();
   setDock(localStorage.getItem("nit.dock") !== "0", true);

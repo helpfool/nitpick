@@ -44,7 +44,7 @@
       <button class="hicon" id="bPause" title="Pause testing" aria-label="Pause testing" data-lead="Freezes all testing." data-tip="Freezes everything instantly. Nothing is tested while paused, so gaps in the graphs are just you, not your connection.">
         <i class="icn" data-ic="pause"></i></button>
       <button class="hicon" id="bDetail" title="Show more on each card" aria-label="Show more on each card" data-lead="More numbers on every card." data-tip="Shows the average, the best, the spikes and the rest under each ping. A card that is too small to fit them keeps to the ping alone."></button>
-      <button class="hicon" id="bZoom" title="Sync the zoom of every box" aria-label="Sync the zoom of every box" data-lead="Syncs the zoom of every box." data-tip="Each box keeps its own chart zoom, from one minute to four hours. One press puts every box on the same zoom: the one you picked last, or the one most boxes are on."><i class="icn" data-ic="syncZoom"></i></button>
+      <button class="hicon" id="bZoom" title="One zoom for every box" aria-label="One zoom for every box" aria-haspopup="dialog" data-lead="One zoom for every box." data-tip="Each box keeps its own chart zoom, from one minute to four hours. This opens a small box with the same zoom slider an open box has; whatever you set it to, every box moves to at once."><i class="icn" data-ic="syncZoom"></i></button>
       <button class="hicon" id="bReset" title="Reset stats" aria-label="Reset stats" data-lead="Starts every box's statistics again." data-tip="Opens a small box that says what a reset does. Nothing is reset until you press the button in it. Then every average, best, worst, spike count, loss figure and chart starts again from zero, and every chart goes back to the last minute."><i class="icn" data-ic="reset"></i></button>
       <button class="btn primary hadd" id="bAdd" aria-label="Add a box" data-lead="Adds another address to watch." data-tip="A game, a platform, a voice server, anything with an address, tested every second like the rest.">
         <i class="icn" data-ic="add"></i><span class="hlab">Add a box</span></button>
@@ -213,9 +213,6 @@
   <div id="rpBody"></div>
 </div></div>
 
-<button class="edgeup" id="bEdgeUp" title="Update Nitpick" aria-label="Update Nitpick"
-  data-lead="A new version is ready." data-tip="Click to get the new version. Nothing installs on its own and nothing restarts until you say so."><i class="icn" data-ic="arrowUp"></i>Update<em id="edgeVer"></em></button>
-
 <div class="ov" id="ovSet"><div class="mo set side fixedh">
   <h2><span class="ttl">Settings</span><button class="x" id="sClose" title="Close" aria-label="Close"></button></h2>
   <div class="setwrap">
@@ -223,6 +220,7 @@
       <button data-page="alerts" class="on">Alerts</button>
       <button data-page="sound">Sound</button>
       <button data-page="look">Appearance</button>
+      <button data-page="access">Accessibility</button>
       <button data-page="reset">Your boxes</button>
     </nav>
     <div class="setpages" id="setPages" data-fit><div class="setinner" id="setInner">
@@ -260,6 +258,11 @@
         <p class="fnote dim">If Windows is set to turn animations off, Nitpick does too: things fade instead of moving.</p>
       </section>
 
+
+      <section class="setpage" data-page="access">
+        <div class="sechead" data-lead="Motion, for anyone it bothers." data-tip="Turns off every animation in Nitpick: windows, panels and boxes open, close and move without any motion, and nothing fades, slides, grows or bounces. Everything still works exactly the same.">MOTION</div>
+        <div class="sw2" id="swStill"><div class="tg"></div><div>Turn off every animation<small>Windows, panels and boxes open, close and move at once. Nothing in Nitpick slides, grows, fades or bounces.</small></div></div>
+      </section>
 
       <section class="setpage" data-page="reset">
         <div class="sechead" data-lead="Things that cannot be undone." data-tip="Each one says exactly what it will remove before it does anything, and asks first.">EACH ONE ASKS FIRST</div>
@@ -305,7 +308,7 @@
           <li><b>Sounds</b> — JC Sounds, UI Utility Pack Vol 1, set 11, CC BY 4.0</li>
         </ul>
         <p class="fine">The colours are GitHub's Primer palette, under the MIT licence. The typeface's full licence is in <code>web/fonts/</code>, and ships inside the app.
-          The planets are NASA photographs, in the public domain; the flags are flag-icons, under the MIT licence; the service marks are from Simple Icons, under CC0. The sounds are set 11 of the UI Utility Pack Vol 1 by JC Sounds, from OpenGameArt, under CC BY 4.0: made mono and converted to Ogg, nothing else changed. The busy orb is thinking-orbs by Jakub Antalik, under the MIT licence. The window is drawn by pywebview and Microsoft Edge WebView2.</p>
+          The planets are NASA photographs, in the public domain; the flags are flag-icons, under the MIT licence; the service marks are from Simple Icons, under CC0. The sounds are set 11 of the UI Utility Pack Vol 1 by JC Sounds, from OpenGameArt, under CC BY 4.0: made mono and converted to Ogg, nothing else changed. The window is drawn by pywebview and Microsoft Edge WebView2.</p>
       </div>
     </div>
   </div>
@@ -331,8 +334,6 @@
   <div id="tBody"></div>
 </div></div>
 
-<script src="thinking-orbs.js"></script>
-<script src="orb.js"></script>
 <script src="nit-shape.js"></script>
 <script src="nit-core.js"></script>
 <script src="nit-eyes.js"></script>

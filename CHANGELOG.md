@@ -7,6 +7,45 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.1.0 — Poster view in its place, one zoom on a slider, and no motion if you want
+
+- Holding a box to pick it up feels right again. Press and pull straight away
+  and the box gives a few pixels and springs back; hold still for a moment and
+  it creeps a little larger, then pops out in one quick burst. The other boxes
+  now jump with it, clearly, as if the table took a knock.
+- Poster view: the pile of boxes now stands right beside the two panels, level
+  with their foot. Each box shows just its name, larger, and its ping; the
+  tags come out when you point at the pile. A faint shadow shows how they sit
+  on one another.
+- Clicking the pile brings the boxes back one after another, the front one
+  first, into the first place, and so on down the pile.
+- Opening or closing the sidebar in poster view no longer scatters the piles.
+  They follow the new width, and pointing or clicking works on them as before.
+- The two panels in poster view overlap by at most half, so both stay readable.
+- The zoom button in the header opens a small box with the same zoom slider a
+  box has. Whatever you pick there, every box moves to it.
+- Folded Live events: the time under each mark is the hour over the minute,
+  and big enough to read. Hovering a mark no longer lights its background.
+- Folded Under the hood opens a little, names and all, when you point at it.
+  Its icons keep one size, rows no longer light up under the pointer, and the
+  fold button stays at the edge in both states.
+- The fold buttons, close buttons and every other icon button are one size,
+  the size of the buttons at the top right. The folded panels are a little
+  wider to match.
+- The sidebar: larger icons, as tall as the two lines beside them, quieter
+  lines under each name, and the What's new dot at the end of its row.
+- Speed test: while Keep watching is on, a small live dot pulses beside Speed
+  test in the sidebar and in front of Keep watching in its window.
+- Windows over the app carry a soft, faint light in their background.
+- Each game theme now also tints the window, the boxes and panels, and the
+  main buttons with its own colour. What means good or bad never changes.
+- Settings has an Accessibility section, with one switch for now: turn off
+  every animation in Nitpick.
+- Appearance in Settings fits without scrolling.
+- A new version is no longer announced by a tab sliding in from the edge of
+  the screen. About and the update offer still say so, as before.
+- Anything Nitpick is waiting on now simply says what it is doing, in words.
+
 ## 2.0.1 — A clearer update check
 
 - When Nitpick cannot reach the site to check for an update, the small note
@@ -100,8 +139,8 @@ bullets. Anything above the first heading is ignored.
   and blinks. The update offer links to what is new in that version.
 - With a game theme on, triple-click an empty spot to pile your boxes in a
   corner and see the picture; one click brings them back.
-- New, quieter sounds throughout (JC Sounds, CC BY 4.0), loading orbs you
-  can actually see, and Saira as the only font.
+- New, quieter sounds throughout (JC Sounds, CC BY 4.0), and Saira as the
+  only font.
 
 ## 1.7.0 — Calmer sounds, panels you can move, and your games as themes
 
@@ -306,24 +345,11 @@ bullets. Anything above the first heading is ignored.
   stops completely.
 - Two typefaces are gone because their numbers wobbled sideways as they
   changed. Saira is the default and Exo 2 is the other choice.
-- Right click no longer explains things for now, and the little dotted
-  "busy" circles are gone while they find a better home.
+- Right click no longer explains things for now.
 
 ## 1.3.0 — You can see when it is working
 
-- Anywhere Nitpick is busy, a small moving orb now says so: looking something
-  up, waiting for a game's server to answer for the first time, working out
-  what is wrong, downloading an update, and Nit while he thinks of an answer.
-- Every old spinning circle is gone. There is one way of saying "this is
-  happening" now, and it is the same everywhere.
-- The orb is always plain grey. Never green, amber or red, so it can never be
-  mistaken for a verdict. It only ever means something is happening.
-- Nothing flickers at you. If a job finishes in under a third of a second, no
-  orb ever appears at all.
-- Nit has a slow resting orb when nothing is going on. You can switch it off in
-  his settings if you would rather nothing moved.
-- The orbs follow your theme, stop while the window is behind something else,
-  and hold still if your PC is set to reduce motion.
+- Every old spinning circle is gone.
 
 ## 1.2.1 — A window without a browser in it
 

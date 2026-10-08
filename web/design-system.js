@@ -160,6 +160,7 @@ var SCALES = [
   ["crimson", "Crimson", "broken",           [2,3,9]]
 ];
 var PRODUCT = [
+  ["Roles: a game theme swaps the window, the surfaces and the main action", ["--canvas","--surface","--raised","--primary","--primaryInk","--secondary","--accent"]],
   ["Surfaces, darkest to lightest", ["--bg","--rail","--panel","--elev","--ctl"]],
   ["Hairlines",             ["--line","--line2"]],
   ["Text",                  ["--txt","--mute","--dim","--off","--fg","--fg-dim","--fg-faint",
@@ -469,13 +470,15 @@ var MOTIONWORDS = [
   ["--stagger", "between the items of one group, top to bottom"],
   ["--recede", "the board behind a dialog"],
   ["--press", "something pulled"],
-  ["--hold-grow", "a card being held, by the time it lifts"],
+  ["--hold-grow", "a card being held: a slow creep, by the time it pops"],
+  ["--lift-peak", "the pop: a burst to just past where it lands"],
   ["--lifted", "a card lifted out of the board, ready to move"],
-  ["--shake", "how far the other cards give when one lifts"],
+  ["--shake", "how far the other cards jolt when one pops"],
   ["--pane-hold-grow", "a panel column being held, by the time it lifts"],
   ["--pane-lifted", "a panel column lifted, ready to carry"],
-  ["--pile-w", "a box in the pile a game theme gathers, at most this wide"],
+  ["--pile-w", "a box in the pile a game theme gathers, drawn this wide"],
   ["--pile-step", "under the pointer, each box in that pile shows this much more of itself"],
+  ["--pile-shade", "a box in that pile, on the one in front of it: a barely-there shadow"],
   ["--planet-hover", "a planet under the pointer in the welcome"],
   ["--lift", "its very soft shadow"]
 ];
@@ -640,10 +643,11 @@ var REST = [
   ["Scrim", ["--ovBg"], "The only overlay backdrop in the product."],
   ["Growing", ["--dur-grow", "--dur-shrink"], "A card into its detail and back: it answers the click at once and decelerates into place."],
   ["Grain", ["--grain"], "A 4% monochrome grain over a shallow gradient, so it never bands into lines."],
-  ["Holding", ["--hold", "--pane-hold"], "How long a card, or a panel column, is held before it lifts out to be moved. It grows the whole time, then pops out."],
+  ["Holding", ["--hold-grace", "--hold", "--pane-hold"], "A press that moves within the grace is a pull: the card gives a few pixels and springs back. Held past it, the lift is committed: the card creeps larger until the hold is up, then pops out in one burst."],
+  ["Window glows", ["--glow-strong", "--glow-soft"], "Every window over the app carries two large, faint glows from the status hues, at these strengths. Each window places its own; they are felt rather than seen."],
   ["Hover edge", ["--lineHover"], "A hovered field or tile: its edge goes one step up, never to a bright outline."],
   ["Game themes", ["--gt"],
-   "One hue per game theme, used only to tint the dark fade over that game's poster behind the board."],
+   "One hue per game theme. It tints the dark fade over that game's poster, and the window, the surfaces and the main action take a little of it. Status colours never change."],
   ["Nit", ["--robot", "--robotEdge","--robotEdge", "--robotEye", "--eye",
            "--robotGlowIn", "--robotGlowOut", "--robotGlow", "--shadow"],
    "Nit's own tokens, kept exactly as they were, and --shadow is the "
