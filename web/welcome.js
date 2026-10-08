@@ -404,7 +404,7 @@ function paintSearch(){
       var got = W.games[it.id];
       return '<button class="gr' + (got ? " got" : "") + '" data-id="' + esc(it.id) + '"><span class="gthumb">' + (it.img ? '<img src="' + esc(it.img) + '" alt="">' : '') + '<i>' + esc(it.name.charAt(0)) + '</i></span>' +
         '<span>' + esc(it.name) + '</span><em>' + (got ? "Picked" : it.where) + '</em></button>';
-    }).join("") : '') + (note ? '<div class="gnote">' + orbHtml("searching", 48, "gsearch") + '<span>' + esc(note) + '</span></div>' : '');
+    }).join("") : '') + (note ? '<div class="gnote"><span>' + esc(note) + '</span></div>' : '');
     box.querySelectorAll(".gr").forEach(function(b){
       var img = b.querySelector("img"); if (img) img.addEventListener("error", function(){ b.querySelector(".gthumb").classList.add("noart"); });
       b.addEventListener("click", function(){

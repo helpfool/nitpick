@@ -106,7 +106,9 @@ var NITEYES = (function(){
   function run(cv, ink){
     var raf = 0, last = performance.now(), still = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
     function frame(now){
-      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      /* every animation off in Settings: he holds still */
+      var frozen = document.documentElement.dataset.motion === "off";
+      var dt = frozen ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
       // the pointer is followed smoothly, and how long it has rested is counted
       P.x = lerp(P.x, P.tx, Math.min(1, dt*14)); P.y = lerp(P.y, P.ty, Math.min(1, dt*14));
       P.speed *= Math.exp(-dt*4);
@@ -118,7 +120,7 @@ var NITEYES = (function(){
         var g = cv.getContext("2d"), k = Math.min(W / EYE.bw, H / EYE.bh);
         g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
         g.translate((W - EYE.bw*k) / 2, (H - EYE.bh*k) / 2); g.scale(k, k);
-        g.fillStyle = ink(); g.fill(shape(dt, box, still));
+        g.fillStyle = ink(); g.fill(shape(dt, box, still || frozen));
       }
       raf = requestAnimationFrame(frame);
     }

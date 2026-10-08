@@ -91,7 +91,7 @@ function speedBuild(){
         '<button class="btn primary spgo" id="spGo">Start test</button></div></div></div>' +
     /* the test as it runs: the chart, with where it is and what it is doing on it */
     '<div class="spchart"><canvas id="spCanvas"></canvas>' +
-      '<div class="spstate" id="spState"><span class="spstateorb" id="spOrb"></span><div><b id="spPhase">Ready when you are.</b>' +
+      '<div class="spstate" id="spState"><div><b id="spPhase">Ready when you are.</b>' +
       '<span id="spSub">Uses Cloudflare\'s free speed test. Nothing else is sent anywhere.</span></div></div>' +
       '<div class="spbar"><i id="spBar"></i></div></div>' +
     /* what it means: what the line is good for, then whether it holds up */
@@ -161,7 +161,7 @@ function monSet(on){
 function speedView(v, instant){
   var was = SPD.view; SPD.view = v;
   $("spView").dataset.v = v === "test" ? "watch" : "test";
-  $("spView").textContent = v === "test" ? "Keep watching" : "Test now";
+  paintSpView();
   var out = $(was === "test" ? "spTest" : "spWatch"), inn = $(v === "test" ? "spTest" : "spWatch");
   if (instant || was === v){ out.classList.remove("on"); inn.classList.add("on"); }
   else {
@@ -198,8 +198,6 @@ function speedPaint(s){
   $("spDur").classList.toggle("locked", run);
   $("spSave").hidden = !done;
   $("spBar").style.width = (run ? (s.progress || 0) * 100 : 0).toFixed(1) + "%";
-  /* what it is doing, with the orb while there is something to wait for */
-  orbSlot($("spOrb"), run ? "searching" : null, 48, "speed");
   $("spState").classList.toggle("on", !done);
   $("spPhase").textContent = run ? (PHASESAY[s.phase] || "Starting") : s.state === "error" ? "The test did not finish." : s.stopped ? "Stopped." : done ? "" : "Ready when you are.";
   $("spSub").textContent = run ? "Part " + (["latency", "download", "upload"].indexOf(s.phase) + 1) + " of 3. Press Stop to end it now."
@@ -328,11 +326,22 @@ function monPoll(){
     else if (topPanel() === "ovSpeed") SPD.mpoll = setTimeout(monPoll, 5000);
   }).catch(function(){});
 }
+/* Keep watching is on: the live dot beside Speed test in the sidebar, and in
+   front of Keep watching in the panel, which opens on the other tab */
 function paintMonDot(on){
-  var b = document.querySelector('.ri[data-a="speed"]'); if (!b) return;
-  var d = b.querySelector(".mondot");
-  if (on && !d){ d = document.createElement("i"); d.className = "mondot"; d.title = "Keep watching is on"; b.appendChild(d); }
-  else if (!on && d) d.remove();
+  SPD.live = !!on;
+  var b = document.querySelector('.ri[data-a="speed"]');
+  if (b){
+    var d = b.querySelector(".live");
+    if (on && !d){ d = document.createElement("i"); d.className = "live"; d.title = "Keep watching is on"; b.appendChild(d); }
+    else if (!on && d) d.remove();
+  }
+  paintSpView();
+}
+function paintSpView(){
+  var v = $("spView"); if (!v) return;
+  var test = SPD.view === "test";
+  v.innerHTML = (test && SPD.live ? '<i class="live" title="Keep watching is on"></i>' : '') + (test ? "Keep watching" : "Test now");
 }
 function scoreWord(v){ return v >= 75 ? "great" : v >= 62.5 ? "good" : v >= 37.5 ? "average" : v >= 12.5 ? "poor" : "bad"; }
 /* the readings in the range showing: one a second for the last ten minutes, then one per ten seconds */
@@ -362,7 +371,7 @@ function monPaint(m){
   /* the first minute: something is on its way, and says so */
   var wait = $("monWait");
   wait.classList.toggle("on", filling);
-  if (filling && !wait.firstChild) wait.innerHTML = orbHtml("listening", 64, "monfill") + '<span>Listening to your line</span>';
+  if (filling && !wait.firstChild) wait.innerHTML = '<span>Listening to your line</span>';
   if (!filling && wait.firstChild) wait.innerHTML = "";
   var put = function(k, v, unit){ var b = $("monv_" + k); b.firstChild.textContent = v == null || v < 0 ? "—" : (unit === "%" ? (v === 0 ? "0" : v.toFixed(v < 1 ? 2 : 1)) : Math.round(v)); };
   put("delay", n.delay); put("jitter", n.jitter); put("down", n.down, "%"); put("up", m.win ? n.up : -1, "%");

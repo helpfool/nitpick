@@ -91,26 +91,38 @@
   --stagger:30ms;      /* between the items of one group, top to bottom */
   --recede:0.985;      /* the board behind a dialog */
   --press:1.015;       /* something pulled: barely larger */
-  --hold-grow:1.12;    /* a card being held, by the time it lifts: plainly growing */
-  --lifted:1.15;       /* a card lifted out of the board: the same pop on top of that */
-  --shake:2px;         /* how far the other cards give when one pops */
+  --hold-grow:1.05;    /* a card being held: a slow creep, most of the way to the lift */
+  --lift-peak:1.12;    /* then the pop: a burst to just past where it lands */
+  --lifted:1.10;       /* and where it settles, lifted out of the board */
+  --shake:6px;         /* how far the other cards jolt when one pops */
   --pane-hold-grow:1.01; /* a panel column being held: a tall thing grows less */
-  --pile-w:240px;      /* a box in the pile, at most this wide */
+  --pile-w:240px;      /* a box in the pile, drawn this wide */
   --pile-step:12px;    /* under the pointer, each box in the pile shows this much more of itself */
+  --pile-shade:0 -4px 24px color-mix(in srgb,var(--black) 24%,transparent);   /* a box in the pile, on the one in front: barely there */
   --pane-lifted:1.025;   /* and lifted, ready to carry */
-  --dur-shake:260ms;   /* and for how long */
+  --dur-shake:280ms;   /* and for how long */
+  --dur-pop:320ms;     /* the burst and its settle */
+  --dur-unpile:120ms;  /* between one box leaving the pile and the next */
+  --dur-live:1800ms;   /* one ring of the live dot: something is being watched right now */
   --planet-hover:1.04; /* a planet under the pointer in the welcome */
   --lift:0 12px 32px color-mix(in srgb,var(--black) 70%,transparent);   /* its very soft shadow */
-  --hold:646ms;        /* holding a card this long picks it up; with the pop after it, 826ms in all */
+  --hold-grace:80ms;   /* a press that moves before this is a pull, not a hold */
+  --hold:680ms;        /* holding a card this long picks it up; with the pop after it, 1s in all */
   --pane-hold:1000ms;  /* holding a panel column this long lifts it */
 }
 /* Windows' animation effects off: nothing travels, things fade, quickly */
 @media (prefers-reduced-motion: reduce){
   :root{
-    --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1; --hold-grow:1; --lifted:1; --planet-hover:1; --shake:0px; --pane-hold-grow:1; --pane-lifted:1;
+    --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1; --hold-grow:1; --lift-peak:1; --lifted:1; --planet-hover:1; --shake:0px; --pane-hold-grow:1; --pane-lifted:1;
     --dur-move:120ms; --dur-exit:100ms; --dur-enter:120ms; --dur-expand:120ms; --dur-open:120ms; --dur-data:120ms;
     --dur-grow:120ms; --dur-shrink:120ms; --dur-quick:100ms; --dur-quick-exit:80ms;
   }
+}
+/* Settings, Accessibility: no motion at all. Nothing travels, grows or fades */
+:root[data-motion="off"]{
+  --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1; --hold-grow:1; --lift-peak:1; --lifted:1; --planet-hover:1; --shake:0px; --pane-hold-grow:1; --pane-lifted:1;
+  --dur-state:0ms; --dur-move:0ms; --dur-quick:0ms; --dur-quick-exit:0ms; --dur-exit:0ms; --dur-enter:0ms; --dur-expand:0ms;
+  --dur-open:0ms; --dur-grow:0ms; --dur-shrink:0ms; --dur-data:0ms; --dur-shake:0ms; --dur-pop:0ms; --dur-unpile:0ms;
 }
 
 /* --font is the face. --fontSize normalises x-height against the scale's
@@ -169,11 +181,13 @@
   --t-label-micro-weight:600; --t-label-micro-line:1.2; --t-label-micro-track:.16em;
 }
 
-/* Colour tokens, two layers.
+/* Colour tokens, three layers.
    1. System: GitHub Primer's dark palette (@primer/primitives 7, the
       classic dark theme), by scale and step. Step 0 is the lightest.
-   2. Product: every colour name used in app.js, style.css and the download
-      page, resolved to a system step. Nothing else in the code names a colour.
+   2. Roles: the colours that carry the most weight, by name. A game theme
+      swaps some of them; the status colours never change.
+   3. Product: every colour name used in app.js, style.css and the download
+      page, resolved to a role or a system step. Nothing else in the code names a colour.
    No shadow tokens live here, apart from Nit's. */
 
 /* ============ 1. colour system ============ */
@@ -206,15 +220,27 @@
   --crimson-9:color-mix(in srgb,var(--crimson-3) 16%,var(--gray-9));
 }
 
-/* ============ 2. product ============ */
+/* ============ 2. roles ============ */
+
+:root,[data-theme]{
+  --canvas:var(--black);      /* the window and the sidebar */
+  --surface:var(--gray-9);    /* cards and panels */
+  --raised:var(--gray-8);     /* dialogs and popovers, over the surface */
+  --primary:var(--gray-0);    /* the main action */
+  --primaryInk:var(--black);  /* text on it */
+  --secondary:var(--gray-7);  /* quiet controls, chips, wells */
+  --accent:var(--gray-0);     /* what is selected: the mark beside it */
+}
+
+/* ============ 3. product ============ */
 
 :root,[data-theme]{
   /* surfaces, darkest to lightest */
-  --bg:var(--black);          /* the window */
-  --rail:var(--black);        /* the sidebar, set apart by its edge */
-  --panel:var(--gray-9);      /* cards and panels */
-  --elev:var(--gray-8);       /* raised: dialogs, Nit's bubble */
-  --ctl:var(--gray-7);        /* controls, chips, wells */
+  --bg:var(--canvas);         /* the window */
+  --rail:var(--canvas);       /* the sidebar, set apart by its edge */
+  --panel:var(--surface);     /* cards and panels */
+  --elev:var(--raised);       /* raised: dialogs, Nit's bubble */
+  --ctl:var(--secondary);     /* controls, chips, wells */
 
   /* hairlines */
   --line:var(--gray-7);
@@ -247,11 +273,11 @@
   --mid:var(--slow);       --midInk:var(--slowInk);
   --hot:var(--bad);        --hotInk:var(--badInk);
 
-  /* primary action: neutral, never a status colour */
-  --btnFill:var(--gray-0);
+  /* primary action: never a status colour */
+  --btnFill:var(--primary);
   --invTxt:var(--black);
   --invMute:var(--gray-5);
-  --btnTxt:var(--invTxt);
+  --btnTxt:var(--primaryInk);
   --new:var(--gray-0);
   --blue:var(--gray-0);
 
@@ -305,9 +331,10 @@
 }
 
 /* ============ game themes ============ */
-/* One hue per game, and it is used for one thing only: a faint light and
-   pattern in the empty window behind the board. Never a card, text, a
-   control or a status. Matches a nested [data-gtheme] too, for the picker. */
+/* One hue per game. It tints the fade over the poster behind the board, and
+   it swaps three roles: the window, the surfaces and the main action. Never
+   text, a status or anything that means good or bad. --gt matches a nested
+   [data-gtheme] too, for the picker. */
 :root{ --gt:transparent; }
 [data-gtheme="halo"]{    --gt:#4fc3b0; }   /* the energy shield */
 [data-gtheme="vt2"]{     --gt:#7fbf4a; }   /* warpstone green */
@@ -321,6 +348,19 @@
 [data-gtheme="rust"]{    --gt:#ce5a2b; }   /* corrugated rust */
 [data-gtheme="pubg"]{    --gt:#d8b45a; }   /* map khaki */
 [data-gtheme="rivals"]{  --gt:#9b6bff; }   /* comic-book violet */
+:root[data-gtheme]{
+  --canvas:color-mix(in oklab,var(--gt) 5%,var(--black));
+  --surface:color-mix(in oklab,var(--gt) 8%,var(--gray-9));
+  --raised:color-mix(in oklab,var(--gt) 8%,var(--gray-8));
+  --primary:color-mix(in oklab,var(--gt) 72%,var(--gray-0));
+}
+
+/* Soft light inside every window over the app: two large, faint glows from
+   the status hues, felt rather than seen. Each window places its own. */
+:root{
+  --glow-strong:13%;
+  --glow-soft:7%;
+}
 
 /* A faint grain laid over a shallow gradient, so a dark one never shows its
    8-bit steps as lines. Monochrome noise at 4%: felt, not seen. */

@@ -213,6 +213,7 @@ var NITMAP = [
   ["#swRobotSound", "My sounds.", "One tone per expression. Struck glass, tuned so nothing lands sour after twelve hours."],
   ["#swRobotVoice", "My voice.", "I blip out each letter as it appears. Not words - I do not have any. Turn it off and I go quiet."],
   ["#swMotion", "Springy cards.", "Grab a card and pull it and it stretches, then snaps back. Purely for fun. Off makes the board completely still."],
+  ["#swStill", "No motion at all.", "Every animation in Nitpick, off. Windows, panels and boxes still open and close, they just do it at once."],
   ["#swCompact", "Compact cards.", "Hides the row of statistics so the big ping number and the graph get more room."],
   ["#swBell", "The master switch for alerts.", "Off means nothing interrupts you at all. Anything you do yourself is still confirmed."],
   ["#alertList .sw2", "One kind of alert.", "Whether this particular kind of change is worth me saying something about."],
