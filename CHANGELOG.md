@@ -7,6 +7,12 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.0.1 — A clearer update check
+
+- When Nitpick cannot reach the site to check for an update, the small note
+  beside your version now says the check failed, instead of claiming it has
+  not been checked yet. The line underneath still says what went wrong.
+
 ## 2.0.0 — Poster view, a fiery reset, and one zoom for every box
 
 - Dragging to select text in a field no longer closes the window when you let

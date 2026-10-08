@@ -1076,7 +1076,7 @@ function paintVerRow(u){
   /* the same shape as the card beside it: a label, a number, one line, one button */
   r.innerHTML = '<span class="splab">YOUR VERSION</span>' +
     '<div class="abval"><b>' + esc(u.version) + '</b><em class="' + (u.newer ? "up" : "") + '">' +
-      (u.newer ? esc(u.latest) + " is out" : u.latest ? "the newest" : "not checked yet") + '</em></div>' +
+      (u.newer ? esc(u.latest) + " is out" : u.state === "error" ? "the check failed" : u.latest ? "the newest" : "not checked yet") + '</em></div>' +
     '<p>' + esc(updSay(u)) + (busy ? '<span class="verbar"><i style="width:' + u.pct + '%"></i></span>' : "") + '</p>' +
     '<div class="abact">' + btn + '</div>';
   var b = $("vGo");
