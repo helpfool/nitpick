@@ -326,14 +326,20 @@ function monPoll(){
     else if (topPanel() === "ovSpeed") SPD.mpoll = setTimeout(monPoll, 5000);
   }).catch(function(){});
 }
-/* Keep watching is on: the live dot beside Speed test in the sidebar, and in
-   front of Keep watching in the panel, which opens on the other tab */
+/* Keep watching is on: a small signal that keeps sending out its waves, on
+   Speed test in the sidebar and in front of Keep watching in the panel,
+   which opens on the other tab */
+function monIcon(){
+  return '<svg class="mon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" role="img" aria-label="Keep watching is on">' +
+    '<title>Keep watching is on: your line is being watched right now</title><circle class="m0" cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>' +
+    '<path class="m1" d="M8.6 8.6a4.8 4.8 0 0 0 0 6.8M15.4 8.6a4.8 4.8 0 0 1 0 6.8"/><path class="m2" d="M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13"/></svg>';
+}
 function paintMonDot(on){
   SPD.live = !!on;
   var b = document.querySelector('.ri[data-a="speed"]');
   if (b){
-    var d = b.querySelector(".live");
-    if (on && !d){ d = document.createElement("i"); d.className = "live"; d.title = "Keep watching is on"; b.appendChild(d); }
+    var d = b.querySelector(".monwatch");
+    if (on && !d){ d = document.createElement("i"); d.className = "monwatch"; d.innerHTML = monIcon(); b.appendChild(d); }
     else if (!on && d) d.remove();
   }
   paintSpView();
@@ -341,7 +347,7 @@ function paintMonDot(on){
 function paintSpView(){
   var v = $("spView"); if (!v) return;
   var test = SPD.view === "test";
-  v.innerHTML = (test && SPD.live ? '<i class="live" title="Keep watching is on"></i>' : '') + (test ? "Keep watching" : "Test now");
+  v.innerHTML = (test && SPD.live ? monIcon() : '') + (test ? "Keep watching" : "Test now");
 }
 function scoreWord(v){ return v >= 75 ? "great" : v >= 62.5 ? "good" : v >= 37.5 ? "average" : v >= 12.5 ? "poor" : "bad"; }
 /* the readings in the range showing: one a second for the last ten minutes, then one per ten seconds */

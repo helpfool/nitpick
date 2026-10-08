@@ -160,7 +160,7 @@ var SCALES = [
   ["crimson", "Crimson", "broken",           [2,3,9]]
 ];
 var PRODUCT = [
-  ["Roles: a game theme swaps the window, the surfaces and the main action", ["--canvas","--surface","--raised","--primary","--primaryInk","--secondary","--accent"]],
+  ["Roles: the colours that carry the most weight, by name", ["--canvas","--surface","--raised","--primary","--primaryInk","--secondary","--accent"]],
   ["Surfaces, darkest to lightest", ["--bg","--rail","--panel","--elev","--ctl"]],
   ["Hairlines",             ["--line","--line2"]],
   ["Text",                  ["--txt","--mute","--dim","--off","--fg","--fg-dim","--fg-faint",
@@ -473,7 +473,7 @@ var MOTIONWORDS = [
   ["--hold-grow", "a card being held: a slow creep, by the time it pops"],
   ["--lift-peak", "the pop: a burst to just past where it lands"],
   ["--lifted", "a card lifted out of the board, ready to move"],
-  ["--shake", "how far the other cards jolt when one pops"],
+  ["--wiggle", "while one card is held out, how far each of the others swings either side of upright"],
   ["--pane-hold-grow", "a panel column being held, by the time it lifts"],
   ["--pane-lifted", "a panel column lifted, ready to carry"],
   ["--pile-w", "a box in the pile a game theme gathers, drawn this wide"],
@@ -493,7 +493,7 @@ function drawMotionWords(host){
 }
 function drawEasing(){
   var host = $("easing"); host.innerHTML = "";
-  ["--ease", "--ease-out", "--ease-in", "--ease-open", "--ease-hold"].forEach(function(t){ drawCurve(host, t); });
+  ["--ease", "--ease-out", "--ease-in", "--ease-open", "--ease-hold", "--ease-swing"].forEach(function(t){ drawCurve(host, t); });
   drawMotionWords(host);
 }
 function drawCurve(host, tok){
@@ -644,10 +644,13 @@ var REST = [
   ["Growing", ["--dur-grow", "--dur-shrink"], "A card into its detail and back: it answers the click at once and decelerates into place."],
   ["Grain", ["--grain"], "A 4% monochrome grain over a shallow gradient, so it never bands into lines."],
   ["Holding", ["--hold-grace", "--hold", "--pane-hold"], "A press that moves within the grace is a pull: the card gives a few pixels and springs back. Held past it, the lift is committed: the card creeps larger until the hold is up, then pops out in one burst."],
-  ["Window glows", ["--glow-strong", "--glow-soft"], "Every window over the app carries two large, faint glows from the status hues, at these strengths. Each window places its own; they are felt rather than seen."],
+  ["Glass", ["--r-win", "--glass-blur", "--glass-frost", "--glass-sat", "--glass-bright", "--glass-contrast", "--glass-mask-1", "--glass-mask-2",
+             "--glass-tint-top", "--glass-tint-bottom", "--glass-plate", "--glass-plate-h", "--glass-sheen", "--glass-edge-top", "--glass-ring",
+             "--glass-grain", "--glass-shadow"],
+   "Every window over the app is frosted glass, layered back to front: a light blur over the whole pane with the light and colour pulled back, two heavier passes faded downward, a tint denser at the top, a plate under the lower text, a barely-there sheen, a top edge and a ring, then grain. It fades at its own size and never scales. Asked for less transparency, it is opaque."],
   ["Hover edge", ["--lineHover"], "A hovered field or tile: its edge goes one step up, never to a bright outline."],
   ["Game themes", ["--gt"],
-   "One hue per game theme. It tints the dark fade over that game's poster, and the window, the surfaces and the main action take a little of it. Status colours never change."],
+   "One hue per game theme, used only to tint the dark fade over that game's poster behind the board. A game theme changes the background and nothing else."],
   ["Nit", ["--robot", "--robotEdge","--robotEdge", "--robotEye", "--eye",
            "--robotGlowIn", "--robotGlowOut", "--robotGlow", "--shadow"],
    "Nit's own tokens, kept exactly as they were, and --shadow is the "
