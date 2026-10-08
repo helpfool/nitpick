@@ -475,7 +475,7 @@ var MOTIONWORDS = [
   ["--pane-hold-grow", "a panel column being held, by the time it lifts"],
   ["--pane-lifted", "a panel column lifted, ready to carry"],
   ["--pile-w", "a box in the pile a game theme gathers, at most this wide"],
-  ["--pile-step", "each box in that pile, up and across from the one beneath"],
+  ["--pile-step", "under the pointer, each box in that pile shows this much more of itself"],
   ["--planet-hover", "a planet under the pointer in the welcome"],
   ["--lift", "its very soft shadow"]
 ];

@@ -105,16 +105,21 @@ body.raildrag,body.raildrag *{cursor:ew-resize !important}
 /* A game theme is its poster, behind the main area only: it starts where the
    sidebar ends and moves with it. A dark fade lies over it, heaviest at the
    top and the bottom and at both sides, the way a streaming service darkens
-   its hero art, so everything on top keeps its contrast. */
+   its hero art, so everything on top keeps its contrast. Behind the boxes the
+   picture is softly blurred, a backdrop; with the boxes gathered it is sharp. */
 .poster{position:fixed;top:0;right:0;bottom:0;left:var(--railw);z-index:0;pointer-events:none;opacity:0;
   --fade:color-mix(in srgb,var(--gt) 6%,var(--bg));
+  transition:opacity var(--dur-enter) var(--ease),left var(--dur-move) var(--ease)}
+.poster::before,.poster::after{content:"";position:absolute;inset:0}
+.poster::before{inset:calc(var(--sp-16) * -1);background:var(--poster,none) center 22% / cover no-repeat;
+  filter:blur(5px);transition:filter var(--dur-data) var(--ease)}  /* raw-ok: the backdrop's blur, not spacing */
+body.posterview .poster::before{filter:blur(0px)}
+.poster::after{
   background:var(--grain),
     linear-gradient(180deg,color-mix(in oklab,var(--fade) 84%,transparent) 0%,color-mix(in oklab,var(--fade) 66%,transparent) 24%,
       color-mix(in oklab,var(--fade) 80%,transparent) 55%,var(--fade) 92%),
-    linear-gradient(90deg,color-mix(in oklab,var(--fade) 72%,transparent) 0%,transparent 30%,transparent 70%,color-mix(in oklab,var(--fade) 72%,transparent) 100%),
-    var(--poster,none) center 22% / cover no-repeat;
-  background-size:128px 128px,100% 100%,100% 100%,cover;
-  transition:opacity var(--dur-enter) var(--ease),left var(--dur-move) var(--ease)}
+    linear-gradient(90deg,color-mix(in oklab,var(--fade) 72%,transparent) 0%,transparent 30%,transparent 70%,color-mix(in oklab,var(--fade) 72%,transparent) 100%);
+  background-size:128px 128px,100% 100%,100% 100%}
 body.pinned .poster{left:var(--railOpen)}
 :root[data-gtheme] .poster.ready{opacity:1}
 .app{position:relative;z-index:1;height:100vh;margin-left:var(--railw);display:flex;flex-direction:column;gap:var(--sp-16);
@@ -139,6 +144,9 @@ header{flex:none;display:flex;align-items:center;gap:var(--sp-16);min-height:0;m
 .diag{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;display:flex;align-items:center}
 .diag.ok{color:var(--fastInk)} .diag.warn{color:var(--slowInk)} .diag.bad{color:var(--badInk)}
 .meta{display:flex;gap:var(--sp-16);color:var(--dim);white-space:nowrap}
+/* poster view: the verdict's tag alone on the left, the icons alone on the right */
+.diag,.meta{transition:opacity var(--dur-move) var(--ease),visibility var(--dur-move)}
+body.posterview .diag,body.posterview .meta{opacity:0;visibility:hidden}
 .meta b{color:var(--mute)}
 .hacts{display:flex;align-items:center;gap:var(--sp-4);flex:none;margin-left:var(--sp-8)}
 .hsep{width:1px;height:18px;background:var(--line2);margin:0 var(--sp-4);flex:none}
@@ -153,6 +161,11 @@ header{flex:none;display:flex;align-items:center;gap:var(--sp-16);min-height:0;m
 .hicon.off{color:var(--dim)}
 /* the product's main action, named, among the quiet icons */
 .hadd{display:inline-flex;align-items:center;gap:var(--sp-8);height:32px;padding:0 var(--sp-16) 0 var(--sp-8);margin:0 var(--sp-4);white-space:nowrap}
+/* poster view: the named button is a plus, one of the icons */
+body.posterview .hadd{width:32px;padding:0;margin:0;gap:0;justify-content:center;background:none;color:var(--mute);
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+body.posterview .hadd:hover{background:var(--ctl);color:var(--txt);filter:none}
+body.posterview .hadd .hlab{display:none}
 
 /* ---------------- cards ---------------- */
 .grid{display:grid;gap:var(--sp-16);min-height:0;position:relative}
@@ -178,7 +191,9 @@ header{flex:none;display:flex;align-items:center;gap:var(--sp-16);min-height:0;m
 .card.leaving{z-index:0;pointer-events:none}
 /* gathered into the pile: drawn on top of the board, nothing in them answers */
 .card.piled{pointer-events:none;border-color:var(--line2)}
-body.piled .grid{cursor:pointer}
+/* the columns gathered with them: nothing in them answers until they are brought back */
+.panel.piled{pointer-events:none;border-color:var(--line2)}
+body.pilehot,body.pilehot *{cursor:pointer}
 /* unlocked: every card can be picked up, and says so without moving */
 body.arrange .card{border-style:dashed;border-color:var(--line2)}
 body.arrange .card.lifted{border-style:solid}
@@ -265,6 +280,9 @@ body.detail .stats{opacity:1}
 @container card (max-width:220px){ .card:not(.open) .badge span{display:none} .card:not(.open) .badge{padding:0 var(--sp-8)} }
 
 /* ---------------- removing a box, asked in its own card ---------------- */
+/* reset stats, asked right under the pointer */
+.rsask{position:fixed;z-index:151;width:min(300px,calc(100vw - var(--sp-16)));display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-16);
+  padding:var(--sp-16);border-radius:var(--r-md);background:var(--elev);border:var(--bw-1) solid var(--line2);box-shadow:var(--lift)}
 .card > .ask{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:var(--sp-16);
   padding:var(--sp-16);border-radius:inherit;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(3px)}
 .askq b{display:block;color:var(--txt)}
@@ -1416,6 +1434,15 @@ body.nitout .nithome{opacity:.5}
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .mopt:hover,.mopt:focus-visible{background:var(--ctl);color:var(--txt)}
 .mopt.on{color:var(--txt)}
+/* what was typed into a field before, under it: the menu's surface and options */
+.typed{position:fixed;z-index:151;display:flex;flex-direction:column;gap:2px;padding:var(--sp-4);  /* raw-ok: hairline rhythm between options */
+  background:var(--elev);border:var(--bw-1) solid var(--line2);border-radius:var(--r-md);max-height:min(320px,50vh);overflow-y:auto}
+.typed[hidden]{display:none}
+.typed .mopt{overflow:hidden;text-overflow:ellipsis}
+.typed .mopt.hi{background:var(--ctl);color:var(--txt)}
+/* the engine's autofill colours never reach a field: it keeps its own surface and ink */
+input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus,input:autofill{
+  -webkit-text-fill-color:var(--txt);caret-color:var(--txt);transition:background-color 0s 99999s}  /* raw-ok: holds the engine's fill off for good */
 
 /* ---------------- add target: search, paste, browse ---------------- */
 /* one height for every tab, set by the tallest; the lists scroll inside it */
