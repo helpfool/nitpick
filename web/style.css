@@ -83,7 +83,7 @@ body.raildrag div.app{margin-left:var(--railLive);transition:none}
 body.raildrag div.poster{left:var(--railLive);transition:none}
 body.raildrag,body.raildrag *{cursor:ew-resize !important}
 .rail .ri.on{color:var(--txt)}
-.rail .ri.on::before{content:"";position:absolute;left:0;top:calc(50% - 10px);width:3px;height:20px;border-radius:0 var(--r-xs) var(--r-xs) 0;background:var(--accent)}
+.rail .ri.on::before{content:"";position:absolute;left:0;top:calc(50% - 10px);width:3px;height:20px;border-radius:0 var(--r-xs) var(--r-xs) 0;background:var(--txt)}
 .rail .ri{position:relative}
 .rail .ri.warn{color:var(--slowInk)} .rail .ri.warn::before{background:var(--slow)}
 .rail .ri.danger:hover{color:var(--badInk)}
@@ -197,12 +197,13 @@ body.posterview .hadd .hlab{display:none}
 .card.piled{pointer-events:none;border-color:var(--line2);box-shadow:var(--pile-shade)}
 /* in the pile a box is its name and its ping, both sized for the pile: the
    tags come out only while the pile opens under the pointer */
-.card.pilecut .addr,.card.pilecut .trend,.card.pilecut .sub{display:none}
-.card.pilecut.tagsout .sub{display:flex;animation:pilefade var(--dur-move) var(--ease-out)}
+.card.pilecut .addr,.card.pilecut .trend{display:none}
+.card.pilecut .sub{height:0;margin-top:calc(var(--sp-4) * -1);opacity:0;
+  transition:height var(--dur-pile) var(--ease),margin var(--dur-pile) var(--ease),opacity var(--dur-pile) var(--ease)}
+.card.pilecut.tagsout .sub{height:20px;margin-top:0;opacity:1}
 /* every box in the pile is drawn --pile-w wide, so sizes follow the box's own width */
 .card.pilecut .nm{font-size:7.6cqi;line-height:1.15}
 .card.pilecut .now{font-size:11cqi}
-@keyframes pilefade{from{opacity:0}to{opacity:1}}
 /* the columns gathered with them: nothing in them answers until they are brought back */
 .panel.piled{pointer-events:none;border-color:var(--line2)}
 body.pilehot,body.pilehot *{cursor:pointer}
@@ -312,12 +313,13 @@ body.detail .stats{opacity:1}
 /* the sheet has taken over its outline: same place, same surface, so this is invisible */
 .card.open.skinless{background:transparent;border-color:transparent}
 .card.open.skinless::before{opacity:0}
-/* edit, remove and close: the open card's own controls, together in its top right corner */
-.card.open .top{padding-right:calc(var(--sp-64) * 2 + var(--sp-32))}
+/* the open card's own controls: close in its top right corner, and edit,
+   alerts and remove in one column under it, with the content kept clear of them */
+.card.open .top,.card.open .dwhat,.card.open .dtools .row{padding-right:calc(var(--sp-32) + var(--sp-16))}
 .card.open .who{gap:var(--sp-8)}
 .card.open .readout{gap:0}
 .card.open .trend{color:var(--mute)}
-.card > .dacts{position:absolute;top:var(--sp-8);right:var(--sp-8);z-index:1;display:flex;align-items:center;gap:var(--sp-4)}
+.card > .dacts{position:absolute;top:var(--sp-8);right:var(--sp-8);z-index:1;display:flex;flex-direction:column;align-items:center;gap:var(--sp-4)}
 .dacts .edit{border-radius:var(--r-md)}
 .dacts .edit.off{color:var(--slowInk)}
 /* a box kept quiet says so, small, beside its name */
@@ -370,7 +372,7 @@ body.paused .grid{
    edge: Under the hood's tab icons live on it open or folded, and Live
    events shows its counts and newest moments there when folded. */
 .panel{position:relative;min-height:0;overflow:hidden;display:flex;flex:none;border-radius:var(--r-lg);background:var(--panel);border:var(--bw-1) solid var(--line);
-  transition:width var(--dur-expand) var(--ease),margin var(--dur-expand) var(--ease),box-shadow var(--dur-expand) var(--ease),border-color var(--dur-state) var(--ease)}
+  transition:width var(--dur-expand) var(--ease),border-color var(--dur-state) var(--ease)}
 .panel.hood{width:var(--hoodw)} .panel.events{width:var(--evw)}
 .panel.collapsed{width:var(--stripw)}
 /* on the right the rail is the right edge; on the left, the left edge */
@@ -409,16 +411,6 @@ body.paused .grid{
 .hood:not(.collapsed) .pname{opacity:0}
 /* the fold button keeps its place at the outer edge, open or folded */
 .hood.side-right .pcol{align-self:flex-end} .hood.side-left .pcol{align-self:flex-start}
-/* folded, the pointer over it opens it a little, over the boxes: the tabs
-   with their names. A click still opens it all the way */
-.panel.hood.collapsed:hover{width:var(--hoodrail);z-index:35;box-shadow:var(--lift);border-color:var(--line2);transition-delay:var(--dur-state)}
-.panel.hood.collapsed.side-right:hover{margin-left:calc(var(--stripw) - var(--hoodrail))}
-.panel.hood.collapsed.side-left:hover{margin-right:calc(var(--stripw) - var(--hoodrail))}
-.hood.collapsed:hover .prail{width:calc(var(--hoodrail) - 2 * var(--bw-1));transition-delay:var(--dur-state)}
-.hood.collapsed:hover .pname{opacity:0}
-.panel.hood.collapsed:hover .tabs button{flex-direction:row;gap:var(--sp-8);padding:var(--sp-8)}
-.panel.hood.collapsed:hover .tabs .tlab{display:block}
-.panel.hood.collapsed:hover .tabs .tcount{margin-left:auto}
 .panel h3{color:var(--dim);display:flex;align-items:center;gap:var(--sp-8)}
 .panel h3 small{margin-left:auto;color:var(--dim)}
 /* carried: lifted as one column, on its shadow */
@@ -437,9 +429,16 @@ body.paused .grid{
 .tabs .tic .tdot{position:absolute;right:-4px;top:-2px}
 .tabs .tlab{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tabs .tcount{margin-left:auto}
-.panel.collapsed .tabs button{flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) 0}
+/* folded, each tab is its icon alone, centred on the fold button; its count
+   sits on the icon as a badge, in place of the dot, and never moves anything */
+.panel.collapsed .tabs button{justify-content:center;gap:0;padding:var(--sp-8) 0}
 .panel.collapsed .tabs .tlab{display:none}
-.panel.collapsed .tabs .tcount{margin-left:0}
+.panel.collapsed .tabs .tcount{position:absolute;left:calc(50% + var(--sp-4));top:var(--sp-4);margin:0;
+  min-width:var(--sp-16);height:var(--sp-16);padding:0 var(--sp-4);border-radius:var(--r-pill);
+  display:flex;align-items:center;justify-content:center;background:var(--ctl);color:var(--txt);box-shadow:0 0 0 var(--bw-2) var(--panel)}
+.panel.collapsed .tabs .tcount.warn{background:var(--slowBg);color:var(--slowInk)} .panel.collapsed .tabs .tcount.bad{background:var(--badBg);color:var(--badInk)}
+.panel.collapsed .tabs .tcount:empty{display:none}
+.panel.collapsed .tabs button:has(.tcount:not(:empty)) .tdot{visibility:hidden}
 /* each tab says how it is doing without being opened */
 .tdot{width:6px;height:6px;border-radius:var(--r-circle);background:var(--dim);flex:none}
 .tdot.ok{background:var(--fast)} .tdot.warn{background:var(--slow)} .tdot.bad{background:var(--bad)}
@@ -598,7 +597,7 @@ table.t.conns em{display:block;font-style:normal;color:var(--dim);margin-top:var
 .termbar{display:flex;align-items:center;gap:var(--sp-16);flex:none;height:32px;padding:0 var(--sp-16);background:var(--panel);border-bottom:var(--bw-1) solid var(--line);color:var(--dim)}
 .termbar span{flex:1}
 .termbar i{width:10px;height:10px;border:var(--bw-1) solid var(--off);border-radius:var(--r-xs)}
-.termbody{flex:1;min-height:0;overflow:auto;margin:0;padding:var(--sp-8) var(--sp-16);color:var(--mute);white-space:pre;
+.termbody{position:relative;flex:1;min-height:0;overflow:auto;overflow-anchor:none;margin:0;padding:var(--sp-8) var(--sp-16);color:var(--mute);white-space:pre;
   font:13px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace}  /* raw-ok: a terminal's own face, the named exception beside pre.trace */
 .termbody .tp{color:var(--txt)}
 .termbody .tl{color:var(--badInk)}
@@ -657,45 +656,41 @@ body.offline .app{
 
 /* ---------------- modals ---------------- */
 /* one scrim for every dialog; the board recedes a touch behind it */
-.scrim{position:fixed;inset:0;z-index:69;background:var(--ovBg);backdrop-filter:blur(7px);opacity:0;pointer-events:none;
+.scrim{position:fixed;inset:0;z-index:69;background:var(--ovBg);opacity:0;pointer-events:none;
   transition:opacity var(--dur-exit) var(--ease-in)}
 body.modal .scrim{opacity:1;transition:opacity var(--dur-enter) var(--ease-out)}
 .app,.rail{transform-origin:50% 40%}
 .app{transition:margin-left var(--dur-move) var(--ease),transform var(--dur-exit) var(--ease-in)}
 body.modal .app{transform:scale(var(--recede));transition:margin-left var(--dur-move) var(--ease),transform var(--dur-enter) var(--ease-out)}
 .ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:71}
-/* the one window every dialog is drawn on; see sheetTo */
-.sheet{position:fixed;left:0;top:0;z-index:70;display:none;pointer-events:none;overflow:hidden;
-  background:var(--elev);border:var(--bw-1) solid var(--line2);border-radius:var(--r-lg)}
-/* two large faint glows in every window, from the status hues; each window
-   places its own, and they travel when the sheet reshapes into the next */
-@property --gax{syntax:"<percentage>";inherits:false;initial-value:0%}
-@property --gay{syntax:"<percentage>";inherits:false;initial-value:0%}
-@property --gaw{syntax:"<percentage>";inherits:false;initial-value:80%}
-@property --gah{syntax:"<percentage>";inherits:false;initial-value:80%}
-@property --gac{syntax:"<color>";inherits:false;initial-value:transparent}
-@property --gbx{syntax:"<percentage>";inherits:false;initial-value:100%}
-@property --gby{syntax:"<percentage>";inherits:false;initial-value:100%}
-@property --gbw{syntax:"<percentage>";inherits:false;initial-value:80%}
-@property --gbh{syntax:"<percentage>";inherits:false;initial-value:80%}
-@property --gbc{syntax:"<color>";inherits:false;initial-value:transparent}
-.sheet::before{content:"";position:absolute;inset:0;pointer-events:none;
-  --gax:0%;--gay:0%;--gaw:75%;--gah:85%;--gac:var(--cyan-3);--gbx:100%;--gby:100%;--gbw:70%;--gbh:80%;--gbc:var(--blue-3);
-  background:radial-gradient(var(--gaw) var(--gah) at var(--gax) var(--gay),color-mix(in srgb,var(--gac) var(--glow-strong),transparent),transparent),
-    radial-gradient(var(--gbw) var(--gbh) at var(--gbx) var(--gby),color-mix(in srgb,var(--gbc) var(--glow-soft),transparent),transparent);
-  transition:--gax var(--dur-open) var(--ease-open),--gay var(--dur-open) var(--ease-open),--gaw var(--dur-open) var(--ease-open),--gah var(--dur-open) var(--ease-open),--gac var(--dur-open) var(--ease-open),
-    --gbx var(--dur-open) var(--ease-open),--gby var(--dur-open) var(--ease-open),--gbw var(--dur-open) var(--ease-open),--gbh var(--dur-open) var(--ease-open),--gbc var(--dur-open) var(--ease-open)}
-.sheet[data-win="ovSet"]::before{--gax:10%;--gay:0%;--gaw:90%;--gah:70%;--gac:var(--blue-3);--gbx:100%;--gby:100%;--gbw:65%;--gbh:85%;--gbc:var(--gold-3)}
-.sheet[data-win="ovAbout"]::before{--gax:100%;--gay:0%;--gaw:80%;--gah:75%;--gac:var(--cyan-3);--gbx:0%;--gby:100%;--gbw:70%;--gbh:70%;--gbc:var(--crimson-3)}
-.sheet[data-win="ovNotes"]::before{--gax:0%;--gay:0%;--gaw:85%;--gah:70%;--gac:var(--gold-3);--gbx:100%;--gby:90%;--gbw:70%;--gbh:80%;--gbc:var(--blue-3)}
-.sheet[data-win="ovSpeed"]::before{--gax:0%;--gay:100%;--gaw:75%;--gah:80%;--gac:var(--cyan-3);--gbx:100%;--gby:0%;--gbw:80%;--gbh:70%;--gbc:var(--blue-3)}
-.sheet[data-win="ovTool"]::before{--gax:100%;--gay:0%;--gaw:70%;--gah:80%;--gac:var(--blue-3);--gbx:0%;--gby:100%;--gbw:70%;--gbh:70%;--gbc:var(--cyan-3)}
-.sheet[data-win="ovAdd"]::before{--gax:100%;--gay:0%;--gaw:80%;--gah:60%;--gac:var(--gold-3);--gbx:0%;--gby:100%;--gbw:75%;--gbh:65%;--gbc:var(--cyan-3)}
-.sheet[data-win="ovEdit"]::before{--gax:0%;--gay:0%;--gaw:85%;--gah:75%;--gac:var(--crimson-3);--gbx:100%;--gby:100%;--gbw:75%;--gbh:80%;--gbc:var(--gold-3)}
-.sheet[data-win="ovFrames"]::before{--gax:0%;--gay:0%;--gaw:80%;--gah:80%;--gac:var(--blue-3);--gbx:100%;--gby:100%;--gbw:70%;--gbh:75%;--gbc:var(--crimson-3)}
-.sheet[data-win="ovReport"]::before{--gax:100%;--gay:100%;--gaw:80%;--gah:75%;--gac:var(--cyan-3);--gbx:0%;--gby:0%;--gbw:70%;--gbh:70%;--gbc:var(--gold-3)}
-/* standing in for an open box: the box's own surface, no light */
-.sheet[data-win="ovDetail"]::before{--gac:transparent;--gbc:transparent}
+/* the one window every dialog is drawn on; see sheetTo. It is frosted glass:
+   layers stacked back to front, each its own element so the window fades by
+   its layers and never by itself (an ancestor with opacity, a filter or a
+   clip would cut the blur off from the board behind). Nothing in it clips;
+   each layer rounds itself. Standing in for an open box, it is that box's
+   own solid surface instead. */
+.sheet{position:fixed;left:0;top:0;z-index:70;display:none;pointer-events:none;border-radius:var(--r-win);
+  transition:border-radius var(--dur-open) var(--ease-open)}
+.sheet > i{position:absolute;inset:0;pointer-events:none;border-radius:inherit}
+.sheet > .g-shadow{box-shadow:var(--glass-shadow)}
+.sheet > .g-base{backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) contrast(var(--glass-contrast))}
+.sheet > .g-frost1{backdrop-filter:blur(calc(var(--glass-frost) / 2));-webkit-mask-image:var(--glass-mask-1);mask-image:var(--glass-mask-1)}
+.sheet > .g-frost2{backdrop-filter:blur(var(--glass-frost));-webkit-mask-image:var(--glass-mask-2);mask-image:var(--glass-mask-2)}
+.sheet > .g-tint{background:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom))}
+.sheet > .g-plate{top:auto;height:var(--glass-plate-h);border-top-left-radius:0;border-top-right-radius:0;
+  background:linear-gradient(180deg,transparent,var(--glass-plate))}
+.sheet > .g-sheen{background:radial-gradient(540px 330px at var(--mx,50%) var(--my,12%),var(--glass-sheen),transparent 70%)}
+.sheet > .g-edge{box-shadow:inset 0 var(--bw-1) 0 var(--glass-edge-top),inset 0 0 0 var(--bw-1) var(--glass-ring)}
+.sheet > .g-grain{opacity:var(--glass-grain);background-image:var(--grainimg);background-size:150px 150px}
+.sheet > .g-solid{opacity:0;background:var(--elev);border:var(--bw-1) solid var(--line2);transition:opacity var(--dur-open) var(--ease-open)}
+.sheet[data-win="ovDetail"]{border-radius:var(--r-lg)}
+.sheet[data-win="ovDetail"] > .g-solid{opacity:1}
+.sheet[data-win="ovDetail"] > i:not(.g-solid){visibility:hidden}
+/* less see-through, asked for by the system: a genuinely opaque window */
+@media (prefers-reduced-transparency: reduce){
+  .sheet > i:not(.g-solid):not(.g-shadow){display:none}
+  .sheet > .g-solid{opacity:1}
+}
 .sheet.on{display:block}
 .ov.show{display:flex}
 .ov.leaving{pointer-events:none}
@@ -849,53 +844,39 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .setpage > .sechead:first-child{margin-top:var(--sp-8)}
 .setfoot{display:flex;align-items:center;gap:var(--sp-16);margin-top:var(--sp-16)}
 .setfoot small{color:var(--dim)}
-/* alerts: one row per kind, the same two switches on every row, in two
-   columns that line up with their headings */
-.alead{margin:0 0 var(--sp-16)}
-.mutenote{margin:0 0 var(--sp-16);color:var(--txt)}
-.ahead,.akind{display:grid;grid-template-columns:minmax(0,1fr) 96px 96px;align-items:center;column-gap:var(--sp-8)}
-.ahead{padding:0 0 var(--sp-8);color:var(--dim)}
-.ahead span{text-align:center}
-.akind{min-height:64px;padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
-/* the row that switches every kind: set apart above the rows it governs */
-.akind.every{border:var(--bw-1) solid var(--line2);border-radius:var(--r-md);padding:var(--sp-8) 0 var(--sp-8) var(--sp-16);margin-bottom:var(--sp-8)}
-.akind.every + .akind{border-top-color:transparent}
-.akind:not(.every):not(.ahead){margin-left:var(--sp-16);padding-left:var(--sp-16);border-left:var(--bw-2) solid var(--line)}
+/* Alerts: one column, in the order an alert reaches you. What alerts you,
+   each kind with its two ways (a note, a sound) as labelled toggles on its
+   own row; then sound itself; then which boxes may alert you, as a wrap of
+   one chip per box. Nothing folds away, so nothing makes the page scroll. */
+.setpage[data-page="alerts"]{max-width:680px}
+.setpage[data-page="alerts"] .setfoot{margin-top:var(--sp-8)}
+.setpage[data-page="alerts"] .sw2{padding:var(--sp-4) 0}
+.alead{margin:0 0 var(--sp-8)}
+.mutenote{margin:0 0 var(--sp-8);color:var(--txt)}
+.akind{display:flex;align-items:center;gap:var(--sp-16);padding:var(--sp-4) 0;border-top:var(--bw-1) solid var(--line)}
+.akind:first-child{border-top:0}
+.akind .atx{flex:1;min-width:0}
 .akind .atx b{display:block;color:var(--txt)}
 .akind .atx small{display:block;color:var(--dim);margin-top:var(--sp-4)}
-.tgl{justify-self:center;display:flex;align-items:center;justify-content:center;border-radius:var(--r-md)}
-.tgl{width:56px;height:36px}
-.tgl.some .tg{background:color-mix(in srgb,var(--txt) 22%,transparent)}
-.tgl.some .tg::after{transform:translateX(9px);background:var(--mute)}
-.tgl .tg{display:block;width:40px;height:22px;border-radius:var(--r-pill);background:var(--ctl);position:relative;transition:background var(--dur-state) var(--ease)}
-.tgl .tg::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:var(--r-circle);background:var(--mute);transition:transform var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
-.tgl.on .tg{background:color-mix(in srgb,var(--txt) 45%,transparent)}
-.tgl.on .tg::after{transform:translateX(18px);background:var(--txt)}
+.aways{display:flex;gap:var(--sp-4);flex:none}
+/* a way an alert reaches you: its icon and its word, filled while on */
+.away{display:inline-flex;align-items:center;gap:var(--sp-4);height:32px;padding:0 var(--sp-8) 0 var(--sp-4);border-radius:var(--r-md);
+  border:var(--bw-1) solid var(--line);color:var(--dim);transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease)}
+.away:hover{border-color:var(--lineHover);color:var(--mute)}
+.away.on{background:var(--ctl);border-color:var(--line2);color:var(--txt)}
+.away.muted.on{color:var(--mute)}
 .setfoot .btn{flex:none;white-space:nowrap}
-/* alerts: what gets your attention on the left, which boxes may on the right */
-.setcols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:var(--sp-32);align-items:start}
-.setcol{min-width:0}
-/* which boxes can alert you: one switch for all of them, then each one, folded away until asked for */
-.bxall{display:grid;grid-template-columns:minmax(0,1fr) 72px;align-items:center;column-gap:var(--sp-8);padding:var(--sp-8) 0 var(--sp-8) var(--sp-16);
-  border:var(--bw-1) solid var(--line2);border-radius:var(--r-md)}
-.bxall .atx b{display:block;color:var(--txt)}
-.bxall .atx small{display:block;color:var(--dim);margin-top:var(--sp-4)}
-.bxmore{display:flex;align-items:center;gap:var(--sp-8);width:100%;margin-top:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);color:var(--mute);text-align:left;
-  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
-.bxmore:hover{background:var(--ctl);color:var(--txt)}
-.bxmore span{flex:1}
-.bxmore em{font-style:normal;color:var(--dim)}
-.bxmore .ic{color:var(--dim);transition:transform var(--dur-open) var(--ease-open)}
-.bxmore.open .ic{transform:rotate(180deg)}
-.bxlist{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--dur-expand) var(--ease)}
-.bxlist.open{grid-template-rows:1fr;transition:grid-template-rows var(--dur-open) var(--ease-open)}
-.bxin{overflow:hidden;min-height:0;margin-left:var(--sp-16);padding-left:var(--sp-16);border-left:var(--bw-2) solid var(--line);
-  opacity:0;transition:opacity var(--dur-expand) var(--ease)}
-.bxlist.open .bxin{opacity:1;transition:opacity var(--dur-open) var(--ease-open)}
-.bxrow{display:grid;grid-template-columns:minmax(0,1fr) 72px;align-items:center;column-gap:var(--sp-8);min-height:56px;padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line)}
-.bxrow:first-child{border-top:0}
-.bxrow .atx b{display:block;color:var(--txt)}
-.bxrow .atx small{display:block;color:var(--dim);margin-top:var(--sp-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* which boxes may alert you: every box a chip, quiet ones drawn as such */
+.bxchips{display:flex;flex-wrap:wrap;gap:var(--sp-8)}
+.bxchip{display:inline-flex;align-items:center;gap:var(--sp-8);max-width:100%;height:32px;padding:0 var(--sp-16) 0 var(--sp-8);border-radius:var(--r-pill);
+  border:var(--bw-1) solid var(--line2);background:var(--ctl);color:var(--txt);transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease)}
+.bxchip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bxchip:hover{border-color:var(--lineHover)}
+.bxchip.quiet{background:transparent;border-style:dashed;border-color:var(--line2);color:var(--dim)}
+.bxchip.quiet span{text-decoration:line-through;text-decoration-color:var(--off)}
+.bxsay{display:flex;align-items:center;gap:var(--sp-16);margin:0 0 var(--sp-8)}
+.bxsay p{flex:1;margin:0}
+.bxsay .minibtn{flex:none}
 .sfxrow{display:flex;align-items:center;gap:var(--sp-16);padding:var(--sp-8) 0}
 .sfxrow .lb{color:var(--dim)}
 
@@ -912,7 +893,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .gtheme{display:flex;flex-direction:column;gap:var(--sp-8);min-height:0;overflow:hidden;padding:var(--sp-8);border-radius:var(--r-md);border:var(--bw-1) solid var(--line2);
   text-align:left;color:var(--mute);transition:color var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease),box-shadow var(--dur-state) var(--ease)}
 .gtheme:hover{color:var(--txt);border-color:var(--lineHover)}
-.gtheme.on{border-color:var(--accent);color:var(--txt);box-shadow:0 0 0 var(--bw-1) var(--accent)}
+.gtheme.on{border-color:var(--txt);color:var(--txt);box-shadow:0 0 0 var(--bw-1) var(--txt)}
 .gtheme .gtswatch{flex:0 1 64px;min-height:var(--sp-16);border-radius:var(--r-sm);border:var(--bw-1) solid var(--line);
   background:linear-gradient(180deg,transparent 40%,color-mix(in oklab,var(--bg) 55%,transparent)),var(--poster,none) center 22% / cover no-repeat,var(--bg)}
 .gtheme b{color:var(--txt)}
@@ -1008,7 +989,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 /* About: the window's own background carries the line of your connection,
    fading into the window colour, with Nit and the live numbers over it */
 .mo.about{position:relative}
-.abbg{position:absolute;left:0;right:0;top:0;height:300px;z-index:0;pointer-events:none;border-radius:var(--r-lg) var(--r-lg) 0 0;overflow:hidden;
+.abbg{position:absolute;left:0;right:0;top:0;height:300px;z-index:0;pointer-events:none;border-radius:var(--r-win) var(--r-win) 0 0;overflow:hidden;
   -webkit-mask-image:linear-gradient(to bottom,black 40%,transparent);mask-image:linear-gradient(to bottom,black 40%,transparent)}
 .abline{position:absolute;left:0;top:0}
 .mo.about > h2,.mo.about > .mb{position:relative;z-index:1}
@@ -1048,6 +1029,27 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .abfacts div:first-child{border-top:0;padding-top:0}
 .abfacts dt{color:var(--dim)}
 .abfacts dd{color:var(--txt);overflow-wrap:anywhere}
+/* a fact you can act on: what it is, and its button at the end */
+.abrow{display:flex;align-items:center;gap:var(--sp-8);min-width:0}
+.abrow span{flex:1;min-width:0}
+.abrow .minibtn{flex:none}
+/* the easter eggs: how many are found, then a slot for every one */
+.eghead{display:flex;align-items:center;gap:var(--sp-24);padding:0 var(--sp-24)}
+.egcount{display:flex;align-items:baseline;gap:var(--sp-8);flex:none;color:var(--dim)}
+.egcount b{color:var(--txt)}
+.egmeter{height:var(--sp-4);margin:var(--sp-16) var(--sp-24) 0;border-radius:var(--r-pill);background:var(--ctl);overflow:hidden}
+.egmeter i{display:block;height:100%;border-radius:inherit;background:var(--txt);transition:width var(--dur-data) var(--ease)}
+.eglist{list-style:none;display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-16) var(--sp-24) var(--sp-24)}
+.egg{display:flex;align-items:flex-start;gap:var(--sp-16);padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line2)}
+.egg.locked{border-style:dashed;border-color:var(--line);color:var(--dim)}
+.egic{flex:none;width:32px;height:32px;border-radius:var(--r-md);display:flex;align-items:center;justify-content:center;background:var(--ctl);color:var(--txt)}
+.egg.locked .egic{background:transparent;color:var(--off);box-shadow:inset 0 0 0 var(--bw-1) var(--line)}
+.egg div{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
+.egg b{color:var(--txt)}
+.egg.locked b{color:var(--dim)}
+.egg p{color:var(--mute)}
+.egg .eghow span{display:block;color:var(--dim)}
+.egg small{color:var(--dim)}
 .rinew{color:var(--txt)}
 .rinew[hidden]{display:none}
 .about p{margin-bottom:var(--sp-8)}
@@ -1171,14 +1173,17 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .mcell > canvas{position:relative;flex:1;min-height:0;height:auto}
 .mzoom{display:flex;align-items:center;gap:var(--sp-16);flex:none}
 .mzoom .range{flex:1;margin:0}
-/* Keep watching is on: a dot that keeps sending a ring out, for as long as it watches */
-.live{position:relative;display:inline-block;flex:none;width:8px;height:8px;border-radius:var(--r-circle);background:var(--txt)}
-.live::before,.live::after{content:"";position:absolute;inset:0;border-radius:inherit;border:var(--bw-1) solid var(--txt);opacity:0;
-  animation:livering var(--dur-live) var(--ease-out) infinite}
-.live::after{animation-delay:calc(var(--dur-live) / 2)}
-@keyframes livering{from{transform:scale(1);opacity:.9}to{transform:scale(3.2);opacity:0}}
-@media (prefers-reduced-motion: reduce){ .live::before,.live::after{animation:none} }
-.ri .live{position:absolute;left:calc(var(--sp-4) + var(--ri-ic) - var(--sp-8));top:var(--sp-8)}
+/* Keep watching is on: a signal whose waves go out one after the other, for
+   as long as it watches. Still, it shows every wave at once */
+.mon{display:block;flex:none;color:var(--fastInk)}
+.mon .m1,.mon .m2{opacity:.25;animation:monwave var(--dur-live) var(--ease-swing) infinite}
+.mon .m2{animation-delay:calc(var(--dur-live) / 4)}
+@keyframes monwave{0%,100%{opacity:.25}35%{opacity:1}}
+@media (prefers-reduced-motion: reduce){ .mon .m1,.mon .m2{animation:none;opacity:1} }
+:root[data-motion="off"] .mon .m1,:root[data-motion="off"] .mon .m2{opacity:1}
+/* on the sidebar it sits on the corner of Speed test's icon, on the sidebar's own ground */
+.ri .monwatch{position:absolute;left:calc(var(--sp-4) + var(--ri-ic) - var(--sp-8));top:var(--sp-4);display:flex;border-radius:var(--r-circle);background:var(--rail);box-shadow:0 0 0 var(--bw-2) var(--rail)}
+.ri:hover .monwatch{background:var(--ctl);box-shadow:0 0 0 var(--bw-2) var(--ctl)}
 
 /* ---------------- the welcome ----------------
    One screen the size of the window that builds downward: each choice made
@@ -1596,7 +1601,6 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .dbox.on .dtick{background:var(--txt);border-color:var(--txt);color:var(--invTxt)}
 .clearrow{display:flex;align-items:center;gap:var(--sp-16);margin-top:var(--sp-8)}
-.clearrow.wagain{margin:var(--sp-8) 0 var(--sp-8);padding-bottom:var(--sp-16);border-bottom:var(--bw-1) solid var(--line)}
 .clearrow div{flex:1}
 .clearrow small{display:block;color:var(--dim);margin-top:var(--sp-4)}
 
@@ -1652,9 +1656,9 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 @supports (corner-shape: squircle){
   *,*::before,*::after{ corner-shape:squircle }
   /* circles, not rounded corners */
-  .pill .dot,.badge i,.tdot,.mark,.live,.live::before,.live::after,.planet .pimg,.gtick,.gchip button,.hop .node,.rthumb,.sw2 .tg::after,.ri .newdot{ corner-shape:round }
+  .pill .dot,.badge i,.tdot,.mark,.ri .monwatch,.planet .pimg,.gtick,.gchip button,.hop .node,.rthumb,.sw2 .tg::after,.ri .newdot{ corner-shape:round }
   /* pills keep their flat sides */
-  .pill,.chip,.meter,.notice,.notice .dot,.tgl .tg,.tgl .tg::after,.meter i,.sw2 .tg,
+  .pill,.chip,.meter,.notice,.notice .dot,.meter i,.sw2 .tg,
   .verbar,.verbar i,.spbar,.spbar i,.wsteps li,.gchip,.mbub .xn,.relhead em,
   ::-webkit-scrollbar-thumb{ corner-shape:round }
 }
@@ -1676,7 +1680,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .nm{font-size:calc(var(--t-heading-size) * 1.12 * var(--fontSize))}
 
 /* Subheading */
-.mtusizes li > b,.mtusizes span,.bxall .atx b,.spstate b,.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.tempty b,.relhead b,.hname b,.akind .atx b,.bxrow .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an{
+.mtusizes li > b,.mtusizes span,.spstate b,.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.tempty b,.relhead b,.hname b,.akind .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an{
   font-size:calc(var(--t-subheading-size) * var(--fontSize));
   font-weight:var(--t-subheading-weight);line-height:var(--t-subheading-line);letter-spacing:calc(var(--t-subheading-track) + var(--fontTrack))}
 
@@ -1701,13 +1705,13 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
   font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 
 /* Button */
-.asknote .aqlink,.bxmore span,.mlist.savemenu .mopt b,.btn,.wskip,.aadd,.gtheme b,.tb,.seg button,.acatb,.lreg,.achip,.setnav button,.cwho b,
+.asknote .aqlink,.away,.bxchip,.mlist.savemenu .mopt b,.btn,.wskip,.aadd,.gtheme b,.tb,.seg button,.acatb,.lreg,.achip,.setnav button,.cwho b,
 .mbub .asks button{
   font-size:calc(var(--t-button-size) * var(--fontSize));
   font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
 
 /* Secondary body */
-.termbar span,.ftmeta,.ftavg,.bxall .atx small,.bxmore em,.hbax,.mtusizes p,.mtusizes em,.mtuwait,.rail .rt small,.sub,.addr,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,.nn,.n2,.tempty p,.tload span,.chiplab,
+.termbar span,.ftmeta,.ftavg,.hbax,.mtusizes p,.mtusizes em,.mtuwait,.rail .rt small,.sub,.addr,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,.nn,.n2,.tempty p,.tload span,.chiplab,
 .thead .tsub,.panel h3 small,.tile i,.ftstat i,.ftnow span,.acatb em,
 .sw2,.sw2 small,.mlist:not(.selmenu) .mopt,.askq small,.dtx small,.dgone,.dbox,.clearrow div,.clearrow small,.form .help,
 .drum .dv span,.pline span,.ahint,.aempty,.empty,.waiting,.note,.anote,.locsub,.locrow,.loccta,.lnote.dim,
@@ -1715,8 +1719,8 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.ftcmd,table.t td,.about .credits li,.about .fine,
 .wsn,.wlive,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spstate span,.mwait span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
-.gtheme small,.akind .atx small,.bxrow .atx small,.abval em,.ptip span,.pfoot span,.hname small,.setfoot small,.rel ul,.asknote .aq span,.wchead span,.wpickfoot span,.gthumb i,
-.mtuscale,.mtufacts,.heatkey,.cgn,.cwho em,.ckind,.cnotes p,.cav i,.wlogo i{
+.gtheme small,.akind .atx small,.abval em,.ptip span,.pfoot span,.hname small,.setfoot small,.rel ul,.asknote .aq span,.wchead span,.wpickfoot span,.gthumb i,
+.mtuscale,.mtufacts,.heatkey,.cgn,.cwho em,.ckind,.cnotes p,.cav i,.wlogo i,.egg p,.egg small,.egcount span,.abrow span{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 
@@ -1749,7 +1753,7 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
   font-variant-numeric:tabular-nums}
 
 /* Large metric */
-.wms,.ftnow b,.tile b,.ftstat b,.bigstats b.big,.mct b,.abnow b,.abval b,.slowtip b{
+.wms,.ftnow b,.tile b,.ftstat b,.bigstats b.big,.mct b,.abnow b,.abval b,.slowtip b,.egcount b{
   font-size:calc(var(--t-metric-lg-size) * var(--fontSize));
   font-weight:var(--t-metric-lg-weight);line-height:var(--t-metric-lg-line);letter-spacing:calc(var(--t-metric-lg-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
@@ -1775,7 +1779,7 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
 
 /* Micro label (uppercase) */
 table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badge,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
-.verrow .vnums span,.heatax .cells,.relhead em,.ahead{
+.verrow .vnums span,.heatax .cells,.relhead em{
   font-size:calc(var(--t-label-micro-size) * var(--fontSize));
   font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));
   text-transform:uppercase}
