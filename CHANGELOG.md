@@ -7,6 +7,32 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.2.1 — Skins that cover everything, and the original posters
+
+- Every skin now changes the whole app, not just the windows: the sidebar,
+  both panels open or folded, every box small or open, the header, every
+  window, button, field, menu, notice and tooltip, and all the text.
+- Glass is frosted glass everywhere: boxes, panels, the sidebar and menus
+  too, over your game's poster.
+- Windows in Glass are glass from the first moment they appear. They no
+  longer open solid and snap to glass a moment later.
+- Skins keep their look whatever you do: hovering, picking a box up and
+  dragging it, opening and closing a box, folding a panel, poster view, a
+  box going slow or down. In Neon a dragged box stays lit.
+- Nothing flickers, jumps or redraws after it appears when you switch skin,
+  open a window or open a box. Doodle's hand-drawn lines are there from the
+  first moment, at every size.
+- Neon lights every word and icon, and now and then a different part of the
+  screen misbehaves like a real neon sign: a word stutters, a letter drops
+  out and comes back, an edge buzzes. Turning motion off in Accessibility
+  stops it.
+- The game themes show their original posters again, at the sharpest size
+  Steam has them.
+- In poster view the picture is shown clean, with nothing over it, finished
+  with a faint line of light round its edge.
+- In poster view, folding or opening a panel no longer throws the gathered
+  boxes out of order.
+
 ## 2.2.0 — Six skins, glass windows, and easter eggs to find
 
 - Six skins in Settings, Appearance, each a whole look: Glass (the one you
