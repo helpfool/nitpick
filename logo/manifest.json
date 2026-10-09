@@ -2,121 +2,121 @@
   "files": [
     {
       "file": "nit-eyes-on-light.svg",
-      "width": 400,
-      "height": 168,
+      "width": 476,
+      "height": 208,
       "use": "light",
       "background": false,
       "also": "assets/logo.svg"
     },
     {
       "file": "nit-eye-on-light.svg",
-      "width": 150,
-      "height": 138,
+      "width": 216,
+      "height": 208,
       "use": "light",
       "background": false
     },
     {
       "file": "png/nit-eyes-on-light-400.png",
       "width": 400,
-      "height": 168,
+      "height": 175,
       "use": "light",
       "background": false
     },
     {
       "file": "png/nit-eyes-on-light-800.png",
       "width": 800,
-      "height": 336,
+      "height": 350,
       "use": "light",
       "background": false
     },
     {
       "file": "png/nit-eyes-on-light-1600.png",
       "width": 1600,
-      "height": 672,
+      "height": 699,
       "use": "light",
       "background": false
     },
     {
       "file": "png/nit-eye-on-light-128.png",
       "width": 128,
-      "height": 118,
+      "height": 123,
       "use": "light",
       "background": false
     },
     {
       "file": "png/nit-eye-on-light-256.png",
       "width": 256,
-      "height": 235,
+      "height": 247,
       "use": "light",
       "background": false
     },
     {
       "file": "png/nit-eye-on-light-512.png",
       "width": 512,
-      "height": 471,
+      "height": 493,
       "use": "light",
       "background": false
     },
     {
       "file": "nit-eyes-on-dark.svg",
-      "width": 400,
-      "height": 168,
+      "width": 476,
+      "height": 208,
       "use": "dark",
       "background": false
     },
     {
       "file": "nit-eye-on-dark.svg",
-      "width": 150,
-      "height": 138,
+      "width": 216,
+      "height": 208,
       "use": "dark",
       "background": false
     },
     {
       "file": "png/nit-eyes-on-dark-400.png",
       "width": 400,
-      "height": 168,
+      "height": 175,
       "use": "dark",
       "background": false
     },
     {
       "file": "png/nit-eyes-on-dark-800.png",
       "width": 800,
-      "height": 336,
+      "height": 350,
       "use": "dark",
       "background": false
     },
     {
       "file": "png/nit-eyes-on-dark-1600.png",
       "width": 1600,
-      "height": 672,
+      "height": 699,
       "use": "dark",
       "background": false
     },
     {
       "file": "png/nit-eye-on-dark-128.png",
       "width": 128,
-      "height": 118,
+      "height": 123,
       "use": "dark",
       "background": false
     },
     {
       "file": "png/nit-eye-on-dark-256.png",
       "width": 256,
-      "height": 235,
+      "height": 247,
       "use": "dark",
       "background": false
     },
     {
       "file": "png/nit-eye-on-dark-512.png",
       "width": 512,
-      "height": 471,
+      "height": 493,
       "use": "dark",
       "background": false
     },
     {
       "file": "favicon.svg",
-      "width": 400,
-      "height": 400,
+      "width": 476,
+      "height": 476,
       "use": "both",
       "background": false,
       "also": "assets/icon.svg"

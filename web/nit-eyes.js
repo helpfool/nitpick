@@ -2,7 +2,7 @@
    NIT'S EYES, LOOKING
    The download page's own eyes (worker/public/index.html, "Nit's eyes"):
    the same springs, the same shape from the rig in nit-core.js, the same
-   wander, blink and scowl. Only what belongs to that page is left out: its
+   wander and blink. Only what belongs to that page is left out: its
    zoom, its temper and its download button. A host gives a canvas; the eyes
    follow the pointer across the whole window and blink every few seconds.
    =========================================================================== */
@@ -29,8 +29,9 @@ var NITEYES = (function(){
   }, {passive:true});
 
   // sizes from the logo (nit-shape.js)
-  var S = NITSHAPE, EYE = { w:S.eyeWidth, h:S.eyeHeight, r:S.cornerRadius, gap:S.gap,
-                          drop:S.scowlDrop, bw:S.boxWidth, bh:S.boxHeight, cy:S.boxHeight/2 };
+  var S = NITSHAPE, EYE = { w:S.eyeWidth, h:S.eyeHeight, gap:S.gap,
+                          bw:S.boxWidth, bh:S.boxHeight, cy:S.boxHeight/2 };
+  var ROUND = S.cornerRadius / (Math.min(S.eyeWidth, S.eyeHeight)/2);
   function eyePath(x, y, w, h, o){
     var e = reye();
     for (var k in o) e[k] = o[k];
@@ -47,7 +48,6 @@ var NITEYES = (function(){
   var eye = {
     lookX: spring(0), lookY: spring(0),
     press: spring(0.10), open: spring(1), tilt: spring(0),
-    scowl: spring(1),                      // 1 = fully angry
     blink: 0, nextBlink: performance.now() + 2500 + Math.random()*3000,
     // he does not stare. a slow wander runs underneath, and takes over when you stop moving.
     wx: 0, wy: 0, wtx: 0, wty: 0, nextWander: 0
@@ -71,11 +71,9 @@ var NITEYES = (function(){
     eye.lookY.target = (dy*(1-drift) + eye.wy*drift) * 34;
     eye.tilt.target  = dx * 3.4;
     eye.press.target = 0.10;
-    eye.scowl.target = 1 - P.speed*0.30;
     eye.open.target  = 0.92 + P.speed*0.14;
     eye.lookX.step(dt, 80, 13); eye.lookY.step(dt, 80, 13);
     eye.press.step(dt, 110, 15); eye.open.step(dt, 130, 16); eye.tilt.step(dt, 90, 14);
-    eye.scowl.step(dt, 90, 14);
     // blinking
     var now = performance.now();
     if (!still && now > eye.nextBlink){
@@ -85,21 +83,15 @@ var NITEYES = (function(){
     eye.blink = Math.max(0, eye.blink - dt*7.5);
     var lid = Math.sin(clamp(eye.blink,0,1) * Math.PI);   // 0 → 1 → 0
     var h  = EYE.h * eye.open.v * (1 - lid*0.9);
-    var r  = Math.min(EYE.r, h/2.4);
     var y  = EYE.cy - h/2;
     var lx = EYE.bw/2 - EYE.gap/2 - EYE.w;
     var rx = EYE.bw/2 + EYE.gap/2;
     // the near eye tracks a touch further — reads as depth
     var ox = eye.lookX.v * 0.42, oy = eye.lookY.v * 0.40;
-    var sc = clamp(eye.scowl.v, 0, 1.2);
-    var rr = r / (Math.min(EYE.w, h)/2);
-    var L = { r0: rr*0.56, r1: rr*0.04, r2: rr*0.52, r3: rr*0.52,
-              c1y: sc*EYE.drop, c0y: 0, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
-    var R = { r0: rr*0.04, r1: rr*0.56, r2: rr*0.52, r3: rr*0.52,
-              c0y: sc*EYE.drop, c1y: 0, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
+    var E = { r0: ROUND, r1: ROUND, r2: ROUND, r3: ROUND, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
     var both = new Path2D();
-    both.addPath(eyePath(lx + ox*(1 + (dx<0?0.35:0)), y + oy, EYE.w, h, L));
-    both.addPath(eyePath(rx + ox*(1 + (dx>0?0.35:0)), y + oy, EYE.w, h, R));
+    both.addPath(eyePath(lx + ox*(1 + (dx<0?0.35:0)), y + oy, EYE.w, h, E));
+    both.addPath(eyePath(rx + ox*(1 + (dx>0?0.35:0)), y + oy, EYE.w, h, E));
     return both;
   }
   /* draw into a canvas, every frame, until stop() */

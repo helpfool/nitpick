@@ -113,9 +113,8 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.92em; }
     <div id="states"></div>
   </div>
 </main>
-<!-- the live shape from logo/source and the rig; nit-eyes.js loads once the sizes are read -->
+<!-- the live shape from logo/source; the rig and nit-eyes.js load once the sizes are read -->
 <script src="../source/eye.js"></script>
-<script src="../../web/nit-core.js"></script>
 <script>
 "use strict";
 const ROOT = "../../";
@@ -129,32 +128,32 @@ const load = src => new Promise((ok, no) => { const s = el("script"); s.src = sr
 const FACE = {
   idle: "Resting. His everyday face, eyes open and level.",
   greet: "Saying hello. Eyes open taller and lift at the top.",
-  hover: "Noticing you. Eyes lift and brighten when the pointer comes near.",
+  hover: "Noticing you. Eyes lift when the pointer comes near.",
   happy: "Happy. Eyes squeeze up into smiles while he bounces.",
   thinking: "Thinking. Looks up and to the side, one eye narrowed.",
   talking: "Talking. Eyes squash and stretch like a mouth moving.",
   smug: "Smug. Half closed, pleased with himself.",
   skeptical: "Skeptical. One eye narrowed, the other raised.",
   bored: "Bored. Heavy lids, eyes wandering slowly.",
-  alert: "Alarmed. Eyes wide, glow pulsing.",
-  angry: "Angry. The inner corners drop sharp and he shakes.",
-  lost: "Lost connection. Droopy, dim, glow flickering.",
-  back: "Back again. Bright, open and glowing after being lost.",
+  alert: "Alarmed. Eyes wide, fading in and out.",
+  angry: "Angry. The inner top corners drop sharp and he shakes. The only face with a frown.",
+  lost: "Lost connection. Droopy and flickering.",
+  back: "Back again. Open and pulsing after being lost.",
   sleep: "Asleep. Eyes almost shut, breathing slowly.",
   scanning: "Searching. Narrow slits sweeping side to side.",
   surprised: "Surprised. Eyes wide open."
 };
 const MOVE = {
   shake: "Shaking his head", shiver: "Shivering", bounce: "Bouncing", nod: "Nodding",
-  pulse: "Glow pulsing", glitch: "Glitching", scan: "Looking side to side",
-  drift: "Eyes wandering", talk: "Mouth moving", breathe: "Breathing slowly", flicker: "Glow flickering"
+  pulse: "Fading in and out", glitch: "Glitching", scan: "Looking side to side",
+  drift: "Eyes wandering", talk: "Mouth moving", breathe: "Breathing slowly", flicker: "Flickering"
 };
 const TITLE = { idle: "Resting", greet: "Hello", hover: "Noticing you", alert: "Alarmed", lost: "Lost connection",
   back: "Back again", sleep: "Asleep", scanning: "Searching" };
 const nice = k => TITLE[k] || (k.charAt(0).toUpperCase() + k.slice(1).replace(/([A-Z])/g, " $1").toLowerCase());
 
 /* ---- colours: only the Gray steps written in DESIGN.md ---- */
-let G = {}, INK = "", INK_RGB = "", GLOW = 1;
+let G = {}, INK = "";
 const THEME = {
   dark:  { bg: "inset", surface: "9", line: "7", txt: "0", mute: "3", eye: "0" },
   light: { bg: "0", surface: "0", line: "1", txt: "inset", mute: "5", eye: "inset" }
@@ -171,8 +170,6 @@ function setTheme(name) {
   for (const k in t) s.setProperty("--" + k, G[t[k]]);
   for (const k in G) s.setProperty("--g" + k, G[k]);
   INK = G[t.eye];
-  GLOW = name === "light" ? 0.45 : 1;   // a dark glow reads as a smudge, so it is softer on light
-  INK_RGB = [1, 3, 5].map(i => parseInt(INK.slice(i, i + 2), 16)).join(",");
   document.querySelectorAll(".switch button").forEach(b => b.setAttribute("aria-pressed", b.dataset.theme === name));
   tiles.forEach(t => t.dirty = true);
 }
@@ -263,14 +260,13 @@ function paintLogo(cv, room, tall) {
 /* a tile run by its own rig: setup(R) once, tick(R, dt, t) each frame */
 function rigTile(parent, info, setup, tick) {
   const t = tile(parent, info), R = newRig(), fn = {};
-  for (const n of ["rstep", "clearRfx", "rDrawEye", "rcur", "rfx", "RC", "RGLOW"]) fn[n] = R(n);
+  for (const n of ["rstep", "clearRfx", "rDrawEye", "rcur", "rfx", "RC"]) fn[n] = R(n);
   setup(R); fn.rstep(1);
   let clock = 0;
   t.step = dt => { clock += dt; fn.rstep(dt); fn.clearRfx(); tick && tick(R, dt, clock); };
   t.paint = () => {
     const { g, W, H, ew, eh, gap } = fit(t.cv), fx = fn.rfx, unit = ew * 0.133;
-    Object.assign(fn.RC, { eye: INK, glowIn: INK_RGB, glowOut: INK_RGB, glow: GLOW });
-    fn.RGLOW.blur = ew / 90;
+    fn.RC.eye = INK;
     g.translate(W / 2 + fx.faceX * unit, H / 2 + fx.faceY * unit);
     g.rotate(fx.faceRot * Math.PI / 180); g.scale(fx.faceScale, fx.faceScale);
     fn.rDrawEye(g, fn.rcur.L, -(ew / 2 + gap / 2), 0, ew, eh, fx.L);
@@ -293,7 +289,7 @@ function group(title, text) {
 function buildStates(use) {
   // his shape, as the logo and the product show it
   let g = group("His shape");
-  const logo = tile(g, { title: "The logo", text: "His settled shape: both eyes with the inner top corners dropped. Every logo file is drawn from this.", used: true });
+  const logo = tile(g, { title: "The logo", text: "His resting shape: both eyes level, with no expression. Every logo file is drawn from this.", used: true });
   logo.paint = () => paintLogo(logo.cv);
   if (typeof NITEYES !== "undefined") {
     const t = tile(g, { title: "Looking around", text: "The logo come to life: follows your pointer anywhere on this page, wanders when you stop, blinks every few seconds. This is how he appears in the app’s About window and on the download page.", anim: true, used: use.looking });
@@ -501,6 +497,7 @@ async function main() {
   G = grays(design); RIG_SRC = shape + "\n" + src; CFG = cfg;
   // the About window's eyes take their sizes from here, as the app's do from web/nit-shape.js
   window.NITSHAPE = Object.fromEntries(Object.entries(cfg).filter(([k]) => !/Color$/.test(k)));
+  await load(ROOT + "web/nit-core.js");
   await load(ROOT + "web/nit-eyes.js");
   setTheme("dark");
   document.querySelectorAll(".switch button").forEach(b => b.onclick = () => setTheme(b.dataset.theme));

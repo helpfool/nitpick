@@ -8,16 +8,12 @@
    =========================================================================== */
 var robotSound = localStorage.getItem("nit.rsnd") !== "0";
 var robotVoice = localStorage.getItem("nit.rvoice") !== "0";
-/* two knobs a host can turn: how quickly a pose settles, and how far the eye
-   glow spreads - it is drawn in canvas units, so a huge face needs more */
 /* k scales how long a pose takes. soft swaps the snappy overshoot for a curve
    that starts and ends at a standstill - for hosts where nothing may jump. */
 var RTIME = { k: 1, soft: 0 };
-var RGLOW = { blur: 1 };
 
-/* Nit is a device: charcoal body, lit eyes, in both themes. Only the strength
-   of his glow changes, so he still reads on a light background. */
-var RC = { body:"", edge:"", eye:"", glowIn:"", glowOut:"", glow:1, shadow:"" };
+/* Nit is a device: charcoal body, lit eyes, in both themes. */
+var RC = { body:"", edge:"", eye:"", shadow:"" };
 function rTheme(){
   if (!RC) return;                       /* called before this file has run */
   var cs = getComputedStyle(document.documentElement);
@@ -26,16 +22,16 @@ function rTheme(){
   RC.edge = v("--robotEdge", RC.edge);
   RC.eye = v("--robotEye", RC.eye);
   RC.shadow = v("--shadow", RC.shadow);
-  RC.glowIn = v("--robotGlowIn", RC.glowIn);
-  RC.glowOut = v("--robotGlowOut", RC.glowOut);
-  RC.glow = parseFloat(v("--robotGlow", "1")) || 1;
 }
 
-var RDEF = reye(), RKEYS = Object.keys(RDEF);
-var rcur = { L:reye(), R:reye() }, rtgt = { L:reye(), R:reye() };
+/* at rest every corner is the mark's own */
+var RROUND = NITSHAPE.cornerRadius / (Math.min(NITSHAPE.eyeWidth, NITSHAPE.eyeHeight) / 2);
+function rrest(){ var e = reye(); e.r0 = e.r1 = e.r2 = e.r3 = RROUND; return e; }
+var RDEF = rrest(), RKEYS = Object.keys(RDEF);
+var rcur = { L:rrest(), R:rrest() }, rtgt = { L:rrest(), R:rrest() };
 var rtw = { L:{}, R:{} };
 RKEYS.forEach(function(k){ rtw.L[k]={from:0,t:9,dur:0.28,last:RDEF[k]}; rtw.R[k]={from:0,t:9,dur:0.28,last:RDEF[k]}; });
-var GAZEK = { x:1, y:1, glow:1, alpha:1 }, blinkFast = false;
+var GAZEK = { x:1, y:1, alpha:1 }, blinkFast = false;
 function easeOutCubic(p){ return 1 - Math.pow(1-p,3); }
 function easeOutBack(p){ var c=1.22; return 1 + (c+1)*Math.pow(p-1,3) + c*Math.pow(p-1,2); }
 function easeInOutCubic(p){ return p < 0.5 ? 4*p*p*p : 1 - Math.pow(-2*p+2,3)/2; }
@@ -63,26 +59,22 @@ function rpose(p, pR){
   }
 }
 function rDrawEye(rctx, e, cx, cy, bw, bh, o){
-  var w=bw*e.w*o.w, h=bh*e.h*o.h, glow=e.glow*o.glow;
+  var w=bw*e.w*o.w, h=bh*e.h*o.h;
   if (w<0.4 || h<0.4) return;
   rctx.save();
   rctx.translate(cx+(e.x+o.x)*bw, cy+(e.y+o.y)*bh);
   rctx.rotate((e.rot+o.rot)*Math.PI/180);
   rctx.globalAlpha = Math.max(0, Math.min(1, e.alpha*o.alpha));
   var sh = Object.assign({}, e); sh.bT += o.bT; sh.bB += o.bB;
-  var gk = glow * RC.glow;
-  rctx.shadowColor = "rgba("+RC.glowIn+","+(0.9*gk)+")"; rctx.shadowBlur = 16*gk*RGLOW.blur;
   rctx.fillStyle = RC.eye;
   rEyePath(rctx, sh, w, h); rctx.fill();
-  rctx.shadowColor = "rgba("+RC.glowOut+","+(0.6*gk)+")"; rctx.shadowBlur = 34*gk*RGLOW.blur;
-  rctx.fill(); rctx.shadowBlur = 0;
   rctx.restore();
 }
 var rfx = {};
 function clearRfx(){
   rfx.faceX=0; rfx.faceY=0; rfx.faceRot=0; rfx.faceScale=1;
-  rfx.L={x:0,y:0,w:1,h:1,rot:0,glow:1,alpha:1,bT:0,bB:0};
-  rfx.R={x:0,y:0,w:1,h:1,rot:0,glow:1,alpha:1,bT:0,bB:0};
+  rfx.L={x:0,y:0,w:1,h:1,rot:0,alpha:1,bT:0,bB:0};
+  rfx.R={x:0,y:0,w:1,h:1,rot:0,alpha:1,bT:0,bB:0};
 }
 clearRfx();
 function rBoth(fn){ fn(rfx.L); fn(rfx.R); }
@@ -91,7 +83,7 @@ var RMOT = {
   shiver:  function(t){ rfx.faceX = Math.sin(t*70)*0.5; rfx.faceY = Math.cos(t*63)*0.4; },
   bounce:  function(t){ rfx.faceY = -Math.abs(Math.sin(t*7))*1.4; },
   nod:     function(t){ rfx.faceY = Math.sin(t*7)*1.6; },
-  pulse:   function(t){ var g=1+Math.sin(t*9)*0.55; rBoth(function(e){ e.glow=g; }); },
+  pulse:   function(t){ var a=0.7+Math.sin(t*9)*0.3; rBoth(function(e){ e.alpha=a; }); },
   glitch:  function(t){ if (Math.random()<0.3){ rfx.L.x=(Math.random()-0.5)*0.4; rfx.R.x=rfx.L.x;
                         rfx.L.alpha=Math.random()<0.4?0.25:1; rfx.R.alpha=rfx.L.alpha; } },
   scan:    function(t){ var s=Math.sin(t*3.1); rBoth(function(e){ e.x=s*0.40; }); },
@@ -99,27 +91,26 @@ var RMOT = {
   talk:    function(t){ var m=0.5+Math.sin(t*15)*0.5, n2=0.5+Math.sin(t*15+1.1)*0.5;
                         rfx.L.h=0.88+m*0.22; rfx.L.bB=m*0.16; rfx.R.h=0.88+n2*0.22; rfx.R.bB=n2*0.16; },
   breathe: function(t){ var s=1+Math.sin(t*2.2)*0.05; rBoth(function(e){ e.h=s; }); },
-  flicker: function(t){ var f=Math.random()<0.12?0.2:1; rBoth(function(e){ e.glow=f; }); }
+  flicker: function(t){ var a=Math.random()<0.12?0.2:1; rBoth(function(e){ e.alpha=a; }); }
 };
-var SHARP = {r0:0.02,r1:0.02,r2:0.02,r3:0.02}, SOFT = {r0:0.42,r1:0.42,r2:0.42,r3:0.42};
 /* the expressions the product actually needs */
 var RX = {
   idle:        { p:{} },
   greet:       { p:{bT:-0.24,c0y:-0.14,c1y:-0.14,h:1.12}, ms:420 },
-  hover:       { p:{bT:-0.20,c0y:-0.12,c1y:-0.12,h:1.10,glow:1.4} },
-  happy:       { p:{h:0.78,bB:0.40,r0:0.30,r1:0.30}, m:"bounce", ms:1600 },
+  hover:       { p:{bT:-0.20,c0y:-0.12,c1y:-0.12,h:1.10} },
+  happy:       { p:{h:0.78,bB:0.40}, m:"bounce", ms:1600 },
   thinking:    { p:{x:-0.32,y:-0.24,h:0.86,bT:-0.10,c0y:-0.10}, pr:{x:-0.32,y:-0.24,h:0.72,bT:0.26,c0y:0.12} },
   talking:     { p:{h:0.95}, m:"talk" },
-  smug:        { p:{h:0.50,bT:0.22,bB:0.30,r0:0.30,r1:0.30}, ms:1500 },
+  smug:        { p:{h:0.50,bT:0.22,bB:0.30}, ms:1500 },
   skeptical:   { p:{h:0.42,bT:0.28,bB:0.18}, pr:{h:1.08,bT:-0.08,c0y:-0.08}, ms:1600 },
-  bored:       { p:{h:0.52,bT:0.34,c0y:0.14,c1y:0.06,glow:0.75}, pr:{h:0.58,bT:0.26,c1y:0.10}, m:"drift" },
-  alert:       { p:{w:1.14,h:1.20,bT:-0.12,glow:1.8}, m:"pulse", ms:1800 },
-  angry:       { p:{c1y:0.34,bT:0.10,r1:0.01,r0:0.24,h:0.90,glow:1.2}, m:"shake", ms:1800 },
-  lost:        { p:{h:0.35,bT:0.32,y:0.10,glow:0.25}, m:"flicker", ms:2200 },
-  back:        { p:{h:1.12,bB:0.16,glow:1.7}, m:"pulse", ms:1800 },
-  sleep:       { p:{h:0.14,bB:0.40,glow:0.35}, m:"breathe" },
-  scanning:    { p:Object.assign({h:0.30},SOFT), m:"scan" },
-  surprised:   { p:{w:1.18,h:1.30,bT:-0.14,bB:-0.14,glow:1.4}, ms:1200 }
+  bored:       { p:{h:0.52,bT:0.34,c0y:0.14,c1y:0.06}, pr:{h:0.58,bT:0.26,c1y:0.10}, m:"drift" },
+  alert:       { p:{w:1.14,h:1.20,bT:-0.12}, m:"pulse", ms:1800 },
+  angry:       { p:{c1y:0.34,bT:0.10,r1:0.01,h:0.90}, m:"shake", ms:1800 },
+  lost:        { p:{h:0.35,bT:0.32,y:0.10}, m:"flicker", ms:2200 },
+  back:        { p:{h:1.12,bB:0.16}, m:"pulse", ms:1800 },
+  sleep:       { p:{h:0.14,bB:0.40}, m:"breathe" },
+  scanning:    { p:{h:0.30}, m:"scan" },
+  surprised:   { p:{w:1.18,h:1.30,bT:-0.14,bB:-0.14}, ms:1200 }
 };
 /* struck glass, one voice per expression */
 var RSCALE=[130.81,155.56,174.61,196.00,233.08,261.63,311.13,349.23,392.00,466.16,

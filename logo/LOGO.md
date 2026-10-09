@@ -1,7 +1,12 @@
 # The Nitpick logo
 
-The logo is Nitpick's visual identity: one settled pair of eyes. It changes
-rarely, at most once a year, and only on purpose.
+The logo is Nitpick's visual identity: one pair of eyes at rest. It changes
+rarely, at most once a year, and only on purpose. This page describes the
+approved mark in full.
+
+In one look: two soft, rounded, almost-square eyes side by side, level, with no
+expression. Each is a touch wider than it is tall, with a narrow gap between
+them. They are flat, solid colour: no glow, no shadow, no frown.
 
 ## One source for the eye shape
 
@@ -13,53 +18,97 @@ The shape lives in two files in `logo/source`:
 
 | File | What it holds |
 | --- | --- |
-| `source/eye.js` | How an eye is drawn: its corners, its edges and how one eye is mirrored into the other. |
+| `source/eye.js` | How an eye is drawn: its corners, how far a corner may reach, its edges and how one eye is mirrored into the other. |
 | `source/shape.json` | The nine values below: the logo's sizes and its two colours. |
 
 These are the only two files a person edits. Everything else is made from them.
-
-## Nit is built from the logo
-
-Nit is the small character in the Windows app. His eyes are the logo's eyes,
-moving and reacting to what the app is doing. Every one of his faces, movements
-and blinks is the logo's shape, bent for a moment.
-
-So when the shape changes, Nit changes with it. After any change in
-`logo/source`, run the command at the end of this page. It rewrites the app's
-copy of the shape and its sizes (`web/nit-shape.js`) together with every logo
-file, so the logo and every one of Nit's states stay identical.
+If this page and those files ever disagree, the files are right.
 
 ## The nine values
 
-All sizes are in the same units, the drawing units of the logo files. The
-numbers themselves are only in `source/shape.json`; the gallery shows them as
-they are today.
+All sizes are in the same units, the drawing units of the logo files.
 
 | Value | What it means |
 | --- | --- |
-| `eyeWidth` | How wide one eye is. |
-| `eyeHeight` | How tall one eye is. |
-| `gap` | The space between the two eyes. |
-| `cornerRadius` | How round the corners are. All four corners of an eye are the same. |
-| `scowlDrop` | How far the inner top corner of each eye drops, as a share of the eye's height. This is what makes the frown. 0 would be level. |
-| `boxWidth` | The width of the frame the pair of eyes sits in. It sets the space around the eyes in the pair files and the icons. |
-| `boxHeight` | The height of that frame. |
+| `eyeWidth` | How wide one eye is: 216. |
+| `eyeHeight` | How tall one eye is: 208, so each eye is very slightly wider than it is tall. |
+| `gap` | The space between the two eyes: 44, about a fifth of one eye's width. |
+| `cornerRadius` | How round the corners are: 118. All four corners of an eye are the same. This asks for more roundness than the corner reach allows (see below), so on the mark the corner reach is what sets the curve. |
+| `scowlDrop` | How far the inner top corner of each eye drops, as a share of the eye's height: 0. The eyes are level, so the resting face carries no expression. |
+| `boxWidth` | The width of the frame the pair sits in: 476, exactly two eyes plus the gap. The pair files are cropped tight to the eyes, with no empty margin. |
+| `boxHeight` | The height of that frame: 208, exactly one eye's height. |
 | `lightColor` | The eye colour for white or light backgrounds: black. |
 | `darkColor` | The eye colour for black or dark backgrounds: white. |
 
 The dark background in the icons and the social preview is not one of these
 values. It is read from the darkest Gray in `DESIGN.md`.
 
+## The corner reach
+
+Each corner is a smooth curve, closer to a rounded square than to a circle. A
+corner may run at most 45% of the way along each edge it touches, so the middle
+tenth of every edge always stays straight and two corners never merge.
+
+On the mark the corners take that full 45%: about 97 units along the top and
+bottom, about 94 down the sides.
+
+The corner reach is not one of the nine values. It lives in `source/eye.js`,
+the shared code that draws every shape: the logo files, both of Nit's eyes in
+every face, his body, the About window's eyes and the gallery. Change it and
+all of them change together.
+
+## Nit is built from the logo
+
+Nit is the small character in the Windows app: a dark rounded square, his body,
+with the logo's eyes on it. His eyes move and react to what the app is doing.
+Every one of his faces, movements and blinks is the logo's shape, bent for a
+moment. When the shape changes, Nit changes with it.
+
+His body follows these rules:
+
+- **Body roundness: 40% of each edge.** Each corner of his body runs 40% of the
+  way along each edge. It is set in `web/robot.js` and drawn by the same shared
+  corner code as the eyes, so it obeys the same 45% corner reach, and a change to
+  that reach reshapes his body too.
+- **Body size: 88% of his drawing area.** The rest is room to bounce and nod
+  without being cut off at the top or bottom.
+- **Eye width: 62% of his body.** The pair on his body is exactly the logo's
+  pair, scaled until it spans 62% of the body's width. The eyes keep the logo's
+  width, height and gap in proportion.
+- **Eye height: centred 43.5% of the way down his body**, slightly above the
+  middle.
+
+## The resting face carries no expression
+
+At rest, Nit's eyes are the mark: level, all four corners alike, nothing
+dropped. Every face starts from the mark's own corners.
+
+Only one face changes a corner: **angry**. Its inner top corners drop and turn
+almost sharp while he shakes. That is the only place the old frown survives; it
+is an expression now, not his everyday face.
+
+## The glow is gone
+
+Nit's eyes used to have two coloured haloes drawn behind them in every face.
+They are removed completely. His eyes are flat, solid colour in every face and
+every movement.
+
+The two movements that used to animate the glow now change how see-through the
+eyes are. **Pulse** fades the eyes gently in and out. **Flicker** makes them
+almost vanish for an instant, now and then.
+
+His body still has a soft drop shadow under it. That belongs to the body, not
+the eyes.
+
 ## What the logo deliberately leaves out
 
-The download page draws the eyes with extra adjustments on top of the shape:
-every corner less round than the logo's and the inner top one almost sharp, a
-slight curve along the top and bottom edges, eyes slightly squashed, and a frown
-that eases off when the pointer moves fast. The app's About window copies the
-page. Both take their sizes from the logo; only these adjustments are their own.
+The app's About window draws the logo's eyes with a few touches of its own:
+they follow the pointer, wander when it rests, blink, sit a little shorter than
+the mark, and have a faint curve along their top and bottom edges. Their
+corners and their level resting face are the mark's own.
 
-The logo does not reproduce these adjustments, on purpose. They belong to that
-one animated scene, not to the mark. Do not "correct" the logo to match them.
+The logo does not reproduce these touches, on purpose. They belong to that one
+animated scene, not to the mark. Do not "correct" the logo to match them.
 
 ## Which file to use where
 
@@ -73,6 +122,8 @@ Every file below is in `logo/exports`.
 | `nit-eyes-on-dark.svg` | White eyes for black or dark backgrounds. |
 | `png/nit-eyes-on-light-400.png`, `-800.png`, `-1600.png` | The same black eyes as pictures, for places that won't take an SVG (documents, slides, chat). Pick the size closest to what you need. |
 | `png/nit-eyes-on-dark-400.png`, `-800.png`, `-1600.png` | The same white eyes as pictures. |
+
+These are cropped tight to the eyes. Leave your own space around them.
 
 **Single eye: for small or tight spaces**
 
@@ -120,9 +171,3 @@ node logo/generate.mjs
 
 It remakes every file in `logo/exports`, the app's copy of the shape, the three
 files in `assets` and the file list. Only Node is needed, nothing to install.
-
-## Decided but not yet applied
-
-- **A neutral resting face.** Nit's resting face will become neutral, with level
-  eyes. The current frown will become one expression among the others instead
-  of his everyday face. Until this is applied, the logo and Nit keep the frown.
