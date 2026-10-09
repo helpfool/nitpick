@@ -68,20 +68,22 @@ function rDraw(){
   var W2 = rW, H2 = rH;
   if (!W2 || !H2) return;
   rctx.clearRect(0,0,W2,H2);
-  var S = Math.max(8, Math.min(W2,H2) - RPAD*2), panel = S*0.92;   /* the visible box, not the bitmap */
+  var S = Math.max(8, Math.min(W2,H2) - RPAD*2), panel = S*0.88;   /* the visible box, not the bitmap; leaves room to bounce and nod */
   rctx.save();
   rctx.translate(W2/2 + rfx.faceX*S*0.03, H2/2 + rfx.faceY*S*0.03);
   rctx.rotate(rfx.faceRot*Math.PI/180);
   rctx.scale(rfx.faceScale, rfx.faceScale);
   rctx.fillStyle = RC.body;
   rctx.shadowColor = RC.shadow; rctx.shadowBlur = 26; rctx.shadowOffsetY = 8;
-  var head = reye(); head.r0=head.r1=head.r2=head.r3 = 0.58;   /* squircles read tighter */
+  var head = reye(); head.r0=head.r1=head.r2=head.r3 = 0.80;   /* 40% of each edge */
   rEyePath(rctx, head, panel, panel); rctx.fill();
   rctx.shadowBlur = 0; rctx.shadowOffsetY = 0;
   rctx.strokeStyle = RC.edge; rctx.lineWidth = 1; rctx.stroke();
-  var ew = panel*0.245, eh = panel*0.30, gap = panel*0.15;
-  rDrawEye(rctx, rcur.L, -(ew/2+gap/2), 0, ew, eh, rfx.L);
-  rDrawEye(rctx, rcur.R,  (ew/2+gap/2), 0, ew, eh, rfx.R);
+  /* the mark's pair, 62% of the body wide, centred 43.5% down it */
+  var M = NITSHAPE, k = panel*0.62 / (2*M.eyeWidth + M.gap);
+  var ew = M.eyeWidth*k, eh = M.eyeHeight*k, gap = M.gap*k, ey = panel*(0.435 - 0.5);
+  rDrawEye(rctx, rcur.L, -(ew/2+gap/2), ey, ew, eh, rfx.L);
+  rDrawEye(rctx, rcur.R,  (ew/2+gap/2), ey, ew, eh, rfx.R);
   rctx.restore();
 }
 function rFrame(now){
@@ -117,7 +119,7 @@ function rPlace(x, y){
 }
 
 function rSize(){ return rbox.offsetWidth || 48; }
-/* far enough off both edges that his glow fades out rather than being cut */
+/* far enough off both edges that his shadow fades out rather than being cut */
 function homePoint(){ return { x:18, y:window.innerHeight - HOMESZ - 18 }; }
 var HOMESZ = 48;
 function placeHome(){

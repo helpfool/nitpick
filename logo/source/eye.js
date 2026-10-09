@@ -7,7 +7,7 @@
 function reye(){
   return { x:0, y:0, w:1, h:1, rot:0, r0:0.07, r1:0.07, r2:0.07, r3:0.07,
            c0x:0, c0y:0, c1x:0, c1y:0, c2x:0, c2y:0, c3x:0, c3y:0,
-           bT:0, bR:0, bB:0, bL:0, glow:1, alpha:1 };
+           bT:0, bR:0, bB:0, bL:0, alpha:1 };
 }
 var RMIR = { c0x:"c1x", c0y:"c1y", c1x:"c0x", c1y:"c0y", c3x:"c2x", c3y:"c2y", c2x:"c3x", c2y:"c3y",
              r0:"r1", r1:"r0", r3:"r2", r2:"r3", bL:"bR", bR:"bL" };
@@ -26,6 +26,8 @@ function seCorner(c, s, v, e){
     c.lineTo(cx + ax*u + bx*w, cy + ay*u + by*w);
   }
 }
+/* How far a corner may reach along each edge, at most. */
+var REACH = 0.45;
 function rEyePath(c,e,w,h){
   var hw=w/2, hh=h/2;
   var P=[[-hw+e.c0x*w,-hh+e.c0y*h],[hw+e.c1x*w,-hh+e.c1y*h],[hw+e.c2x*w,hh+e.c2y*h],[-hw+e.c3x*w,hh+e.c3y*h]];
@@ -33,8 +35,8 @@ function rEyePath(c,e,w,h){
   var st=[], en=[];
   for (var i=0;i<4;i++){
     var a=P[i], b=P[(i+1)%4], len=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
-    st.push(rlerpPt(a,b, Math.min(R[i]*m,len*0.46)/len));
-    en.push(rlerpPt(a,b, 1-Math.min(R[(i+1)%4]*m,len*0.46)/len));
+    st.push(rlerpPt(a,b, Math.min(R[i]*m,len*REACH)/len));
+    en.push(rlerpPt(a,b, 1-Math.min(R[(i+1)%4]*m,len*REACH)/len));
   }
   var cx=(P[0][0]+P[1][0]+P[2][0]+P[3][0])/4, cy=(P[0][1]+P[1][1]+P[2][1]+P[3][1])/4;
   c.beginPath(); c.moveTo(st[0][0], st[0][1]);
