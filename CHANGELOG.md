@@ -7,6 +7,41 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.2.0 — Six skins, glass windows, and easter eggs to find
+
+- Six skins in Settings, Appearance, each a whole look: Glass (the one you
+  know, now with frosted windows), Chrome, Doodle, Slab, Neon and Ink. Each
+  is shown drawn in itself. Game posters belong to Glass, so they sit under
+  it as Glass's own setting.
+- Windows are frosted glass: the board and your game's poster stay visible
+  through them, frosted at the top and clearer at the bottom. The coloured
+  glows are gone. Asked by Windows for less transparency, they are solid.
+- A game theme changes the background only. Windows, boxes, panels and the
+  main button keep their own colours again.
+- Poster view: the boxes gather at the bottom left, level with the panels'
+  foot. Each panel stays on the side you put it. The pile opens smoothly
+  under the pointer, the boxes go back quickly one after another, the front
+  one first, and a double click on the poster brings everything back.
+- While you hold a box out of the board, the others wiggle gently, like
+  icons on a phone, until you put it down. The jolt is gone.
+- In an open box, edit, alerts and remove stand in a column under close.
+- The slow line drags down to 1 ms.
+- See every check behaves like a real terminal: it follows the newest line,
+  stays where you scrolled to while you read back, and never jumps to the top.
+- Folded panels: a count sits on its icon as a badge, nothing shifts under
+  the pointer, the icons line up with the fold button, and Under the hood no
+  longer opens on hover. New moments slide into folded Live events.
+- Settings has one Alerts page with the sounds in it: what alerts you, how it
+  sounds, and every box as a chip you click to keep quiet.
+- Motion is on by default; Accessibility has one Motion switch that turns
+  every animation off.
+- While Keep watching is on, a small signal sends out its waves on Speed
+  test in the sidebar and in front of Keep watching in its window.
+- Easter eggs: About shows how many you have found, and each one found
+  explains itself and how to do it again. See the welcome again lives in
+  About too.
+- Game posters are sharper: 4K pictures where Steam has them.
+
 ## 2.1.0 — Poster view in its place, one zoom on a slider, and no motion if you want
 
 - Holding a box to pick it up feels right again. Press and pull straight away
