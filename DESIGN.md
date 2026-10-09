@@ -272,18 +272,16 @@ gradient this shallow takes the grain too.
 
 ### Game themes
 
-A game theme is that game's own poster (Steam's key art for it, at least
-1920 pixels wide), set by `data-gtheme` on the root and painted by `.poster`
+A game theme is that game's own picture from Steam (its 4K store art where
+it has one, 3840 by 2160, otherwise its widest key art, 3840 by 1240), set by
+`data-gtheme` on the root and painted by `.poster`
 behind the main area only: it starts where the sidebar ends and never sits
 under it. A dark fade lies over it, heaviest at the top, the bottom and both
 sides, the way a streaming service darkens its hero art, so everything on
 top keeps its contrast; the theme's one hue, `--gt`, tints that fade by 6%.
-The same hue swaps three of the colour roles that carry the most weight: the
-window (`--canvas`, 5% of the hue), the surfaces of cards, panels and
-dialogs (`--surface` and `--raised`, 8%) and the main action (`--primary`,
-72%, with black text on it). Text, every status colour, the hairlines and
-the font never change, so good and bad read exactly the same in every theme.
-The poster is fetched
+A game theme changes the background and nothing else: no token is swapped,
+and no window, box, panel or button changes colour. Game themes belong to
+the Glass skin alone (see [Skins](#skins)). The poster is fetched
 from Steam when the theme is picked and fades in once it has loaded. Behind
 the boxes it is softly blurred, a backdrop; with the boxes gathered into
 poster view it eases to fully sharp.
@@ -295,8 +293,8 @@ for what they do: `--canvas` (the window and the sidebar), `--surface`
 (cards and panels), `--raised` (dialogs and popovers), `--primary` and
 `--primaryInk` (the main action and the text on it), `--secondary` (quiet
 controls, chips and wells) and `--accent` (the mark beside what is
-selected). Product names resolve to a role where one fits, so a game theme
-changes a role and everything built on it follows.
+selected). Product names resolve to a role where one fits. Nothing swaps a
+role today; the names are there for when colours are picked by hand.
 
 ### The logo has its own token
 
@@ -762,6 +760,16 @@ helpers that move things (`handoff`, `swapContent`, `swapText`,
   one surface that moves between them; the keyboard focus ring moves too.
 - **Opening to fit** uses `--ease-open` over `--dur-open`; closing uses
   `--ease` over `--dur-expand`.
+- **Held out of the board.** While one card is lifted, every other card
+  wiggles the way icons do on a phone held down: a slow swing of `--wiggle`
+  either side of upright over `--dur-wiggle`, on `--ease-swing`, each a
+  little out of step. Put back, each swings home before it stops.
+- **Poster view.** The pile opens and closes under the pointer on `--ease`
+  over `--dur-pile`. Brought back, the boxes leave the pile `--dur-unpile`
+  apart, each well before the one ahead has landed.
+- **Motion is on by default.** Accessibility in Settings has one switch,
+  Motion; off, every animation and transition in the product stops,
+  including Nit's eyes, the wiggle and each skin's own motion.
 - **Reduced motion.** With Windows' animation effects off,
   `prefers-reduced-motion` sets every distance to 0 and every duration to
   about 120ms: things fade, nothing travels.
@@ -840,21 +848,36 @@ product. A dialog opened from another one gets a 32px back control on its
 title line, and the name of where it goes back to sits above the title as a
 label.
 
-Every window over the app (never the two board panels) carries two large,
-faint radial glows from the status hues on its sheet, at `--glow-strong`
-(13%) and `--glow-soft` (7%). Each window places its own pair, so the light
-moves when the sheet reshapes from one window into the next.
+Every window over the app (never the two board panels, never an open box)
+is frosted glass, so the board and the poster stay visible through it. The
+sheet is built from layers, back to front: a base blur over the whole pane
+(`--glass-blur`, 7px, with saturate 152%, brightness and contrast 1.06,
+because blur alone averages the backdrop to grey); two heavier passes
+(`--glass-frost`, 17px and 34px) masked to fade downward, so the top frosts
+and the bottom stays nearly clear; a tint denser at the top (0.70 to 0.44); a
+plate behind the bottom 58% so small text stays readable; a sheen of 0.01
+that follows the pointer; a top edge light of 0.03 and an outer ring of 0.08;
+grain from a 150px noise tile made once on a canvas, at 0.56; a two-part
+shadow (contact and ambient) at 0.8 strength; 32px corners (`--r-win`).
+There is no edge lens, sheen of any strength, chromatic rim or coloured
+glow. Nothing in it clips: each layer rounds itself, and the window fades by
+its layers at a fixed size, never by itself and never scaling, because an
+ancestor with opacity, a filter or a clip cuts the blur off from the board.
+With the system asking for less transparency it is a plain opaque window. The
+scrim under a window is a 40% dim with no blur of its own, so the glass has
+detail to work on.
 
 ## Alerts
 
 An alert is one line that slides in at the top centre of the window, stays
 for a few seconds and leaves by itself. It never waits to be closed, never
 stacks (the same thing again adds a count) and sits above any dialog. Each
-kind of alert has two independent switches, one for the line at the top and
-one for the sound, and an "All of the alerts below" row turns a whole column on or off;
-when the kinds differ, that switch sits part way. Each box can also be kept
-quiet on its own, from the bell on its open card or in Settings: it sends no
-note and no sound. The header carries a mute button that silences every sound
+kind of alert has two independent ways of reaching the person, a note at the
+top and a sound, each a labelled toggle on that kind's row. Settings has one
+Alerts page, in the order an alert reaches you: what alerts you, then sound,
+then which boxes may alert you, every box a chip that is lit or struck
+through. Nothing on it folds away. Each box can also be kept quiet from the
+bell on its open card: it sends no note and no sound. The header carries a mute button that silences every sound
 at once without touching those choices. The small sounds for what the person
 does, and the alert tones too, are set 11 of JC Sounds' UI Utility Pack
 (CC BY 4.0, credited in CREDITS.md and About), played very quietly at the
@@ -967,6 +990,45 @@ between the content and the thumb, so a hovered row never touches it. The
 thumb is inset `--sb-in` in `--sbThumb`; under the pointer it is inset
 `--sb-in-hover` in `--sbThumbHover`, a step wider and brighter, so it reads as
 something to grab.
+
+
+## Skins
+
+A skin is a whole look, not a colour nudged: surfaces, edges, depth,
+texture, type weight and how panels and windows are drawn all change, so
+switching between two of them feels like opening a different product. There
+are six. **Glass** is the default and is the product as described everywhere
+else in this file: dark surfaces, frosted windows and the game themes.
+**Chrome** is brushed metal (a fine brush grain, a conic sweep at a
+different angle on each card, a hard horizon low on the plate, bevels and
+embossed type, the chart line engraved twice). **Doodle** is ink on paper,
+every outline sketched by rough.js twice over, the chart drawn the same way
+and hatched under it while something is wrong. **Slab** is flat blocks, 3px
+black outlines and hard offset shadows, where a slow box floods yellow and a
+broken one pink. **Neon** makes every edge a lit tube, a white core inside a
+coloured halo, the ping buzzing now and then. **Ink** is sumi-e: hairlines
+instead of cards, washes instead of fills, a brushed chart and a red seal on
+a box that is down.
+
+A skin is a set of properties on the root (`data-skin`), read by the
+components (`--sk-*` in style.css, each with the product's own value as its
+fallback), plus a few rules of its own. Every skin but Glass also swaps the
+product's colour tokens, so whatever it does not restyle still reads. Its
+values live together in one marked block at the end of style.css. A skin
+replaces the game theme: the posters belong to Glass, and every other skin
+brings its own background. A skin may use one face besides Saira: Chrome
+and Slab head in Bebas Neue, Doodle is written in Caveat, Ink's numbers are
+Cormorant Garamond, all under the SIL Open Font License and shipped in
+`web/fonts/`. No skin uses an image file: every texture is a gradient, an
+SVG filter or the noise tile made at startup. In every skin the ping, the
+status colours and the slow line stay readable and the chart runs edge to
+edge, and the motion switch stops every skin's motion. Switching cross-fades
+the whole window, unless motion is off.
+
+Appearance in Settings is built around them: the six skins first, each a
+tile drawn in that skin, then the chosen skin's own settings under it. For
+Glass that is the game poster; for the others it says why there is none and
+offers the way back to Glass. Per-skin settings live in that second place.
 
 ## Licensing
 
