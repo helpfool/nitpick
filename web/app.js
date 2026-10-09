@@ -178,29 +178,27 @@ function setFont(){
   document.documentElement.dataset.font = "saira";
 }
 /* ============ game themes ============
-   Each is that game's own picture from Steam, its 4K store art where it has
-   one and its key art otherwise, shown behind the board under a dark fade. Fetched from Steam when picked, like the welcome's
-   pictures; Nitpick does not carry them. The hue in tokens.css tints the fade. */
+   Each is that game's own poster, Steam's key art for it, shown behind the
+   board under a dark fade, at the largest size Steam has it (3840 wide).
+   Fetched from Steam when picked, like the welcome's pictures; Nitpick does
+   not carry them. The hue in tokens.css tints the fade. */
 var GTHEMES = [
   {id:"",       name:"None",                 say:"Just Nitpick."},
-  {id:"halo",   name:"Halo",                 say:"The Master Chief Collection", app:976730, art:"ss_ce40a85f9f7f3fa0f620a87f8919f3212ab8e46e.jpg"},
-  {id:"vt2",    name:"Warhammer: Vermintide 2", say:"The Skaven and the heroes", app:552500, art:"ss_6b459fcf2c685275b0963d056113a23b538d1bdf.jpg"},
-  {id:"gow",    name:"God of War",           say:"Kratos and Atreus", app:1593500, art:"ss_1bd99270dcbd4ff9fe9c94b0d9c8ffc50ebb42c7.jpg"},
-  {id:"cp77",   name:"Cyberpunk",            say:"Night City", app:1091500, art:"ss_b529b0abc43f55fc23fe8058eddb6e37c9629a6a.jpg"},
+  {id:"halo",   name:"Halo",                 say:"The Master Chief Collection", app:976730},
+  {id:"vt2",    name:"Warhammer: Vermintide 2", say:"The Skaven and the heroes", app:552500},
+  {id:"gow",    name:"God of War",           say:"Kratos and Atreus", app:1593500},
+  {id:"cp77",   name:"Cyberpunk",            say:"Night City", app:1091500},
   {id:"doom",   name:"Doom: The Dark Ages",  say:"The Doom Slayer", app:3017860},
-  {id:"rdr2",   name:"Red Dead Redemption",  say:"Arthur and the gang", app:1174180, art:"ss_d1a8f5a69155c3186c65d1da90491fcfd43663d9.jpg"},
+  {id:"rdr2",   name:"Red Dead Redemption",  say:"Arthur and the gang", app:1174180},
   {id:"cs2",    name:"Counter-Strike",       say:"Counter-Strike 2", app:730},
   {id:"dota2",  name:"Dota 2",               say:"The Ancients at war", app:570},
-  {id:"apex",   name:"Apex Legends",         say:"The Legends", app:1172470, art:"f880e64654baad384f3afb9e4b0004e411770241/ss_f880e64654baad384f3afb9e4b0004e411770241.jpg"},
-  {id:"rust",   name:"Rust",                 say:"The island", app:252490, art:"ss_1c2d0d1eefee54f0c67626c74eb21699bbb0ef52.jpg"},
-  {id:"pubg",   name:"PUBG",                 say:"Battlegrounds", app:578080, art:"e4d447065171993f718cab6b5d793f1e03dda581/ss_e4d447065171993f718cab6b5d793f1e03dda581.jpg"},
-  {id:"rivals", name:"Marvel Rivals",        say:"The heroes and villains", app:2767030, art:"05c3266777dfa88b7b13742c72088a6431eea474/ss_05c3266777dfa88b7b13742c72088a6431eea474.jpg"}
+  {id:"apex",   name:"Apex Legends",         say:"The Legends", app:1172470},
+  {id:"rust",   name:"Rust",                 say:"The island", app:252490},
+  {id:"pubg",   name:"PUBG",                 say:"Battlegrounds", app:578080},
+  {id:"rivals", name:"Marvel Rivals",        say:"The heroes and villains", app:2767030}
 ];
 /* a theme's poster: the full width one behind the board, the smaller one on its tile */
 function posterUrl(app, big){ return "https://cdn.cloudflare.steamstatic.com/steam/apps/" + app + "/library_hero" + (big ? "_2x" : "") + ".jpg"; }
-/* behind the board, the sharpest picture there is: the game's own 4K store
-   art, as tall as a large screen, where it has one; else its widest key art */
-function posterBig(t){ return t.art ? "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/" + t.app + "/" + t.art : posterUrl(t.app, true); }
 /* the poster fades in once it has loaded, never half drawn */
 function paintPoster(){
   var el = $("poster"), t = GTHEMES.filter(function(x){ return x.id === gtheme; })[0];
@@ -217,7 +215,7 @@ function paintPoster(){
     if (fallback) img.onerror = function(){ if (gtheme === want) load(fallback); };
     img.src = url;
   };
-  load(posterBig(t), t.art ? posterUrl(t.app, true) : null);
+  load(posterUrl(t.app, true), posterUrl(t.app, false));
 }
 var gtheme = "";
 try { gtheme = localStorage.getItem("nit.gtheme") || ""; if (gtheme === "tww2") gtheme = "vt2"; } catch(e){}
@@ -455,7 +453,7 @@ function relayPiles(){
   }
   measurePile(); placePile(pileSpread, false, true);
 }
-try { new ResizeObserver(relayPiles).observe($("stage")); } catch(e){}
+try { var pileRO = new ResizeObserver(relayPiles); pileRO.observe($("stage")); pileRO.observe($("cards")); } catch(e){}
 
 /* The switch stays in the header, but there is only the dark theme for now. */
 function lightLater(){
@@ -526,9 +524,13 @@ function layout(n){
 /* The board keeps its cards. When the list changes, a card that stays is the
    same element: it travels and resizes to its new place. A new one arrives,
    one that goes leaves, and nothing is ever rebuilt from scratch. */
+/* Chrome's light falls on each box from its own angle, kept with the box wherever it is moved */
+var SWEEPS = [208, 164, 246, 118, 292, 72, 180, 30, 322];
+function hashKey(k){ var h = 0; for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return h; }
 function makeCard(t){
   var c = document.createElement("div");
   c.className = "card"; c.dataset.key = t.key;
+  c.style.setProperty("--sweep", SWEEPS[hashKey(t.key) % SWEEPS.length] + "deg");
   /* x-what and x-tools are empty on the board; the detail moves its own parts
      into them. The last four statistics belong to the detail only. */
   c.innerHTML =
@@ -1500,7 +1502,10 @@ function aboutLine(vals, t, k){
   var xs = function(i){ return (i - (vals.length - 1 - n)) * step - k * step; }, ys = function(v){ return H * 0.92 - scaleY(S, v) * (H * 0.6); };
   g.beginPath(); var on = false, first = -1;
   vals.forEach(function(v, i){ if (v < 0){ on = false; return; } if (on) g.lineTo(xs(i), ys(v)); else { g.moveTo(xs(i), ys(v)); on = true; if (first < 0) first = i; } });
-  g.strokeStyle = cssVar("--fast"); g.globalAlpha = .55; g.lineWidth = 1.75; g.lineJoin = "round"; g.stroke();
+  var SK = skinChart();
+  g.strokeStyle = cssVar("--fast"); g.globalAlpha = .55; g.lineWidth = Math.max(1.75, SK.lnw); g.lineJoin = SK.lnj;
+  if (SK.glow){ g.shadowBlur = SK.glow * 2; g.shadowColor = cssVar("--fast"); }
+  g.stroke(); g.shadowBlur = 0; g.shadowColor = "transparent";
   g.lineTo(xs(vals.length - 1), H); g.lineTo(xs(first), H); g.closePath();
   g.fillStyle = cssVar("--fast"); g.globalAlpha = .07; g.fill(); g.globalAlpha = 1;
 }
@@ -2939,7 +2944,7 @@ function cardMetrics(c){
     stat:c.querySelector(".statwrap").offsetHeight, chart:c.querySelector(".spark").offsetHeight,
     spm:getComputedStyle(c.querySelector(".spark")).margin,
     what:c.querySelector(".x-what").scrollHeight, tools:c.querySelector(".x-tools").scrollHeight,
-    pad:getComputedStyle(c).padding, top:parseFloat(getComputedStyle(c.querySelector(".top")).paddingRight) || 0,
+    pad:getComputedStyle(c).padding, bg:getComputedStyle(c).backgroundColor, top:parseFloat(getComputedStyle(c.querySelector(".top")).paddingRight) || 0,
     /* what the header changes in size, so it can grow rather than jump */
     nmFs:cs(".nm").fontSize, nowFs:cs(".now").fontSize, whoGap:cs(".who").rowGap, roGap:cs(".readout").rowGap };
   function cs(q){ return getComputedStyle(c.querySelector(q)); }
@@ -2992,8 +2997,8 @@ function growCard(e, open, done){
   var opt = {duration:dur, easing:ease}, anims = [];
   var R = function(r){ return {left:r.l + "px", top:r.t + "px", width:r.w + "px", height:r.h + "px"}; };
   var k0 = R(from), k1 = R(to); k0.padding = m0.pad; k1.padding = m1.pad;
-  /* on the board it is a card; open it is a dialog's surface, so the sheet can take it over */
-  k0.backgroundColor = cssVar(open ? "--panel" : "--elev"); k1.backgroundColor = cssVar(open ? "--elev" : "--panel");
+  /* its own surface in each state, as the skin draws it */
+  if (m0.bg !== m1.bg){ k0.backgroundColor = m0.bg; k1.backgroundColor = m1.bg; }
   placeCard(c, to);
   anims.push(c.animate([k0, k1], opt));
   anims.push(c.querySelector(".statwrap").animate([{height:m0.stat + "px"}, {height:m1.stat + "px"}], opt));
@@ -3610,10 +3615,17 @@ document.addEventListener("pointermove", function(ev){
 }, {passive:true});
 /* which window the sheet is drawn for: glass, or an open box's own surface */
 function sheetIs(id){ sheetFor = id; if (id) sheet.dataset.win = id; }
-/* the window fades by its layers, at its own size */
-function sheetFade(frames, opt){
+/* put away: it keeps no window's look for the next one to start from */
+function sheetOff(){ sheet.classList.remove("on"); sheetFor = ""; delete sheet.dataset.win; }
+/* the window fades by its layers, each between nothing and its own resting
+   opacity, so no layer is ever shown that the window at rest does not show */
+function sheetFade(show, opt){
   var last = null;
-  Array.prototype.forEach.call(sheet.children, function(l){ last = l.animate(frames, opt); });
+  Array.prototype.forEach.call(sheet.children, function(l){
+    var cs = getComputedStyle(l), o = parseFloat(cs.opacity);
+    if (cs.display === "none" || !(o > 0)) return;
+    last = l.animate(show ? [{opacity:0}, {opacity:o}] : [{opacity:o}, {opacity:0}], opt);
+  });
   return last;
 }
 function moOf(id){
@@ -3691,12 +3703,11 @@ function panelIn(id, dir, delay){
   var r = MO.still() ? 0 : MO.px("--rise");
   if (!dir){
     /* the first dialog: the sheet and its content arrive together, as one */
-    sheetIs(id); sheetPlace(boxOf(id));
-    var f0 = [{opacity:0}, {opacity:1}];
-    var o0 = {duration:MO.ms("--dur-enter"), delay:delay || 0, easing:MO.tok("--ease-out"), fill:"backwards"};
     Array.prototype.forEach.call(sheet.children, function(l){ l.getAnimations().forEach(function(x){ x.cancel(); }); });
+    sheetIs(id); sheetPlace(boxOf(id));
+    var o0 = {duration:MO.ms("--dur-enter"), delay:delay || 0, easing:MO.tok("--ease-out"), fill:"backwards"};
     sheet.classList.add("on");
-    sheetFade(f0, o0); mo.animate(f0, o0);
+    sheetFade(true, o0); mo.animate([{opacity:0}, {opacity:1}], o0);
     return;
   }
   var opt = {duration:MO.ms("--dur-enter"), delay:delay || 0, easing:MO.tok("--ease-out"), fill:"backwards"};
@@ -3704,7 +3715,7 @@ function panelIn(id, dir, delay){
   if (id === "ovDetail"){
     /* back to the card: the sheet reshapes onto it, then the card is its own surface again */
     mo.classList.add("skinless");
-    sheetTo(id, function(){ mo.classList.remove("skinless"); sheet.classList.remove("on"); sheetFor = ""; });
+    sheetTo(id, function(){ mo.classList.remove("skinless"); sheetOff(); });
   } else sheetTo(id);
 }
 function panelOut(id, dir){
@@ -3718,11 +3729,11 @@ function panelOut(id, dir){
     var o1 = {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"};
     a = mo.animate(f1, o1);
     if (!panels.length){
-      var sa = sheetFade(f1, o1);
-      sa.onfinish = function(){
-        sheet.classList.remove("on"); sheetFor = "";
+      var sa = sheetFade(false, o1), off = function(){
+        sheetOff();
         Array.prototype.forEach.call(sheet.children, function(l){ l.getAnimations().forEach(function(x){ x.cancel(); }); });
       };
+      if (sa) sa.onfinish = off; else off();
     }
   } else {
     if (id === "ovDetail"){
@@ -4503,6 +4514,12 @@ function placePanels(){
    finished, they ease to the grid that suits their new size */
 function reflowBoard(before){
   if (!built) return;
+  /* gathered: the grid changes under the pile, and the pile keeps its order */
+  if (piled || pileBack.length){
+    layout(order.length);
+    relayPiles();
+    return;
+  }
   var b = before || cardRects();
   layout(order.length);
   morphCards(b, cardRects(), [], 0);

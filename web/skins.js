@@ -1,10 +1,12 @@
 /* ===========================================================================
    SKINS
-   A skin is a whole look. Glass is the product as it is, frosted windows and
-   game posters; every other skin is a set of properties on the root that the
-   components read (style.css, "skins") and brings its own background, so the
-   game themes belong to Glass alone. Doodle is drawn by hand: rough.js goes
-   round every frame, button and window, twice, the way a pen does.
+   A skin is a whole look. Every surface in the product is one of a few roles
+   (style.css, "surfaces, by role") and every skin sets every role, so a skin
+   reaches the whole product, Glass included. The attribute is on the root
+   before the first paint (index.html), and everything a skin draws is CSS, so
+   nothing is drawn late or redrawn after it is placed. Glass is frosted glass
+   over your game's poster; every other skin brings its own background, so the
+   game themes belong to Glass alone.
    =========================================================================== */
 var SKINS = [
   {id:"glass",  name:"Glass",  say:"Frosted windows over your game's poster."},
@@ -23,12 +25,11 @@ function setSkin(id, quiet){
   var apply = function(){
     if (id === "glass") delete document.documentElement.dataset.skin; else document.documentElement.dataset.skin = id;
     SKINC = null;
+    neonStop();
     setGTheme(gtheme);
-    if (id !== "doodle") document.querySelectorAll(".rough-ov:not(.tileov)").forEach(function(o){ o.remove(); });
     Object.keys(els).forEach(function(k){ els[k].lastSample = -1; paintLine(els[k], 0); });
     if (detailKey) drawDetail(detailKey);
     paintSkins();
-    doodleTick();
   };
   /* one look turns into the other as a cross-fade, unless nothing may move */
   if (!quiet && document.startViewTransition && !MO.still()) document.startViewTransition(apply);
@@ -36,51 +37,121 @@ function setSkin(id, quiet){
   if (!quiet) sfx("select");
 }
 
-/* ---- Doodle: every outline sketched ---- */
-var ROUGHSEED = 11;
-function roughOv(el, draw){
-  var w = el.offsetWidth, h = el.offsetHeight;
-  if (w < 4 || h < 4){ if (el._rov){ el._rov.remove(); el._rov = null; } return; }
-  if (el._rov && el._rov.parentNode === el && el._rovW === w && el._rovH === h) return;
-  if (el._rov) el._rov.remove();
-  if (getComputedStyle(el).position === "static") el.style.position = "relative";
-  var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("class", "rough-ov" + (el.closest(".skprev") ? " tileov" : ""));
-  svg.setAttribute("width", w); svg.setAttribute("height", h); svg.setAttribute("viewBox", "0 0 " + w + " " + h);
-  svg.setAttribute("aria-hidden", "true");
-  svg.style.width = w + "px"; svg.style.height = h + "px";
-  el.appendChild(svg);
-  el._rov = svg; el._rovW = w; el._rovH = h;
-  el._rseed = el._rseed || (ROUGHSEED += 7);
-  draw(rough.svg(svg), svg, w, h, el._rseed, cssVar("--txt"));
+/* ---- Doodle: every outline sketched ----
+   rough.js draws each kind of outline once, at load, into a picture the CSS
+   lays round any element as its border (border-image): a frame drawn twice
+   for boxes and windows, once for controls, a ring for round buttons. The
+   corners keep their hand, the sides repeat it, and it is there on the
+   element's first frame at whatever size it is. */
+var DOODLEINK = "#1a1612";   /* raw-ok: Doodle's ink, the same as its --txt */
+function roughPic(size, draw){
+  var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("xmlns", NS); svg.setAttribute("width", size); svg.setAttribute("height", size);
+  svg.setAttribute("viewBox", "0 0 " + size + " " + size);
+  draw(rough.svg(svg), svg);
+  return 'url("data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(svg)) + '")';
 }
-function frameTwice(rc, svg, w, h, seed, ink){
-  var pen = {stroke:ink, strokeWidth:1.5, roughness:1.6, bowing:1.4, seed:seed};
-  svg.appendChild(rc.rectangle(1.5, 1.5, w - 3, h - 3, pen));
-  svg.appendChild(rc.rectangle(1.5, 1.5, w - 3, h - 3, {stroke:ink, strokeWidth:1.1, roughness:2.2, bowing:1.4, seed:seed + 29}));
-}
-function frameOnce(rc, svg, w, h, seed, ink){
-  svg.appendChild(rc.rectangle(1.5, 1.5, w - 3, h - 3, {stroke:ink, strokeWidth:1.4, roughness:1.9, bowing:1.6, seed:seed}));
-}
-function ringOnce(rc, svg, w, h, seed, ink){
-  svg.appendChild(rc.circle(w / 2, h / 2, Math.max(6, Math.min(w, h) - 4), {stroke:ink, strokeWidth:1.3, roughness:1.9, bowing:1.5, seed:seed}));
-}
-var ROUGHSETS = [
-  ["#cards > .card, .card.open, .panel, .rail", frameTwice],
-  [".sheet.on", frameTwice],
-  [".btn, .pill, .minibtn, .tb", frameOnce],
-  [".hicon, .mo .x", ringOnce]
-];
-function doodleTick(){
+(function(){
   if (!window.rough) return;
-  document.querySelectorAll('[data-skinprev="doodle"] .skcard').forEach(function(c){ roughOv(c, frameTwice); });
-  if (skinNow() !== "doodle") return;
-  ROUGHSETS.forEach(function(set){
-    document.querySelectorAll(set[0]).forEach(function(el){ roughOv(el, set[1]); });
-  });
+  var root = document.documentElement.style;
+  try {
+    root.setProperty("--rough-twice", roughPic(96, function(rc, svg){
+      svg.appendChild(rc.rectangle(6, 6, 84, 84, {stroke:DOODLEINK, strokeWidth:1.5, roughness:1.6, bowing:1.4, seed:11}));
+      svg.appendChild(rc.rectangle(6, 6, 84, 84, {stroke:DOODLEINK, strokeWidth:1.1, roughness:2.2, bowing:1.4, seed:40}));
+    }));
+    root.setProperty("--rough-once", roughPic(48, function(rc, svg){
+      svg.appendChild(rc.rectangle(4, 4, 40, 40, {stroke:DOODLEINK, strokeWidth:1.4, roughness:1.9, bowing:1.6, seed:18}));
+    }));
+    root.setProperty("--rough-ring", roughPic(48, function(rc, svg){
+      svg.appendChild(rc.circle(24, 24, 40, {stroke:DOODLEINK, strokeWidth:1.3, roughness:1.9, bowing:1.5, seed:25}));
+    }));
+  } catch(e){}
+})();
+
+/* ---- Neon: a sign that misbehaves ----
+   Now and then, at no fixed time, one thing somewhere on screen acts up the
+   way a real tube does: a word stutters, a letter drops out and comes back,
+   a box's edge buzzes, an icon blinks. One at a time, never the same twice
+   running, and nothing at all with motion turned off. */
+var NEONTEXT = [".nm", ".now", ".panel h3", ".pill", ".mo h2 .ttl", ".sechead", ".rail .rt b", ".brandmini span", ".diag", ".pname", ".hadd .hlab"];
+var NEONBOX = ["#cards > .card", ".panel", ".hicon", ".btn", ".pcol", ".tag", ".badge"];
+var NEONLETTER = [".nm", ".panel h3", ".mo h2 .ttl", ".sechead", ".rail .rt b", ".pname"];
+var neonTimer = 0, neonAnim = null, neonLast = null;
+function neonSeen(el){
+  if (!el || !el.offsetWidth || el.closest(".skprev")) return false;
+  var r = el.getBoundingClientRect();
+  return r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth && getComputedStyle(el).visibility !== "hidden";
 }
-setInterval(doodleTick, 500);
-window.addEventListener("resize", function(){ setTimeout(doodleTick, 120); });
+function neonPool(sels){
+  var out = [];
+  sels.forEach(function(q){ document.querySelectorAll(q).forEach(function(el){ if (el !== neonLast && neonSeen(el)) out.push(el); }); });
+  /* the top window, when one is open, is where the eye is: only it, then */
+  var top = document.querySelector(".ov.show:not(.leaving) > .mo, .card.open");
+  return top ? out.filter(function(el){ return top.contains(el); }) : out;
+}
+function pick(a){ return a[Math.floor(Math.random() * a.length)]; }
+/* a run of on and off at uneven moments: never the same twice */
+function stutter(lo, steps){
+  var t = [], k = [{opacity:1}];
+  for (var i = 0; i < steps; i++) t.push(0.05 + Math.random() * 0.85);
+  t.sort();
+  t.forEach(function(o, i){ k.push({opacity:i % 2 ? 1 : lo + Math.random() * 0.35, offset:o, easing:"steps(1,end)"}); });
+  k.push({opacity:1});
+  return k;
+}
+function neonText(el){
+  return el.animate(stutter(0.12, 3 + Math.floor(Math.random() * 5)), {duration:420 + Math.random() * 700});
+}
+function neonBox(el){
+  /* the tube's glow and its edge go dark and come back, buzzing, while what is in the box stays lit */
+  var cs = getComputedStyle(el), on = {boxShadow:cs.boxShadow, borderColor:cs.borderColor}, off = {boxShadow:"none", borderColor:"transparent"};
+  var k = [on], n = 4 + Math.floor(Math.random() * 7), t = [];
+  for (var i = 0; i < n; i++) t.push(0.04 + Math.random() * 0.9);
+  t.sort();
+  t.forEach(function(o, i){ var f = Object.assign({}, i % 2 ? on : off); f.offset = o; f.easing = "steps(1,end)"; k.push(f); });
+  k.push(on);
+  return el.animate(k, {duration:300 + Math.random() * 600});
+}
+function neonLetter(el){
+  /* one letter of a word goes out, flickers, and comes back */
+  var walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), nodes = [], n;
+  while ((n = walk.nextNode())) if (/\S/.test(n.nodeValue)) nodes.push(n);
+  if (!nodes.length) return neonText(el);
+  var node = pick(nodes), at = [], i;
+  for (i = 0; i < node.nodeValue.length; i++) if (/\S/.test(node.nodeValue[i])) at.push(i);
+  i = pick(at);
+  var tail = node.splitText(i); tail.splitText(1);
+  var s = document.createElement("span"); s.className = "nletter";
+  tail.parentNode.replaceChild(s, tail); s.appendChild(tail);
+  var a = s.animate(stutter(0, 4 + Math.floor(Math.random() * 4)).map(function(f){ if (f.opacity < 1) f.opacity = Math.random() * 0.15; return f; }),
+                    {duration:900 + Math.random() * 1400});
+  var back = function(){ if (!s.parentNode) return; var p = s.parentNode; p.replaceChild(s.firstChild || document.createTextNode(""), s); p.normalize(); };
+  a.onfinish = a.oncancel = back; a._undo = back;
+  return a;
+}
+function neonFire(){
+  if (skinNow() !== "neon" || MO.still() || document.hidden || neonAnim) return;
+  var kind = Math.random(), el, a = null;
+  if (kind < 0.34){ el = pick(neonPool(NEONBOX)); if (el) a = neonBox(el); }
+  else if (kind < 0.62){ el = pick(neonPool(NEONLETTER)); if (el) a = neonLetter(el); }
+  else { el = pick(neonPool(NEONTEXT.concat(["svg.ic"]))); if (el) a = neonText(el); }
+  if (!a) return;
+  neonLast = el; neonAnim = a;
+  a.addEventListener("finish", function(){ if (neonAnim === a) neonAnim = null; });
+  a.addEventListener("cancel", function(){ if (neonAnim === a) neonAnim = null; });
+}
+function neonLoop(){
+  clearTimeout(neonTimer);
+  neonTimer = setTimeout(function(){ neonFire(); neonLoop(); }, 1600 + Math.random() * Math.random() * 5200);
+}
+/* left Neon, or motion turned off: whatever is acting up stops at once */
+function neonStop(){
+  var a = neonAnim; neonAnim = null;
+  if (a){ a.cancel(); if (a._undo) a._undo(); }
+  document.querySelectorAll(".nletter").forEach(function(s){ var p = s.parentNode; p.replaceChild(s.firstChild || document.createTextNode(""), s); p.normalize(); });
+}
+neonLoop();
+try { new MutationObserver(function(){ if (MO.still()) neonStop(); }).observe(document.documentElement, {attributes:true, attributeFilter:["data-motion"]}); } catch(e){}
 
 /* ---- Appearance: the skins themselves, then the chosen one's own settings ---- */
 var SKLINE = "M0 30 L8 26 L16 29 L24 20 L32 24 L40 14 L48 22 L56 18 L64 25 L72 12 L80 19 L88 16 L96 22";

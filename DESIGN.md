@@ -272,8 +272,8 @@ gradient this shallow takes the grain too.
 
 ### Game themes
 
-A game theme is that game's own picture from Steam (its 4K store art where
-it has one, 3840 by 2160, otherwise its widest key art, 3840 by 1240), set by
+A game theme is that game's own poster from Steam, its key art, at the
+largest size Steam has it (3840 by 1240), set by
 `data-gtheme` on the root and painted by `.poster`
 behind the main area only: it starts where the sidebar ends and never sits
 under it. A dark fade lies over it, heaviest at the top, the bottom and both
@@ -283,8 +283,10 @@ A game theme changes the background and nothing else: no token is swapped,
 and no window, box, panel or button changes colour. Game themes belong to
 the Glass skin alone (see [Skins](#skins)). The poster is fetched
 from Steam when the theme is picked and fades in once it has loaded. Behind
-the boxes it is softly blurred, a backdrop; with the boxes gathered into
-poster view it eases to fully sharp.
+the boxes it is softly blurred, a backdrop. With the boxes gathered into
+poster view it is the whole point of the screen: it eases to fully sharp, the
+fade lifts off it so nothing lies over the picture, and the only treatment is
+a hairline of light all the way round its edge.
 
 ### Colour roles
 
@@ -997,32 +999,48 @@ something to grab.
 A skin is a whole look, not a colour nudged: surfaces, edges, depth,
 texture, type weight and how panels and windows are drawn all change, so
 switching between two of them feels like opening a different product. There
-are six. **Glass** is the default and is the product as described everywhere
-else in this file: dark surfaces, frosted windows and the game themes.
+are six. **Glass** is the default: every surface frosted glass over the game
+theme's poster, the boxes, the columns, the sidebar, the windows and every
+popover, with the product's own colours.
 **Chrome** is brushed metal (a fine brush grain, a conic sweep at a
 different angle on each card, a hard horizon low on the plate, bevels and
 embossed type, the chart line engraved twice). **Doodle** is ink on paper,
 every outline sketched by rough.js twice over, the chart drawn the same way
 and hatched under it while something is wrong. **Slab** is flat blocks, 3px
 black outlines and hard offset shadows, where a slow box floods yellow and a
-broken one pink. **Neon** makes every edge a lit tube, a white core inside a
-coloured halo, the ping buzzing now and then. **Ink** is sumi-e: hairlines
+broken one pink. **Neon** makes every edge and every word a lit tube, a white
+core inside a coloured halo, and now and then, at no fixed time, one thing
+somewhere on screen misbehaves the way a real sign does: a word stutters, a
+letter drops out and comes back, a box's edge buzzes. **Ink** is sumi-e: hairlines
 instead of cards, washes instead of fills, a brushed chart and a red seal on
 a box that is down.
 
-A skin is a set of properties on the root (`data-skin`), read by the
-components (`--sk-*` in style.css, each with the product's own value as its
-fallback), plus a few rules of its own. Every skin but Glass also swaps the
-product's colour tokens, so whatever it does not restyle still reads. Its
-values live together in one marked block at the end of style.css. A skin
+A skin reaches everything on screen. Every surface is one of a few roles,
+and every skin, Glass included, sets every role: boxes and the two columns,
+the sidebar, windows, tiles inside them, fields, secondary controls, icon
+buttons, popovers (menus, notices, the small asks, tooltips), and the heading
+and number faces. A skin is a set of properties on the root (`data-skin`),
+read by those roles (`--sk-*` in style.css), plus a few rules of its own.
+Every state reads the skin too: hover, held, carried, gathered into the pile,
+open, and slow or down, so a skin keeps its look through everything a box
+does. Every skin but Glass also swaps the product's colour tokens. Its values
+live together in one marked block at the end of style.css. Only top-level
+surfaces are frosted, because a frosted surface inside something that fades
+would lose what is behind it until the fade ended; and nothing that fades
+ever passes through a look it does not have at rest. A skin
 replaces the game theme: the posters belong to Glass, and every other skin
 brings its own background. A skin may use one face besides Saira: Chrome
 and Slab head in Bebas Neue, Doodle is written in Caveat, Ink's numbers are
 Cormorant Garamond, all under the SIL Open Font License and shipped in
 `web/fonts/`. No skin uses an image file: every texture is a gradient, an
-SVG filter or the noise tile made at startup. In every skin the ping, the
+SVG filter or something drawn once at startup (the noise tile, and Doodle's
+three pen strokes, drawn by rough.js and laid round each element as its
+border image, so they are there on its first frame at any size). The skin is
+on the root before the first paint, so nothing is drawn in one look and then
+another. In every skin the ping, the
 status colours and the slow line stay readable and the chart runs edge to
-edge, and the motion switch stops every skin's motion. Switching cross-fades
+edge, and the motion switch stops every skin's motion, Neon's flicker
+included. Switching cross-fades
 the whole window, unless motion is off.
 
 Appearance in Settings is built around them: the six skins first, each a

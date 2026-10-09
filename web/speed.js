@@ -251,7 +251,7 @@ function canvasFor(cv){
 function niceTop(v){ var p = Math.pow(10, Math.floor(Math.log10(Math.max(v, 1)))), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
 function speedChart(s){
   var c = canvasFor($("spCanvas")); if (!c) return;
-  drawSpeed(c.g, s, {txt:cssVar("--txt"), mute:cssVar("--mute"), dim:cssVar("--dim"), line:cssVar("--line"), font:cssVar("--font")}, 0, 0, c.W, c.H, s.state !== "done" && s.state !== "running");
+  drawSpeed(c.g, s, {txt:cssVar("--txt"), mute:cssVar("--mute"), dim:cssVar("--dim"), line:cssVar("--line"), font:cssVar("--font"), skin:true}, 0, 0, c.W, c.H, s.state !== "done" && s.state !== "running");
 }
 /* drawn the same on screen and in a saved picture; col holds the colours */
 function drawSpeed(g, s, col, x0, y0, W, H, empty){
@@ -280,7 +280,11 @@ function drawSpeed(g, s, col, x0, y0, W, H, empty){
     g.lineTo(xs(vals.length - 1), pad.t + ih); g.closePath();
     g.globalAlpha = .08; g.fillStyle = c; g.fill(); g.globalAlpha = 1;
     g.beginPath(); vals.forEach(function(v, i){ if (i) g.lineTo(xs(i), ys(v)); else g.moveTo(xs(i), ys(v)); });
-    g.strokeStyle = c; g.lineWidth = 1.75; g.lineJoin = "round"; g.stroke(); g.lineWidth = 1;
+    /* on screen, the skin's own line: its weight, and its glow where it has one; a saved report keeps the plain one */
+    var SK = col.skin ? skinChart() : {lnw:1.75, lnj:"round", lnc:"butt", glow:0};
+    g.strokeStyle = c; g.lineWidth = Math.max(1.75, SK.lnw); g.lineJoin = SK.lnj; g.lineCap = SK.lnc;
+    if (SK.glow){ g.shadowBlur = SK.glow * 2; g.shadowColor = c; }
+    g.stroke(); g.lineWidth = 1; g.shadowBlur = 0; g.shadowColor = "transparent";
   };
   draw(down, 0.12, 0.56, col.txt, s.downloadSecs);
   draw(up, 0.56, 1, col.mute, s.uploadSecs);
