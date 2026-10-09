@@ -2,6 +2,9 @@
 /* Saira is the app's one face, self-hosted, latin + latin-ext, weights
    400-700. Nothing here requests an external server. */
 
+/* The skins' own faces, one each at most: Chrome and Slab head in Bebas Neue,
+   Doodle is written in Caveat, Ink's numbers are Cormorant Garamond. */
+
 /* page-only: the download page is set in Figtree. build.py leaves it out of the app. */
 @font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;
   src:url("fonts/figtree.woff2") format("woff2")}
@@ -70,6 +73,7 @@
   --ease-in:cubic-bezier(0.4, 0, 1, 1);      /* leaving: accelerates away */
   --ease-open:cubic-bezier(0.25, 0.1, 0, 1); /* opening to fit: a quick start, a soft landing */
   --ease-hold:cubic-bezier(0.4, 0, 0.8, 0.8); /* a held card growing: a soft start, still moving at the end */
+  --ease-swing:cubic-bezier(0.37, 0, 0.63, 1); /* a swing back and forth: as slow at either end as a pendulum */
   /* How often it happens decides how long it takes (MOTION.md). Once a
      session: 250-350ms. Several times a minute: 120-180ms. Driven by the
      measurement: never animated. */
@@ -94,15 +98,16 @@
   --hold-grow:1.05;    /* a card being held: a slow creep, most of the way to the lift */
   --lift-peak:1.12;    /* then the pop: a burst to just past where it lands */
   --lifted:1.10;       /* and where it settles, lifted out of the board */
-  --shake:6px;         /* how far the other cards jolt when one pops */
+  --wiggle:0.6deg;     /* while one is held out, how far each other card swings either side of upright */
   --pane-hold-grow:1.01; /* a panel column being held: a tall thing grows less */
   --pile-w:240px;      /* a box in the pile, drawn this wide */
   --pile-step:12px;    /* under the pointer, each box in the pile shows this much more of itself */
   --pile-shade:0 -4px 24px color-mix(in srgb,var(--black) 24%,transparent);   /* a box in the pile, on the one in front: barely there */
   --pane-lifted:1.025;   /* and lifted, ready to carry */
-  --dur-shake:280ms;   /* and for how long */
+  --dur-wiggle:780ms;  /* one whole swing, there and back */
   --dur-pop:320ms;     /* the burst and its settle */
-  --dur-unpile:120ms;  /* between one box leaving the pile and the next */
+  --dur-unpile:45ms;   /* between one box leaving the pile and the next: well before it lands */
+  --dur-pile:320ms;    /* a pile opening out under the pointer, and closing up again */
   --dur-live:1800ms;   /* one ring of the live dot: something is being watched right now */
   --planet-hover:1.04; /* a planet under the pointer in the welcome */
   --lift:0 12px 32px color-mix(in srgb,var(--black) 70%,transparent);   /* its very soft shadow */
@@ -113,16 +118,16 @@
 /* Windows' animation effects off: nothing travels, things fade, quickly */
 @media (prefers-reduced-motion: reduce){
   :root{
-    --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1; --hold-grow:1; --lift-peak:1; --lifted:1; --planet-hover:1; --shake:0px; --pane-hold-grow:1; --pane-lifted:1;
+    --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1; --hold-grow:1; --lift-peak:1; --lifted:1; --planet-hover:1; --wiggle:0deg; --pane-hold-grow:1; --pane-lifted:1;
     --dur-move:120ms; --dur-exit:100ms; --dur-enter:120ms; --dur-expand:120ms; --dur-open:120ms; --dur-data:120ms;
-    --dur-grow:120ms; --dur-shrink:120ms; --dur-quick:100ms; --dur-quick-exit:80ms;
+    --dur-grow:120ms; --dur-shrink:120ms; --dur-quick:100ms; --dur-quick-exit:80ms; --dur-pile:120ms;
   }
 }
 /* Settings, Accessibility: no motion at all. Nothing travels, grows or fades */
 :root[data-motion="off"]{
-  --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1; --hold-grow:1; --lift-peak:1; --lifted:1; --planet-hover:1; --shake:0px; --pane-hold-grow:1; --pane-lifted:1;
+  --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1; --hold-grow:1; --lift-peak:1; --lifted:1; --planet-hover:1; --wiggle:0deg; --pane-hold-grow:1; --pane-lifted:1;
   --dur-state:0ms; --dur-move:0ms; --dur-quick:0ms; --dur-quick-exit:0ms; --dur-exit:0ms; --dur-enter:0ms; --dur-expand:0ms;
-  --dur-open:0ms; --dur-grow:0ms; --dur-shrink:0ms; --dur-data:0ms; --dur-shake:0ms; --dur-pop:0ms; --dur-unpile:0ms;
+  --dur-open:0ms; --dur-grow:0ms; --dur-shrink:0ms; --dur-data:0ms; --dur-wiggle:0ms; --dur-pop:0ms; --dur-unpile:0ms; --dur-pile:0ms;
 }
 
 /* --font is the face. --fontSize normalises x-height against the scale's
@@ -184,8 +189,8 @@
 /* Colour tokens, three layers.
    1. System: GitHub Primer's dark palette (@primer/primitives 7, the
       classic dark theme), by scale and step. Step 0 is the lightest.
-   2. Roles: the colours that carry the most weight, by name. A game theme
-      swaps some of them; the status colours never change.
+   2. Roles: the colours that carry the most weight, by name. Nothing swaps
+      them; a game theme changes the background only.
    3. Product: every colour name used in app.js, style.css and the download
       page, resolved to a role or a system step. Nothing else in the code names a colour.
    No shadow tokens live here, apart from Nit's. */
@@ -301,7 +306,7 @@
   --exp-bad:color-mix(in srgb,var(--crimson-3) 80%,var(--black));
 
   /* scrim */
-  --ovBg:color-mix(in srgb,var(--black) 72%,transparent);
+  --ovBg:color-mix(in srgb,var(--black) 40%,transparent);
 
 }
 
@@ -331,10 +336,9 @@
 }
 
 /* ============ game themes ============ */
-/* One hue per game. It tints the fade over the poster behind the board, and
-   it swaps three roles: the window, the surfaces and the main action. Never
-   text, a status or anything that means good or bad. --gt matches a nested
-   [data-gtheme] too, for the picker. */
+/* One hue per game, and it is used for one thing only: the dark fade over
+   that game's poster behind the board. Never a card, text, a control, a
+   window or a status. Matches a nested [data-gtheme] too, for the picker. */
 :root{ --gt:transparent; }
 [data-gtheme="halo"]{    --gt:#4fc3b0; }   /* the energy shield */
 [data-gtheme="vt2"]{     --gt:#7fbf4a; }   /* warpstone green */
@@ -348,18 +352,29 @@
 [data-gtheme="rust"]{    --gt:#ce5a2b; }   /* corrugated rust */
 [data-gtheme="pubg"]{    --gt:#d8b45a; }   /* map khaki */
 [data-gtheme="rivals"]{  --gt:#9b6bff; }   /* comic-book violet */
-:root[data-gtheme]{
-  --canvas:color-mix(in oklab,var(--gt) 5%,var(--black));
-  --surface:color-mix(in oklab,var(--gt) 8%,var(--gray-9));
-  --raised:color-mix(in oklab,var(--gt) 8%,var(--gray-8));
-  --primary:color-mix(in oklab,var(--gt) 72%,var(--gray-0));
-}
 
-/* Soft light inside every window over the app: two large, faint glows from
-   the status hues, felt rather than seen. Each window places its own. */
+/* Every window over the app is frosted glass (see .sheet). Back to front: a
+   light blur over the whole pane that pulls the light and colour back, two
+   heavier passes faded downward so the top frosts and the bottom stays
+   nearly clear, a tint denser at the top, a plate under the lower text, a
+   barely-there sheen, the edge, then grain. The board shows through. */
 :root{
-  --glow-strong:13%;
-  --glow-soft:7%;
+  --r-win:32px;                                  /* a window's corners */
+  --glass-blur:7px;                              /* the whole pane */
+  --glass-frost:34px;                            /* the top, graded away downward */
+  --glass-sat:1.52; --glass-bright:1.06; --glass-contrast:1.06;
+  --glass-mask-1:linear-gradient(to bottom,#000 0%,#000 38%,transparent 84%);
+  --glass-mask-2:linear-gradient(to bottom,#000 0%,transparent 44%);
+  --glass-tint-top:rgba(10,14,20,.70);
+  --glass-tint-bottom:rgba(10,14,20,.44);
+  --glass-plate:rgba(5,8,13,.34);                /* behind the lower text */
+  --glass-plate-h:58%;
+  --glass-sheen:rgba(255,255,255,.01);
+  --glass-edge-top:rgba(255,255,255,.03);
+  --glass-ring:rgba(255,255,255,.08);
+  --glass-grain:.56;
+  /* contact and ambient, at 0.8 strength */
+  --glass-shadow:0 2px 9px rgba(0,0,0,.44),0 46px 90px rgba(0,0,0,.368);
 }
 
 /* A faint grain laid over a shallow gradient, so a dark one never shows its

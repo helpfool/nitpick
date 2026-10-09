@@ -8,6 +8,7 @@
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="style.css">
+<script>try { var sk = localStorage.getItem("nit.skin"); if (sk && sk !== "glass") document.documentElement.dataset.skin = sk; } catch(e){}</script>
 </head>
 <body class="booting">
 <aside class="rail" id="rail">
@@ -96,6 +97,10 @@
 </div>
 
 <div class="scrim" id="scrim" aria-hidden="true"></div>
+<!-- Ink's brush: the edge of every stroke, never mechanical -->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><filter id="brush" x="-5%" y="-5%" width="110%" height="110%">
+  <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="5" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <div class="welcome" id="welcome" role="dialog" aria-label="Welcome to Nitpick"></div>
 <div class="notice" id="notice" role="status" aria-live="polite"></div>
 <div class="asknote" id="asknote" role="alertdialog" aria-live="polite"></div>
@@ -245,13 +250,14 @@
       </section>
 
       <section class="setpage" data-page="look">
-        <div class="sechead" data-lead="A touch of a game you love." data-tip="Each one lays that game's own poster behind the board, under a dark fade so everything on top stays easy to read. Only the main area carries it; the sidebar never does. The cards, the colours that mean good and bad, and the font stay as they are.">GAME THEME</div>
+        <div class="sechead" data-lead="A whole look for Nitpick." data-tip="Each skin changes everything about how Nitpick is drawn: its surfaces, edges, depth, texture and type. What the numbers and the colours mean never changes, in any of them.">SKIN</div>
+        <div class="skins" id="skinList" role="radiogroup" aria-label="Skin"></div>
+        <div class="sechead" id="skOptHead" data-lead="What the skin you picked can change." data-tip="Glass is the only skin that shows a game's poster behind the board. Each other skin brings its own background, so its game poster setting is not there.">GLASS: GAME POSTER</div>
         <div class="gthemes" id="gthemeList"></div>
+        <div class="sknone" id="skNone" hidden><p class="fnote" id="skNoneTxt"></p><button class="btn" id="skToGlass">Back to Glass</button></div>
         <div class="sechead" data-lead="How much the board moves." data-tip="Twelve hours in front of something is a long time. Turn it off if movement at the edge of your eye bothers you while you play.">MOTION</div>
-        <div class="sw2" id="swMotion"><div class="tg"></div><div>Cards give when you pull them<small>Grab a card and pull: it comes a few pixels with you, then eases back.</small></div></div>
-        <p class="fnote dim">If Windows is set to turn animations off, Nitpick does too: things fade instead of moving.</p>
+        <div class="sw2" id="swMotion"><div class="tg"></div><div>Cards give when you pull them<small>Grab a card and pull: it comes a few pixels with you, then eases back. Every animation can be turned off in Accessibility.</small></div></div>
       </section>
-
 
       <section class="setpage" data-page="access">
         <div class="sechead" data-lead="Motion, for anyone it bothers." data-tip="Nitpick moves by default. Switch this off and every animation and transition stops: windows, panels and boxes open, close and move at once, and nothing fades, slides, grows, swings or bounces. Everything still works exactly the same.">MOTION</div>
@@ -301,10 +307,11 @@
         <p>The typeface is bundled with the app under the <b>SIL Open Font License 1.1</b>. Nothing is fetched from the internet.</p>
         <ul class="credits">
           <li><b>Saira</b> — The Saira Project Authors</li>
+          <li><b>Bebas Neue, Caveat, Cormorant Garamond</b> — for the skins, each under the same licence</li>
           <li><b>Sounds</b> — JC Sounds, UI Utility Pack Vol 1, set 11, CC BY 4.0</li>
         </ul>
         <p class="fine">The colours are GitHub's Primer palette, under the MIT licence. The typeface's full licence is in <code>web/fonts/</code>, and ships inside the app.
-          The planets are NASA photographs, in the public domain; the flags are flag-icons, under the MIT licence; the service marks are from Simple Icons, under CC0. The sounds are set 11 of the UI Utility Pack Vol 1 by JC Sounds, from OpenGameArt, under CC BY 4.0: made mono and converted to Ogg, nothing else changed. The window is drawn by pywebview and Microsoft Edge WebView2.</p>
+          The planets are NASA photographs, in the public domain; the flags are flag-icons, under the MIT licence; the service marks are from Simple Icons, under CC0. The sounds are set 11 of the UI Utility Pack Vol 1 by JC Sounds, from OpenGameArt, under CC BY 4.0: made mono and converted to Ogg, nothing else changed. The Doodle skin is drawn with rough.js, under the MIT licence. The window is drawn by pywebview and Microsoft Edge WebView2.</p>
       </div>
     </div>
   </div>
@@ -349,5 +356,7 @@
 <script src="flags.js"></script>
 <script src="welcome.js"></script>
 <script src="speed.js"></script>
+<script src="rough.js"></script>
+<script src="skins.js"></script>
 </body>
 </html>

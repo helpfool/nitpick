@@ -11,6 +11,9 @@ License 1.1**, which asks that they be credited.
 | Family | Authors | Where |
 | --- | --- | --- |
 | Saira | The Saira Project Authors | the app |
+| Bebas Neue | Dharma Type | the app: the Chrome and Slab skins |
+| Caveat | The Caveat Project Authors | the app: the Doodle skin |
+| Cormorant Garamond | The Cormorant Project Authors | the app: the Ink skin |
 | Figtree | The Figtree Project Authors | the download page |
 
 The files shipped here are subset to latin and latin-ext and have their weight
@@ -31,6 +34,13 @@ No engine is shipped inside Nitpick and nothing is installed on the machine.
 pywebview is used unmodified, as a library, which is what its licence allows
 alongside Nitpick's own GPL-3.0.
 
+## Drawing
+
+The Doodle skin's hand-drawn lines are drawn by
+[rough.js](https://github.com/rough-stuff/rough) 4.6.6, under the **MIT**
+licence, shipped unmodified as `web/rough.js` with its licence text beside it
+in `web/LICENSE-rough.txt`.
+
 ## Pictures
 
 The planets in the welcome are photographs taken by NASA spacecraft
@@ -49,8 +59,9 @@ programs Nitpick recognises, are from [Simple Icons](https://simpleicons.org)
 name that service.
 
 The game pictures in the welcome, and the posters behind the board in each
-game theme, are each game's own artwork, shown straight from Steam's servers
-when they are needed. Nitpick does not carry them.
+game theme (a game's 4K store art where it has one, otherwise its key art),
+are each game's own artwork, shown straight from Steam's servers when they
+are needed. Nitpick does not carry them.
 
 ## Sounds
 

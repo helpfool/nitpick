@@ -5,6 +5,15 @@
 @font-face{font-family:"Saira";font-style:normal;font-weight:400 700;font-display:swap;
   src:url("fonts/saira.woff2") format("woff2")}
 
+/* The skins' own faces, one each at most: Chrome and Slab head in Bebas Neue,
+   Doodle is written in Caveat, Ink's numbers are Cormorant Garamond. */
+@font-face{font-family:"Bebas Neue";font-style:normal;font-weight:400;font-display:swap;
+  src:url("fonts/bebasneue.woff2") format("woff2")}
+@font-face{font-family:"Caveat";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url("fonts/caveat.woff2") format("woff2")}
+@font-face{font-family:"Cormorant Garamond";font-style:normal;font-weight:300 700;font-display:swap;
+  src:url("fonts/cormorant.woff2") format("woff2")}
+
 /* page-only: the download page is set in Figtree. build.py leaves it out of the app. */
 @font-face{font-family:"Figtree";font-style:normal;font-weight:400 700;font-display:swap;
   src:url("fonts/figtree.woff2") format("woff2")}

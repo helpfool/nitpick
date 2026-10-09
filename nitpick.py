@@ -3345,6 +3345,8 @@ STATIC = {
     "/flags.js":    ("flags.js",   "application/javascript; charset=utf-8"),
     "/welcome.js":  ("welcome.js", "application/javascript; charset=utf-8"),
     "/speed.js":    ("speed.js",   "application/javascript; charset=utf-8"),
+    "/rough.js":    ("rough.js",   "application/javascript; charset=utf-8"),
+    "/skins.js":    ("skins.js",   "application/javascript; charset=utf-8"),
     "/logo.svg":    ("logo.svg",   "image/svg+xml"),
     "/icon.svg":    ("icon.svg",   "image/svg+xml"),
 }

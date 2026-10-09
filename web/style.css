@@ -15,7 +15,7 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
-body{background:var(--bg);color:var(--txt);
+body{background:var(--sk-tex,none),var(--sk-bg,var(--bg));color:var(--txt);
   font-family:var(--font);letter-spacing:var(--fontTrack);
   overflow:hidden;-webkit-font-smoothing:antialiased;
   user-select:none;-webkit-user-select:none;cursor:default}
@@ -57,7 +57,7 @@ a:focus-visible,[tabindex]:focus-visible{
 input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number]:focus-visible{outline:none}
 
 /* ---------------- sidebar ---------------- */
-.rail{position:fixed;left:0;top:0;bottom:0;width:var(--railw);z-index:60;background:var(--rail);border-right:var(--bw-1) solid var(--line);
+.rail{position:fixed;left:0;top:0;bottom:0;width:var(--railw);z-index:60;background:var(--sk-sidebg,var(--rail));border-right:var(--bw-1) solid var(--line);
   display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) var(--sp-4) var(--sp-64) var(--sp-8);overflow:hidden;transition:width var(--dur-move) var(--ease);
   /* an item's icon is exactly as tall as its name and the line under it together */
   --ri-ic:calc((var(--t-body-size) * 1.07 + var(--t-body-sm-size) * .84) * var(--fontSize) * 1.25 - var(--sp-4) / 2)}
@@ -125,12 +125,12 @@ body.posterview .poster::before{filter:blur(0px)}
   background-size:128px 128px,100% 100%,100% 100%}
 body.pinned .poster{left:var(--railOpen)}
 :root[data-gtheme] .poster.ready{opacity:1}
-.app{position:relative;z-index:1;height:100vh;margin-left:var(--railw);display:flex;flex-direction:column;gap:var(--sp-16);
-  padding:var(--sp-16);transition:margin-left var(--dur-move) var(--ease)}
+.app{position:relative;z-index:1;height:100vh;margin-left:var(--railw);display:flex;flex-direction:column;gap:var(--sk-gap,var(--sp-16));
+  padding:var(--sk-pad,var(--sp-16));transition:margin-left var(--dur-move) var(--ease)}
 /* the boxes, with the two panel columns beside them, left or right */
-.stage{flex:1;min-height:0;display:flex;gap:var(--sp-16)}
+.stage{flex:1;min-height:0;display:flex;gap:var(--sk-gap,var(--sp-16))}
 .stage > .grid{flex:1;min-width:0}
-.dock{display:flex;gap:var(--sp-16);flex:none;min-height:0}
+.dock{display:flex;gap:var(--sk-gap,var(--sp-16));flex:none;min-height:0}
 .dock:empty{display:none}
 body.pinned .app{margin-left:var(--railOpen)}
 header{flex:none;display:flex;align-items:center;gap:var(--sp-16);min-height:0;min-width:0;container:hdr / inline-size}
@@ -138,9 +138,9 @@ header{flex:none;display:flex;align-items:center;gap:var(--sp-16);min-height:0;m
 @container hdr (max-width:1180px){ .meta .m-run{display:none} }
 @container hdr (max-width:1020px){ .meta .m-link{display:none} }
 @container hdr (max-width:860px){ .meta{display:none} }
-.pill{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--r-pill);white-space:nowrap}
+.pill{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--sk-pillrad,var(--r-pill));white-space:nowrap;font-family:var(--sk-fonthead,var(--font))}
 .pill .dot{width:8px;height:8px;border-radius:var(--r-circle);background:currentColor}
-.pill.ok{color:var(--fastInk);background:var(--fastBg)}
+.pill.ok{color:var(--sk-okink,var(--fastInk));background:var(--sk-okbg,var(--fastBg));border:var(--sk-okborder,0)}
 .pill.warn{color:var(--slowInk);background:var(--slowBg)}
 .pill.bad{color:var(--badInk);background:var(--badBg)}
 .pill.info{color:var(--infoInk);background:var(--infoBg)}
@@ -153,7 +153,7 @@ body.posterview .diag,body.posterview .meta{opacity:0;visibility:hidden}
 .meta b{color:var(--mute)}
 .hacts{display:flex;align-items:center;gap:var(--sp-4);flex:none;margin-left:var(--sp-8)}
 .hsep{width:1px;height:18px;background:var(--line2);margin:0 var(--sp-4);flex:none}
-.hicon{width:32px;height:32px;border-radius:var(--r-md);color:var(--mute);display:flex;align-items:center;justify-content:center;
+.hicon{width:32px;height:32px;border-radius:var(--sk-icorad,var(--r-md));color:var(--sk-icoink,var(--mute));background:var(--sk-icobg,none);border:var(--sk-icoborder,0);box-shadow:var(--sk-icoshadow,none);display:flex;align-items:center;justify-content:center;
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease),opacity var(--dur-state) var(--ease)}
 .hicon:hover{background:var(--ctl);color:var(--txt)}
 .hicon:active{background:var(--line2)}
@@ -171,10 +171,10 @@ body.posterview .hadd:hover{background:var(--ctl);color:var(--txt);filter:none}
 body.posterview .hadd .hlab{display:none}
 
 /* ---------------- cards ---------------- */
-.grid{display:grid;gap:var(--sp-16);min-height:0;position:relative}
+.grid{display:grid;gap:var(--sk-gap,var(--sp-16));min-height:0;position:relative}
 .card{position:relative;overflow:hidden;min-height:0;display:flex;flex-direction:column;
   padding:var(--sp-8) var(--sp-16);
-  border-radius:var(--r-lg);background:var(--panel);border:var(--bw-1) solid var(--line);
+  border-radius:var(--sk-rad,var(--r-lg));background:var(--sk-cardbg,var(--panel));border:var(--sk-cardborder,var(--bw-1) solid var(--line));box-shadow:var(--sk-cardshadow,none);
   transition:border-color var(--dur-state) var(--ease),box-shadow var(--dur-move) var(--ease)}
 .card:hover{border-color:var(--line2)}
 /* a slow or down card is tinted from the top; the tint fades in and out */
@@ -223,8 +223,8 @@ body.arrange .card.lifted{border-style:solid}
 /* the status and the two tags are one family: the same height, size and shape;
    the status is filled, the tags are outlined */
 .badge,.tag{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 var(--sp-8);border-radius:var(--r-sm);white-space:nowrap}
-.badge{gap:var(--sp-4);
-  color:var(--fastInk);background:var(--fastBg)}
+.badge{gap:var(--sp-4);border-radius:var(--sk-pillrad,var(--r-sm));
+  color:var(--sk-okink,var(--fastInk));background:var(--sk-okbg,var(--fastBg));border:var(--sk-okborder,0)}
 .badge i{width:6px;height:6px;border-radius:var(--r-circle);background:currentColor}
 .k-warn .badge{color:var(--slowInk);background:var(--slowBg)}
 .k-bad .badge{color:var(--badInk);background:var(--badBg)}
@@ -309,7 +309,7 @@ body.detail .stats{opacity:1}
    The detail is the card itself on the lift layer, at full size. What only
    this state has sits in the x- slots, which are empty and closed on the board. */
 .cardslot{min-width:0;min-height:0}
-.card.open{position:fixed;margin:0;padding:var(--sp-16) var(--sp-24);cursor:default;background:var(--elev);border-color:var(--line2)}
+.card.open{position:fixed;margin:0;padding:var(--sp-16) var(--sp-24);cursor:default;background:var(--sk-cardopen,var(--elev));border-color:var(--line2)}
 /* the sheet has taken over its outline: same place, same surface, so this is invisible */
 .card.open.skinless{background:transparent;border-color:transparent}
 .card.open.skinless::before{opacity:0}
@@ -371,10 +371,10 @@ body.paused .grid{
    and is carried as a whole column. The strip is a rail at the panel's outer
    edge: Under the hood's tab icons live on it open or folded, and Live
    events shows its counts and newest moments there when folded. */
-.panel{position:relative;min-height:0;overflow:hidden;display:flex;flex:none;border-radius:var(--r-lg);background:var(--panel);border:var(--bw-1) solid var(--line);
+.panel{position:relative;min-height:0;overflow:hidden;display:flex;flex:none;border-radius:var(--sk-rad,var(--r-lg));background:var(--sk-cardbg,var(--panel));border:var(--sk-cardborder,var(--bw-1) solid var(--line));box-shadow:var(--sk-cardshadow,none);
   transition:width var(--dur-expand) var(--ease),border-color var(--dur-state) var(--ease)}
 .panel.hood{width:var(--hoodw)} .panel.events{width:var(--evw)}
-.panel.collapsed{width:var(--stripw)}
+.panel.collapsed{width:var(--stripw);background:var(--sk-railbg,var(--sk-cardbg,var(--panel)))}
 /* on the right the rail is the right edge; on the left, the left edge */
 .panel.side-right{flex-direction:row-reverse}
 /* the content keeps its open width while the panel narrows, so it is cut
@@ -814,8 +814,8 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .mlist.savemenu .mopt small{color:var(--dim)}
 .form label.off{opacity:.4}
 .actions{display:flex;gap:var(--sp-8);margin-top:var(--sp-16)}
-.btn{padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);background:var(--ctl);color:var(--txt)}
-.btn.primary{background:var(--btnFill);color:var(--btnTxt)} .btn.danger{background:var(--badBg);color:var(--badInk)}
+.btn{padding:var(--sp-8) var(--sp-16);border-radius:var(--sk-btrad,var(--r-md));background:var(--sk-btaltbg,var(--ctl));color:var(--txt);border:var(--sk-btaltborder,0)}
+.btn.primary{background:var(--sk-btbg,var(--btnFill));color:var(--sk-btink,var(--btnTxt));border:var(--sk-btborder,0)} .btn.danger{background:var(--badBg);color:var(--badInk)}
 .btn:hover{filter:brightness(1.12)}
 
 /* ---------------- settings ----------------
@@ -833,6 +833,31 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .setpage.on[data-page="look"]{display:flex;flex-direction:column;min-height:0;flex:0 1 auto}
 .setpage[data-page="look"] > *{flex:none}
 .setpage[data-page="look"] > .gthemes{flex:0 1 auto;min-height:0}
+/* Appearance, step one: every skin, large enough to be seen, each drawn in
+   itself; step two, under it, the chosen skin's own settings */
+.skins{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--sp-8)}
+.sktile{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0;padding:var(--sp-8);border-radius:var(--r-md);border:var(--bw-1) solid var(--line2);
+  text-align:left;color:var(--mute);transition:border-color var(--dur-state) var(--ease),box-shadow var(--dur-state) var(--ease)}
+.sktile:hover{border-color:var(--lineHover)}
+.sktile.on{border-color:var(--txt);box-shadow:0 0 0 var(--bw-1) var(--txt)}
+.sktile b{color:var(--txt);margin-top:var(--sp-4)}
+.sktile small{color:var(--dim);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.skprev{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4);height:84px;padding:var(--sp-8);overflow:hidden;
+  border-radius:var(--r-sm);background:var(--sk-tex,none),var(--sk-bg,var(--bg));font-family:var(--font)}
+.skcard{position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:var(--sp-4) 0 0;
+  background:var(--sk-cardbg,var(--panel));border:var(--sk-cardborder,var(--bw-1) solid var(--line));border-radius:var(--sk-rad,var(--r-sm));box-shadow:var(--sk-cardshadow,none);
+  --k:var(--fast);--ki:var(--fastInk)}
+.skcard.warn{--k:var(--slow);--ki:var(--slowInk)} .skcard.bad{--k:var(--bad);--ki:var(--badInk)}
+.skn{padding:0 var(--sp-4);color:var(--txt);font-family:var(--sk-fonthead,var(--font));font-weight:var(--t-heading-weight);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.skp{padding:0 var(--sp-4);font-style:normal;color:var(--ki);font-family:var(--sk-fontnum,var(--sk-fonthead,var(--font)));font-weight:var(--t-metric-xl-weight);line-height:1}
+.skl{flex:1;width:100%;min-height:0;display:block;color:var(--k)}
+.skl .ska{fill:var(--sk-fill,color-mix(in srgb,var(--k) 10%,transparent));stroke:none}
+.skl .sku{fill:none;stroke:var(--sk-under,transparent);stroke-width:var(--sk-underw,var(--sk-lnw,1.6));transform:translateY(calc(var(--sk-underdy,0) * 1px));vector-effect:non-scaling-stroke}
+.skl .skw{fill:none;stroke:var(--k);stroke-width:var(--sk-lnw,1.6);stroke-linejoin:var(--sk-lnj,round);stroke-linecap:var(--sk-lnc,round);vector-effect:non-scaling-stroke}
+.sknone{display:flex;align-items:center;gap:var(--sp-16);padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) dashed var(--line2)}
+.sknone p{flex:1;margin:0}
+.sknone .btn{flex:none}
+.sknone[hidden],.gthemes[hidden]{display:none}
 .setnav{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) var(--sp-16) var(--sp-16) var(--sp-16);border-right:var(--bw-1) solid var(--line)}
 .setnav button{text-align:left;padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);color:var(--mute);
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
@@ -1705,7 +1730,7 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
   font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 
 /* Button */
-.asknote .aqlink,.away,.bxchip,.mlist.savemenu .mopt b,.btn,.wskip,.aadd,.gtheme b,.tb,.seg button,.acatb,.lreg,.achip,.setnav button,.cwho b,
+.asknote .aqlink,.away,.bxchip,.sktile b,.mlist.savemenu .mopt b,.btn,.wskip,.aadd,.gtheme b,.tb,.seg button,.acatb,.lreg,.achip,.setnav button,.cwho b,
 .mbub .asks button{
   font-size:calc(var(--t-button-size) * var(--fontSize));
   font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
@@ -1719,7 +1744,7 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.ftcmd,table.t td,.about .credits li,.about .fine,
 .wsn,.wlive,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spstate span,.mwait span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
-.gtheme small,.akind .atx small,.abval em,.ptip span,.pfoot span,.hname small,.setfoot small,.rel ul,.asknote .aq span,.wchead span,.wpickfoot span,.gthumb i,
+.gtheme small,.sktile small,.skn,.akind .atx small,.abval em,.ptip span,.pfoot span,.hname small,.setfoot small,.rel ul,.asknote .aq span,.wchead span,.wpickfoot span,.gthumb i,
 .mtuscale,.mtufacts,.heatkey,.cgn,.cwho em,.ckind,.cnotes p,.cav i,.wlogo i,.egg p,.egg small,.egcount span,.abrow span{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
@@ -1753,7 +1778,7 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
   font-variant-numeric:tabular-nums}
 
 /* Large metric */
-.wms,.ftnow b,.tile b,.ftstat b,.bigstats b.big,.mct b,.abnow b,.abval b,.slowtip b,.egcount b{
+.wms,.ftnow b,.tile b,.ftstat b,.bigstats b.big,.mct b,.abnow b,.abval b,.slowtip b,.egcount b,.skp{
   font-size:calc(var(--t-metric-lg-size) * var(--fontSize));
   font-weight:var(--t-metric-lg-weight);line-height:var(--t-metric-lg-line);letter-spacing:calc(var(--t-metric-lg-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
@@ -1783,6 +1808,255 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   font-size:calc(var(--t-label-micro-size) * var(--fontSize));
   font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));
   text-transform:uppercase}
+
+/* ---------------- skins ----------------
+   A skin is a whole look: a set of properties on the root (or on a preview
+   tile in Appearance, [data-skinprev]) that the components read, plus a few
+   rules of its own. Glass is the product as it is, so it sets nothing; every
+   other skin also swaps the product's colour tokens, so everything it does
+   not restyle still reads. The ping, the status colours and the slow line
+   stay readable in every one. These are each skin's own approved values. */
+/* raw-ok:start the skins' own values, approved as they are (SET-16 to SET-21) */
+[data-skinprev]{
+  --sk-bg:initial; --sk-tex:initial; --sk-sidebg:initial; --sk-cardbg:initial; --sk-cardopen:initial; --sk-cardborder:initial;
+  --sk-cardshadow:initial; --sk-rad:initial; --sk-railbg:initial; --sk-okbg:initial; --sk-okink:initial; --sk-okborder:initial;
+  --sk-pillrad:initial; --sk-icobg:initial; --sk-icoborder:initial; --sk-icorad:initial; --sk-icoink:initial; --sk-icoshadow:initial;
+  --sk-winbg:initial; --sk-winborder:initial; --sk-winrad:initial; --sk-winshadow:initial; --sk-winblur:initial;
+  --sk-btbg:initial; --sk-btink:initial; --sk-btborder:initial; --sk-btrad:initial; --sk-btaltbg:initial; --sk-btaltborder:initial;
+  --sk-fonthead:initial; --sk-fontnum:initial; --sk-gap:initial; --sk-pad:initial;
+  --sk-lnw:initial; --sk-lnj:initial; --sk-lnc:initial; --sk-under:initial; --sk-underw:initial; --sk-underdy:initial;
+  --sk-fill:initial; --sk-warnfill:initial; --sk-badfill:initial; --sk-thc:initial; --sk-thd:initial; --sk-glow:initial;
+  --sk-lnshadow:initial; --sk-rough:initial; --sk-brush:initial; --sk-core:initial}
+/* Glass's tile: the product's own boxes, frosted, over a poster */
+[data-skinprev="glass"]{--sk-bg:radial-gradient(130% 110% at 16% -10%,#2b1248,transparent 62%),linear-gradient(168deg,#3a1550,#8e2a52 54%,#f6b24a)}
+[data-skinprev="glass"] .skcard{background:linear-gradient(180deg,rgba(10,14,20,.70),rgba(10,14,20,.44));border-color:rgba(255,255,255,.08);
+  backdrop-filter:blur(7px) saturate(1.52) brightness(1.06) contrast(1.06)}
+/* every skin but Glass: its own window, in place of the frosted one */
+:root[data-skin] .sheet{border-radius:var(--sk-winrad,0)}
+:root[data-skin] .sheet > i:not(.g-solid){display:none}
+:root[data-skin] .sheet > .g-solid{opacity:1;background:var(--sk-winbg,var(--elev));border:var(--sk-winborder,0);box-shadow:var(--sk-winshadow,none);
+  backdrop-filter:var(--sk-winblur,none)}
+:root[data-skin] .sheet[data-win="ovDetail"] > .g-solid{background:var(--sk-cardopen,var(--elev));border:var(--sk-cardborder,0);box-shadow:var(--sk-cardshadow,none)}
+:root[data-skin] .sheet[data-win="ovDetail"]{border-radius:var(--sk-rad,0)}
+:root[data-skin] .abbg{border-radius:var(--sk-winrad,0) var(--sk-winrad,0) 0 0}
+:root[data-skin] .nm,:root[data-skin] .mo h2 .ttl,:root[data-skin] .sechead,:root[data-skin] .panel h3{font-family:var(--sk-fonthead,inherit)}
+:root[data-skin] .now{font-family:var(--sk-fontnum,var(--sk-fonthead,inherit))}
+
+/* ==== Chrome: brushed metal ==== */
+:root[data-skin="chrome"],[data-skinprev="chrome"]{
+  --bg:#0d1116; --rail:#12171d; --panel:#3a434e; --elev:#4b5663; --ctl:#56616d;
+  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.18); --lineHover:rgba(255,255,255,.3);
+  --txt:#eaf0f6; --mute:#9fadbb; --dim:#73828f; --off:#56616d; --logoInk:#eaf0f6;
+  --fast:#dfeaf4; --fastInk:#f2f7fc; --fastBg:#56616d; --slow:#ffcf6b; --slowInk:#ffcf6b; --slowBg:#5a4a2a;
+  --bad:#ff7a93; --badInk:#ff7a93; --badBg:#5a2a34; --slowWash:#4a4434; --badWash:#4a3038;
+  --sk-bg:linear-gradient(172deg,#1b2129 0%,#0d1116 46%,#161c23 100%);
+  --sk-tex:repeating-linear-gradient(91deg,rgba(255,255,255,.012) 0 1px,transparent 1px 2px);
+  --sk-fonthead:"Bebas Neue",Saira,sans-serif;
+  --sk-rad:9px;
+  --sk-cardbg:
+    var(--grainimg) 0 0/150px 150px,
+    repeating-linear-gradient(90deg,rgba(255,255,255,.055) 0 1px,rgba(0,0,0,.05) 1px 2px),
+    conic-gradient(from var(--sweep,208deg) at 32% 124%,
+      rgba(255,255,255,.16) 0deg, rgba(0,0,0,.22) 42deg, rgba(255,255,255,.07) 96deg,
+      rgba(0,0,0,.26) 150deg, rgba(255,255,255,.13) 210deg, rgba(0,0,0,.2) 290deg,
+      rgba(255,255,255,.16) 360deg),
+    linear-gradient(180deg,#90a0b0 0%,#6a7786 18%,#4d5866 44%,#39424d 70%,
+                    #aebdcb 83.4%,#cbd9e6 84%,#9fadbb 84.6%,
+                    #262d36 86%,#333c47 93%,#4a5461 100%);
+  --sk-cardopen:var(--sk-cardbg);
+  --sk-cardborder:1px solid rgba(255,255,255,.08);
+  --sk-cardshadow:
+    inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 0 rgba(0,0,0,.6),
+    inset 1px 0 0 rgba(255,255,255,.08), inset -1px 0 0 rgba(0,0,0,.3),
+    0 1px 2px rgba(0,0,0,.5), 0 10px 22px rgba(0,0,0,.4);
+  --sk-railbg:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,rgba(0,0,0,.045) 1px 2px),
+           linear-gradient(90deg,#7b8a99 0%,#3a444f 30%,#dce7f1 48%,#2a323b 54%,#4b5663 100%);
+  --sk-sidebg:repeating-linear-gradient(90deg,rgba(255,255,255,.03) 0 1px,rgba(0,0,0,.04) 1px 2px),linear-gradient(90deg,#1d242c,#141a20);
+  --sk-okbg:linear-gradient(180deg,#cfe8dc,#6d9484); --sk-okink:#0e241c; --sk-pillrad:4px;
+  --sk-icobg:linear-gradient(180deg,#59646f,#343c45); --sk-icorad:6px;
+  --sk-icoborder:1px solid rgba(255,255,255,.14); --sk-icoink:#dfe8f0;
+  --sk-icoshadow:inset 0 1px 0 rgba(255,255,255,.3), 0 1px 2px rgba(0,0,0,.5);
+  --sk-winbg:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,rgba(0,0,0,.045) 1px 2px),
+          conic-gradient(from 196deg at 24% 128%, rgba(255,255,255,.14) 0deg, rgba(0,0,0,.2) 60deg,
+            rgba(255,255,255,.08) 130deg, rgba(0,0,0,.24) 220deg, rgba(255,255,255,.14) 360deg),
+          linear-gradient(180deg,#8fa0b1 0%,#66727f 22%,#4b5663 52%,#3a434f 78%,
+                          #b4c3d1 89.4%,#d2e0ec 90%,#a6b4c2 90.6%,
+                          #2b323b 92%,#38414c 97%,#4e5866 100%);
+  --sk-winrad:13px;
+  --sk-winshadow:inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 0 rgba(0,0,0,.65),
+    0 2px 4px rgba(0,0,0,.5), 0 34px 66px rgba(0,0,0,.55);
+  --sk-btbg:linear-gradient(180deg,#eef4fa,#8e9daa 56%,#606e7c); --sk-btink:#111922;
+  --sk-btaltbg:linear-gradient(180deg,#56616d,#343c45); --sk-btaltborder:1px solid rgba(255,255,255,.18);
+  --sk-lnw:1.6; --sk-under:rgba(0,0,0,.6); --sk-underdy:1.2; --sk-lnshadow:rgba(0,0,0,.7);
+  --sk-fill:rgba(223,234,244,.07); --sk-thc:rgba(255,207,107,.4);
+}
+:root[data-skin="chrome"] .nm,:root[data-skin="chrome"] .mo h2 .ttl,[data-skinprev="chrome"] .skn{
+  color:#f4f9fd; text-shadow:0 1px 0 rgba(0,0,0,.8), 0 -1px 0 rgba(255,255,255,.14)}
+:root[data-skin="chrome"] .nm,[data-skinprev="chrome"] .skn{text-transform:uppercase; letter-spacing:.08em; font-weight:400}
+:root[data-skin="chrome"] .mo h2 .ttl,:root[data-skin="chrome"] .sechead{text-transform:uppercase; letter-spacing:.03em; font-weight:400}
+:root[data-skin="chrome"] .addr .ip,:root[data-skin="chrome"] .trend{color:#c3cfdb; text-shadow:0 1px 1px rgba(0,0,0,.8)}
+:root[data-skin="chrome"] .now,[data-skinprev="chrome"] .skp{font-weight:400; text-shadow:0 1px 0 rgba(0,0,0,.55), 0 -1px 0 rgba(255,255,255,.18)}
+:root[data-skin="chrome"] #cards > .card:nth-child(2),[data-skinprev="chrome"] .skcard:nth-child(2){--sweep:164deg}
+:root[data-skin="chrome"] #cards > .card:nth-child(3){--sweep:246deg}
+:root[data-skin="chrome"] #cards > .card:nth-child(4){--sweep:118deg}
+:root[data-skin="chrome"] #cards > .card:nth-child(5){--sweep:292deg}
+:root[data-skin="chrome"] #cards > .card:nth-child(6){--sweep:72deg}
+:root[data-skin="chrome"] #cards > .card:nth-child(7){--sweep:180deg}
+:root[data-skin="chrome"] #cards > .card:nth-child(8){--sweep:30deg}
+:root[data-skin="chrome"] #cards > .card:nth-child(9){--sweep:322deg}
+[data-skinprev="chrome"] .skl{filter:drop-shadow(0 1px 1px rgba(0,0,0,.7))}
+
+/* ==== Doodle: hand-drawn; skins.js draws every outline with rough.js ==== */
+:root[data-skin="doodle"],[data-skinprev="doodle"]{
+  --font:Caveat,"Comic Sans MS",cursive; --fontSize:1.3; --fontTrack:0em;
+  --bg:#fcfbf7; --rail:#fcfbf7; --panel:#fcfbf7; --elev:#fffdf6; --ctl:rgba(26,22,18,.07);
+  --line:rgba(26,22,18,.16); --line2:rgba(26,22,18,.3); --lineHover:rgba(26,22,18,.5);
+  --txt:#1a1612; --mute:#43392f; --dim:#6e6054; --off:#a89a8c; --logoInk:#1a1612; --muteInk:#fcfbf7;
+  --fast:#1a1612; --fastInk:#1a1612; --fastBg:transparent; --slow:#1a1612; --slowInk:#1a1612; --slowBg:rgba(26,22,18,.07);
+  --bad:#1a1612; --badInk:#1a1612; --badBg:rgba(26,22,18,.12); --slowWash:rgba(26,22,18,.05); --badWash:rgba(26,22,18,.09);
+  --info:#1a1612; --infoInk:#1a1612; --infoBg:rgba(26,22,18,.07); --btnFill:#1a1612; --btnTxt:#fcfbf7;
+  --sbThumb:rgba(26,22,18,.25); --sbThumbHover:rgba(26,22,18,.45);
+  --sk-bg:#fcfbf7;
+  --sk-tex:repeating-linear-gradient(0deg,rgba(26,22,18,.03) 0 1px,transparent 1px 28px);
+  --sk-fontnum:Caveat,cursive;
+  --sk-cardbg:transparent; --sk-cardopen:#fffdf6; --sk-cardborder:1px solid transparent; --sk-rad:0; --sk-cardshadow:none;
+  --sk-railbg:transparent; --sk-sidebg:#fcfbf7;
+  --sk-okbg:transparent; --sk-okink:#1a1612; --sk-pillrad:0; --sk-icobg:transparent;
+  --sk-winbg:#fffdf6; --sk-winrad:0; --sk-winshadow:none;
+  --sk-btbg:transparent; --sk-btink:#1a1612; --sk-btaltbg:transparent; --sk-btaltborder:0;
+  --sk-gap:17px; --sk-rough:1; --sk-fill:none;
+}
+:root[data-skin="doodle"] .nm,:root[data-skin="doodle"] .now,:root[data-skin="doodle"] .mo h2 .ttl,
+[data-skinprev="doodle"] .skn,[data-skinprev="doodle"] .skp{font-weight:700}
+:root[data-skin="doodle"] .pill{letter-spacing:.02em; text-transform:none}
+:root[data-skin="doodle"] .btn{font-weight:700}
+:root[data-skin="doodle"] .sheet,:root[data-skin="doodle"] .ov:not(.lift) > .mo{rotate:-.5deg}
+:root[data-skin="doodle"] .rail{border-right-color:transparent}
+.rough-ov{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:4}
+
+/* ==== Slab: flat blocks, fat outlines, hard shadows; a warning floods the card ==== */
+:root[data-skin="slab"],[data-skinprev="slab"]{
+  --bg:#f4eee0; --rail:#f4eee0; --panel:#ffffff; --elev:#ffffff; --ctl:rgba(0,0,0,.08);
+  --line:rgba(0,0,0,.2); --line2:rgba(0,0,0,.45); --lineHover:#000;
+  --txt:#0a0a0a; --mute:#2b2b2b; --dim:#53504a; --off:#9a958a; --logoInk:#0a0a0a; --muteInk:#ffffff;
+  --fast:#0a0a0a; --fastInk:#0a0a0a; --fastBg:#39e08b; --slow:#0a0a0a; --slowInk:#0a0a0a; --slowBg:#ffd84d;
+  --bad:#0a0a0a; --badInk:#0a0a0a; --badBg:#ff7aa2; --slowWash:transparent; --badWash:transparent;
+  --info:#0a0a0a; --infoInk:#0a0a0a; --infoBg:#86e3ff; --btnFill:#ffd84d; --btnTxt:#000;
+  --sbThumb:rgba(0,0,0,.3); --sbThumbHover:rgba(0,0,0,.55);
+  --sk-bg:#f4eee0; --sk-fonthead:"Bebas Neue",Saira,sans-serif;
+  --sk-cardbg:#ffffff; --sk-cardopen:#ffffff; --sk-cardborder:3px solid #000; --sk-rad:0; --sk-cardshadow:6px 6px 0 #000;
+  --sk-railbg:#86e3ff; --sk-sidebg:#f4eee0;
+  --sk-okbg:#39e08b; --sk-okink:#06240f; --sk-okborder:3px solid #000; --sk-pillrad:0;
+  --sk-icobg:#ff4f8b; --sk-icorad:0; --sk-icoborder:3px solid #000; --sk-icoink:#000;
+  --sk-winbg:#ffffff; --sk-winborder:3px solid #000; --sk-winrad:0; --sk-winshadow:10px 10px 0 #000;
+  --sk-btbg:#ffd84d; --sk-btink:#000; --sk-btborder:3px solid #000; --sk-btrad:0;
+  --sk-btaltbg:#86e3ff; --sk-btaltborder:3px solid #000;
+  --sk-lnw:4; --sk-lnj:miter; --sk-lnc:butt; --sk-fill:#86e3ff; --sk-warnfill:rgba(0,0,0,.14); --sk-badfill:rgba(0,0,0,.16);
+  --sk-thc:#ff4f8b; --sk-thd:0; --sk-gap:13px;
+}
+:root[data-skin="slab"] .card.k-warn,[data-skinprev="slab"] .skcard.warn{background:#ffd84d}
+:root[data-skin="slab"] .card.k-bad,[data-skinprev="slab"] .skcard.bad{background:#ff7aa2}
+:root[data-skin="slab"] .nm,[data-skinprev="slab"] .skn{text-transform:uppercase; letter-spacing:.05em; font-weight:400}
+:root[data-skin="slab"] .mo h2 .ttl,:root[data-skin="slab"] .sechead{text-transform:uppercase; letter-spacing:.03em; font-weight:400}
+:root[data-skin="slab"] .now,[data-skinprev="slab"] .skp{background:#0a0a0a; color:#fff; padding:0 5px; font-weight:900}
+:root[data-skin="slab"] .hicon:hover{background:#ffd84d}
+
+/* ==== Neon: lit glass tubes ==== */
+:root[data-skin="neon"],[data-skinprev="neon"]{
+  --bg:#05030a; --rail:#08050f; --panel:#0a0614; --elev:#0c0818; --ctl:#1d1530;
+  --line:rgba(190,250,255,.16); --line2:rgba(190,250,255,.32); --lineHover:rgba(190,250,255,.6);
+  --txt:#f3e9ff; --mute:#a08cba; --dim:#6b5a84; --off:#3d3150; --logoInk:#9ff7ff;
+  --fast:#6ef3ff; --fastInk:#6ef3ff; --fastBg:transparent; --slow:#ffe36e; --slowInk:#ffe36e; --slowBg:rgba(255,227,110,.12);
+  --bad:#ff5ea8; --badInk:#ff5ea8; --badBg:rgba(255,94,168,.14); --slowWash:rgba(255,227,110,.08); --badWash:rgba(255,94,168,.1);
+  --info:#6ef3ff; --infoInk:#6ef3ff; --infoBg:rgba(110,243,255,.1);
+  --sk-bg:radial-gradient(90% 70% at 50% 110%,#120a1e,#05030a 70%),#05030a;
+  --sk-tex:repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px);
+  --sk-cardbg:rgba(8,5,16,.72); --sk-cardopen:rgba(8,5,16,.94); --sk-rad:16px;
+  --sk-cardborder:1.5px solid rgba(190,250,255,.92);
+  --sk-cardshadow:
+    0 0 2px rgba(255,255,255,.9), 0 0 6px rgba(110,243,255,.85),
+    0 0 16px rgba(110,243,255,.5), 0 0 38px rgba(110,243,255,.26),
+    inset 0 0 7px rgba(110,243,255,.4), inset 0 0 20px rgba(110,243,255,.14);
+  --sk-railbg:rgba(8,5,16,.7); --sk-sidebg:#08050f;
+  --sk-okbg:transparent; --sk-okink:#7dffd0; --sk-okborder:1.5px solid rgba(125,255,208,.55); --sk-pillrad:99px;
+  --sk-icobg:transparent; --sk-icoborder:1.5px solid rgba(255,220,235,.9); --sk-icorad:50%; --sk-icoink:#ff9ec6;
+  --sk-icoshadow:0 0 2px rgba(255,255,255,.8), 0 0 7px rgba(255,94,168,.8), 0 0 18px rgba(255,94,168,.4);
+  --sk-winbg:rgba(8,5,16,.82); --sk-winblur:blur(10px);
+  --sk-winborder:1.5px solid rgba(255,227,110,.55); --sk-winrad:18px;
+  --sk-winshadow:0 0 9px rgba(255,227,110,.4), 0 0 30px rgba(255,227,110,.16),
+    inset 0 0 16px rgba(255,227,110,.1), 0 30px 60px rgba(0,0,0,.7);
+  --sk-btbg:transparent; --sk-btink:#6ef3ff; --sk-btborder:1.5px solid rgba(110,243,255,.6); --sk-btrad:99px;
+  --sk-btaltbg:transparent; --sk-btaltborder:1.5px solid rgba(160,140,186,.4);
+  --sk-lnw:2.2; --sk-glow:5; --sk-core:rgba(255,255,255,.8);
+  --sk-fill:rgba(110,243,255,.06); --sk-warnfill:rgba(255,227,110,.06); --sk-badfill:rgba(255,94,168,.07);
+  --sk-thc:rgba(255,94,168,.45); --sk-thd:5 4;
+}
+:root[data-skin="neon"] .nm,[data-skinprev="neon"] .skn{color:#9ff7ff; text-shadow:0 0 7px rgba(110,243,255,.75); text-transform:uppercase; letter-spacing:.17em; font-weight:600}
+:root[data-skin="neon"] .mo h2 .ttl,:root[data-skin="neon"] .sechead{text-transform:uppercase; letter-spacing:.1em}
+:root[data-skin="neon"] .card.k-warn,[data-skinprev="neon"] .skcard.warn{--_g:255,227,110}
+:root[data-skin="neon"] .card.k-bad,[data-skinprev="neon"] .skcard.bad{--_g:255,94,168}
+:root[data-skin="neon"] .card.k-warn,:root[data-skin="neon"] .card.k-bad,
+[data-skinprev="neon"] .skcard.warn,[data-skinprev="neon"] .skcard.bad{
+  border-color:rgba(255,255,255,.9);
+  box-shadow:0 0 2px rgba(255,255,255,.9), 0 0 6px rgba(var(--_g),.9),
+    0 0 17px rgba(var(--_g),.55), 0 0 40px rgba(var(--_g),.28),
+    inset 0 0 7px rgba(var(--_g),.42), inset 0 0 20px rgba(var(--_g),.15)}
+:root[data-skin="neon"] .card.k-warn .nm,:root[data-skin="neon"] .card.k-bad .nm,
+[data-skinprev="neon"] .skcard.warn .skn,[data-skinprev="neon"] .skcard.bad .skn{color:rgb(var(--_g)); text-shadow:0 0 7px rgba(var(--_g),.8)}
+/* the tube: a white-hot core inside a coloured halo, and now and then a buzz */
+:root[data-skin="neon"] .now,[data-skinprev="neon"] .skp{
+  text-shadow:0 0 3px #fff, 0 0 9px currentColor, 0 0 22px currentColor, 0 0 46px currentColor;
+  animation:buzz 7s infinite steps(1)}
+@keyframes buzz{0%,96%{opacity:1} 96.6%{opacity:.72} 97.2%{opacity:1} 97.8%{opacity:.8} 98.4%{opacity:1}}
+@media (prefers-reduced-motion: reduce){ :root[data-skin="neon"] .now,[data-skinprev="neon"] .skp{animation:none} }
+:root[data-skin="neon"] .panel.collapsed .tdot{box-shadow:0 0 2px #fff, 0 0 8px currentColor, 0 0 20px currentColor; color:#ff5ea8}
+:root[data-skin="neon"] .mo h2 .ttl{color:#ffe36e; text-shadow:0 0 3px #fff, 0 0 11px rgba(255,227,110,.9), 0 0 28px rgba(255,227,110,.5)}
+:root[data-skin="neon"] .stage{position:relative}
+/* the wet floor under the board */
+:root[data-skin="neon"] .stage::after{content:""; position:absolute; left:0; right:0; bottom:0; height:34%; z-index:-1;
+  pointer-events:none; background:linear-gradient(180deg,transparent,rgba(110,243,255,.05)); filter:blur(5px)}
+[data-skinprev="neon"] .skl{filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 5px currentColor) drop-shadow(0 0 14px currentColor)}
+
+/* ==== Ink: sumi-e, brush and empty space ==== */
+:root[data-skin="ink"],[data-skinprev="ink"]{
+  --bg:#f4f1e9; --rail:#f4f1e9; --panel:#f4f1e9; --elev:#faf8f2; --ctl:rgba(28,28,26,.06);
+  --line:rgba(28,28,26,.14); --line2:rgba(28,28,26,.25); --lineHover:rgba(28,28,26,.45);
+  --txt:#1c1c1a; --mute:#4a4a46; --dim:#7b7a74; --off:#b0aea5; --logoInk:#1c1c1a; --muteInk:#f4f1e9;
+  --fast:#1c1c1a; --fastInk:#1c1c1a; --fastBg:transparent; --slow:#1c1c1a; --slowInk:#1c1c1a; --slowBg:rgba(28,28,26,.07);
+  --bad:#a81f16; --badInk:#a81f16; --badBg:rgba(168,31,22,.08); --slowWash:rgba(28,28,26,.07); --badWash:rgba(168,31,22,.07);
+  --info:#1c1c1a; --infoInk:#1c1c1a; --infoBg:rgba(28,28,26,.06); --btnFill:#a81f16; --btnTxt:#f6f3eb;
+  --sbThumb:rgba(28,28,26,.22); --sbThumbHover:rgba(28,28,26,.4);
+  --sk-bg:
+    radial-gradient(50% 36% at 26% 18%,rgba(40,44,48,.09),transparent 72%),
+    radial-gradient(42% 30% at 76% 68%,rgba(40,44,48,.07),transparent 72%),
+    #f4f1e9;
+  --sk-tex:repeating-linear-gradient(0deg,rgba(60,58,52,.014) 0 1px,transparent 1px 4px);
+  --sk-fonthead:"Cormorant Garamond",Georgia,serif;
+  --sk-cardbg:transparent; --sk-cardopen:#faf8f2; --sk-cardborder:0 solid transparent; --sk-rad:0; --sk-cardshadow:none;
+  --sk-railbg:transparent; --sk-sidebg:#f4f1e9;
+  --sk-okbg:transparent; --sk-okink:#1c1c1a; --sk-okborder:0; --sk-pillrad:0;
+  --sk-icobg:transparent; --sk-icoborder:0; --sk-icoink:#4a4a46;
+  --sk-winbg:rgba(250,248,242,.97); --sk-winborder:0; --sk-winrad:0;
+  --sk-winshadow:0 18px 44px rgba(40,38,32,.16);
+  --sk-btbg:#a81f16; --sk-btink:#f6f3eb; --sk-btrad:0; --sk-btaltbg:transparent; --sk-btaltborder:1px solid rgba(28,28,26,.25);
+  --sk-gap:30px; --sk-pad:26px;
+  --sk-lnw:2.2; --sk-lnc:round; --sk-under:rgba(28,28,26,.2); --sk-underw:6.5; --sk-brush:1;
+  --sk-fill:rgba(28,28,26,.06); --sk-warnfill:rgba(28,28,26,.07); --sk-badfill:rgba(168,31,22,.07);
+  --sk-thc:rgba(28,28,26,.2); --sk-thd:2 5;
+}
+:root[data-skin="ink"] #cards > .card,:root[data-skin="ink"] .panel,[data-skinprev="ink"] .skcard{border-left:1px solid rgba(28,28,26,.14)}
+:root[data-skin="ink"] .card:hover{border-color:rgba(28,28,26,.3)}
+:root[data-skin="ink"] .card .top{padding-left:14px; position:relative}
+:root[data-skin="ink"] .nm,[data-skinprev="ink"] .skn{letter-spacing:.04em; font-weight:600}
+:root[data-skin="ink"] .now,[data-skinprev="ink"] .skp{font-family:"Cormorant Garamond",Georgia,serif; font-weight:300}
+:root[data-skin="ink"] .mo h2 .ttl{font-weight:400}
+:root[data-skin="ink"] .card.k-bad:not(.open) .top::after,[data-skinprev="ink"] .skcard.bad::after{content:"印"; position:absolute; right:6px; top:4px;
+  width:25px; height:25px; display:flex; align-items:center; justify-content:center;
+  background:#a81f16; color:#f6f3eb; font-size:13px; font-family:"Cormorant Garamond",serif;
+  border-radius:2px; box-shadow:0 1px 3px rgba(120,20,12,.3)}
+:root[data-skin="ink"] .card.k-bad:not(.open) .readout{margin-right:36px}
+[data-skinprev="ink"] .skl{filter:url(#brush)}
+/* raw-ok:end */
 
 /* ---------------- no motion ----------------
    Settings, Accessibility: nothing moves, grows, fades or slides, anywhere. */

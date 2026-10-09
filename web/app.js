@@ -204,7 +204,7 @@ function posterBig(t){ return t.art ? "https://shared.akamai.steamstatic.com/sto
 /* the poster fades in once it has loaded, never half drawn */
 function paintPoster(){
   var el = $("poster"), t = GTHEMES.filter(function(x){ return x.id === gtheme; })[0];
-  if (!t || !t.app){ el.classList.remove("ready"); return; }
+  if (!t || !t.app || !themeOn()){ el.classList.remove("ready"); return; }
   var want = gtheme;
   el.classList.remove("ready");
   var load = function(url, fallback){
@@ -221,14 +221,17 @@ function paintPoster(){
 }
 var gtheme = "";
 try { gtheme = localStorage.getItem("nit.gtheme") || ""; if (gtheme === "tww2") gtheme = "vt2"; } catch(e){}
+/* game themes belong to the Glass skin: under any other skin the one picked
+   is kept, but shows nothing */
+function themeOn(){ return !!gtheme && !document.documentElement.dataset.skin; }
 function setGTheme(id){
   var ok = GTHEMES.some(function(t){ return t.id === id; });
   gtheme = ok ? id : "";
   try { localStorage.setItem("nit.gtheme", gtheme); } catch(e){}
-  if (gtheme) document.documentElement.dataset.gtheme = gtheme; else delete document.documentElement.dataset.gtheme;
+  if (themeOn()) document.documentElement.dataset.gtheme = gtheme; else delete document.documentElement.dataset.gtheme;
   document.querySelectorAll(".gtheme").forEach(function(b){ b.classList.toggle("on", b.dataset.id === gtheme); });
   paintPoster();
-  if (!gtheme) unpileBoxes();
+  if (!themeOn()) unpileBoxes();
 }
 /* ---- poster view ----
    With a game theme on, three clicks on the bare background gather every box
@@ -359,7 +362,7 @@ function openPanes(instant){
   a.onfinish = function(){ if (top._pileAnim === a) done(); };
 }
 function pileBoxes(){
-  if (piled || pileBack.length || !gtheme || detailKey || carrying || pcarry) return;
+  if (piled || pileBack.length || !themeOn() || detailKey || carrying || pcarry) return;
   var cards = Array.prototype.slice.call($("cards").querySelectorAll(":scope > .card:not(.leaving)"));
   if (!cards.length) return;
   piled = cards; pileSpread = false;
@@ -424,7 +427,7 @@ document.addEventListener("click", function(ev){
     else if (ev.detail === 2) unpileBoxes();
     return;
   }
-  if (ev.detail === 3 && gtheme && bareClick(ev.target)) pileBoxes();
+  if (ev.detail === 3 && themeOn() && bareClick(ev.target)) pileBoxes();
 }, true);
 document.addEventListener("pointerdown", function(ev){ if (piled && !posterPasses(ev.target)) ev.stopPropagation(); }, true);
 /* under the pointer a pile opens out; away from it, it closes up again. The
@@ -992,6 +995,20 @@ function unscaleY(s, f){
   if (f <= s.split || s.split >= 1) return s.lo + (f / s.split) * (s.knee - s.lo);
   return s.knee * Math.exp((f - s.split) / (1 - s.split) * Math.log(s.top / s.knee));
 }
+/* how the skin draws its charts: read once each time the skin changes. A
+   skin that sets nothing draws the product's own line */
+var SKINC = null;
+function skinChart(){
+  if (SKINC) return SKINC;
+  var v = function(n){ return cssVar(n); }, num = function(n, d){ var x = parseFloat(v(n)); return isNaN(x) ? d : x; };
+  var dash = v("--sk-thd");
+  SKINC = {lnw:num("--sk-lnw", 1.6), lnj:v("--sk-lnj") || "round", lnc:v("--sk-lnc") || "round",
+           under:v("--sk-under"), underW:num("--sk-underw", 0), underDy:num("--sk-underdy", 0),
+           fill:{fast:v("--sk-fill"), slow:v("--sk-warnfill"), bad:v("--sk-badfill")},
+           thc:v("--sk-thc"), thd:dash ? dash.split(/[\s,]+/).map(Number).filter(function(n){ return n > 0; }) : null,
+           glow:num("--sk-glow", 0), shadow:v("--sk-lnshadow"), rough:v("--sk-rough") === "1", brush:v("--sk-brush") === "1", core:v("--sk-core")};
+  return SKINC;
+}
 function drawLine(cv, vals, t, o){
   var box = cv.parentNode, W = parseFloat(cv.style.width) || box.clientWidth, H = box.clientHeight;
   if (!W || !H) return;
@@ -1020,7 +1037,8 @@ function drawLine(cv, vals, t, o){
   /* after a reset the new line slides in from the right edge */
   var sh = o.reveal != null ? (1 - o.reveal) * (iw * (1 - offp / (np - 1)) + 2) : 0;
   var xs = function(i){ return pad.l + ((i + offp) / (np - 1)) * iw + sh; }, ys = function(v){ return pad.t + ih - Y(v) * ih; };
-  var C = {fast:cssVar("--fast"), slow:cssVar("--slow"), bad:cssVar("--bad")}, cLine = cssVar("--line2"), cDim = cssVar("--dim");
+  var C = {fast:cssVar("--fast"), slow:cssVar("--slow"), bad:cssVar("--bad")}, cLine = cssVar("--line2"), cDim = cssVar("--dim"), SK = skinChart();
+  var card = cv.closest ? cv.closest(".card") : null, kind = card && card.classList.contains("k-bad") ? "bad" : card && card.classList.contains("k-warn") ? "slow" : "fast";
   g.lineWidth = 1;
   if (a > 0){
     /* the axes belong to the large state, and arrive with it */
@@ -1042,9 +1060,14 @@ function drawLine(cv, vals, t, o){
     var hS = S1 || S, yb = pad.t + ih, hy = hi >= hS.lo ? ys(Math.min(hi, topV)) : yb + (hS.lo - hi) / belowRate(hS, ih, H - yb);
     hy = Math.round(Math.min(H - 1, hy)) + .5;
     /* on the board it is 60% fainter than open, so it sits back into the box */
-    g.strokeStyle = C.slow; g.globalAlpha = o.thrHot ? .95 : .08 + .12 * a; g.lineWidth = o.thrHot ? 1.5 : 1; g.setLineDash([4, 4]);
-    g.beginPath(); g.moveTo(pad.l, hy); g.lineTo(W - pad.r, hy); g.stroke();
-    g.setLineDash([]); g.globalAlpha = 1; g.lineWidth = 1;
+    var thd = SK.thd || [4, 4];
+    if (SK.rough && window.rough){
+      rough.canvas(cv).line(pad.l, hy, W - pad.r, hy, {stroke:SK.thc || C.slow, strokeWidth:o.thrHot ? 1.5 : 1, roughness:2.4, bowing:2, strokeLineDash:[6, 6], seed:3});
+    } else {
+      g.strokeStyle = SK.thc || C.slow; g.globalAlpha = o.thrHot ? .95 : SK.thc ? .7 + .3 * a : .08 + .12 * a; g.lineWidth = o.thrHot ? 1.5 : 1; g.setLineDash(SK.thd && !SK.thd.length ? [] : thd);
+      g.beginPath(); g.moveTo(pad.l, hy); g.lineTo(W - pad.r, hy); g.stroke();
+      g.setLineDash([]); g.globalAlpha = 1; g.lineWidth = 1;
+    }
     if (a >= 1) cv._thr = {y:hy, l:pad.l, r:W - pad.r, t:pad.t, ih:ih, H:H, S:S1 || S};
   }
   if (!m){
@@ -1096,21 +1119,69 @@ function drawLine(cv, vals, t, o){
     if (!open){ g.moveTo(xs(k), ys(pts[k])); first = k; open = true; } else g.lineTo(xs(k), ys(pts[k]));
   }
   if (open){ g.lineTo(xs(m - 1), base); g.lineTo(xs(first), base); g.closePath(); }
-  g.fillStyle = C.fast; g.globalAlpha = .1; g.fill(); g.globalAlpha = 1;
-  g.lineWidth = 1.6; g.lineJoin = "round"; g.lineCap = "round";
-  ["fast", "slow", "bad"].forEach(function(kind){
-    g.strokeStyle = C[kind]; g.beginPath();
-    for (var q = 1; q < m; q++){
-      if (!ok(pts[q]) || !ok(pts[q - 1])) continue;
-      if (lineKind(Math.max(pts[q], pts[q - 1]), hi) !== kind) continue;
-      g.moveTo(xs(q - 1), ys(pts[q - 1])); g.lineTo(xs(q), ys(pts[q]));
+  if (SK.rough && window.rough){
+    roughLine(cv, pts, xs, ys, base, ok, kind !== "fast", C.fast);
+  } else {
+    var fill = SK.fill[kind] || SK.fill.fast;
+    if (fill === "none"){}
+    else if (fill){ g.fillStyle = fill; g.fill(); }
+    else { g.fillStyle = C.fast; g.globalAlpha = .1; g.fill(); g.globalAlpha = 1; }
+    if (SK.brush) g.filter = "url(#brush)";
+    g.lineJoin = SK.lnj; g.lineCap = SK.lnc;
+    var pass = function(w, dy, col, blur, glowCol){
+      g.lineWidth = w; g.shadowBlur = blur || 0; g.shadowColor = glowCol || "transparent"; g.shadowOffsetY = 0;
+      ["fast", "slow", "bad"].forEach(function(kd){
+        g.strokeStyle = col || C[kd]; if (blur && !glowCol) g.shadowColor = C[kd];
+        g.beginPath();
+        for (var q = 1; q < m; q++){
+          if (!ok(pts[q]) || !ok(pts[q - 1])) continue;
+          if (lineKind(Math.max(pts[q], pts[q - 1]), hi) !== kd) continue;
+          g.moveTo(xs(q - 1), ys(pts[q - 1]) + dy); g.lineTo(xs(q), ys(pts[q]) + dy);
+        }
+        g.stroke();
+      });
+    };
+    /* a second stroke under the line: engraved, or a broad wet pass of ink */
+    if (SK.under) pass(SK.underW || SK.lnw, SK.underDy, SK.under);
+    if (SK.shadow){ g.shadowColor = SK.shadow; g.shadowBlur = 1; g.shadowOffsetY = 1; }
+    if (SK.glow){ pass(SK.lnw, 0, null, SK.glow * 2.8); pass(SK.lnw, 0, null, SK.glow); }
+    else if (SK.shadow){
+      g.lineWidth = SK.lnw;
+      ["fast", "slow", "bad"].forEach(function(kd){
+        g.strokeStyle = C[kd]; g.beginPath();
+        for (var q = 1; q < m; q++){
+          if (!ok(pts[q]) || !ok(pts[q - 1]) || lineKind(Math.max(pts[q], pts[q - 1]), hi) !== kd) continue;
+          g.moveTo(xs(q - 1), ys(pts[q - 1])); g.lineTo(xs(q), ys(pts[q]));
+        }
+        g.stroke();
+      });
     }
-    g.stroke();
-  });
+    else pass(SK.lnw, 0);
+    /* a lit tube: a white-hot core down the middle */
+    if (SK.core) pass(Math.max(.8, SK.lnw * .4), 0, SK.core);
+    g.shadowBlur = 0; g.shadowOffsetY = 0; g.shadowColor = "transparent"; g.filter = "none";
+  }
   /* a lone reading between two gaps still shows */
   for (var r = 0; r < m; r++){
     if (ok(pts[r]) && !ok(pts[r - 1]) && !ok(pts[r + 1])){ g.fillStyle = C[lineKind(pts[r], hi)]; g.beginPath(); g.arc(xs(r), ys(pts[r]), 1.6, 0, 7); g.fill(); }
   }
+}
+/* the Doodle skin: the reading as one sketched stroke, hatched under it while
+   something is wrong. Each card keeps its own pen, so it never jitters */
+function roughLine(cv, pts, xs, ys, base, ok, hatch, ink){
+  var rc = rough.canvas(cv), seed = cv._seed || (cv._seed = 7 + Math.floor(Math.random() * 90));
+  var runs = [], cur = null;
+  for (var i = 0; i < pts.length; i++){
+    if (!ok(pts[i])){ cur = null; continue; }
+    if (!cur){ cur = []; runs.push(cur); }
+    cur.push([xs(i), ys(pts[i])]);
+  }
+  runs.forEach(function(r){
+    if (r.length < 2) return;
+    if (hatch) rc.polygon(r.concat([[r[r.length - 1][0], base], [r[0][0], base]]),
+      {stroke:"none", fill:ink, fillStyle:"hachure", fillWeight:.7, hachureAngle:52, hachureGap:5.5, roughness:1.6, seed:seed + 4});
+    rc.linearPath(r, {stroke:ink, strokeWidth:2.1, roughness:1.5, bowing:.8, seed:seed});
+  });
 }
 /* the word under the number: what the line in view is doing, in words */
 function trendWord(vals){
@@ -1361,7 +1432,7 @@ function stopAbout(){ if (abLive){ abLive.stop(); abLive = null; } }
 var EGGS = [
   {id:"poster", name:"Poster view", glyph:"image",
    what:"Every box gathers into a pile at the bottom left, so the whole poster of your game theme shows.",
-   how:"Pick a game theme in Settings, Appearance. Then click three times quickly on an empty part of the board. Click the pile, or double click the poster, to bring everything back."},
+   how:"With the Glass skin on, pick a game poster in Settings, Appearance. Then click three times quickly on an empty part of the board. Click the pile, or double click the poster, to bring everything back."},
   {id:"startle", name:"Startle Nit", glyph:"bolt",
    what:"Nit's frown softens and his eyes open wide, as if you made him jump.",
    how:"Open About and flick the pointer quickly back and forth across the window."},
@@ -4374,6 +4445,7 @@ function buildSettings(){
     b.addEventListener("click", function(){ setGTheme(t.id); });
     gl.appendChild(b);
   });
+  if (typeof paintSkins === "function") paintSkins();
   buildAlerts();
   buildBoxAlerts();
   paintSound();
