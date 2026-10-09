@@ -557,7 +557,9 @@ function placeWantedRelay(d){
 function revealBoard(){
   if (!document.body.classList.contains("booting")) return;
   document.body.classList.remove("booting");
-  if (!MO.still()) document.querySelectorAll(".app,.rail").forEach(function(x){
+  /* each surface fades as itself: a fading ancestor would cut a frosted box
+     off from what is behind it until the fade ended */
+  if (!MO.still()) document.querySelectorAll(".rail,header > *,#cards > *,.panel").forEach(function(x){
     x.animate([{opacity:0}, {opacity:1}], {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
   });
 }
