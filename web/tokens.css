@@ -5,7 +5,7 @@
 @font-face{font-family:"Saira";font-style:normal;font-weight:400 700;font-display:swap;
   src:url("fonts/saira.woff2") format("woff2")}
 
-/* The skins' own faces, one each at most: Chrome and Slab head in Bebas Neue,
+/* The skins' own faces, one each at most: Slab heads in Bebas Neue,
    Doodle is written in Caveat, Ink's numbers are Cormorant Garamond. */
 @font-face{font-family:"Bebas Neue";font-style:normal;font-weight:400;font-display:swap;
   src:url("fonts/bebasneue.woff2") format("woff2")}
@@ -131,12 +131,6 @@
     --dur-move:120ms; --dur-exit:100ms; --dur-enter:120ms; --dur-expand:120ms; --dur-open:120ms; --dur-data:120ms;
     --dur-grow:120ms; --dur-shrink:120ms; --dur-quick:100ms; --dur-quick-exit:80ms; --dur-pile:120ms;
   }
-}
-/* Settings, Accessibility: no motion at all. Nothing travels, grows or fades */
-:root[data-motion="off"]{
-  --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1; --hold-grow:1; --lift-peak:1; --lifted:1; --planet-hover:1; --wiggle:0deg; --pane-hold-grow:1; --pane-lifted:1;
-  --dur-state:0ms; --dur-move:0ms; --dur-quick:0ms; --dur-quick-exit:0ms; --dur-exit:0ms; --dur-enter:0ms; --dur-expand:0ms;
-  --dur-open:0ms; --dur-grow:0ms; --dur-shrink:0ms; --dur-data:0ms; --dur-wiggle:0ms; --dur-pop:0ms; --dur-unpile:0ms; --dur-pile:0ms;
 }
 
 /* --font is the face. --fontSize normalises x-height against the scale's
@@ -366,24 +360,27 @@
    light blur over the whole pane that pulls the light and colour back, two
    heavier passes faded downward so the top frosts and the bottom stays
    nearly clear, a tint denser at the top, a plate under the lower text, a
-   barely-there sheen, the edge, then grain. The board shows through. */
+   faint sheen, a lens of brighter glass round the edge, the edge's light,
+   then grain. The board shows through. */
 :root{
-  --r-win:32px;                                  /* a window's corners */
-  --glass-blur:7px;                              /* the whole pane */
-  --glass-frost:34px;                            /* the top, graded away downward */
-  --glass-sat:1.52; --glass-bright:1.06; --glass-contrast:1.06;
+  --r-win:28px;                                  /* a window's corners */
+  --glass-blur:10px;                             /* the whole pane */
+  --glass-frost:30px;                            /* the top, graded away downward */
+  --glass-sat:1.6; --glass-bright:1.04; --glass-contrast:1.04;
   --glass-mask-1:linear-gradient(to bottom,#000 0%,#000 38%,transparent 84%);
   --glass-mask-2:linear-gradient(to bottom,#000 0%,transparent 44%);
-  --glass-tint-top:rgba(10,14,20,.70);
-  --glass-tint-bottom:rgba(10,14,20,.44);
-  --glass-plate:rgba(5,8,13,.34);                /* behind the lower text */
+  --glass-tint-top:rgba(10,14,20,.62);
+  --glass-tint-bottom:rgba(10,14,20,.40);
+  --glass-plate:rgba(5,8,13,.30);                /* behind the lower text */
   --glass-plate-h:58%;
-  --glass-sheen:rgba(255,255,255,.01);
-  --glass-edge-top:rgba(255,255,255,.03);
-  --glass-ring:rgba(255,255,255,.08);
-  --glass-grain:.56;
-  /* contact and ambient, at 0.8 strength */
-  --glass-shadow:0 2px 9px rgba(0,0,0,.44),0 46px 90px rgba(0,0,0,.368);
+  --glass-sheen:rgba(255,255,255,.05);
+  --glass-lens:1.10; --glass-lens-w:5px;         /* the edge lens: a band of brighter glass */
+  --glass-edge-top:rgba(255,255,255,.14);        /* light along the top edge */
+  --glass-bounce:rgba(255,255,255,.10);          /* light bounced along the bottom edge */
+  --glass-ring:rgba(255,255,255,.07);
+  --glass-grain:.40;
+  /* contact and ambient, at full strength */
+  --glass-shadow:0 2px 9px rgba(0,0,0,.55),0 46px 90px rgba(0,0,0,.46);
 }
 
 

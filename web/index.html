@@ -26,7 +26,7 @@
   <div class="spacer"></div>
   <button class="ri rinew" data-a="notes" id="riNew" hidden data-lead="What is new in this version." data-tip="Nitpick updated itself. Click to read what changed; this goes away once you have."><i class="icn" data-ic="sparkle"></i><span class="rt"><b>What's new</b><small id="riNewTxt">What this version changed.</small></span><i class="newdot"></i></button>
   <button class="ri" data-a="about" data-lead="Which version this is, and what is new." data-tip="Your version and whether a newer one is out, every release's notes, and what Nitpick is built from."><i class="icn" data-ic="info"></i><span class="rt"><b>About</b><small>Version, news, credits.</small></span></button>
-  <button class="ri" data-a="settings" data-lead="Settings." data-tip="Alerts and their sounds, how it looks, motion, and your boxes."><i class="icn" data-ic="settings"></i><span class="rt"><b>Settings</b><small>Alerts, look, your boxes.</small></span></button>
+  <button class="ri" data-a="settings" data-lead="Settings." data-tip="Alerts and their sounds, how it looks, and the easter eggs you have found."><i class="icn" data-ic="settings"></i><span class="rt"><b>Settings</b><small>Alerts, look, easter eggs.</small></span></button>
   <button class="ri danger" data-a="quit" data-lead="Shuts Nitpick down completely." data-tip="Stops the background engine completely and closes the dashboard. Nothing keeps running after this."><i class="icn" data-ic="power"></i><span class="rt"><b>Quit</b><small>Stop and close.</small></span></button>
   <div class="redge" id="railEdge" title="Drag left to fold the sidebar" aria-hidden="true"></div>
 </aside>
@@ -34,7 +34,7 @@
 <div class="poster" id="poster" aria-hidden="true"></div>
 <div class="app">
   <header>
-    <div class="pill ok" id="health" data-lead="The verdict for everything, in two words." data-tip="The overall verdict across every box. ALL CLEAR: everything is answering normally. SOMETHING SLOW: a box is slow or missing checks. SOMETHING DOWN: a box has missed three checks in a row."><span class="dot"></span><span id="healthTxt">STARTING</span></div>
+    <div class="pill ok" id="health" data-lead="The verdict for everything, in two words." data-tip="The overall verdict across every watch. ALL CLEAR: everything is answering normally. SOMETHING SLOW: a watch is slow or missing checks. SOMETHING DOWN: a watch has missed three checks in a row."><span class="dot"></span><span id="healthTxt">STARTING</span></div>
     <div class="diag" id="diag" data-lead="Which part of the chain is at fault." data-tip="Plain-English reading of which part of the chain is at fault, worked out by comparing your router, your internet provider, the wider internet and Steam against each other."><span id="diagTxt">connecting to engine...</span></div>
     <div class="meta">
       <div class="m-run" data-lead="How long this has been running." data-tip="The averages only start meaning anything after a few minutes. If this stops climbing, the engine died.">running for <b id="runtime">-</b></div>
@@ -44,16 +44,16 @@
     <div class="hacts">
       <button class="hicon" id="bPause" title="Pause testing" aria-label="Pause testing" data-lead="Freezes all testing." data-tip="Freezes everything instantly. Nothing is tested while paused, so gaps in the graphs are just you, not your connection.">
         <i class="icn" data-ic="pause"></i></button>
-      <button class="hicon" id="bDetail" title="Show more on each card" aria-label="Show more on each card" data-lead="More numbers on every card." data-tip="Shows the average, the best, the spikes and the rest under each ping. A card that is too small to fit them keeps to the ping alone."></button>
-      <button class="hicon" id="bZoom" title="One zoom for every box" aria-label="One zoom for every box" aria-haspopup="dialog" data-lead="One zoom for every box." data-tip="Each box keeps its own chart zoom, from one minute to four hours. This opens a small box with the same zoom slider an open box has; whatever you set it to, every box moves to at once."><i class="icn" data-ic="syncZoom"></i></button>
-      <button class="hicon" id="bReset" title="Reset stats" aria-label="Reset stats" data-lead="Starts every box's statistics again." data-tip="Opens a small box that says what a reset does. Nothing is reset until you press the button in it. Then every average, best, worst, spike count, loss figure and chart starts again from zero, and every chart goes back to the last minute."><i class="icn" data-ic="reset"></i></button>
-      <button class="btn primary hadd" id="bAdd" aria-label="Add a box" data-lead="Adds another address to watch." data-tip="A game, a platform, a voice server, anything with an address, tested every second like the rest.">
-        <i class="icn" data-ic="add"></i><span class="hlab">Add a box</span></button>
+      <button class="hicon" id="bDetail" title="Show more on each watch" aria-label="Show more on each watch" data-lead="More numbers on every watch." data-tip="Shows the average, the best, the spikes and the rest under each ping. A watch that is too small to fit them keeps to the ping alone."></button>
+      <button class="hicon" id="bZoom" title="One zoom for every watch" aria-label="One zoom for every watch" aria-haspopup="dialog" data-lead="One zoom for every watch." data-tip="Each watch keeps its own chart zoom, from one minute to four hours. This opens a small window with the same zoom slider an open watch has; whatever you set it to, every watch moves to at once."><i class="icn" data-ic="syncZoom"></i></button>
+      <button class="hicon" id="bReset" title="Reset stats" aria-label="Reset stats" data-lead="Starts every watch's statistics again." data-tip="Opens a small window that says what a reset does. Nothing is reset until you press the button in it. Then every average, best, worst, spike count, loss figure and chart starts again from zero, and every chart goes back to the last minute."><i class="icn" data-ic="reset"></i></button>
+      <div class="hsplit" id="hSplit">
+        <button class="hslab" id="bWatches" aria-haspopup="dialog" data-lead="Everything about your watches, in one place." data-tip="Every address on the board in a list: add one, edit, remove, put them in order, and choose which can alert you.">Watches</button>
+        <i class="hsdiv" aria-hidden="true"></i>
+        <button class="hsadd" id="bAdd" title="Add a watch" aria-label="Add a watch" data-lead="Adds another address to watch." data-tip="A game, a platform, a voice server, anything with an address, tested every second like the rest."><i class="icn" data-ic="add"></i></button>
+      </div>
       <span class="hsep"></span>
       <button class="hicon" id="bMute" title="Mute every sound" aria-label="Mute every sound" aria-pressed="false" data-lead="Silences every sound." data-tip="One press and Nitpick makes no sound at all. Which alerts make a sound is still set in Settings, for when you press it again."></button>
-      <button class="hicon" id="bTheme" title="Light mode is coming later" aria-label="Light mode is coming later" data-lead="Light mode, later." data-tip="Nitpick is dark only for now. A light mode is coming later.">
-        <i class="icn" data-ic="sun"></i>
-      </button>
     </div>
   </header>
 
@@ -77,7 +77,7 @@
         <span class="pname" aria-hidden="true">Under the hood</span>
       </div>
       <div class="pmain">
-        <div class="phead"><h3 data-lead="The workings behind the verdict." data-tip="Eight checks on the parts of your connection and your PC the boxes do not show: your address book, Steam's routes and answers, the route to a box, the spikes, your frames, your PC and how it is connected. Each icon shows how it is doing without being opened.">UNDER THE HOOD</h3></div>
+        <div class="phead"><h3 data-lead="The workings behind the verdict." data-tip="Eight checks on the parts of your connection and your PC the watches do not show: your address book, Steam's routes and answers, the route to a watch, the spikes, your frames, your PC and how it is connected. Each icon shows how it is doing without being opened.">UNDER THE HOOD</h3></div>
         <div class="tabbody" id="tabbody" data-fit></div>
       </div>
     </aside>
@@ -88,7 +88,7 @@
         <span class="pname" aria-hidden="true">Live events</span>
       </div>
       <div class="pmain">
-        <div class="phead"><h3 data-lead="Everything that changed, newest first." data-tip="Every moment something changed state: a box stopped answering, came back, or your DNS gave a different answer. Click any line to see what it means and jump to the box it came from.">LIVE EVENTS<small id="sessTxt"></small></h3></div>
+        <div class="phead"><h3 data-lead="Everything that changed, newest first." data-tip="Every moment something changed state: a watch stopped answering, came back, or your DNS gave a different answer. Click any line to see what it means and jump to the watch it came from.">LIVE EVENTS<small id="sessTxt"></small></h3></div>
         <ul class="evts" id="events" data-fit><li class="empty">Nothing yet.</li></ul>
       </div>
     </aside>
@@ -112,9 +112,9 @@
 <div class="dparts" id="dParts" hidden>
   <div class="dacts" id="dActs">
     <button class="x dclose" id="dClose" title="Close" aria-label="Close"></button>
-    <button class="edit" id="dEdit" title="Edit this box" aria-label="Edit this box"><i class="icn" data-ic="edit"></i></button>
+    <button class="edit" id="dEdit" title="Edit this watch" aria-label="Edit this watch"><i class="icn" data-ic="edit"></i></button>
     <button class="edit" id="dBell" aria-pressed="true"></button>
-    <button class="edit rm" id="dRm" title="Remove this box" aria-label="Remove this box"><i class="icn" data-ic="trash"></i></button>
+    <button class="edit rm" id="dRm" title="Remove this watch" aria-label="Remove this watch"><i class="icn" data-ic="trash"></i></button>
   </div>
   <div class="note dwhat" id="dWhat"></div>
   <div class="dtools" id="dTools">
@@ -136,12 +136,12 @@
 </div>
 
 <div class="ov" id="ovEdit"><div class="mo novf" style="width:min(620px,93vw)">
-  <h2><span class="ttl" id="eTitle">Edit this box</span><button class="x" id="eClose" title="Close" aria-label="Close"></button></h2>
+  <h2><span class="ttl" id="eTitle">Edit this watch</span><button class="x" id="eClose" title="Close" aria-label="Close"></button></h2>
   <div class="form">
-    <label data-lead="What this box is called." data-tip="Purely for you. Call it the name of the game you play on it if that helps you recognise it at a glance."><span class="lb">NAME</span><input autocomplete="off" id="eName" placeholder="e.g. My game server"><span class="help">Whatever you want the card to be called.</span></label>
-    <label data-lead="The address this box watches." data-tip="An IP address like 203.0.113.10, or a hostname like api.steampowered.com. This is what gets tested every second."><span class="lb">ADDRESS</span><input autocomplete="off" id="eHost" placeholder="e.g. 203.0.113.10"><span class="help">IP address or hostname to watch.</span></label>
+    <label data-lead="What this watch is called." data-tip="Purely for you. Call it the name of the game you play on it if that helps you recognise it at a glance."><span class="lb">NAME</span><input autocomplete="off" id="eName" placeholder="e.g. My game server"><span class="help">Whatever you want the watch to be called.</span></label>
+    <label data-lead="The address this watch keeps an eye on." data-tip="An IP address like 203.0.113.10, or a hostname like api.steampowered.com. This is what gets tested every second."><span class="lb">ADDRESS</span><input autocomplete="off" id="eHost" placeholder="e.g. 203.0.113.10"><span class="help">IP address or hostname to watch.</span></label>
     <label data-lead="Groups decide the verdict at the top." data-tip="Groups decide the plain-English line at the top of the screen. LOCAL = your own router. INTERNET = the wider internet. STEAM = Steam servers and relays. NEARBY = a server close to you, like your internet provider. ROUTE = an alternative path you want to compare against."><span class="lb">GROUP</span><select id="eGroup"></select><span class="help">Tells the app what it means when this one fails.</span></label>
-    <label data-lead="When this box should turn gold." data-tip="Above this many milliseconds the card turns gold and says HIGH. Set it near this target's normal ping plus headroom - a nearby router might be 50, a distant Steam server 350."><span class="lb">SLOW ABOVE (ms)</span><input autocomplete="off" id="eHigh" type="number" min="1" step="10" value="300" data-drum="slow"><span class="help">Ping above this counts as slow for this target.</span></label>
+    <label data-lead="When this watch should turn gold." data-tip="Above this many milliseconds the watch turns gold and says SLOW. Set it near this target's normal ping plus headroom - a nearby router might be 50, a distant Steam server 350."><span class="lb">SLOW ABOVE (ms)</span><input autocomplete="off" id="eHigh" type="number" min="1" step="10" value="300" data-drum="slow"><span class="help">Ping above this counts as slow for this target.</span></label>
     <label data-lead="How this address gets tested." data-tip="Ping is the normal choice. Some servers ignore pings or de-prioritise them, which looks like fake packet loss. For those, TCP connect opens a real connection to a port and times it, closer to what games and downloads actually do."><span class="lb">HOW TO TEST</span><select id="eProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">Use TCP connect if the host ignores pings.</span></label>
     <label id="portLabel" data-lead="Which door to knock on." data-tip="Only used with TCP connect. 443 is HTTPS and almost always open. 27015 is the Steam game port range."><span class="lb">TCP PORT</span><input autocomplete="off" id="ePort" type="number" min="1" max="65535" value="443" data-drum="port"><span class="help">Only used with TCP connect. 443 is a safe default.</span></label>
   </div>
@@ -224,27 +224,27 @@
     <nav class="setnav" id="setNav">
       <button data-page="alerts" class="on">Alerts</button>
       <button data-page="look">Appearance</button>
-      <button data-page="access">Accessibility</button>
-      <button data-page="reset">Your boxes</button>
+      <button data-page="eggs">Easter eggs</button>
     </nav>
     <div class="setpages" id="setPages" data-fit><div class="setinner" id="setInner">
 
       <section class="setpage on" data-page="alerts">
-        <div class="sechead" data-lead="How each change gets your attention." data-tip="Note: a short line slides in at the top of the window and goes by itself a few seconds later. Sound: a short tone. Each kind has both, and either works without the other.">WHAT ALERTS YOU</div>
-        <p class="fnote dim alead">A note at the top of the window, a sound, both or neither. Things you did yourself, like adding a box, are always confirmed.</p>
-        <div class="alerts" id="alertList"></div>
-        <div class="setfoot"><button class="btn" id="sTry">Show me one</button>
-          <small>Plays the sound too, so you know what it sounds like.</small></div>
+        <div class="ahead"><div class="sechead" data-lead="How each change gets your attention." data-tip="Note: a short line slides in at the top of the window and goes by itself a few seconds later. Sound: a short tone. Each kind has both, and either works without the other.">WHAT ALERTS YOU</div>
+          <button class="minibtn" id="sTry" title="Plays the sound too, so you know what it sounds like">Show me one</button></div>
+        <p class="fnote dim alead">A note at the top of the window, a sound, both or neither. Things you did yourself, like adding a watch, are always confirmed.</p>
+        <div class="akinds" id="alertList"></div>
 
-        <div class="sechead" data-lead="Every sound Nitpick makes." data-tip="Mute is the same switch as the speaker at the top of the window: while it is on, Nitpick makes no sound of any kind, and every choice here is kept for when it is off again.">SOUND</div>
+        <div class="ahead"><div class="sechead" data-lead="Every sound Nitpick makes." data-tip="Mute is the same switch as the speaker at the top of the window: while it is on, Nitpick makes no sound of any kind, and every choice here is kept for when it is off again.">HOW IT SOUNDS</div></div>
         <p class="fnote mutenote" id="muteNote" hidden>Every sound is muted right now. The sounds you picked above are kept for when you turn it back on.</p>
-        <div class="sw2" id="swMuteAll"><div class="tg"></div><div>Mute every sound<small>The same as the speaker at the top of the window.</small></div></div>
-        <div class="sw2" id="swSfx"><div class="tg"></div><div>A soft sound when you click, switch, hover or move a card<small>Very quiet, never sharp. Off, Nitpick only makes the alert sounds you chose.</small></div></div>
-        <div class="sfxrow"><span class="lb">HOW LOUD</span>
-          <div class="seg sfxseg" id="sfxSeg"><button data-l="whisper">Whisper</button><button data-l="soft">Soft</button><button data-l="clear">Clear</button></div>
-          <button class="btn" id="sfxTry">Hear it</button></div>
+        <div class="asound">
+          <div class="sw2 atile" id="swMuteAll"><div class="tg"></div><div>Mute every sound<small>The same as the speaker at the top of the window.</small></div></div>
+          <div class="sw2 atile" id="swSfx"><div class="tg"></div><div>Sounds when you click<small>A soft sound when you click, switch, hover or move a watch. Off, only the alert sounds you chose play.</small></div></div>
+          <div class="atile sfxrow"><span class="lb">HOW LOUD</span>
+            <div class="sfxctl"><div class="seg sfxseg" id="sfxSeg"><button data-l="whisper">Whisper</button><button data-l="soft">Soft</button><button data-l="clear">Clear</button></div>
+            <button class="minibtn" id="sfxTry">Hear it</button></div></div>
+        </div>
 
-        <div class="sechead" data-lead="Which boxes are allowed to alert you." data-tip="A box kept quiet sends no note and no sound. Its card still shows what happens, and everything still lands in Live events. The bell on an open box does the same.">BOXES THAT CAN ALERT YOU</div>
+        <div class="ahead"><div class="sechead" data-lead="Which watches are allowed to alert you." data-tip="A watch kept quiet sends no note and no sound. It still shows what happens on the board, and everything still lands in Live events. The bell on an open watch does the same.">WATCHES THAT CAN ALERT YOU</div></div>
         <div class="bxsay" id="bxSay"></div>
         <div class="bxchips" id="boxAlertList"></div>
       </section>
@@ -255,18 +255,15 @@
         <div class="sechead" id="skOptHead" data-lead="What the skin you picked can change." data-tip="Glass is the only skin that shows a game's poster behind the board. Each other skin brings its own background, so its game poster setting is not there.">GLASS: GAME POSTER</div>
         <div class="gthemes" id="gthemeList"></div>
         <div class="sknone" id="skNone" hidden><p class="fnote" id="skNoneTxt"></p><button class="btn" id="skToGlass">Back to Glass</button></div>
-        <div class="sechead" data-lead="How much the board moves." data-tip="Twelve hours in front of something is a long time. Turn it off if movement at the edge of your eye bothers you while you play.">MOTION</div>
-        <div class="sw2" id="swMotion"><div class="tg"></div><div>Cards give when you pull them<small>Grab a card and pull: it comes a few pixels with you, then eases back. Every animation can be turned off in Accessibility.</small></div></div>
       </section>
 
-      <section class="setpage" data-page="access">
-        <div class="sechead" data-lead="Motion, for anyone it bothers." data-tip="Nitpick moves by default. Switch this off and every animation and transition stops: windows, panels and boxes open, close and move at once, and nothing fades, slides, grows, swings or bounces. Everything still works exactly the same.">MOTION</div>
-        <div class="sw2" id="swStill" role="switch" aria-checked="true"><div class="tg"></div><div>Motion<small>On, Nitpick animates. Switch it off to stop every animation and transition: everything then happens at once.</small></div></div>
-      </section>
 
-      <section class="setpage" data-page="reset">
-        <div class="sechead" data-lead="Things that cannot be undone." data-tip="Each one says exactly what it will remove before it does anything, and asks first.">EACH ONE ASKS FIRST</div>
-        <div class="danger-list" id="dangerList"></div>
+      <section class="setpage" data-page="eggs">
+        <div class="ahead"><div class="sechead" data-lead="Small surprises hidden in Nitpick." data-tip="Each one you find is kept here, with what it is and how to do it again. The ones you have not found stay locked, with a riddle that points at them.">EASTER EGGS</div></div>
+        <div class="eghead"><div class="egcount" id="egCount"></div>
+          <p class="fnote dim">A few small surprises are hidden in Nitpick. Each locked one has a riddle; find it and it unlocks here, with what it is and how to do it again.</p></div>
+        <div class="egmeter"><i id="egBar"></i></div>
+        <ol class="eglist" id="egList"></ol>
       </section>
 
     </div></div>
@@ -290,16 +287,14 @@
         <div class="abact"><button class="btn" id="sNotes">Release notes</button></div></div>
     </div>
     <dl class="abfacts">
-      <div><dt>Website</dt><dd class="abweb"><a class="ablink" href="https://nitpick.helpfool.dev" target="_blank" rel="noopener">nitpick.helpfool.dev</a>
-        <button class="abcopy" data-copy="https://nitpick.helpfool.dev" title="Copy the address" aria-label="Copy the website address"><i class="icn" data-ic="copy"></i></button></dd></div>
-      <div><dt>Source code</dt><dd class="abweb"><a class="ablink" href="https://github.com/helpfool/nitpick" target="_blank" rel="noopener">github.com/helpfool/nitpick</a>
-        <button class="abcopy" data-copy="https://github.com/helpfool/nitpick" title="Copy the address" aria-label="Copy the source code address"><i class="icn" data-ic="copy"></i></button></dd></div>
+      <div><dt>Website</dt><dd class="abweb"><span class="ablink cp" data-copy="https://nitpick.helpfool.dev" title="Click to copy">nitpick.helpfool.dev</span>
+        <a class="abcopy" href="https://nitpick.helpfool.dev" target="_blank" rel="noopener" title="Open the website" aria-label="Open the website"><i class="icn" data-ic="open"></i></a></dd></div>
+      <div><dt>Source code</dt><dd class="abweb"><span class="ablink cp" data-copy="https://github.com/helpfool/nitpick" title="Click to copy">github.com/helpfool/nitpick</span>
+        <a class="abcopy" href="https://github.com/helpfool/nitpick" target="_blank" rel="noopener" title="Open the source code" aria-label="Open the source code"><i class="icn" data-ic="open"></i></a></dd></div>
       <div><dt>Licence</dt><dd>Free and open source, GPL-3.0</dd></div>
       <div><dt>If something goes wrong</dt><dd>Nitpick writes what happened to the Nitpick folder in your app data</dd></div>
-      <div data-lead="The first-run questions, again." data-tip="Answer the welcome's questions again and add boxes for what you play. The boxes you already have stay where they are."><dt>The welcome</dt>
-        <dd class="abrow"><span>Answer its questions again and add boxes for what you play</span><button class="minibtn" id="sWelcome">See it again</button></dd></div>
-      <div data-lead="Small surprises hidden in Nitpick." data-tip="Each one you find is kept in the collection, with what it is and how to do it again. The ones you have not found stay locked and give nothing away."><dt>Easter eggs</dt>
-        <dd class="abrow"><span id="abEggs">0 found</span><button class="minibtn" id="bEggs">See them</button></dd></div>
+      <div data-lead="The first-run questions, again." data-tip="Answer the welcome's questions again and add watches for what you play. The watches you already have stay where they are."><dt>The welcome</dt>
+        <dd class="abrow"><span>Answer its questions again and add watches for what you play</span><button class="minibtn" id="sWelcome">See it again</button></dd></div>
     </dl>
     <div class="abmade">
       <div class="sechead" data-lead="What Nitpick is built from." data-tip="Nitpick is free and open source under the GPL-3.0. The typeface it ships with is under the SIL Open Font License 1.1, and the sounds under CC BY 4.0; both ask to be credited. Same list as CREDITS.md at the root of the repository.">MADE WITH</div>
@@ -317,12 +312,15 @@
   </div>
 </div></div>
 
-<div class="ov" id="ovEggs"><div class="mo eggs" style="width:min(620px,94vw)">
-  <h2><span class="ttl">Easter eggs</span><button class="x" id="egClose" title="Close" aria-label="Close"></button></h2>
-  <div class="eghead"><div class="egcount" id="egCount"></div>
-    <p class="fnote dim">A few small surprises are hidden in Nitpick. Each one you find unlocks here, with what it is and how to do it again. The rest give nothing away.</p></div>
-  <div class="egmeter"><i id="egBar"></i></div>
-  <ol class="eglist" id="egList"></ol>
+<div class="ov" id="ovWatches"><div class="mo fixed side watches">
+  <h2><span class="ttl">Watches</span><span class="wcount" id="wCount"></span>
+    <button class="btn primary wadd" id="wAdd"><i class="icn" data-ic="add"></i>Add a watch</button>
+    <button class="x" id="wClose" title="Close" aria-label="Close"></button></h2>
+  <p class="fnote dim wlead">Every address on the board, in the board's order. Drag a row by its handle to move it; the board follows.</p>
+  <div class="wlhead" aria-hidden="true"><span></span><span>Name and address</span><span>Group</span><span>Tested by</span><span>Slow above</span><span>Now</span><span>Alerts</span><span></span><span></span></div>
+  <div class="wlist" id="wList" data-fit></div>
+  <div class="wfoot"><div class="sechead" data-lead="Things that cannot be undone." data-tip="Each one says exactly what it will remove before it does anything, and asks first.">EVERY WATCH AT ONCE</div>
+    <div class="danger-list" id="dangerList"></div></div>
 </div></div>
 
 <div class="ov" id="ovNotes"><div class="mo notes side fixedh">

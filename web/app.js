@@ -24,8 +24,8 @@
    other. Single timeouts start off: on a busy line they fire constantly and
    mean nothing. Mute, in the header, silences every sound at once. */
 var ALERTKINDS = [
-  {id:"down",    name:"A box stops answering", desc:"Three checks in a row got nothing back.", on:1, snd:1},
-  {id:"back",    name:"A box answers again",   desc:"It came back after a gap.", on:1, snd:1},
+  {id:"down",    name:"A watch stops answering", desc:"Three checks in a row got nothing back.", on:1, snd:1},
+  {id:"back",    name:"A watch answers again",   desc:"It came back after a gap.", on:1, snd:1},
   {id:"timeout", name:"A single missed check", desc:"One check got nothing back. Normal on a busy line, so this starts off.", on:0, snd:0},
   {id:"dns",     name:"Steam's address changes", desc:"Your DNS handed back a different address for Steam, or stopped answering.", on:1, snd:0}
 ];
@@ -59,12 +59,10 @@ function eventKind(m){
 }
 
 var SLOTS = 60, els = {}, order = [], cfg = {}, lastData = null, lastEventId = 0, built = false;
-var arrange = false;
 var detail = localStorage.getItem("nit.detail") === "1";   /* extra statistics on the cards */
 var muted = localStorage.getItem("nit.mute") === "1";   /* every sound, at once */
 var alertPrefs = loadAlertPrefs();
 var pinned = localStorage.getItem("nit.pin") !== "0";   /* open unless collapsed */
-var motion = localStorage.getItem("nit.motion") !== "0";
 var editingKey = null, detailKey = null, detailMins = 1, traceTimer = null, audio = null;
 var tab = localStorage.getItem("nit.tab") || "dns", toolMode = null;
 var uiPaused = false, waitingResume = false, resumeFrom = -1;
@@ -89,7 +87,6 @@ var ICONPATH = {
   download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>',
   bell:     '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.5 20h3"/>',
   bellOff:  '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.5 20h3M4 3l16 18"/>',
-  sun:      '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/>',
   chevronRight:'<path d="M9 6l6 6-6 6"/>',
   chevronLeft: '<path d="M15 6l-6 6 6 6"/>',
   chevronDown: '<path d="M6 9l6 6 6-6"/>',
@@ -130,8 +127,14 @@ function fillIcons(root){
 }
 var ICON = { edit: icon("edit", 16), trash: icon("trash", 16) };
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+/* escaped text with every address in it (an IP, a host name, a link) made
+   something a click copies: one behaviour everywhere, see copyText */
+var ADDRRE = /\b(?:https?:\/\/[^\s<]+|(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?|(?:[a-z0-9-]+\.)+(?:com|net|org|dev|io|gg|tv|co|uk|de|fr|jp|kr|ru|cn|info|cloud|games?)\b)/gi;
+function addrs(s){ return esc(s).replace(ADDRRE, function(m){ return '<span class="cp">' + m + '</span>'; }); }
 function api(path, body){ return fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})}).then(function(r){ return r.json(); }); }
-function msTxt(v){ return v == null || v < 0 ? "--" : v + "ms"; }
+/* a reply under a millisecond reads as ping writes it: <1 */
+function msNum(v){ return v === 0 ? "<1" : v; }
+function msTxt(v){ return v == null || v < 0 ? "--" : msNum(v) + "ms"; }
 /* The once-a-second repaint rewrites card classes. Anything the drag owns has
    to survive it, or a held card drops back under its neighbours mid-drag. */
 var CARDKEEP = ["lifted", "carried", "moving", "leaving", "fl", "open", "growing", "skinless", "asking", "piled", "pilecut", "tagsout"];
@@ -232,29 +235,35 @@ function setGTheme(id){
   if (!themeOn()) unpileBoxes();
 }
 /* ---- poster view ----
-   With a game theme on, three clicks on the bare background gather every box
+   With a game theme on, three clicks on the bare background gather every watch
    into a pile at the bottom left of the board, its foot level with the
-   columns' foot, so the poster shows whole. The boxes stand upright in the
-   board's order: the first at the base, each next one a step higher and
-   behind it, so every name and ping still shows. A column never changes
-   side: two on the same side gather, the inner one over the outer by at most
-   half; one on each side stays where it is. Under the pointer either pile
-   opens out; a click on the columns brings back just them, a click on the
-   boxes or a double click anywhere else brings back everything. */
+   columns' foot, so the poster shows whole. Whatever was open closes first:
+   an open column folds to its strip, from any state the board was in. The
+   watches stand upright in the board's order: the first at the base, each
+   next one a step higher and behind it, so every name and ping still shows.
+   A column never changes side: two on the same side gather, the inner one
+   over the outer by at most half; one on each side stays where it is. Under
+   the pointer either pile opens out; a click on the columns brings back just
+   them, a click on the watches or a double click anywhere else brings back
+   everything.
+   Each watch in the pile is placed frame by frame against the board as it is
+   laid out now, so a column folding or opening, the sidebar or the window
+   changing size, moves the pile as a whole and never scrambles it. */
 var piled = null, pileEnds = 0, pileSpread = false, pileZone = null, pileBack = [];
 var panesPiled = false, panesSpread = false, paneZone = null, paneTop = null, paneDx = 0;
+var pileFrame = 0, unpileT = 0, TRIPLEWAIT = 300;
 function bareClick(t){
   return !!t && (t === document.body || t.classList.contains("app") || t.id === "stage" || t.id === "cards" ||
                  t.id === "dockL" || t.id === "dockR" || t.tagName === "HEADER" || t.classList.contains("meta") || t.classList.contains("hacts"));
 }
-/* a box's top row in the pile, at its own size: as it rests, and with its tags out */
+/* a watch's top row in the pile, at its own size: as it rests, and with its tags out */
 function pileTop(c){
   var who = c.querySelector(".who"), top = c.querySelector(".top"), b = c.querySelector(".sub .badge");
   var nm = c.querySelector(".nmrow").offsetHeight, ro = c.querySelector(".readout").offsetHeight;
   var tags = (parseFloat(getComputedStyle(who).rowGap) || 0) + (b ? b.offsetHeight : 0);
   return {tight:top.offsetTop + Math.max(nm, ro), wide:top.offsetTop + Math.max(nm + tags, ro)};
 }
-/* where the boxes stand: the board's left edge, or just past the columns
+/* where the watches stand: the board's left edge, or just past the columns
    docked on the left as they are drawn now, with their foot on the columns' foot */
 function pileAnchor(){
   var gap = MO.px("--sp-16"), g = $("cards").getBoundingClientRect(), x = g.left;
@@ -263,27 +272,33 @@ function pileAnchor(){
   else lefts.forEach(function(k){ x = Math.max(x, paneRect(PANES[k]).r + gap); });
   return {x:x, b:g.bottom};
 }
-/* where each box goes, by its place in the grid, never by how it is drawn now */
+/* a watch's middle in its place on the board, without any transform */
+function homeOf(c){
+  var g = $("cards").getBoundingClientRect();
+  return {x:g.left + c.offsetLeft + c.offsetWidth / 2, y:g.top + c.offsetTop + c.offsetHeight / 2, s:1};
+}
+/* where each watch goes in the pile, by its place in the board's order, as the
+   board is laid out right now */
 function pileGeom(cards, spread){
-  var g = $("cards").getBoundingClientRect(), a = pileAnchor(), air = MO.px("--sp-8"), step = 0;
+  var a = pileAnchor(), air = MO.px("--sp-8"), step = 0;
   var info = cards.map(function(c){
     var w = c.offsetWidth, h = c.offsetHeight, s = Math.min(1, MO.px("--pile-w") / w), tp = pileTop(c);
     /* the step shows its name and its ping, and a little air */
     step = Math.max(step, ((spread ? tp.wide : tp.tight) + air) * s);
-    return {c:c, w:w, h:h, s:s, l:g.left + c.offsetLeft, t:g.top + c.offsetTop};
+    return {c:c, w:w, h:h, s:s};
   });
-  var n = info.length, h0 = info[0].h * info[0].s;
+  var n = info.length, h0 = info[0].h * info[0].s, g = $("cards").getBoundingClientRect();
   if (spread && n > 1) step = Math.max(step, Math.min(step + MO.px("--pile-step"), (a.b - g.top - h0) / (n - 1)));
-  var zone = {l:Infinity, r:-Infinity, t:a.b, b:a.b};
-  var list = info.map(function(p, i){
+  var zone = {l:Infinity, r:-Infinity, t:a.b, b:a.b}, at = new Map();
+  info.forEach(function(p, i){
     var w = p.w * p.s, h = p.h * p.s, top = a.b - h0 - i * step, left = a.x;
     zone.l = Math.min(zone.l, left); zone.r = Math.max(zone.r, left + w); zone.t = Math.min(zone.t, top);
-    return {c:p.c, to:"translate3d(" + (left + w / 2 - (p.l + p.w / 2)).toFixed(1) + "px," + (top + h / 2 - (p.t + p.h / 2)).toFixed(1) + "px,0) scale(" + p.s.toFixed(3) + ")"};
+    at.set(p.c, {x:left + w / 2, y:top + h / 2, s:p.s});
   });
-  return {list:list, zone:zone};
+  return {at:at, zone:zone};
 }
 function zoneHas(z, x, y){ return !!z && x >= z.l && x <= z.r && y >= z.t && y <= z.b; }
-/* from wherever it is drawn now, so a change of mind mid-way never jumps */
+/* a column's move, from wherever it is drawn now, so a change of mind mid-way never jumps */
 function moveTo(el, to, opt){
   var from = getComputedStyle(el).transform;
   if (el._pileAnim) el._pileAnim.cancel();
@@ -291,14 +306,41 @@ function moveTo(el, to, opt){
   el._pileAnim = a;
   return a;
 }
+/* every watch in or out of the pile, one frame: each eases from where it was
+   to where it belongs now, and one at rest simply sits where it belongs */
+function pileTick(now){
+  pileFrame = 0;
+  now = now || performance.now();
+  var geo = piled ? pileGeom(piled, pileSpread).at : null, busy = false;
+  (piled || []).concat(pileBack).forEach(function(c){
+    var a = c._pa, to = geo && geo.get(c) && !(a && a.home) ? geo.get(c) : homeOf(c), v = to;
+    if (a){
+      var p = a.dur > 0 ? Math.max(0, Math.min(1, (now - a.t0 - a.delay) / a.dur)) : 1;
+      if (p > 0 && !a.began){ a.began = true; if (a.begin) a.begin(); }
+      var e = a.ease(p);
+      v = {x:a.from.x + (to.x - a.from.x) * e, y:a.from.y + (to.y - a.from.y) * e, s:a.from.s + (to.s - a.from.s) * e};
+      if (p >= 1){ c._pa = null; if (a.home) return homeCard(c); }
+      else busy = true;
+    }
+    var h = homeOf(c);
+    c._pv = v;
+    c.style.transform = "translate3d(" + (v.x - h.x).toFixed(1) + "px," + (v.y - h.y).toFixed(1) + "px,0) scale(" + v.s.toFixed(4) + ")";
+  });
+  if (busy) pileFrame = requestAnimationFrame(pileTick);
+}
+/* send one watch on its way: into the pile, along it, or home */
+function pileGo(c, o){
+  c._pa = {from:c._pv || homeOf(c), t0:performance.now(), delay:o.delay || 0, dur:MO.still() ? 0 : o.dur,
+           ease:MO.curve(o.ease), home:!!o.home, begin:o.begin};
+  if (!pileFrame) pileFrame = requestAnimationFrame(pileTick);
+}
 /* gathering staggers in; opening out and closing up under the pointer glide on the standard curve */
-function placePile(spread, first, instant){
-  var still = MO.still() || instant, n = piled.length;
-  pileGeom(piled, spread).list.forEach(function(p, i){
-    p.c.style.zIndex = String(20 + n - i);
-    p.c.classList.toggle("tagsout", !!spread);
-    moveTo(p.c, p.to, {duration:still ? 0 : MO.ms(first ? "--dur-enter" : "--dur-pile"), delay:still || !first ? 0 : i * MO.ms("--stagger"),
-                       easing:MO.tok(first ? "--ease-out" : "--ease"), fill:"both"});
+function placePile(spread, first){
+  var n = piled.length;
+  piled.forEach(function(c, i){
+    c.style.zIndex = String(20 + n - i);
+    c.classList.toggle("tagsout", !!spread);
+    pileGo(c, first ? {dur:MO.ms("--dur-enter"), delay:i * MO.ms("--stagger"), ease:"--ease-out"} : {dur:MO.ms("--dur-pile"), ease:"--ease"});
   });
 }
 function measurePile(){ pileZone = {tight:pileGeom(piled, false).zone, wide:pileGeom(piled, true).zone}; }
@@ -344,7 +386,7 @@ function pilePanes(){
   if (paneTop) moveTo(paneTop, "translate3d(" + paneDx.toFixed(1) + "px,0,0)",
                       {duration:MO.still() ? 0 : MO.ms("--dur-enter"), easing:MO.tok("--ease-out"), fill:"both"});
 }
-/* the columns back as they were; the boxes stay gathered, beside them again */
+/* the columns back as they were; the watches stay gathered, beside them again */
 function openPanes(instant){
   if (!panesPiled) return;
   panesPiled = false; panesSpread = false;
@@ -354,10 +396,14 @@ function openPanes(instant){
     if (top && top._pileAnim){ top._pileAnim.cancel(); top._pileAnim = null; }
   };
   paneTop = null;
-  if (piled){ measurePile(); placePile(pileSpread, false, instant); }
+  if (piled){ measurePile(); placePile(pileSpread, false); }
   if (!top || instant || MO.still()) return done();
   var a = moveTo(top, "none", {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out"), fill:"both"});
   a.onfinish = function(){ if (top._pileAnim === a) done(); };
+}
+/* every open column folds to its strip: poster view always starts from the same place */
+function foldAllPanes(){
+  PKEYS.forEach(function(k){ if (!pstate[k].c) foldPanel(k, true, true); });
 }
 function pileBoxes(){
   if (piled || pileBack.length || !themeOn() || detailKey || carrying || pcarry) return;
@@ -366,41 +412,46 @@ function pileBoxes(){
   piled = cards; pileSpread = false;
   pileEnds = performance.now() + (MO.still() ? 0 : MO.ms("--dur-enter") + (cards.length - 1) * MO.ms("--stagger"));
   sfx("collapse");
-  cards.forEach(function(c){ c.classList.add("piled", "pilecut"); });
+  foldAllPanes();
+  cards.forEach(function(c){ c._pa = null; c._pv = homeOf(c); c.classList.add("piled", "pilecut"); });
   pilePanes();
   measurePile();
   placePile(false, true);
   document.body.classList.add("posterview");
   eggFound("poster");
 }
-/* one after another, quick and overlapping: the box in front of the pile goes
-   back to the first place, then the one behind it to the second, each one
-   leaving well before the one ahead of it has landed */
+/* three clicks while gathered: back to how poster view starts, whatever was
+   opened since: the columns folded and gathered, the pile closed up */
+function regather(){
+  foldAllPanes();
+  if (!panesPiled) pilePanes();
+  else { panesSpread = false; measurePanes(); placePanes(true); }
+  pileSpread = false; measurePile(); placePile(false, false);
+}
+/* one after another, quick and overlapping: the watch in front of the pile
+   goes back to the first place, then the one behind it to the second, each
+   one leaving well before the one ahead of it has landed */
 function unpileBoxes(){
+  clearTimeout(unpileT);
   if (!piled) return;
-  var cards = piled, still = MO.still(), gap = MO.ms("--dur-unpile");
+  var cards = piled, gap = MO.ms("--dur-unpile");
   piled = null; pileSpread = false; pileBack = cards.slice();
   sfx("expand");
   cards.forEach(function(c, i){
-    var go = function(){
-      c._unpileT = 0;
-      c.classList.remove("pilecut", "tagsout");
-      var a = moveTo(c, "none", {duration:still ? 0 : MO.ms("--dur-move"), easing:MO.tok("--ease-out"), fill:"both"});
-      a.onfinish = function(){ if (c._pileAnim === a) homeCard(c); };
-    };
-    if (still || !i) go(); else c._unpileT = setTimeout(go, i * gap);
+    pileGo(c, {dur:MO.ms("--dur-move"), delay:MO.still() ? 0 : i * gap, ease:"--ease-out", home:true,
+               begin:function(){ c.classList.remove("pilecut", "tagsout"); }});
   });
   openPanes();
   document.body.classList.remove("posterview", "pilehot");
 }
 function homeCard(c){
-  clearTimeout(c._unpileT); c._unpileT = 0;
-  if (c._pileAnim){ c._pileAnim.cancel(); c._pileAnim = null; }
-  c.style.zIndex = ""; c.classList.remove("piled", "pilecut", "tagsout");
+  c._pa = null; c._pv = null;
+  c.style.transform = ""; c.style.zIndex = ""; c.classList.remove("piled", "pilecut", "tagsout");
   pileBack = pileBack.filter(function(x){ return x !== c; });
 }
 /* the board is rebuilt under it: everything straight back */
 function dropPoster(){
+  clearTimeout(unpileT);
   pileBack.slice().forEach(homeCard);
   if (!piled) return;
   piled.forEach(homeCard);
@@ -414,22 +465,24 @@ function posterPasses(t){
   return !document.querySelector(".app").contains(t) || !!(t.closest && (t.closest(".hacts button") || (!panesPiled && t.closest(".panel"))));
 }
 /* three clicks on nothing gather them. Gathered, a click on a pile brings it
-   back, and a double click anywhere else on the poster brings everything back */
+   back, a double click anywhere else on the poster brings everything back, and
+   three clicks put poster view back as it started */
 document.addEventListener("click", function(ev){
   if (piled){
     if (posterPasses(ev.target)) return;
     ev.stopPropagation(); ev.preventDefault();
+    if (ev.detail === 3){ clearTimeout(unpileT); regather(); return; }
     if (ev.detail > 3 || performance.now() < pileEnds) return;
     if (zoneHas(pileSpread ? pileZone.wide : pileZone.tight, ev.clientX, ev.clientY)) unpileBoxes();
     else if (onPanes(ev.clientX, ev.clientY)) openPanes();
-    else if (ev.detail === 2) unpileBoxes();
+    else if (ev.detail === 2){ clearTimeout(unpileT); unpileT = setTimeout(unpileBoxes, TRIPLEWAIT); }
     return;
   }
   if (ev.detail === 3 && themeOn() && bareClick(ev.target)) pileBoxes();
 }, true);
 document.addEventListener("pointerdown", function(ev){ if (piled && !posterPasses(ev.target)) ev.stopPropagation(); }, true);
 /* under the pointer a pile opens out; away from it, it closes up again. The
-   boxes keep beside the columns as those open out and close */
+   watches keep beside the columns as those open out and close */
 function pileHover(x, y){
   if (!piled) return;
   var onCards = zoneHas(pileSpread ? pileZone.wide : pileZone.tight, x, y);
@@ -443,22 +496,18 @@ function pileHover(x, y){
 }
 document.addEventListener("pointermove", function(ev){ pileHover(ev.clientX, ev.clientY); });
 document.documentElement.addEventListener("mouseleave", function(){ pileHover(-1, -1); });
-/* the room changes under the piles (the window, the sidebar opening or
-   closing): both are laid out again for it, at once, every frame it changes */
+/* the room changes under the piles (the window, the sidebar, a column folding
+   or opening): both follow it at once, every frame it changes */
 function relayPiles(){
-  if (!piled) return;
-  if (panesPiled){
+  if (!piled && !pileBack.length) return;
+  if (piled && panesPiled){
     if (paneTop && paneTop._pileAnim){ paneTop._pileAnim.cancel(); paneTop._pileAnim = null; }
     measurePanes(); placePanes(!panesSpread, true);
   }
-  measurePile(); placePile(pileSpread, false, true);
+  if (piled) measurePile();
+  pileTick();
 }
 try { var pileRO = new ResizeObserver(relayPiles); pileRO.observe($("stage")); pileRO.observe($("cards")); } catch(e){}
-
-/* The switch stays in the header, but there is only the dark theme for now. */
-function lightLater(){
-  notify("Light mode is coming later.", "info", "For now Nitpick is dark only. Nothing changed.");
-}
 
 /* ============ what each target is ============ */
 var KNOWN = {
@@ -479,7 +528,7 @@ var GROUPWHAT = {
   NEARBY:"A server close to you. Compare it against the distant ones to tell a fault near you from one further down the line.",
   DOMESTIC:"A server close to you. Compare it against the distant ones to tell a fault near you from one further down the line.",
   ROUTE:"An alternative path to somewhere distant, kept for comparison against the main one.",
-  OTHER:"A box you added yourself."
+  OTHER:"A watch you added yourself."
 };
 function describeTarget(t){
   var what = DYNWHAT[t.dyn] || KNOWN[t.host] || GROUPWHAT[t.group] || GROUPWHAT.OTHER;
@@ -496,7 +545,7 @@ function explainEvent(m){
   if (/DNS answer changed/.test(m)) return "The address your DNS gives for Steam changed. Steam does move clients between servers, but it can also mean your DNS switched to a different answer than before.";
   if (/DNS lookup failed/.test(m)) return "Your DNS server did not answer at all. Without DNS nothing can find Steam, no matter how good your connection is.";
   if (/New Steam IP seen/.test(m)) return "A Steam address you had not seen before appeared in a DNS answer. Worth watching if it keeps changing.";
-  if (/Now (monitoring|watching)/.test(m)) return "The boxes on the dashboard changed. Every one of them is tested once a second from now on.";
+  if (/Now (monitoring|watching)/.test(m)) return "The watches on the board changed. Every one of them is tested once a second from now on.";
   if (/Statistics reset/.test(m)) return "All counters went back to zero. Averages and loss percentages restart from here.";
   if (/paused|resumed/.test(m)) return "Testing was stopped or started again by hand.";
   if (/session started/i.test(m)) return "Your game was detected as running. Everything from here until it closes counts as one session.";
@@ -524,22 +573,18 @@ function layout(n){
 /* The board keeps its cards. When the list changes, a card that stays is the
    same element: it travels and resizes to its new place. A new one arrives,
    one that goes leaves, and nothing is ever rebuilt from scratch. */
-/* Chrome's light falls on each box from its own angle, kept with the box wherever it is moved */
-var SWEEPS = [208, 164, 246, 118, 292, 72, 180, 30, 322];
-function hashKey(k){ var h = 0; for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return h; }
 function makeCard(t){
   var c = document.createElement("div");
   c.className = "card"; c.dataset.key = t.key;
-  c.style.setProperty("--sweep", SWEEPS[hashKey(t.key) % SWEEPS.length] + "deg");
   /* x-what and x-tools are empty on the board; the detail moves its own parts
      into them. The last four statistics belong to the detail only. */
   c.innerHTML =
     '<div class="top"><div class="who">' +
-      '<div class="nmrow"><div class="nm"></div><i class="boxmute" title="This box is kept quiet: no notes, no sounds">' + icon("bellOff", 16) + '</i></div>' +
-      '<div class="addr"><span class="ip copy"></span></div>' +
+      '<div class="nmrow"><div class="nm"></div><i class="boxmute" title="This watch is kept quiet: no notes, no sounds">' + icon("bellOff", 16) + '</i></div>' +
+      '<div class="addr"><span class="ip copy cp"></span></div>' +
       '<div class="sub"><div class="badge"><i></i><span>-</span></div>' +
         '<span class="tags"><span class="tag grp"></span><span class="tag pr"></span></span></div></div>' +
-      '<div class="readout"><div class="val"><div class="now">--</div><div class="unit">ms</div></div><div class="trend"></div></div></div>' +
+      '<div class="readout" title="The last check, exactly as it came back: one reply, never an average"><div class="val"><div class="now">--</div><div class="unit">ms</div></div><div class="trend"></div></div></div>' +
     '<div class="xtra x-what"></div>' +
     '<div class="xtra x-tools"></div>' +
     '<div class="spark"><canvas class="line"></canvas></div>' +
@@ -621,12 +666,12 @@ function askZoomHere(){
   if (zoomAsk){ zoomAsk.close(); return; }
   sfx("select");
   var box = document.createElement("div"); box.className = "rsask zoomask"; box.setAttribute("role", "dialog");
-  box.setAttribute("aria-label", "One zoom for every box");
-  box.innerHTML = '<div class="askq"><b>One zoom for every box</b><small></small></div><div class="range"></div>';
+  box.setAttribute("aria-label", "One zoom for every watch");
+  box.innerHTML = '<div class="askq"><b>One zoom for every watch</b><small></small></div><div class="range"></div>';
   document.body.appendChild(box);
   var say = box.querySelector("small"), ready = false;
   var sl = rangeSlider(box.querySelector(".range"), sharedZoom(), function(m){
-    say.textContent = "Every box shows the last " + zoomWords(m) + ".";
+    say.textContent = "Every watch shows the last " + zoomWords(m) + ".";
     if (ready) zoomAllTo(m);
   });
   ready = true;
@@ -698,7 +743,7 @@ function build(list){
   var wait0 = gone.length ? MO.ms("--dur-exit") * parseFloat(MO.tok("--overlap")) : 0;
   if (first) enterCards(wrap.querySelectorAll(":scope > .card"), after, 0);
   else morphCards(before, after, fresh, wait0);
-  built = true; applyArrange();
+  built = true;
 }
 /* arriving: top to bottom, a quick quiet stagger */
 function enterCards(nodes, rects, delay){
@@ -759,9 +804,8 @@ function cardPointer(card, key){
   card.addEventListener("pointerdown", function(e){
     if (e.button !== 0 || (e.target.closest && e.target.closest(".edit,.ask"))) return;
     if (card.classList.contains("open") || card.classList.contains("growing") || card.classList.contains("asking") || carrying) return;
-    if (arrange) return carry(card, e);
     var sx = e.clientX, sy = e.clientY, pulled = false, held = false, t0 = performance.now(), last = e, grow = null, hold = 0;
-    var rest = MO.ms("--hold") - MO.ms("--hold-grace"), give = function(){ return motion && !MO.still(); };
+    var rest = MO.ms("--hold") - MO.ms("--hold-grace"), give = function(){ return !MO.still(); };
     if (card._spring){ card._spring.cancel(); card._spring = null; }
     var grace = setTimeout(function(){
       grace = 0;
@@ -1011,6 +1055,51 @@ function skinChart(){
            glow:num("--sk-glow", 0), shadow:v("--sk-lnshadow"), rough:v("--sk-rough") === "1", brush:v("--sk-brush") === "1", core:v("--sk-core")};
   return SKINC;
 }
+/* ---- reading a chart under the pointer ----
+   Every chart reads out the measurement nearest the pointer: a marker on that
+   very point and, beside it, the number, its unit and when it was taken. It
+   snaps to readings that were really taken, never to the pixel between them,
+   stays inside the box the chart is in, never covers its own point, follows
+   the pointer with no lag, and keeps up as new readings arrive. A chart says
+   how to find its readings by setting cv._find(x) -> {x, y, v, t, k} or null. */
+var chTip = null, chDot = null, chOn = null;
+function chartRead(cv){
+  if (!chTip){
+    chTip = document.createElement("div"); chTip.className = "chtip"; chTip.setAttribute("aria-hidden", "true");
+    chDot = document.createElement("i"); chDot.className = "chdot";
+    document.body.appendChild(chDot); document.body.appendChild(chTip);
+  }
+  var info = cv._hx != null && cv._find && !slowDrag && !slowHot ? cv._find(cv._hx) : null;
+  if (!info || !cv.isConnected){ chartReadOff(cv); return; }
+  chOn = cv;
+  var r = cv.getBoundingClientRect(), px = r.left + info.x, py = r.top + info.y;
+  chDot.style.transform = "translate3d(" + px.toFixed(1) + "px," + py.toFixed(1) + "px,0)";
+  chDot.style.setProperty("--k", info.k || "var(--txt)");
+  chTip.innerHTML = '<b>' + esc(info.v) + '</b>' + (info.t ? '<span>' + esc(info.t) + '</span>' : '');
+  chDot.classList.add("on"); chTip.classList.add("on");
+  /* inside whatever box holds the chart: a card, a window's tile, the window */
+  var box = (cv.closest(".card,.mcell,.mbig,.spchart,.mo") || cv).getBoundingClientRect(), gap = MO.px("--sp-8");
+  var w = chTip.offsetWidth, h = chTip.offsetHeight;
+  var x = Math.max(box.left + gap / 2, Math.min(box.right - w - gap / 2, px - w / 2));
+  var y = py - h - gap;
+  if (y < box.top + gap / 2) y = py + gap;
+  chTip.style.transform = "translate3d(" + Math.round(x) + "px," + Math.round(y) + "px,0)";
+}
+function chartReadOff(cv){
+  if (cv && chOn && chOn !== cv) return;
+  chOn = null;
+  if (chTip){ chTip.classList.remove("on"); chDot.classList.remove("on"); }
+}
+/* once per canvas: the pointer over it is followed, and the readout with it */
+function chartHover(cv){
+  if (cv._hov) return;
+  cv._hov = true;
+  cv.addEventListener("pointermove", function(ev){ var r = cv.getBoundingClientRect(); cv._hx = ev.clientX - r.left; chartRead(cv); });
+  cv.addEventListener("pointerleave", function(){ cv._hx = null; chartReadOff(cv); });
+}
+/* after a chart is redrawn, the readout stays on the same moment's place */
+function chartFresh(cv){ if (chOn === cv) chartRead(cv); }
+function clockAt(ms){ return new Date(ms).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"}); }
 function drawLine(cv, vals, t, o){
   var box = cv.parentNode, W = parseFloat(cv.style.width) || box.clientWidth, H = box.clientHeight;
   if (!W || !H) return;
@@ -1072,6 +1161,21 @@ function drawLine(cv, vals, t, o){
     }
     if (a >= 1) cv._thr = {y:hy, l:pad.l, r:W - pad.r, t:pad.t, ih:ih, H:H, S:S1 || S};
   }
+  /* the readings behind the line, one a second, the newest now */
+  var at = Date.now(), nv = vals.length;
+  cv._find = !nv ? null : function(x){
+    var j = Math.round(((x - sh - pad.l) / iw) * (np - 1) - offp);
+    if (sq.k > 1){ j = Math.max(0, Math.min(m - 1, j)); var from = Math.floor(j * sq.k), to = Math.min(nv, Math.floor((j + 1) * sq.k)), best = from;
+      for (var q = from; q < to; q++){ var u = vals[q]; if (u != null && (vals[best] == null || u > vals[best])) best = q; }
+      var bv = vals[best];
+      return bv == null ? null : {x:xs(j), y:bv < 0 ? pad.t + ih / 2 : ys(bv), v:bv < 0 ? "No reply" : msNum(bv) + " ms",
+                                    t:clockAt(at - (nv - 1 - best) * 1000), k:bv < 0 ? C.bad : C[lineKind(bv, hi)]}; }
+    j = Math.max(0, Math.min(nv - 1, j));
+    var v = vals[j]; if (v == null) return null;
+    return {x:xs(j), y:v < 0 ? pad.t + ih / 2 : ys(v), v:v < 0 ? "No reply" : msNum(v) + " ms", t:clockAt(at - (nv - 1 - j) * 1000),
+            k:v < 0 ? C.bad : C[lineKind(v, hi)]};
+  };
+  chartHover(cv); chartFresh(cv);
   if (!m){
     if (a > 0){ g.globalAlpha = a; g.fillStyle = cDim; g.textAlign = "center"; g.fillText("no data yet", W / 2, H / 2); g.globalAlpha = 1; }
     return;
@@ -1391,7 +1495,6 @@ function openAbout(){
     $("abRels").textContent = n || " ";
   }).catch(function(){});
   paintAbNow();
-  paintEggCount();
   showPanel("ovAbout");
   startAbout();
 }
@@ -1404,7 +1507,7 @@ function paintAbNow(){
   var d = lastData, n = d ? d.targets.length : 0, t = aboutBox();
   var secs = d ? (function(p){ return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : 0; })(String(d.runtime || "").split(":").map(Number)) : 0;
   var run = secs >= 3600 ? Math.floor(secs / 3600) + "h " + Math.floor(secs % 3600 / 60) + "m" : secs >= 60 ? Math.floor(secs / 60) + "m " + (secs % 60) + "s" : secs + "s";
-  $("abNow").innerHTML = d ? '<div><b>' + n + '</b><span>' + (n === 1 ? "box" : "boxes") + ' watched</span></div>' +
+  $("abNow").innerHTML = d ? '<div><b>' + n + '</b><span>' + (n === 1 ? "watch" : "watches") + ' on the board</span></div>' +
     '<div><b>' + run + '</b><span>running</span></div>' +
     '<div><b>' + (d.sample * n).toLocaleString() + '</b><span>checks so far</span></div>' +
     (t ? '<div><b style="color:' + (t.now == null ? "var(--dim)" : msInk(t.now)) + '">' + (t.now == null ? "--" : t.now + "ms") + '</b><span>' + esc(t.name) + ', now</span></div>' : '') : "";
@@ -1427,18 +1530,22 @@ function startAbout(){
 }
 function stopAbout(){ if (abLive){ abLive.stop(); abLive = null; } }
 /* ---- easter eggs ----
-   A few small surprises hide in Nitpick. About counts them; the collection
-   shows every one as a slot, and a slot says nothing at all until its egg is
-   found: then what it is, and how to do it again. What was found is kept with
-   the rest of the app's settings, so an update or a reinstall keeps it. */
+   A few small surprises hide in Nitpick. They have a page of their own in
+   Settings: every one a slot, and a locked slot gives only a riddle that
+   points at it, never the answer. Found, it says what it is and how to do it
+   again. What was found is kept with the rest of the app's settings, so an
+   update or a reinstall keeps it. */
 var EGGS = [
   {id:"poster", name:"Poster view", glyph:"image",
-   what:"Every box gathers into a pile at the bottom left, so the whole poster of your game theme shows.",
+   hint:"Knock three times on nothing, and the picture behind it all steps forward.",
+   what:"Every watch gathers into a pile at the bottom left, so the whole poster of your game theme shows.",
    how:"With the Glass skin on, pick a game poster in Settings, Appearance. Then click three times quickly on an empty part of the board. Click the pile, or double click the poster, to bring everything back."},
   {id:"startle", name:"Startle Nit", glyph:"bolt",
+   hint:"Where the makers sign their names, someone is watching. Wave too fast and see who flinches.",
    what:"Nit's frown softens and his eyes open wide, as if you made him jump.",
    how:"Open About and flick the pointer quickly back and forth across the window."},
   {id:"wander", name:"Nit's mind wanders", glyph:"eye",
+   hint:"In the same place, be still as a stone. Even the watcher grows bored of watching.",
    what:"Left alone, Nit stops watching the pointer and looks around by himself.",
    how:"Open About and keep the pointer perfectly still for a few seconds."}
 ];
@@ -1450,14 +1557,8 @@ function eggFound(id){
   eggsGot[id] = Date.now();
   try { localStorage.setItem("nit.eggs", JSON.stringify(eggsGot)); } catch(e){}
   var g = EGGS.filter(function(x){ return x.id === id; })[0];
-  notify("You found an easter egg: " + g.name + ".", "good", eggCount() + " of " + EGGS.length + " found. They are all in About, under Easter eggs.", "egg");
-  paintEggCount(true);
-  if (topPanel() === "ovEggs") paintEggs(id);
-}
-function paintEggCount(fresh){
-  var b = $("abEggs"); if (!b) return;
-  b.textContent = eggCount() + " of " + EGGS.length + " found";
-  if (fresh) popEl(b);
+  notify("You found an easter egg: " + g.name + ".", "good", eggCount() + " of " + EGGS.length + " found. They are all in Settings, under Easter eggs.", "egg");
+  if (topPanel() === "ovSet" && setPageId === "eggs") paintEggs(id);
 }
 /* every slot; one just found opens out of its lock */
 function paintEggs(fresh){
@@ -1466,7 +1567,7 @@ function paintEggs(fresh){
   $("egBar").style.width = (n / EGGS.length * 100).toFixed(1) + "%";
   $("egList").innerHTML = EGGS.map(function(g, i){
     var at = eggsGot[g.id];
-    if (!at) return '<li class="egg locked"><span class="egic">' + icon("lock", 18) + '</span><div><b>Locked</b><small>Not found yet.</small></div></li>';
+    if (!at) return '<li class="egg locked"><span class="egic">' + icon("lock", 18) + '</span><div><b>Locked</b><p class="eghint">' + esc(g.hint) + '</p><small>Not found yet.</small></div></li>';
     return '<li class="egg" data-id="' + g.id + '"><span class="egic">' + icon(g.glyph, 18) + '</span><div><b>' + esc(g.name) + '</b>' +
       '<p>' + esc(g.what) + '</p><p class="eghow"><span>How to do it again</span>' + esc(g.how) + '</p>' +
       '<small>Found ' + new Date(at).toLocaleDateString(undefined, {day:"numeric", month:"long", year:"numeric"}) + '</small></div></li>';
@@ -1475,7 +1576,6 @@ function paintEggs(fresh){
   if (li && !MO.still()) li.animate([{opacity:0, transform:"scale(" + MO.tok("--press") + ")"}, {opacity:1, transform:"none"}],
                                     {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
 }
-function openEggs(){ paintEggs(); showPanel("ovEggs"); }
 /* the two of them that are Nit's own, watched for while About is in front */
 (function(){
   var last = 0, quick = 0, lx = 0, ly = 0;
@@ -1571,15 +1671,15 @@ function render(d){
     setCardClass(e.card, "card s-" + t.status.toLowerCase() + " k-" + k + (boxAlerts(t.key) ? "" : " quiet"));
     e.nm.textContent = t.name; e.ip.textContent = t.host; e.grp.textContent = t.group;
     e.ip.title = t.host; e.nm.title = t.name;
-    e.nm.dataset.lead = "What this box is watching.";
+    e.nm.dataset.lead = "What this watch keeps an eye on.";
     e.nm.dataset.tip = describeTarget(t);
     e.pr.textContent = t.probe === "tcp" ? ("TCP " + t.port) : "PING";
     e.badge.lastChild.textContent = STATUSWORD[t.status] || t.status;
-    e.now.textContent = (t.now === null) ? "--" : t.now;
+    e.now.textContent = (t.now === null) ? "--" : msNum(t.now);
     var cm = cardMins(t.key);
     e.trend.textContent = trendWord(detailKey === t.key && detailHist ? detailHist.slice(-Math.round(detailMins * 60))
                                     : cm > 1 && e.long ? e.long.slice(-Math.round(cm * 60)) : t.history);
-    e.avg.textContent = t.min < 0 ? "--" : t.avg + "ms"; e.min.textContent = msTxt(t.min); e.p95.textContent = msTxt(t.p95);
+    e.avg.textContent = t.min < 0 ? "--" : msNum(t.avg) + "ms"; e.min.textContent = msTxt(t.min); e.p95.textContent = msTxt(t.p95);
     e.jit.textContent = t.jitter + "ms"; e.loss.textContent = t.loss60 + "%"; e.spk.textContent = t.spikes10;
     e.loss.className = "loss " + (t.loss60 >= 20 ? "bad" : t.loss60 > 0 ? "warn" : "");
     e.spk.className = "spk " + (t.spikes10 >= 10 ? "bad" : t.spikes10 > 0 ? "warn" : "");
@@ -1601,6 +1701,7 @@ function render(d){
   });
 
   renderTab(d);
+  if ($("ovWatches").classList.contains("show")) paintWatches();
   if (detailKey) refreshDetailStats();
   if (toolMode === CONNTITLE && d.conns && d.conns.updated) renderConns(d.conns);
   placeWantedRelay(d);
@@ -1776,9 +1877,9 @@ function renderTab(d){
   if (tab === "dns"){
     var cur = d.dns.current || [], seen = (d.dns.seen || []).filter(function(o){ return cur.indexOf(o.ip) < 0; });
     html = thead(GLYPH.globe, esc(d.dns.host), cur.length ? "Your address book points it at " + cur.length + " address" + (cur.length > 1 ? "es" : "") + " right now." : "Your address book did not answer for it.");
-    html += '<div class="chipset">' + (cur.length ? '<div class="chips">' + cur.map(function(ip){ return '<div class="chip mon copy">' + esc(ip) + '</div>'; }).join("") + '</div>'
+    html += '<div class="chipset">' + (cur.length ? '<div class="chips">' + cur.map(function(ip){ return '<div class="chip mon copy cp">' + esc(ip) + '</div>'; }).join("") + '</div>'
                                                    : '<div class="chips"><div class="chip bad">no answer</div></div>') +
-      (seen.length ? '<span class="chiplab">Seen before</span><div class="chips">' + seen.map(function(o){ return '<div class="chip copy' + (o.monitored ? " mon" : "") + '">' + esc(o.ip) + '</div>'; }).join("") + '</div>' : '') + '</div>';
+      (seen.length ? '<span class="chiplab">Seen before</span><div class="chips">' + seen.map(function(o){ return '<div class="chip copy cp' + (o.monitored ? " mon" : "") + '">' + esc(o.ip) + '</div>'; }).join("") + '</div>' : '') + '</div>';
     var rows = (d.dnsRace && d.dnsRace.rows) || [];
     html += nsec("Five address books, raced");
     if (!rows.length) html += loadingLine("Racing five address books against each other") + skRows(5);
@@ -1791,7 +1892,7 @@ function renderTab(d){
         var odd = r.ok && top && norm(r.ips) !== top;
         var lvl = !r.ok ? "bad" : odd ? "warn" : "ok";
         return nrow({lvl:lvl, name:esc(r.name), val:r.ok ? r.ms + "ms" : "fail", ink:r.ok ? msInk(r.ms) : "var(--badInk)",
-          sub:esc(r.server || "") + (r.server ? " · " : "") + (!r.ok ? "no answer" : odd ? "a different answer" : "the same answer"),
+          sub:addrs(r.server || "") + (r.server ? " · " : "") + (!r.ok ? "no answer" : odd ? "a different answer" : "the same answer"),
           subInk:!r.ok ? "var(--badInk)" : odd ? "var(--slowInk)" : "",
           meter:r.ok ? meter((r.ms / slow) * 100, msFill(r.ms), true) : ""});
       }));
@@ -1842,7 +1943,7 @@ function renderTab(d){
   else if (tab === "path"){
     var pp = d.path || {};
     if (!pp.host) html = thead(GLYPH.route, "The route", "Nothing being followed right now.") +
-      tempty(GLYPH.route, "Follow the route to any box", "Open a box and press Watch each step live. Every router between you and it shows here, checked once a second. The first one that starts losing checks is where the trouble is.");
+      tempty(GLYPH.route, "Follow the route to any watch", "Open a watch and press Watch each step live. Every router between you and it shows here, checked once a second. The first one that starts losing checks is where the trouble is.");
     else if (pp.status === "discovering")
       html = thead(GLYPH.route, esc(cfgName(pp.host)), "Finding the routers on the way... " + (pp.hops ? pp.hops.length : 0) + " found") + loadingLine("Finding each step") + skRows(6);
     else html = thead(GLYPH.route, esc(cfgName(pp.host)), (pp.hops || []).length + " steps, each checked once a second") + renderPath(pp, true);
@@ -1861,7 +1962,7 @@ function renderTab(d){
           st("Lost, 1h", t.lossHour + "%", t.lossHour >= 2 ? "var(--badInk)" : t.lossHour > 0 ? "var(--slowInk)" : "") + '</div>',
         meter:meter(t.p99 > 0 ? (t.p99 / worstP) * 100 : 2, msFill(t.p99 < 0 ? -1 : t.p99), true)});
     }));
-    html += verdict("idle", "95% under means 95 of every 100 replies were faster than that; the other 5 are the ones you feel. A spike is a reply more than twice that box's own normal.");
+    html += verdict("idle", "95% under means 95 of every 100 replies were faster than that; the other 5 are the ones you feel. A spike is a reply more than twice that watch's own normal.");
   }
 
   else if (tab === "rig"){
@@ -1985,7 +2086,7 @@ function routeRows(hops, dest, live){
   return '<ol class="route' + (live ? " live" : "") + '">' + hops.map(function(h){
     var dead = h.ip === "*", ms = h.avg, loss = h.loss || 0;
     var lvl = dead ? "idle" : loss >= 10 ? "bad" : loss > 0 ? "warn" : "ok";
-    var sub = dead ? "" : '<span class="copy">' + esc(h.ip) + '</span>' + (h.who && !h.reached ? '' : h.who ? ' · ' + esc(h.who) : '');
+    var sub = dead ? "" : '<span class="copy cp">' + esc(h.ip) + '</span>' + (h.who && !h.reached ? '' : h.who ? ' · ' + esc(h.who) : '');
     var hist = "";
     if (live && h.hist && h.hist.length){
       var mx = 1; h.hist.forEach(function(x){ if (x > mx) mx = x; });
@@ -2077,7 +2178,7 @@ function addEventRow(item){
   var li = document.createElement("li");
   var nm = key && cfg[key] ? cfg[key].name : "";
   li.dataset.same = same; li.dataset.k = ev.k; li.dataset.id = ++evSeq;
-  li.innerHTML = '<div class="head"><time>' + esc(ev.t) + '</time><span class="msg ' + ev.k + '">' + esc(ev.m) + '</span><em class="evn"></em>' +
+  li.innerHTML = '<div class="head"><time>' + esc(ev.t) + '</time><span class="msg ' + ev.k + '">' + addrs(ev.m) + '</span><em class="evn"></em>' +
     (key ? '<button class="evopen" data-open="' + esc(key) + '" title="Open ' + esc(nm) + '" aria-label="Open ' + esc(nm) + '">' + icon("open", 16) + '</button>' : '') +
     '<span class="chev">' + icon("chevronRight", 16) + '</span></div>' +
     '<div class="body"><div class="inner">' + esc(explainEvent(ev.m)) + '</div></div>';
@@ -2086,7 +2187,7 @@ function addEventRow(item){
   if (ob) ob.addEventListener("click", function(e){
     e.stopPropagation();
     var k = ob.dataset.open, c = els[k];
-    if (!cfg[k] || !c){ notify("That box is not on the board any more.", "info", "It was removed after this happened."); return; }
+    if (!cfg[k] || !c){ notify("That watch is not on the board any more.", "info", "It was removed after this happened."); return; }
     openDetail(k);
   });
   ul.insertBefore(li, ul.firstChild);
@@ -2170,17 +2271,17 @@ function paintBell(){
   if (b.dataset.ic !== want){ b.dataset.ic = want; b.innerHTML = icon(want, 16); }
   b.classList.toggle("off", !on);
   b.setAttribute("aria-pressed", on ? "true" : "false");
-  iconLabel(b, on ? "Alerts from this box are on. Click to keep it quiet" : "This box is kept quiet. Click to let it alert you again");
+  iconLabel(b, on ? "Alerts from this watch are on. Click to keep it quiet" : "This watch is kept quiet. Click to let it alert you again");
 }
 /* Every box a chip: lit, it may alert you; quiet, it is drawn struck through.
    A click on a chip is the same as the bell on that open box */
 function buildBoxAlerts(){
   var box = $("boxAlertList"), say = $("bxSay"), list = order.map(function(k){ return cfg[k]; }).filter(Boolean);
-  if (!list.length){ box.innerHTML = ""; say.innerHTML = '<p class="fnote dim">No boxes yet.</p>'; return; }
+  if (!list.length){ box.innerHTML = ""; say.innerHTML = '<p class="fnote dim">No watches yet.</p>'; return; }
   var quiet = list.filter(function(t){ return !boxAlerts(t.key); }).length;
-  say.innerHTML = '<p class="fnote dim">' + (quiet ? quiet + " of " + list.length + (quiet === 1 ? " box is" : " boxes are") + " kept quiet: no note and no sound, though its card and Live events still show everything."
-                                                  : "Every box can alert you. Click one to keep it quiet; its card and Live events still show everything.") + '</p>' +
-    (quiet ? '<button class="minibtn" id="bxAll">Let every box alert you</button>' : '');
+  say.innerHTML = '<p class="fnote dim">' + (quiet ? quiet + " of " + list.length + (quiet === 1 ? " watch is" : " watches are") + " kept quiet: no note and no sound, though the board and Live events still show everything."
+                                                  : "Every watch can alert you. Click one to keep it quiet; the board and Live events still show everything.") + '</p>' +
+    (quiet ? '<button class="minibtn" id="bxAll">Let every watch alert you</button>' : '');
   box.innerHTML = list.map(function(t){
     var on = boxAlerts(t.key);
     return '<button class="bxchip' + (on ? "" : " quiet") + '" data-k="' + esc(t.key) + '" aria-pressed="' + on + '" title="' +
@@ -2339,14 +2440,9 @@ function setMute(on, quiet){
   if (!quiet) notifyConfirm(on ? "Muted." : "Sound is back on.",
                             on ? "Nitpick makes no sound until you press it again." : "Alerts that have a sound will play it.");
   if (!on && !quiet) sfx("toggle-on");
-  if ($("swMuteAll")) $("swMuteAll").className = "sw2" + (on ? " on" : "");
+  if ($("swMuteAll")) $("swMuteAll").classList.toggle("on", on);
 }
 
-/* ============ arrange ============ */
-/* Locked is how the board normally is. Unlocked, the cards can be dragged. */
-function applyArrange(){
-  document.body.classList.toggle("arrange", arrange);
-}
 function slim(t){ var o = {name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port}; if (t.dyn) o.dyn = t.dyn; return o; }
 function currentList(){ return order.map(function(k){ return cfg[k]; }).filter(Boolean).map(slim); }
 var orderSavedAt = 0;
@@ -2354,7 +2450,7 @@ function saveOrder(){
   var keys = Array.prototype.map.call($("cards").querySelectorAll(":scope > .card[data-key]"), function(c){ return c.dataset.key; });
   order = keys; orderSavedAt = Infinity;
   return api("/targets", {targets: keys.map(function(k){ return cfg[k]; }).filter(Boolean).map(slim)})
-    .then(function(){ orderSavedAt = Date.now(); notifyConfirm("Order saved.", "The boxes come back in this order next time."); },
+    .then(function(){ orderSavedAt = Date.now(); notifyConfirm("Order saved.", "The watches come back in this order next time."); },
           function(){ orderSavedAt = Date.now(); });
 }
 
@@ -2410,7 +2506,7 @@ function groupWord(g){ return GROUPWORD[g] || (String(g).charAt(0) + String(g).s
 function syncProbe(){ $("portLabel").className = $("eProbe").value === "tcp" ? "" : "off"; }
 function openEdit(key){
   editingKey = key; var t = key ? cfg[key] : null;
-  $("eTitle").textContent = t ? "Edit this box" : "Add a box";
+  $("eTitle").textContent = t ? "Edit this watch" : "Add a watch";
   $("eName").value = t ? t.name : ""; $("eHost").value = t ? t.host : ""; $("eHigh").value = t ? t.highMs : 300;
   $("eProbe").value = t ? t.probe : "icmp"; $("ePort").value = t && t.port ? t.port : 443;
   groupOptions($("eGroup"), t ? t.group : "OTHER");
@@ -2430,12 +2526,12 @@ function saveEdit(){
   var was = editingKey, list = boardList(), item = {name:name, host:host, group:group, highMs:hi, probe:probe, port:(probe === "tcp" ? port : 0)};
   /* an address another box already watches is not taken a second time */
   var there = was && cfg[was] && boxAddr(cfg[was]) === boxAddr(item) ? null : boxThere(item, was);
-  if (there){ notify(host + " is already on the board.", "info", "It is the box called " + there.name + "."); $("eHost").focus(); return; }
+  if (there){ notify(host + " is already on the board.", "info", "It is the watch called " + there.name + "."); $("eHost").focus(); return; }
   if (!was && list.length >= MAXBOXES){ notify("The board is full.", "info", BOARDFULL); return; }
   if (was){ var i = list.findIndex(function(t){ return tkey(t.host, t.probe, t.port, t.dyn) === was; }); if (i >= 0) list[i] = item; else list.push(item); }
   else list.push(item);
   editBusy = true;
-  api("/targets", {targets:list}).then(function(){ closeEdit(); notifyConfirm(was ? "Box updated." : "Box added.", "Testing starts within a second."); setTimeout(tick, 1100); })
+  api("/targets", {targets:list}).then(function(){ closeEdit(); notifyConfirm(was ? "Watch updated." : "Watch added.", "Testing starts within a second."); setTimeout(tick, 1100); })
     .finally(function(){ editBusy = false; });
 }
 function deleteEdit(){
@@ -2444,7 +2540,7 @@ function deleteEdit(){
   var list = boardList().filter(function(t){ return tkey(t.host, t.probe, t.port, t.dyn) !== was; });
   editBusy = true;
   api("/targets", {targets:list}).then(function(){
-    closeEdit(); notifyConfirm("Box removed.", "Its history goes with it. Nothing else is touched.");
+    closeEdit(); notifyConfirm("Watch removed.", "Its history goes with it. Nothing else is touched.");
     setTimeout(tick, 1100);
   }).finally(function(){ editBusy = false; });
 }
@@ -2496,12 +2592,12 @@ function newBoxes(items){
 }
 /* the board never holds more than this many boxes */
 var MAXBOXES = 9;
-var BOARDFULL = "The board holds " + MAXBOXES + " boxes at most. Remove one to make room for another.";
+var BOARDFULL = "The board holds " + MAXBOXES + " watches at most. Remove one to make room for another.";
 function boxRoom(){ return Math.max(0, MAXBOXES - boardList().length); }
 function addBoxes(items){
   var fresh = newBoxes(items), list = boardList(), room = boxRoom();
   if (fresh.length > room){
-    notify(room ? "Only " + room + (room === 1 ? " more box fits" : " more boxes fit") + " on the board." : "The board is full.", "info", BOARDFULL);
+    notify(room ? "Only " + room + (room === 1 ? " more watch fits" : " more watches fit") + " on the board." : "The board is full.", "info", BOARDFULL);
     fresh = fresh.slice(0, room);
     if (!fresh.length) return Promise.resolve([]);
   }
@@ -2509,7 +2605,7 @@ function addBoxes(items){
     var dup = items.filter(function(it){ return !fresh.some(function(o){ return sameBox(o, it); }); });
     var there = dup[0] && boxThere(dup[0]);
     if (dup.length === 1) notify((dup[0].name || dup[0].host) + " is already on the board.", "info",
-                                there && there.name !== dup[0].name ? "It is the box called " + there.name + "." : "It is one of the boxes on the main screen.");
+                                there && there.name !== dup[0].name ? "It is the watch called " + there.name + "." : "It is one of the watches on the main screen.");
     else notify(dup.length + " of these are already on the board.", "info", "Nothing was added twice.");
   }
   if (!fresh.length) return Promise.resolve([]);
@@ -2569,7 +2665,7 @@ function itemRow(item, catName){
   var h = '<div class="arow' + (ready ? "" : " off") + '">' +
     '<div class="atext"><div class="an">' + esc(item.name) +
       (catName ? '<em class="acat">' + esc(catName) + '</em>' : '') + '</div>' +
-      '<div class="ah">' + esc(sub) + '</div>' +
+      '<div class="ah">' + addrs(sub) + '</div>' +
       (item.note ? '<div class="anote">' + esc(item.note) + '</div>' : '') + '</div>';
   if (opts.length){
     h += '<div class="aopts">';
@@ -2623,7 +2719,7 @@ function nearRow(s){
   var on = watching(s.host, s.probe, s.port);
   return '<div class="arow"><div class="atext"><div class="an">' + esc(s.name) +
     (s.ms != null && s.ms >= 0 ? '<em class="acat">' + s.ms + 'ms</em>' : '') + '</div>' +
-    '<div class="ah">' + esc(s.host + (s.probe === "tcp" ? "  ·  TCP " + s.port : "  ·  ping")) + '</div>' +
+    '<div class="ah">' + addrs(s.host + (s.probe === "tcp" ? "  ·  TCP " + s.port : "  ·  ping")) + '</div>' +
     (s.note ? '<div class="anote">' + esc(s.note) + '</div>' : '') + '</div>' +
     '<button class="aadd' + (on ? " got" : "") + '">' + (on ? "On the board" : "Add") + '</button></div>';
 }
@@ -2674,11 +2770,11 @@ function refreshAdd(){
 function renderHistory(){
   var q = $("aHq").value.trim().toLowerCase(), box = $("aHist");
   var list = ADDED.filter(function(a){ return !q || (a.name + " " + (a.host || "") + " " + groupWord(a.group)).toLowerCase().indexOf(q) >= 0; });
-  if (!list.length){ box.innerHTML = '<div class="aempty">' + (ADDED.length ? "Nothing you added before matches that." : "Everything you add is remembered here, so a box you remove can be found again.") + '</div>'; return; }
+  if (!list.length){ box.innerHTML = '<div class="aempty">' + (ADDED.length ? "Nothing you added before matches that." : "Everything you add is remembered here, so a watch you remove can be found again.") + '</div>'; return; }
   box.innerHTML = list.map(function(a, i){
     var on = !!cfg[a.key] || !!boxThere(a), when = new Date(a.at);
     return '<div class="arow"><div class="atext"><div class="an">' + esc(a.name) + '<em class="acat">' + esc(groupWord(a.group)) + '</em></div>' +
-      '<div class="ah">' + esc((a.host || "found on this PC") + (a.probe === "tcp" ? "  ·  TCP " + a.port : "  ·  ping")) + '</div>' +
+      '<div class="ah">' + addrs((a.host || "found on this PC") + (a.probe === "tcp" ? "  ·  TCP " + a.port : "  ·  ping")) + '</div>' +
       '<div class="anote">First added ' + esc(when.toLocaleDateString("en-GB", {day:"numeric", month:"long", year:"numeric"})) + '</div></div>' +
       '<button class="aadd' + (on ? " got" : "") + '" data-i="' + i + '">' + (on ? "On the board" : "Add again") + '</button></div>';
   }).join("");
@@ -2711,13 +2807,13 @@ function setAddPane(p, instant){
   if (p === "history") setTimeout(function(){ $("aHq").focus(); }, 40);
 }
 function paintPreview(){
-  var host = $("aHost").value.trim(), name = $("aName").value.trim() || host || "Your new box", tcp = $("aProbe").value === "tcp";
+  var host = $("aHost").value.trim(), name = $("aName").value.trim() || host || "Your new watch", tcp = $("aProbe").value === "tcp";
   var hi = parseInt($("aHigh").value, 10) || 300;
   $("aPrev").innerHTML = '<div class="card pcard k-idle"><div class="top"><div class="who"><div class="nmrow"><div class="nm">' + esc(name) + '</div></div>' +
       '<div class="addr"><span class="ip">' + esc(host || "its address") + '</span></div>' +
       '<div class="sub"><div class="badge"><i></i><span>NEW</span></div><span class="tags"><span class="tag">' + esc(groupWord($("aGroup").value).toUpperCase()) + '</span>' +
       '<span class="tag">' + (tcp ? "TCP " + (parseInt($("aPort").value, 10) || 443) : "PING") + '</span></span></div></div>' +
-      '<div class="readout"><div class="val"><div class="now">--</div><div class="unit">ms</div></div><div class="trend">waiting</div></div></div>' +
+      '<div class="readout" title="The last check, exactly as it came back: one reply, never an average"><div class="val"><div class="now">--</div><div class="unit">ms</div></div><div class="trend">waiting</div></div></div>' +
     '<div class="pline"><span>slow above ' + hi + ' ms</span></div></div>' +
     '<p class="fnote dim">' + (host ? "Once it is added, Nitpick checks " + esc(host) + (tcp ? " by opening a connection to it" : " by pinging it") + " every second, and turns it gold when it takes longer than " + hi + " ms."
                                     : "Type the address on the left and this fills in as you go.") + '</p>';
@@ -3473,8 +3569,8 @@ function rawPoll(){
       rawSeen = stamp;
       var lost = 0; rows.forEach(function(r){ if (r.ms < 0) lost++; });
       var secs = Math.round((x.lostMs || 4000) / 1000);
-      var words = '<p class="fnote">' + esc(t.name) + ' is checked once a second at <b class="copy">' + esc(x.address || t.host) + '</b>' +
-        (t.host && x.address && t.host !== x.address ? ' (' + esc(t.host) + ')' : '') +
+      var words = '<p class="fnote">' + esc(t.name) + ' is checked once a second at <b class="copy cp">' + esc(x.address || t.host) + '</b>' +
+        (t.host && x.address && t.host !== x.address ? ' (<span class="cp">' + esc(t.host) + '</span>)' : '') +
         (t.probe === "tcp" ? ', by opening a connection to it' : ', by pinging it') +
         '. Each check waits up to ' + secs + ' seconds for an answer. Only a check that gets nothing back in that time counts as lost - a slow answer counts as slow.</p>' +
         '<p class="fnote dim">Down means three checks in a row got nothing back. Slow means the last three answers were all over ' + esc(t.highMs) + 'ms. ' +
@@ -3502,7 +3598,7 @@ function rawPoll(){
 
 /* ============ settings pages ============ */
 var setPageId = "alerts";
-var SETORDER = ["alerts", "look", "access", "reset"];
+var SETORDER = ["alerts", "look", "eggs"];
 function setPage(id){
   if (id === setPageId) return;
   sfx("select");
@@ -3515,6 +3611,23 @@ function setPage(id){
   out._gone = function(){ if (setPageId !== out.dataset.page) out.classList.remove("on"); out.style.cssText = ""; };
   pages.scrollTop = 0;
   handoff(out, inn, dir, "y", null, function(){ inn.classList.add("on"); }, true);
+}
+/* Settings always opens on its first page, whatever was showing last time */
+function setPageNow(id){
+  setPageId = id;
+  $("setNav").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.page === id); });
+  $("setPages").querySelectorAll(".setpage").forEach(function(p){
+    p.getAnimations().forEach(function(a){ a.cancel(); });
+    delete p.dataset.frozen; p.style.cssText = "";
+    p.classList.toggle("on", p.dataset.page === id);
+  });
+  $("setPages").scrollTop = 0;
+}
+function openSettings(){
+  buildSettings();
+  setPageNow(SETORDER[0]);
+  showPanel("ovSet");
+  setNavInd(true);
 }
 function buildAlerts(){
   var al = $("alertList");
@@ -3575,11 +3688,11 @@ function bumpNotice(who){
    Opening one on top of another remembers what was underneath, so closing the
    top one goes back to it instead of dumping you on the dashboard. */
 var panels = [];
-var PANELNAME = { ovSet:"Settings", ovAbout:"About", ovNotes:"Release notes", ovEggs:"Easter eggs", ovFrames:"Frametimes", ovReport:"Session report",
+var PANELNAME = { ovSet:"Settings", ovAbout:"About", ovNotes:"Release notes", ovWatches:"Watches", ovFrames:"Frametimes", ovReport:"Session report",
                   ovAdd:"Add something to watch", ovEdit:"Edit", ovSpeed:"Speed test" };
 function panelLabel(id){
   if (id === "ovTool") return $("tTitle").textContent || "back";
-  if (id === "ovDetail") return detailKey && cfg[detailKey] ? cfg[detailKey].name : "the box";
+  if (id === "ovDetail") return detailKey && cfg[detailKey] ? cfg[detailKey].name : "the watch";
   return PANELNAME[id] || "back";
 }
 /* ---- one window ----
@@ -3593,7 +3706,7 @@ function panelLabel(id){
    content leaves, and the sheet reshapes; coming back, the reverse. */
 var sheet = document.createElement("div");
 sheet.className = "sheet"; sheet.setAttribute("aria-hidden", "true");
-sheet.innerHTML = ["shadow", "base", "frost1", "frost2", "tint", "plate", "sheen", "edge", "grain", "solid"].map(function(k){ return '<i class="g-' + k + '"></i>'; }).join("");
+sheet.innerHTML = ["shadow", "base", "frost1", "frost2", "tint", "plate", "sheen", "lens", "edge", "grain", "solid"].map(function(k){ return '<i class="g-' + k + '"></i>'; }).join("");
 document.body.appendChild(sheet);
 var sheetAnim = 0, sheetFor = "";
 /* the glass's grain: one tile of noise, made once */
@@ -4018,7 +4131,7 @@ function mtuView(m, host){
         MTUSIZES.slice(0, 3).map(function(s){ return '<u style="left:' + (s[0] / 15).toFixed(2) + '%"></u>'; }).join("") + '</div>' +
       '<div class="mtuscale"><span>0</span><span>1500, full size</span></div>' +
       (m ? verdict(lvl, esc(m.text)) : '<div class="tverd"><span class="ti"></span><div><span class="sk skt" style="width:24em"></span></div></div>') +
-      '<dl class="mtufacts"><div><dt>Tested against</dt><dd class="copy">' + esc(host) + '</dd></div>' +
+      '<dl class="mtufacts"><div><dt>Tested against</dt><dd class="copy"><span class="cp">' + esc(host) + '</span></dd></div>' +
         '<div><dt>Why it matters</dt><dd>A packet too big for the line is chopped up or dropped. Games feel that as stutter, or as a server that never connects.</dd></div></dl>' +
       (m ? '<div class="mtuact"><button class="btn" onclick="openMtu(' + (toolSize() === "side") + ')">Test again</button></div>' : '') +
     '</div>' +
@@ -4113,7 +4226,7 @@ function renderConns(c){
     g.rows.forEach(function(r){
       var who = r.who || (r.host ? r.host : "Not sure who this is");
       var sub = r.who && r.host ? r.ip + " \u00b7 " + r.host : r.ip;
-      html += '<div class="crow"><div class="cwho"><b>' + esc(who) + '</b><em class="copy">' + esc(sub) + '</em></div>' +
+      html += '<div class="crow"><div class="cwho"><b>' + esc(who) + '</b><em class="copy">' + addrs(sub) + '</em></div>' +
         '<span class="ckind">' + esc(r.what) + ' <i>on ' + r.port + '</i></span>' +
         '<button class="addbtn" data-ip="' + esc(r.ip) + '" data-port="' + r.port + '" title="Watch this address on the board">' + icon("add", 16) + 'Watch</button></div>';
     });
@@ -4240,7 +4353,7 @@ function heatView(h){
   html += '</div></div>';
   /* the whole line, hour by hour: how many boxes had a bad hour, so a time of day stands out */
   var top = Math.max(1, rows.length);
-  html += '<div class="heatday"><span class="splab">HOW MANY BOXES HAD A BAD HOUR</span><div class="heatbars"><div class="hbax"><span>all ' + rows.length + '</span><span>none</span></div><div class="cells">';
+  html += '<div class="heatday"><span class="splab">HOW MANY WATCHES HAD A BAD HOUR</span><div class="heatbars"><div class="hbax"><span>all ' + rows.length + '</span><span>none</span></div><div class="cells">';
   for (var k = 0; k < 24; k++)
     html += '<div class="hb' + (k === now ? " cur" : "") + '" title="' + k + ':00, ' + bad[k] + ' of ' + rows.length + '">' + (h && bad[k] ? '<b>' + bad[k] + '</b>' : '') + '<i style="height:' + (h ? Math.max(bad[k] ? 6 : 2, bad[k] / top * 100) : 2).toFixed(1) + '%' +
       (bad[k] ? ';background:' + (bad[k] * 2 >= rows.length ? "var(--bad)" : "var(--slow)") : '') + '"></i></div>';
@@ -4250,8 +4363,8 @@ function heatView(h){
   var say = !seen ? verdict("idle", "It fills in hour by hour as Nitpick runs. Hours are your local time.")
     : bad[worst] >= 2 && bad[worst] * 2 >= rows.length
       ? verdict("warn", "Worst so far: " + worst + ":00 to " + (worst + 1) % 24 + ":00, bad on " + bad[worst] + " of " + rows.length +
-                " boxes. A time of day when the whole line drops is worth showing your internet provider.")
-      : verdict("ok", "No hour has been bad across your boxes so far. A column bad on every row would mean the whole line drops at that time.");
+                " watches. A time of day when the whole line drops is worth showing your internet provider.")
+      : verdict("ok", "No hour has been bad across your watches so far. A column bad on every row would mean the whole line drops at that time.");
   return html + say + '</div>';
 }
 function openHeat(){
@@ -4264,13 +4377,13 @@ function openHeat(){
 /* ============ stopping ============ */
 /* asked at the top of the window, rather than a dialog appearing over the app */
 function askReset(){
-  ask("Reset the stats for all " + order.length + " boxes?",
+  ask("Reset the stats for all " + order.length + " watches?",
          [{label:"Reset stats", value:true, go:true}, {label:"Leave them", value:false}],
          STATSGONE)
     .then(function(yes){ if (yes) resetStats(); });
 }
 
-var STATSGONE = "Every average, best, worst, spike count, loss figure and graph goes back to zero, and the last 24 hours start again. Your boxes and their order stay exactly as they are.";
+var STATSGONE = "Every average, best, worst, spike count, loss figure and graph goes back to zero, and the last 24 hours start again. Your watches and their order stay exactly as they are.";
 /* ---- reset stats, from the header ----
    Nothing happens on the icon itself: a small box opens right under the
    pointer saying what a reset does, with the button that does it. Confirmed,
@@ -4281,7 +4394,7 @@ var REVEAL = 2500, rsAsk = null;
 function askResetHere(ev){
   if (rsAsk){ rsAsk.close(); return; }
   var box = document.createElement("div"); box.className = "rsask"; box.setAttribute("role", "alertdialog");
-  box.innerHTML = '<div class="askq"><b>Reset the stats of every box?</b><small>Every average, best, worst, spike count, loss figure and chart starts again from zero, and every chart goes back to showing the last minute. Your boxes and their order stay as they are.</small></div>' +
+  box.innerHTML = '<div class="askq"><b>Reset the stats of every watch?</b><small>Every average, best, worst, spike count, loss figure and chart starts again from zero, and every chart goes back to showing the last minute. Your watches and their order stay as they are.</small></div>' +
     '<button class="btn primary" type="button">Reset stats</button>';
   document.body.appendChild(box);
   /* from the keyboard there is no pointer: under the icon instead */
@@ -4365,13 +4478,13 @@ function nameList(ts){
   return n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
 }
 var DANGER = [
-  {id:"stats", title:"Reset stats", say:"Starts every number again from zero. Boxes stay.",
-   gone:function(){ return "For all " + order.length + " boxes: " + STATSGONE; }, go:"Reset stats",
+  {id:"stats", title:"Reset stats", say:"Starts every number again from zero. Watches stay.",
+   gone:function(){ return "For all " + order.length + " watches: " + STATSGONE; }, go:"Reset stats",
    act:function(){ return resetStats(); }},
-  {id:"remove", title:"Remove boxes", say:"Choose which boxes to stop watching, or all of them.", pick:true, go:"Remove",
+  {id:"remove", title:"Remove watches", say:"Choose which watches to stop, or all of them.", pick:true, go:"Remove",
    gone:function(sel){ var all = sel.length && sel.length === order.length;
-     return !sel.length ? "Choose at least one box." : all ? "Every box is removed and the board is empty until you add something. Their history goes with them."
-       : nameList(sel) + (sel.length === 1 ? " stops" : " stop") + " being tested, and " + (sel.length === 1 ? "its" : "their") + " history goes too. Every other box stays."; },
+     return !sel.length ? "Choose at least one watch." : all ? "Every watch is removed and the board is empty until you add something. Their history goes with them."
+       : nameList(sel) + (sel.length === 1 ? " stops" : " stop") + " being tested, and " + (sel.length === 1 ? "its" : "their") + " history goes too. Every other watch stays."; },
    act:function(sel){ var keys = sel.map(function(t){ return t.key; });
      return api("/targets", {targets:boardList().filter(function(t){ return keys.indexOf(tkey(t.host, t.probe, t.port, t.dyn)) < 0; })})
        .then(function(){ notifyConfirm("Removed " + nameList(sel) + ".", "Their history went with them."); setTimeout(tick, 400); }); }},
@@ -4400,7 +4513,7 @@ function openDanger(row, d){
       }).join("") + '</div>' : '') +
       '<p class="dgone">' + esc(d.gone(sel)) + '</p>' +
       '<div class="dbtns"><button class="btn danger dyes"' + (d.pick && !sel.length ? " disabled" : "") + '>' +
-        esc(d.pick ? (sel.length ? d.go + " " + sel.length + (sel.length === 1 ? " box" : " boxes") : d.go) : d.go) + '</button>' +
+        esc(d.pick ? (sel.length ? d.go + " " + sel.length + (sel.length === 1 ? " watch" : " watches") : d.go) : d.go) + '</button>' +
       '<button class="btn dno">Keep everything</button></div>';
     var all = inner.querySelector(".dall");
     if (all) all.addEventListener("click", function(){ sel = every ? [] : list.slice(); paint(); });
@@ -4446,6 +4559,129 @@ function doQuit(){
   }, 2500);
 }
 
+/* ============ the watches window ============
+   Everything about the watches as a set, in one place: every one in the
+   board's order with its address, group, how it is tested, where slow starts,
+   its ping now and whether it may alert you; edit or remove any of them, drag
+   them into a new order, add another, and the things that act on every watch
+   at once. The header's Watches button opens it; its plus adds one directly. */
+var wDrag = null, wOrder = null;
+function openWatches(){
+  paintWatches(true);
+  buildDanger();
+  showPanel("ovWatches");
+}
+function closeWatches(){ hidePanel("ovWatches"); }
+/* the list, built once when it opens or the board changes; then each second
+   only its numbers are set, so nothing under the pointer is ever rebuilt */
+function paintWatches(full){
+  if (wOrder && wOrder.join("|") === order.join("|")) wOrder = null;
+  var box = $("wList"), list = (wOrder || order).map(function(k){ return cfg[k]; }).filter(Boolean);
+  var n = list.length;
+  $("wCount").textContent = n + " of " + MAXBOXES;
+  $("wAdd").disabled = !boxRoom();
+  $("wAdd").title = boxRoom() ? "Add a watch" : BOARDFULL;
+  var sig = list.map(function(t){ return t.key + ":" + t.name + ":" + t.group + ":" + t.highMs; }).join("|");
+  if (full || box.dataset.sig !== sig){
+    if (wDrag) return;
+    box.dataset.sig = sig;
+    if (!n){ box.innerHTML = '<div class="tempty"><b>No watches yet</b><p>Add an address and it is tested every second from then on.</p></div>'; return; }
+    box.innerHTML = list.map(function(t){
+      return '<div class="wrow" data-k="' + esc(t.key) + '">' +
+        '<button class="whandle" title="Drag to move it" aria-label="Move ' + esc(t.name) + '">' + icon("updown", 16) + '</button>' +
+        '<div class="wwho"><b>' + esc(t.name) + '</b><span class="copy' + (t.host ? " cp" : "") + '">' + esc(t.host || "finding its address on this PC") + '</span></div>' +
+        '<span class="wcell">' + esc(groupWord(t.group)) + '</span>' +
+        '<span class="wcell">' + (t.probe === "tcp" ? "TCP " + t.port : "Ping") + '</span>' +
+        '<span class="wcell">' + t.highMs + ' ms</span>' +
+        '<span class="wnow"></span>' +
+        '<button class="wbell"></button>' +
+        '<button class="wedit" title="Edit ' + esc(t.name) + '" aria-label="Edit ' + esc(t.name) + '">' + icon("edit", 16) + '</button>' +
+        '<button class="wrm" title="Remove ' + esc(t.name) + '" aria-label="Remove ' + esc(t.name) + '">' + icon("trash", 16) + '</button>' +
+        '</div>';
+    }).join("");
+  }
+  box.querySelectorAll(".wrow").forEach(function(r){
+    var t = cfg[r.dataset.k]; if (!t) return;
+    var nw = r.querySelector(".wnow"), k = statusKind(t.status);
+    nw.textContent = t.now == null ? "--" : msNum(t.now) + " ms";
+    nw.className = "wnow k-" + k;
+    var on = boxAlerts(t.key), b = r.querySelector(".wbell"), want = on ? "bell" : "bellOff";
+    if (b.dataset.ic !== want){ b.dataset.ic = want; b.innerHTML = icon(want, 16); }
+    b.classList.toggle("off", !on);
+    iconLabel(b, on ? t.name + " can alert you. Click to keep it quiet" : t.name + " is kept quiet. Click to let it alert you");
+  });
+}
+$("wList").addEventListener("click", function(ev){
+  var r = ev.target.closest(".wrow"); if (!r || r.classList.contains("asking")) return;
+  var k = r.dataset.k;
+  if (ev.target.closest(".wbell")){ setBoxAlerts(k, !boxAlerts(k)); paintWatches(); }
+  else if (ev.target.closest(".wedit")) openEdit(k);
+  else if (ev.target.closest(".wrm")) askRemoveRow(r, k);
+});
+/* removing, asked in the row itself */
+function askRemoveRow(r, key){
+  var t = cfg[key]; if (!t) return;
+  r.classList.add("asking");
+  var q = document.createElement("div"); q.className = "wask";
+  q.innerHTML = '<span>Remove <b>' + esc(t.name) + '</b>? Its history goes with it.</span>' +
+    '<button class="btn danger" data-a="yes">Remove</button><button class="btn" data-a="no">Keep it</button>';
+  r.appendChild(q);
+  if (!MO.still()) q.animate([{opacity:0}, {opacity:1}], {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
+  q.querySelector('[data-a="no"]').addEventListener("click", function(){ q.remove(); r.classList.remove("asking"); });
+  q.querySelector('[data-a="yes"]').addEventListener("click", function(){
+    q.querySelectorAll("button").forEach(function(b){ b.disabled = true; });
+    sfx("delete");
+    api("/targets", {targets:boardList().filter(function(x){ return tkey(x.host, x.probe, x.port, x.dyn) !== key; })}).then(function(){
+      notifyConfirm("Removed " + t.name + ".", "Its history went with it. Nothing else was touched.");
+      tick();
+    });
+  });
+}
+/* dragging a row by its handle: the others slide out of its way, and letting
+   go puts the board in that order */
+$("wList").addEventListener("pointerdown", function(ev){
+  var h = ev.target.closest(".whandle"); if (!h || ev.button !== 0) return;
+  ev.preventDefault();
+  var row = h.closest(".wrow"), box = $("wList"), y0 = ev.clientY, start = row.offsetTop;
+  try { h.setPointerCapture(ev.pointerId); } catch(e){}
+  wDrag = row; row.classList.add("lifted"); sfx("drag-start");
+  var move = function(e2){
+    var y = start + e2.clientY - y0, rows = Array.prototype.slice.call(box.querySelectorAll(".wrow"));
+    row.style.transform = "translate3d(0," + (y - row.offsetTop).toFixed(1) + "px,0)";
+    var mid = y + row.offsetHeight / 2, target = null;
+    rows.forEach(function(o){ if (o !== row && mid > o.offsetTop + o.offsetHeight / 2) target = o; });
+    var want = target ? target.nextSibling : rows[0];
+    if (want === row || (target === null && rows[0] === row)) return;
+    var before = {}; rows.forEach(function(o){ before[o.dataset.k] = o.offsetTop; });
+    box.insertBefore(row, want);
+    rows.forEach(function(o){
+      if (o === row) return;
+      var dy = before[o.dataset.k] - o.offsetTop;
+      if (dy && !MO.still()) o.animate([{transform:"translate3d(0," + dy + "px,0)"}, {transform:"none"}], {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")});
+    });
+    row.style.transform = "translate3d(0," + (y - row.offsetTop).toFixed(1) + "px,0)";
+  };
+  var up = function(){
+    h.removeEventListener("pointermove", move); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up);
+    var from = row.style.transform || "none";
+    row.style.transform = ""; row.classList.remove("lifted");
+    if (!MO.still()) row.animate([{transform:from}, {transform:"none"}], {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
+    sfx("drop");
+    var keys = Array.prototype.map.call(box.querySelectorAll(".wrow"), function(o){ return o.dataset.k; });
+    wDrag = null;
+    if (keys.join("|") === order.join("|")) return;
+    wOrder = keys; orderSavedAt = Infinity;
+    api("/targets", {targets:keys.map(function(k){ return cfg[k]; }).filter(Boolean).map(slim)})
+      .then(function(){ orderSavedAt = Date.now(); notifyConfirm("Order saved.", "The board shows them in this order now."); tick(); },
+            function(){ orderSavedAt = Date.now(); });
+  };
+  h.addEventListener("pointermove", move); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
+});
+$("bWatches").addEventListener("click", openWatches);
+$("wAdd").addEventListener("click", function(){ if (boxRoom()) openAdd(); });
+$("wClose").addEventListener("click", closeWatches);
+$("ovWatches").addEventListener("click", function(ev){ if (ev.target === this) closeWatches(); });
+
 /* ============ settings ============ */
 function buildSettings(){
   var gl = $("gthemeList"); gl.innerHTML = "";
@@ -4460,14 +4696,12 @@ function buildSettings(){
   buildAlerts();
   buildBoxAlerts();
   paintSound();
-  buildDanger();
-  $("swMotion").className = "sw2" + (motion ? " on" : "");
-  $("swStill").className = "sw2" + (noMotion ? "" : " on");
+  paintEggs();
 }
 
 function paintSound(){
-  $("swMuteAll").className = "sw2" + (muted ? " on" : "");
-  $("swSfx").className = "sw2" + (sfxOn ? " on" : "");
+  $("swMuteAll").classList.toggle("on", muted);
+  $("swSfx").classList.toggle("on", sfxOn);
   $("sfxSeg").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.l === sfxLevel); });
 }
 $("swMuteAll").addEventListener("click", function(){ setMute(!muted); buildAlerts(); paintSound(); });
@@ -4499,8 +4733,13 @@ try {
 function savePanels(){ try { localStorage.setItem("nit.panes", JSON.stringify(pstate)); } catch(e){} }
 /* lay the columns out as pstate says: in order, each on its side, open or folded */
 function placePanels(){
-  pstate.order.forEach(function(key){
-    $(pstate[key].side === "left" ? "dockL" : "dockR").appendChild(PANES[key]);
+  /* a column is only moved when its place changes: moving it in the page,
+     even to where it already is, cuts its fold short and nothing reflows */
+  ["dockL", "dockR"].forEach(function(id){
+    var dock = $(id), want = pstate.order.filter(function(k){ return (pstate[k].side === "left") === (id === "dockL"); }).map(function(k){ return PANES[k]; });
+    var have = Array.prototype.slice.call(dock.children);
+    if (want.length === have.length && want.every(function(p, i){ return have[i] === p; })) return;
+    want.forEach(function(p){ dock.appendChild(p); });
   });
   PKEYS.forEach(function(key){
     var p = PANES[key], s = pstate[key];
@@ -4531,9 +4770,9 @@ function paintFold(key){
   iconLabel(b, c ? "Open " + (key === "hood" ? "Under the hood" : "Live events") : "Fold this column to a strip");
   b.setAttribute("aria-expanded", c ? "false" : "true");
 }
-function foldPanel(key, on){
+function foldPanel(key, on, quiet){
   if (!!pstate[key].c === !!on) return;
-  sfx(on ? "collapse" : "expand");
+  if (!quiet) sfx(on ? "collapse" : "expand");
   pstate[key].c = on ? 1 : 0;
   savePanels(); placePanels();
   var p = PANES[key], before = null;
@@ -4696,7 +4935,6 @@ function engineOffline(off){
          off ? "Nothing is being measured until it comes back. Nothing you have set up is lost."
              : "Measuring again from here. The gap in the graphs is the outage, not your connection.");
 }
-$("bTheme").addEventListener("click", lightLater);
 $("bPause").addEventListener("click", clickPause);
 $("bZoom").addEventListener("click", askZoomHere);
 $("bReset").addEventListener("click", askResetHere);
@@ -4759,25 +4997,12 @@ $("rail").addEventListener("click", function(ev){
   else if (a === "heat") openHeat();
   else if (a === "conns") openConns();
   else if (a === "world") openWorld();
-  else if (a === "settings"){ buildSettings(); showPanel("ovSet"); }
+  else if (a === "settings") openSettings();
   else if (a === "about") openAbout();
   else if (a === "notes"){ showNotes(UPD && UPD.version); notesRead(); }
   else if (a === "reset") askReset();
   else if (a === "quit") askQuit();
 });
-/* Accessibility: motion is on unless it is turned off here, and off it is
-   every animation and transition in the product */
-var noMotion = false;
-try { noMotion = localStorage.getItem("nit.still") === "1"; } catch(e){}
-function setNoMotion(on){
-  noMotion = on;
-  try { localStorage.setItem("nit.still", on ? "1" : "0"); } catch(e){}
-  if (on) document.documentElement.dataset.motion = "off"; else delete document.documentElement.dataset.motion;
-  $("swStill").className = "sw2" + (on ? "" : " on");
-  $("swStill").setAttribute("aria-checked", on ? "false" : "true");
-}
-$("swStill").addEventListener("click", function(){ setNoMotion(!noMotion); sfx(noMotion ? "toggle-off" : "toggle-on"); });
-$("swMotion").addEventListener("click", function(){ motion = !motion; sfx(motion ? "toggle-on" : "toggle-off"); localStorage.setItem("nit.motion", motion ? "1" : "0"); document.body.classList.toggle("nomotion", !motion); $("swMotion").className = "sw2" + (motion ? " on" : ""); });
 function setDetail(on){
   detail = on;
   try { localStorage.setItem("nit.detail", on ? "1" : "0"); } catch(e){}
@@ -4785,22 +5010,54 @@ function setDetail(on){
   var b = $("bDetail");
   b.innerHTML = icon(on ? "compact" : "details");
   b.className = "hicon" + (on ? " on" : "");
-  iconLabel(b, on ? "Showing more on each card. Click to show only the ping" : "Show more on each card");
+  iconLabel(b, on ? "Showing more on each watch. Click to show only the ping" : "Show more on each watch");
 }
 $("bDetail").addEventListener("click", function(){ setDetail(!detail); sfx(detail ? "toggle-on" : "toggle-off"); });
 $("sNotes").addEventListener("click", function(){ showNotes(); });   /* layers over About */
-/* the address on its own, to paste somewhere */
-document.querySelectorAll(".abcopy").forEach(function(b){ b.addEventListener("click", function(){
-  var text = this.dataset.copy;
-  var said = function(){ notifyConfirm("Copied the address.", text); };
+/* ---- click any address to copy it ----
+   Anything marked .cp (an address, an IP, a link) copies itself on a click,
+   wherever it is, and [data-copy] copies what it names. A small note says so
+   right beside what was copied and goes by itself. A click that ends a drag
+   to select text is left alone. */
+var cpTip = null;
+function copied(el){
+  if (cpTip) cpTip.remove();
+  var t = document.createElement("div"); t.className = "cptip"; t.setAttribute("role", "status");
+  t.innerHTML = icon("copy", 14) + '<span>Copied</span>';
+  document.body.appendChild(t); cpTip = t;
+  var r = el.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight, edge = MO.px("--sp-8");
+  var y = r.top - h - MO.px("--sp-4");
+  if (y < edge) y = r.bottom + MO.px("--sp-4");
+  t.style.left = Math.max(edge, Math.min(window.innerWidth - w - edge, r.left + r.width / 2 - w / 2)) + "px";
+  t.style.top = y + "px";
+  if (!MO.still()) t.animate([{opacity:0, transform:"translate3d(0,4px,0)"}, {opacity:1, transform:"none"}], {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
+  setTimeout(function(){
+    if (cpTip !== t) return;
+    var a = t.animate([{opacity:1}, {opacity:0}], {duration:MO.ms("--dur-quick-exit"), easing:MO.tok("--ease-in"), fill:"forwards"});
+    a.onfinish = function(){ t.remove(); if (cpTip === t) cpTip = null; };
+  }, 1300);
+}
+function copyText(text, el){
+  var done = function(){ copied(el); sfx("select"); };
   var old = function(){
     var t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
     document.body.appendChild(t); t.select();
-    try { document.execCommand("copy"); said(); } catch(e){}
+    try { document.execCommand("copy"); done(); } catch(e){}
     t.remove();
   };
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(said, old); else old();
-}); });
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, old); else old();
+}
+document.addEventListener("click", function(ev){
+  var el = ev.target.closest ? ev.target.closest(".cp,[data-copy]") : null;
+  if (!el || el.closest(".card.piled")) return;
+  var sel = window.getSelection && String(window.getSelection());
+  if (sel && !el.dataset.copy) return;
+  ev.preventDefault(); ev.stopPropagation();
+  var text = (el.dataset.copy || el.textContent || "").trim();
+  if (text) copyText(text, el);
+}, true);
+/* a press on an address is a copy, never the start of picking its watch up */
+document.addEventListener("pointerdown", function(ev){ if (ev.target.closest && ev.target.closest(".card .cp")) ev.stopPropagation(); }, true);
 /* A window or panel closes on a click outside it only when the press began
    outside it. A press that began inside and was let go outside is not one. */
 var pressOn = null;
@@ -4820,9 +5077,6 @@ $("sWelcome").addEventListener("click", function(){
   panels.slice().reverse().forEach(function(id){ hidePanel(id); });
   setTimeout(function(){ openWelcome(true); }, MO.ms("--dur-exit"));
 });
-$("bEggs").addEventListener("click", openEggs);
-$("egClose").addEventListener("click", function(){ hidePanel("ovEggs"); });
-$("ovEggs").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovEggs"); });
 $("setNav").addEventListener("click", function(ev){
   var b = ev.target.closest ? ev.target.closest("button[data-page]") : null;
   if (b) setPage(b.dataset.page);
@@ -4895,18 +5149,16 @@ window.addEventListener("resize", function(){ Object.keys(els).forEach(function(
 
 fillIcons(); enhanceNumbers(); enhanceSelects(); shapeModals(); fitScrolls(); watchSheet();
 indicator($("tabs"), "button.on");
-indicator($("setNav"), "button.on");
+var setNavInd = indicator($("setNav"), "button.on");
 indicator($("aTabs"), "button.on");
 indicator($("sfxSeg"), "button.on");
 loadSfx();
 document.documentElement.dataset.theme = "dark";
-try { localStorage.removeItem("nit.theme"); localStorage.removeItem("nit.down"); localStorage.removeItem("nit.idleorb"); } catch(e){}
+try { ["nit.theme", "nit.down", "nit.idleorb", "nit.still", "nit.motion"].forEach(function(k){ localStorage.removeItem(k); }); } catch(e){}
 setFont();
 setGTheme(gtheme);
 setDetail(detail);
 document.body.classList.toggle("pinned", pinned);
-document.body.classList.toggle("nomotion", !motion);
-setNoMotion(noMotion);
 paintPin();
 setMute(muted, true);
 setInterval(rawPoll, 1000);

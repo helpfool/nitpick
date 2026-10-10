@@ -282,9 +282,9 @@ if IS_WIN:
             # ICMP_ECHO_REPLY: the options, and their Ttl first, follow the data pointer
             _ECHO.ttl = buf.raw[24 if ctypes.sizeof(ctypes.c_void_p) == 8 else 20]
             if status == 0:
-                return max(1, rtt), "reply", who           # under a millisecond reads as 1
+                return rtt, "reply", who                    # 0 is under a millisecond, as ping says <1ms
             if status == 11013:                             # time to live ran out on the way
-                return max(1, rtt), "ttl", who
+                return rtt, "ttl", who
             if status == 11009:                             # too big to pass unbroken
                 return -1, "big", who
             if status == 11010:
@@ -344,7 +344,7 @@ def ping_detail(host, timeout_ms=LOST_MS, ip=None):
         return -1, "lost"
     m = PING_RE.search(out)
     if m:
-        return max(1, int(round(float(m.group(1))))), "reply"
+        return int(round(float(m.group(1)))), "reply"
     return -1, "lost"
 
 
@@ -364,7 +364,11 @@ def tcp_detail(host, port, timeout_ms=LOST_MS, ip=None):
     t0 = time.perf_counter()
     try:
         s.connect((ip, int(port)))
-        return max(1, int(round((time.perf_counter() - t0) * 1000))), "reply"
+        took = (time.perf_counter() - t0) * 1000
+        # the handshake's own round trip, as the system measured it, so the time
+        # this program takes to notice the answer is never counted as ping
+        rtt = tcp_rtt(s)
+        return int(round(rtt if rtt is not None else took)), "reply"
     except socket.timeout:
         return -1, "lost"
     except ConnectionRefusedError:
@@ -1246,7 +1250,10 @@ def _swap(old, me, cur, bak, port, frm, args):
 # ---------------------------------------------------------------------------
 def ping_loop():
     """Sends; never waits for answers. Each probe settles itself when its
-    reply arrives or its four seconds run out."""
+    reply arrives or its four seconds run out. The probes of one second are
+    spread evenly across it, one at a time, the way each would go if it were
+    pinged on its own: sent all at once they queue behind each other on the
+    line and every reading but the first comes back late."""
     if IS_WIN:
         _no_throttle()
     due = time.monotonic()
@@ -1254,8 +1261,14 @@ def ping_loop():
         if not S.paused:
             with S.lock:
                 S.sample += 1
-                for t in S.targets:
-                    t.send()
+                ts = list(S.targets)
+            for i, t in enumerate(ts):
+                wait = due + i / float(len(ts)) - time.monotonic()
+                if wait > 0:
+                    time.sleep(wait)
+                with S.lock:
+                    if t in S.targets and not S.paused:
+                        t.send()
         due += 1.0
         late = time.monotonic() - due
         if late > 2.0:              # we were held up: carry on from now, never send a burst
@@ -2182,13 +2195,13 @@ def diagnose():
     if len(down) == 1:
         return {"text": "%s is not answering. Everything else is." % down[0], "level": "bad"}
     if down:
-        return {"text": "%d boxes are not answering. The rest are fine." % len(down), "level": "bad"}
+        return {"text": "%d watches are not answering. The rest are fine." % len(down), "level": "bad"}
     if any(t.status in ("UNSTABLE", "HIGH", "TIMEOUT") for t in S.targets):
         return {"text": "Something is slow or dropping a few checks. The rest is fine.", "level": "warn"}
     never = [t.cfg["name"] for t in S.targets if t.status == "UNREACHABLE"]
     if never:
         return {"text": "Everything is answering, except %s, which has never answered from here - it may be blocked "
-                        "where you are." % (never[0] if len(never) == 1 else "%d boxes" % len(never)), "level": "ok"}
+                        "where you are." % (never[0] if len(never) == 1 else "%d watches" % len(never)), "level": "ok"}
     return {"text": "Everything is answering normally.", "level": "ok"}
 
 
@@ -2824,6 +2837,8 @@ SPEED_HOST = "speed.cloudflare.com"
 SPEED_HDR = {"User-Agent": "Nitpick/%s" % VERSION, "Referer": "https://speed.cloudflare.com/",
              "Cache-Control": "no-cache"}
 STUNS = [("stun.cloudflare.com", 3478), ("stun.l.google.com", 19302)]
+SPEED_RAMP = 0.3                    # the share of each direction's run left out as its ramp
+UPCHUNK = b"0" * 262144
 
 
 def server_timing(resp):
@@ -2872,6 +2887,21 @@ if IS_WIN:
     _ws2 = ctypes.WinDLL("ws2_32")
     _ws2.WSAIoctl.argtypes = [ctypes.c_size_t, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p,
                               wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p, ctypes.c_void_p]
+
+
+def tcp_rtt(sock):
+    """The round trip of a just-made connection's handshake, in ms, from Windows'
+    TCP_INFO, or None where the system does not say."""
+    if not IS_WIN:
+        return None
+    try:
+        ver, out, got = wintypes.DWORD(0), _TcpInfo0(), wintypes.DWORD(0)
+        if _ws2.WSAIoctl(sock.fileno(), 0xD8000027, ctypes.byref(ver), 4, ctypes.byref(out),
+                         ctypes.sizeof(out), ctypes.byref(got), None, None) == 0 and out.RttUs:
+            return (out.MinRttUs or out.RttUs) / 1000.0
+    except Exception:
+        pass
+    return None
 
 
 def sent_resent(sock):
@@ -3053,7 +3083,7 @@ class SpeedTest:
         base = 0.12 if kind == "download" else 0.56
 
         def worker():
-            size = 100000
+            size = 1000000
             try:
                 c = speed_conn()
             except Exception:
@@ -3071,12 +3101,12 @@ class SpeedTest:
                             first = first or now
                             last = now
                         while True:
-                            b = r.read(65536)
+                            b = r.read(262144)
                             if not b:
                                 break
                             with mlock:
                                 moved[0] += len(b)
-                            if time.time() > end + 0.5 or cancel.is_set():
+                            if time.time() > end or cancel.is_set():
                                 c.close()
                                 raise EOFError
                     else:
@@ -3086,14 +3116,14 @@ class SpeedTest:
                         c.putheader("Content-Type", "text/plain;charset=UTF-8")
                         c.putheader("Content-Length", str(size))
                         c.endheaders()
-                        chunk, left = b"0" * 65536, size
+                        chunk, left = UPCHUNK, size
                         while left > 0:
-                            n = min(left, 65536)
+                            n = min(left, len(chunk))
                             c.send(chunk[:n])
                             left -= n
                             with mlock:
                                 moved[0] += n
-                            if time.time() > end + 0.5 or cancel.is_set():
+                            if time.time() > end or cancel.is_set():
                                 c.close()
                                 raise EOFError
                         r = c.getresponse()
@@ -3102,9 +3132,8 @@ class SpeedTest:
                         if now:
                             first = first or now
                             last = now
-                    took = time.perf_counter() - t0
-                    if took < 0.3:
-                        size = min(size * 2, 100000000 if kind == "download" else 50000000)
+                    if time.perf_counter() - t0 < 0.5:
+                        size = min(size * 2, 200000000 if kind == "download" else 50000000)
             except Exception:
                 pass
             finally:
@@ -3131,27 +3160,42 @@ class SpeedTest:
             except Exception:
                 pass
 
-        ths = [threading.Thread(target=worker, daemon=True) for _ in range(4)] + [threading.Thread(target=pinger, daemon=True)]
+        conns = 6 if kind == "download" else 4
+        ths = [threading.Thread(target=worker, daemon=True) for _ in range(conns)] + [threading.Thread(target=pinger, daemon=True)]
         for t in ths:
             t.start()
-        series, last, t_last, t_start = [], 0, time.time(), time.time()
+        # (seconds since the start, bytes so far), four times a second
+        marks, t_start = [(0.0, 0)], time.time()
+        series = []
         while time.time() < end and not cancel.is_set():
             time.sleep(0.25)
             with mlock:
                 got = moved[0]
-            now = time.time()
-            mbps = (got - last) * 8 / (now - t_last) / 1e6
-            last, t_last = got, now
-            series.append(round(mbps, 2))
+            now = time.time() - t_start
+            marks.append((now, got))
+            # the chart: the last second's rate, so it reads as a line, not as bursts
+            back = next(m for m in marks if m[0] >= now - 1.0 - 1e-6)
+            if now > back[0]:
+                series.append(round((got - back[1]) * 8 / (now - back[0]) / 1e6, 2))
             with self.lock:
                 st["down" if kind == "download" else "up"] = list(series)
-                st["progress"] = base + 0.44 * min(1.0, (now - t_start) / secs)
+                st["progress"] = base + 0.44 * min(1.0, now / secs)
         # a request still running is left to finish on its own; it no longer counts
         stop_at = time.time() + 0.6
         for t in ths:
             t.join(max(0.0, stop_at - time.time()))
-        steady = sorted(series[4:] or series)          # the first second is the ramp
-        rate = steady[int(len(steady) * 0.9)] if steady else 0
+        # The speed is the average over the steady part: the opening ramp
+        # (TCP slow start, requests still growing) is left out, as every
+        # speed test does, and nothing is a peak.
+        rate = 0.0
+        if len(marks) > 2:
+            skip = max(1.0, marks[-1][0] * SPEED_RAMP)
+            m0 = next((m for m in marks if m[0] >= skip), marks[0])
+            m1 = marks[-1]
+            if m1[0] - m0[0] >= 0.5:
+                rate = (m1[1] - m0[1]) * 8 / (m1[0] - m0[0]) / 1e6
+            else:
+                rate = m1[1] * 8 / max(0.25, m1[0]) / 1e6
         ratio = round(resent["b"] * 100.0 / resent["a"], 2) if resent["a"] else -1
         if kind == "download":
             self._put(st, downMbps=round(rate, 1), resentDown=ratio)
@@ -3543,7 +3587,7 @@ class Handler(BaseHTTPRequestHandler):
             fill_dyn()
             # a rename or a new order is not news; a box coming or going is
             if seen != before:
-                S.event("Now watching %d box%s" % (len(fresh), "" if len(fresh) == 1 else "es"), "info")
+                S.event("Now watching %d address%s" % (len(fresh), "" if len(fresh) == 1 else "es"), "info")
             return self.send('{"ok":true}')
         if p == "/control":
             a = body.get("action")
