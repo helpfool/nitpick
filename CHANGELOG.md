@@ -7,6 +7,46 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.3.0 — Watches, truer numbers, and Neon made of light
+
+- The things on the board are called watches now, everywhere in Nitpick.
+- The button at the top right is now Watches, in two halves. Watches opens a
+  window with every watch in a list: its address, group, how it is tested,
+  where slow starts, its ping right now and whether it may alert you, with
+  edit and remove on each, a handle to drag them into a new order, and reset
+  or remove for all of them at once. The plus beside it adds one straight away.
+- Pings now match Windows' own ping. Every watch used to be checked at the
+  same instant each second, so the checks queued behind each other on your
+  line and most came back a few milliseconds late. They are spread across the
+  second now. A reply under a millisecond reads <1, as ping writes it, and a
+  connection check is timed by Windows itself.
+- The speed test shows the speed your line keeps up: the average once the test
+  has got going, not its best moment. Upload no longer counts data that was
+  only queued to send, which made it read far too high on slower lines.
+- Click any address, IP or link to copy it, wherever it is. A small note says
+  Copied right beside it.
+- Point at any chart to read it: the nearest real reading is marked, with its
+  number and the time it was taken.
+- Poster view always starts the same way: open panels fold first, then
+  everything gathers. Three clicks in poster view put it back as it started,
+  and the pile moves as one when a panel opens or folds. The icons at the top
+  right sit on a plate of their own, so they read over any poster.
+- Folding a panel is smooth again, and the watches make use of the room it
+  gives them.
+- Glass windows use the professional recipe: a lens of brighter glass round
+  the edge, light along the top and bottom edges, and a cleaner frost.
+- Neon is nothing but lit tube: no fills anywhere, and the charts are tubes
+  too. Open a window or a watch and the rest of the wall goes dark; close it
+  and the tubes come back on, a few of them stuttering.
+- Ink writes everything in its own face.
+- Doodle's folded sidebar has icons the right size again, and the speed test
+  never cuts off its last rows.
+- Settings always opens on its first page. Alerts uses the whole page, and the
+  easter eggs have a page of their own, where every locked one has a riddle.
+- Gone: the Chrome skin, the Motion switch (Windows' own animation setting
+  still applies), the switch for watches giving when pulled, and the light
+  mode button.
+
 ## 2.2.1 — Skins that cover everything, and the original posters
 
 - Every skin now changes the whole app, not just the windows: the sidebar,
