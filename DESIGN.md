@@ -766,12 +766,15 @@ helpers that move things (`handoff`, `swapContent`, `swapText`,
   wiggles the way icons do on a phone held down: a slow swing of `--wiggle`
   either side of upright over `--dur-wiggle`, on `--ease-swing`, each a
   little out of step. Put back, each swings home before it stops.
-- **Poster view.** The pile opens and closes under the pointer on `--ease`
-  over `--dur-pile`. Brought back, the boxes leave the pile `--dur-unpile`
-  apart, each well before the one ahead has landed.
-- **Motion is on by default.** Accessibility in Settings has one switch,
-  Motion; off, every animation and transition in the product stops,
-  including Nit's eyes, the wiggle and each skin's own motion.
+- **Poster view.** Entering it, any open column folds first, from whatever
+  state the board was in. The pile opens and closes under the pointer on
+  `--ease` over `--dur-pile`. Brought back, the watches leave the pile
+  `--dur-unpile` apart, each well before the one ahead has landed. Every
+  watch in or out of the pile is placed frame by frame against the board as
+  it is laid out at that moment, so a column folding or the window changing
+  size moves the pile as a whole and never scrambles it.
+- **No setting turns motion off.** Nitpick has no motion switch of its own;
+  the only thing that quietens it is Windows' own animation effects setting.
 - **Reduced motion.** With Windows' animation effects off,
   `prefers-reduced-motion` sets every distance to 0 and every duration to
   about 120ms: things fade, nothing travels.
@@ -850,19 +853,22 @@ product. A dialog opened from another one gets a 32px back control on its
 title line, and the name of where it goes back to sits above the title as a
 label.
 
-Every window over the app (never the two board panels, never an open box)
+Every window over the app (never the two board panels, never an open watch)
 is frosted glass, so the board and the poster stay visible through it. The
-sheet is built from layers, back to front: a base blur over the whole pane
-(`--glass-blur`, 7px, with saturate 152%, brightness and contrast 1.06,
-because blur alone averages the backdrop to grey); two heavier passes
-(`--glass-frost`, 17px and 34px) masked to fade downward, so the top frosts
-and the bottom stays nearly clear; a tint denser at the top (0.70 to 0.44); a
-plate behind the bottom 58% so small text stays readable; a sheen of 0.01
-that follows the pointer; a top edge light of 0.03 and an outer ring of 0.08;
-grain from a 150px noise tile made once on a canvas, at 0.56; a two-part
-shadow (contact and ambient) at 0.8 strength; 32px corners (`--r-win`).
-There is no edge lens, sheen of any strength, chromatic rim or coloured
-glow. Nothing in it clips: each layer rounds itself, and the window fades by
+recipe is the professional one. The sheet is built from layers, back to
+front: a base blur over the whole pane (`--glass-blur`, 10px, with saturate
+160%, brightness and contrast 1.04, because blur alone averages the backdrop
+to grey); two heavier passes (`--glass-frost`, 15px and 30px) masked to fade
+downward, so the top frosts and the bottom stays nearly clear; a tint denser
+at the top (0.62 to 0.40); a plate behind the bottom 58% so small text stays
+readable; a sheen of 0.05 that follows the pointer; an edge lens, a 5px band
+round the edge where the glass is 1.10 brighter; a top edge light of 0.14, a
+bounce of 0.10 along the bottom edge and an outer ring of 0.07; grain from a
+150px noise tile made once on a canvas, at 0.40; a two-part shadow (contact
+and ambient) at full strength; 28px corners (`--r-win`). There is no
+chromatic rim and no coloured glow. The blur radius itself never animates:
+moving between an open watch and a window, the frost passes fade at their own
+strength. Nothing in it clips: each layer rounds itself, and the window fades by
 its layers at a fixed size, never by itself and never scaling, because an
 ancestor with opacity, a filter or a clip cuts the blur off from the board.
 With the system asking for less transparency it is a plain opaque window. The
@@ -875,11 +881,13 @@ An alert is one line that slides in at the top centre of the window, stays
 for a few seconds and leaves by itself. It never waits to be closed, never
 stacks (the same thing again adds a count) and sits above any dialog. Each
 kind of alert has two independent ways of reaching the person, a note at the
-top and a sound, each a labelled toggle on that kind's row. Settings has one
-Alerts page, in the order an alert reaches you: what alerts you, then sound,
-then which boxes may alert you, every box a chip that is lit or struck
-through. Nothing on it folds away. Each box can also be kept quiet from the
-bell on its open card: it sends no note and no sound. The header carries a mute button that silences every sound
+top and a sound, each a labelled toggle on that kind's tile. Settings has one
+Alerts page in three bands, each across the whole page, in the order an alert
+reaches you: what alerts you (a tile per kind, two to a row), how it sounds
+(three tiles side by side), then which watches may alert you, every watch a
+chip in even columns, lit or struck through. Nothing on it folds away, and no
+part of it sits empty. Each watch can also be kept quiet from the bell on its
+open card or in the Watches window: it sends no note and no sound. The header carries a mute button that silences every sound
 at once without touching those choices. The small sounds for what the person
 does, and the alert tones too, are set 11 of JC Sounds' UI Utility Pack
 (CC BY 4.0, credited in CREDITS.md and About), played very quietly at the
@@ -887,6 +895,32 @@ quietest level by default, and Settings
 can turn them off.
 Confirmations of things the person did use the same line; a question gets a
 line of its own just under it, with its answers, and stays until answered.
+
+## Watches
+
+The things on the board are **watches**: what they watch today is an address,
+and the word holds when they watch a program too. The two columns beside them,
+Live events and Under the hood, are the only things called panels. The
+header's main button is one surface in two halves split by a hairline:
+**Watches** opens the Watches window, and its **plus** adds one at once. In
+poster view only the plus is left, as one of the icons. The Watches window
+holds everything about the watches as a set: one row each, in the board's
+order, with its name and address, group, how it is tested, where slow starts,
+its ping now and its alert bell, edit and remove; a handle drags a row into a
+new order and the board follows; an add button; and, at its foot, what acts
+on every watch at once (reset stats, remove several). Settings has three
+pages, Alerts, Appearance and Easter eggs, and always opens on the first.
+
+The easter eggs have that page of their own. Every egg is a slot; a locked
+slot shows only a riddle that points at it in a riddling voice, never the
+answer, and a found one says what it is and how to do it again.
+
+**Anything that is an address copies on a click**, wherever it is: an IP, a
+host name, a link. One shared behaviour does it (`.cp`, or `[data-copy]` for a
+shortened label), and a small note saying Copied appears right beside what was
+copied and goes by itself. **Every chart reads out under the pointer**: a
+marker on the nearest real reading, and beside it its number, unit and time,
+kept inside the chart's own box and never over its own point.
 
 ## States
 
@@ -999,21 +1033,25 @@ something to grab.
 A skin is a whole look, not a colour nudged: surfaces, edges, depth,
 texture, type weight and how panels and windows are drawn all change, so
 switching between two of them feels like opening a different product. There
-are six. **Glass** is the default: every surface frosted glass over the game
+are five. **Glass** is the default: every surface frosted glass over the game
 theme's poster, the boxes, the columns, the sidebar, the windows and every
 popover, with the product's own colours.
-**Chrome** is brushed metal (a fine brush grain, a conic sweep at a
-different angle on each card, a hard horizon low on the plate, bevels and
-embossed type, the chart line engraved twice). **Doodle** is ink on paper,
+**Doodle** is ink on paper,
 every outline sketched by rough.js twice over, the chart drawn the same way
 and hatched under it while something is wrong. **Slab** is flat blocks, 3px
 black outlines and hard offset shadows, where a slow box floods yellow and a
-broken one pink. **Neon** makes every edge and every word a lit tube, a white
-core inside a coloured halo, and now and then, at no fixed time, one thing
-somewhere on screen misbehaves the way a real sign does: a word stutters, a
-letter drops out and comes back, a box's edge buzzes. **Ink** is sumi-e: hairlines
-instead of cards, washes instead of fills, a brushed chart and a red seal on
-a box that is down.
+broken one pink. **Neon** is nothing but lit tube: a surface has no fill at
+all, its edge is the whole of it, and the chart is the same tube drawn a
+little thinner than an edge. Every word is lit too, a white core inside a
+coloured halo. Open a window or a watch and every other tube loses its power
+and goes dark, its words dimmed with it; nothing moves or resizes, only the
+light goes. Closed, they come back on and a few of them, never the same ones
+twice, stutter as they do. Apart from that, now and then and at no fixed
+time, one thing somewhere on screen misbehaves the way a real sign does: a
+word stutters, a letter drops out and comes back, an edge buzzes; it waits
+while the tubes are coming back on. **Ink** is sumi-e: hairlines instead of
+cards, washes instead of fills, a brushed chart and a red seal on a watch
+that is down, all of it in Cormorant Garamond.
 
 A skin reaches everything on screen. Every surface is one of a few roles,
 and every skin, Glass included, sets every role: boxes and the two columns,
@@ -1029,9 +1067,9 @@ surfaces are frosted, because a frosted surface inside something that fades
 would lose what is behind it until the fade ended; and nothing that fades
 ever passes through a look it does not have at rest. A skin
 replaces the game theme: the posters belong to Glass, and every other skin
-brings its own background. A skin may use one face besides Saira: Chrome
-and Slab head in Bebas Neue, Doodle is written in Caveat, Ink's numbers are
-Cormorant Garamond, all under the SIL Open Font License and shipped in
+brings its own background. A skin may use one face besides Saira: Slab
+heads in Bebas Neue, Doodle is written in Caveat and Ink in Cormorant
+Garamond, every word of it, all under the SIL Open Font License and shipped in
 `web/fonts/`. No skin uses an image file: every texture is a gradient, an
 SVG filter or something drawn once at startup (the noise tile, and Doodle's
 three pen strokes, drawn by rough.js and laid round each element as its
@@ -1039,11 +1077,12 @@ border image, so they are there on its first frame at any size). The skin is
 on the root before the first paint, so nothing is drawn in one look and then
 another. In every skin the ping, the
 status colours and the slow line stay readable and the chart runs edge to
-edge, and the motion switch stops every skin's motion, Neon's flicker
-included. Switching cross-fades
-the whole window, unless motion is off.
+edge. A size a skin sets never leaks into a state it does not draw: the
+folded sidebar's icons, for one, are one size in every skin, whatever face
+the skin writes in. Switching cross-fades the whole window, unless Windows'
+animation effects are off.
 
-Appearance in Settings is built around them: the six skins first, each a
+Appearance in Settings is built around them: the five skins first, each a
 tile drawn in that skin, then the chosen skin's own settings under it. For
 Glass that is the game poster; for the others it says why there is none and
 offers the way back to Glass. Per-skin settings live in that second place.

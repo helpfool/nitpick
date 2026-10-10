@@ -144,7 +144,7 @@ var CATALOG = [
   id:"mine", name:"My network", hint:"Your own kit. Found automatically.",
   items:[
     {name:"My router", host:"", dyn:"gateway", group:"LOCAL", highMs:50, probe:"icmp", port:0,
-     note:"The box in your house. If this is unsteady, nothing past it can be trusted."},
+     note:"The router in your house. If this is unsteady, nothing past it can be trusted."},
     {name:"My ISP's edge", host:"", dyn:"isp", group:"ROUTE", highMs:80, probe:"icmp", port:0,
      note:"The first machine outside your house. This is where your ISP's responsibility starts."},
     {name:"My DNS", host:"", dyn:"resolver", group:"DNS", highMs:60, probe:"icmp", port:0,

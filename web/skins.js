@@ -10,7 +10,6 @@
    =========================================================================== */
 var SKINS = [
   {id:"glass",  name:"Glass",  say:"Frosted windows over your game's poster."},
-  {id:"chrome", name:"Chrome", say:"Brushed metal, bevelled and engraved."},
   {id:"doodle", name:"Doodle", say:"Ink on paper, every line by hand."},
   {id:"slab",   name:"Slab",   say:"Flat blocks, fat outlines, hard shadows."},
   {id:"neon",   name:"Neon",   say:"Every edge a lit glass tube."},
@@ -72,8 +71,8 @@ function roughPic(size, draw){
    Now and then, at no fixed time, one thing somewhere on screen acts up the
    way a real tube does: a word stutters, a letter drops out and comes back,
    a box's edge buzzes, an icon blinks. One at a time, never the same twice
-   running, and nothing at all with motion turned off. */
-var NEONTEXT = [".nm", ".now", ".panel h3", ".pill", ".mo h2 .ttl", ".sechead", ".rail .rt b", ".brandmini span", ".diag", ".pname", ".hadd .hlab"];
+   running. */
+var NEONTEXT = [".nm", ".now", ".panel h3", ".pill", ".mo h2 .ttl", ".sechead", ".rail .rt b", ".brandmini span", ".diag", ".pname", ".hslab"];
 var NEONBOX = ["#cards > .card", ".panel", ".hicon", ".btn", ".pcol", ".tag", ".badge"];
 var NEONLETTER = [".nm", ".panel h3", ".mo h2 .ttl", ".sechead", ".rail .rt b", ".pname"];
 var neonTimer = 0, neonAnim = null, neonLast = null;
@@ -130,7 +129,7 @@ function neonLetter(el){
   return a;
 }
 function neonFire(){
-  if (skinNow() !== "neon" || MO.still() || document.hidden || neonAnim) return;
+  if (skinNow() !== "neon" || MO.still() || document.hidden || neonAnim || performance.now() < neonWakeUntil) return;
   var kind = Math.random(), el, a = null;
   if (kind < 0.34){ el = pick(neonPool(NEONBOX)); if (el) a = neonBox(el); }
   else if (kind < 0.62){ el = pick(neonPool(NEONLETTER)); if (el) a = neonLetter(el); }
@@ -144,14 +143,42 @@ function neonLoop(){
   clearTimeout(neonTimer);
   neonTimer = setTimeout(function(){ neonFire(); neonLoop(); }, 1600 + Math.random() * Math.random() * 5200);
 }
-/* left Neon, or motion turned off: whatever is acting up stops at once */
+/* left Neon: whatever is acting up stops at once */
 function neonStop(){
   var a = neonAnim; neonAnim = null;
   if (a){ a.cancel(); if (a._undo) a._undo(); }
   document.querySelectorAll(".nletter").forEach(function(s){ var p = s.parentNode; p.replaceChild(s.firstChild || document.createTextNode(""), s); p.normalize(); });
 }
 neonLoop();
-try { new MutationObserver(function(){ if (MO.still()) neonStop(); }).observe(document.documentElement, {attributes:true, attributeFilter:["data-motion"]}); } catch(e){}
+/* a window closes: the tubes it switched off come back on, and a few of
+   them, never the same ones twice running, stutter on the way. The ambient
+   misbehaving waits until they have settled */
+var NEONWAKE = ["#cards > .card", ".panel", "header .hicon", "header .hsplit", ".rail", "header .pill"];
+var neonWakeUntil = 0, neonWasModal = false;
+function neonWake(){
+  var pool = [];
+  NEONWAKE.forEach(function(q){ document.querySelectorAll(q).forEach(function(el){ if (neonSeen(el)) pool.push(el); }); });
+  var n = Math.min(pool.length, 2 + Math.floor(Math.random() * 3)), longest = 0;
+  for (var i = 0; i < n; i++){
+    var el = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], k = [{filter:"brightness(.13) saturate(.3)"}], t = [];
+    var steps = 3 + Math.floor(Math.random() * 5), delay = Math.random() * 260, dur = 380 + Math.random() * 520;
+    for (var j = 0; j < steps; j++) t.push(0.08 + Math.random() * 0.8);
+    t.sort().forEach(function(o, j){ k.push({filter:j % 2 ? "brightness(.13) saturate(.3)" : "none", offset:o, easing:"steps(1,end)"}); });
+    k.push({filter:"none"});
+    el.animate(k, {duration:dur, delay:delay});
+    longest = Math.max(longest, delay + dur);
+  }
+  neonWakeUntil = performance.now() + longest + 1200;
+}
+try {
+  new MutationObserver(function(){
+    var m = document.body.classList.contains("modal");
+    if (m === neonWasModal) return;
+    neonWasModal = m;
+    if (m){ neonStop(); return; }
+    if (skinNow() === "neon" && !MO.still() && !document.hidden) neonWake();
+  }).observe(document.body, {attributes:true, attributeFilter:["class"]});
+} catch(e){}
 
 /* ---- Appearance: the skins themselves, then the chosen one's own settings ---- */
 var SKLINE = "M0 30 L8 26 L16 29 L24 20 L32 24 L40 14 L48 22 L56 18 L64 25 L72 12 L80 19 L88 16 L96 22";

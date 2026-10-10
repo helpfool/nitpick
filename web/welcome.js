@@ -430,7 +430,7 @@ function paintSearch(){
       .map(function(x){ return {id:"steam" + x.id, name:x.name, img:x.img, app:x.id, where:"On Steam"}; });
     var all = local.concat(steam);
     show(all, all.length ? "" : "Nothing by that name, in the list or on Steam.");
-  }).catch(function(){ show(local, local.length ? "" : "Steam's store did not answer. Any game's server can be added later with Add a box."); });
+  }).catch(function(){ show(local, local.length ? "" : "Steam's store did not answer. Any game's server can be added later with the plus beside Watches, at the top."); });
 }
 function pickedGames(){ return WGAMES.concat(W.extra).filter(function(g){ return W.games[g.id]; }); }
 
@@ -443,7 +443,7 @@ function paintGo(){
   } else if (W.stage === "servers"){
     var k = welcomePicks().length;
     b.hidden = false; b.disabled = !k;
-    b.textContent = k ? "Add " + k + (k === 1 ? " box" : " boxes") + " to my board" : "Nothing new to add";
+    b.textContent = k ? "Add " + k + (k === 1 ? " watch" : " watches") + " to my board" : "Nothing new to add";
   } else b.hidden = true;
   if (!b.hidden) b.disabled = W.stage === "servers" ? b.disabled : false;
   $("welcome").classList.toggle("hasgo", !b.hidden);
@@ -461,7 +461,7 @@ function addServers(){
   sec.className = "wsec wservers"; sec.id = "wServers";
   sec.innerHTML = '<div class="whead"><h2 class="wtitle2">Your servers</h2><p class="wlead">' +
     (W.country ? flagImg(W.country) + ' ' + esc(countryName(W.country)) + '. ' : '') +
-    'Each one ticked joins the boxes you already have and is tested every second. Untick any you do not want. Nothing is removed.</p></div>' +
+    'Each one ticked joins the watches you already have and is tested every second. Untick any you do not want. Nothing is removed.</p></div>' +
     '<ol class="wboxes">' + list.map(function(b, i){
       var twin = list.slice(0, i).filter(function(x){ return sameBox(x, b); })[0];
       var have = onBoard(b) || !!twin, on = !have && !W.off[boxId(b)];
@@ -541,8 +541,8 @@ function finishWelcome(){
   addBoxes(fresh);
   closeWelcome(function(){
     revealBoard();
-    notifyConfirm(n ? "Added " + n + (n === 1 ? " box" : " boxes") + " to your board." : left ? "The board is full." : "Your board already had all of these.",
-                  left ? "The board holds " + MAXBOXES + " boxes at most, so " + left + (left === 1 ? " was" : " were") + " left out. Nothing you had was removed." : "Nothing you had was removed.");
+    notifyConfirm(n ? "Added " + n + (n === 1 ? " watch" : " watches") + " to your board." : left ? "The board is full." : "Your board already had all of these.",
+                  left ? "The board holds " + MAXBOXES + " watches at most, so " + left + (left === 1 ? " was" : " were") + " left out. Nothing you had was removed." : "Nothing you had was removed.");
   });
 }
 /* once Valve's relays are measured, the closest one joins the board, once */

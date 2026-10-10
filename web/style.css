@@ -23,6 +23,17 @@ body{background:var(--sk-tex,none),var(--sk-bg,var(--bg));color:var(--txt);
 /* a desktop app: only fields and things meant to be copied can be selected */
 input,textarea,select,.copy,.copy *{user-select:text;-webkit-user-select:text}
 .copy{cursor:text}
+/* an address: a click copies it */
+.cp{cursor:copy;text-decoration:underline dotted transparent;text-underline-offset:3px;transition:text-decoration-color var(--dur-state) var(--ease)}
+.cp:hover{text-decoration-color:currentColor}
+/* a chart's readout: the point it reads, and its number and time beside it */
+.chdot{position:fixed;left:-5px;top:-5px;z-index:219;width:10px;height:10px;border-radius:var(--r-circle);pointer-events:none;opacity:0;
+  background:var(--k,var(--txt));box-shadow:0 0 0 var(--bw-2) var(--bg)}
+.chtip{position:fixed;left:0;top:0;z-index:220;pointer-events:none;opacity:0;display:flex;align-items:baseline;gap:var(--sp-8);
+  padding:var(--sp-4) var(--sp-8);white-space:nowrap;color:var(--txt)}
+.chtip span{color:var(--dim)}
+.chdot.on,.chtip.on{opacity:1}
+.cptip{position:fixed;left:0;top:0;z-index:220;pointer-events:none;display:flex;align-items:center;gap:var(--sp-4);padding:var(--sp-4) var(--sp-8);white-space:nowrap;color:var(--txt)}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input,select{font:inherit}
 /* one scrollbar everywhere: a transparent track as wide as the gap it keeps
@@ -61,8 +72,10 @@ input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number
 .rail{position:fixed;left:0;top:0;bottom:0;width:var(--railw);z-index:60;background:var(--sk-sidebg,var(--rail));border-right:var(--sk-sideborder,var(--bw-1) solid var(--line));
   box-shadow:var(--sk-sideshadow,none);backdrop-filter:var(--sk-blur,none);
   display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) var(--sp-4) var(--sp-64) var(--sp-8);overflow:hidden;transition:width var(--dur-move) var(--ease);
-  /* an item's icon is exactly as tall as its name and the line under it together */
-  --ri-ic:calc((var(--t-body-size) * 1.07 + var(--t-body-sm-size) * .84) * var(--fontSize) * 1.25 - var(--sp-4) / 2)}
+  /* an item's icon is as tall as its name and the line under it together, at
+     the product's own type size: a skin's face may run larger, the icon never
+     does, so it always fits the folded sidebar */
+  --ri-ic:calc((var(--t-body-size) * 1.07 + var(--t-body-sm-size) * .84) * 1.25 - var(--sp-4) / 2)}
 .rail:not(.nohover):hover,body.pinned .rail{width:var(--railOpen)}
 /* each item: its icon, then a name and, open, one line on what it is. The
    icon and its words are a tight pair; the words never run past the item */
@@ -76,7 +89,7 @@ input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number
 .rail .ri > .ic{width:var(--ri-ic);height:var(--ri-ic);stroke-width:1.2}
 .rail:not(.nohover):hover .rt,body.pinned .rt{opacity:1}
 /* too short a window for two lines each: the names alone */
-@media (max-height:720px){ .rail .rt small{display:none} .rail{--ri-ic:calc(var(--t-body-size) * 1.07 * var(--fontSize) * 1.25)} }
+@media (max-height:720px){ .rail .rt small{display:none} .rail{--ri-ic:calc(var(--t-body-size) * 1.07 * 1.25)} }
 /* the edge, held and pulled left, folds the sidebar away */
 .redge{position:absolute;top:0;bottom:0;right:0;width:var(--sp-8);cursor:ew-resize;z-index:2;display:none}
 body.pinned .redge{display:block}
@@ -158,7 +171,16 @@ header{flex:none;display:flex;align-items:center;gap:var(--sp-16);min-height:0;m
 .diag,.meta{transition:opacity var(--dur-move) var(--ease),visibility var(--dur-move)}
 body.posterview .diag,body.posterview .meta{opacity:0;visibility:hidden}
 .meta b{color:var(--mute)}
-.hacts{display:flex;align-items:center;gap:var(--sp-4);flex:none;margin-left:var(--sp-8)}
+.hacts{position:relative;display:flex;align-items:center;gap:var(--sp-4);flex:none;margin-left:var(--sp-8)}
+/* poster view: the icons sit on a plate of frosted glass of their own, so they
+   read over any poster, light or dark, at any size of the window */
+.hacts::before{content:"";position:absolute;inset:calc(var(--sp-4) * -1);z-index:-1;border-radius:var(--r-lg);pointer-events:none;opacity:0;
+  background:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
+  backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) contrast(var(--glass-contrast));
+  box-shadow:inset 0 var(--bw-1) 0 var(--glass-edge-top),0 0 0 var(--bw-1) var(--glass-ring);
+  transition:opacity var(--dur-move) var(--ease)}
+body.posterview .hacts::before{opacity:1}
+body.posterview .hacts .hicon,body.posterview .hsplit{color:var(--txt)}
 .hsep{width:1px;height:18px;background:var(--line2);margin:0 var(--sp-4);flex:none}
 .hicon{width:32px;height:32px;border-radius:var(--sk-icorad,var(--r-md));color:var(--sk-icoink,var(--mute));background:var(--sk-icobg,none);border:var(--sk-icoborder,0);box-shadow:var(--sk-icoshadow,none);display:flex;align-items:center;justify-content:center;
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease),opacity var(--dur-state) var(--ease)}
@@ -169,13 +191,21 @@ body.posterview .diag,body.posterview .meta{opacity:0;visibility:hidden}
 .hicon[disabled]{opacity:.4;cursor:default}
 .hicon[disabled]:hover{background:none;color:var(--mute)}
 .hicon.off{color:var(--dim)}
-/* the product's main action, named, among the quiet icons */
-.hadd{display:inline-flex;align-items:center;gap:var(--sp-8);height:32px;padding:0 var(--sp-16) 0 var(--sp-8);margin:0 var(--sp-4);white-space:nowrap}
-/* poster view: the named button is a plus, one of the icons */
-body.posterview .hadd{width:32px;padding:0;margin:0;gap:0;justify-content:center;background:none;color:var(--mute);
-  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
-body.posterview .hadd:hover{background:var(--ctl);color:var(--txt);filter:none}
-body.posterview .hadd .hlab{display:none}
+/* the product's main action among the quiet icons: one button in two halves,
+   Watches to see and manage them all, and its plus to add one at once */
+.hsplit{display:inline-flex;align-items:stretch;height:32px;margin:0 var(--sp-4);flex:none;white-space:nowrap;overflow:hidden;
+  border-radius:var(--sk-btrad,var(--r-md));background:var(--sk-btbg,var(--btnFill));color:var(--sk-btink,var(--btnTxt));
+  border:var(--sk-btborder,0);box-shadow:var(--sk-btshadow,none)}
+.hsplit button{display:flex;align-items:center;color:inherit;transition:background var(--dur-state) var(--ease)}
+.hsplit button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+.hsplit button:active{background:color-mix(in srgb,currentColor 20%,transparent)}
+.hslab{padding:0 var(--sp-16)}
+.hsadd{width:32px;justify-content:center}
+.hsdiv{flex:none;width:var(--bw-1);margin:var(--sp-8) 0;background:currentColor;opacity:.32}
+/* poster view: only the plus, as one of the icons */
+body.posterview .hsplit{background:none;border-color:transparent;box-shadow:none;color:var(--txt);margin:0}
+body.posterview .hslab,body.posterview .hsdiv{display:none}
+body.posterview .hsadd:hover{background:var(--ctl);color:var(--txt)}
 
 /* ---------------- cards ---------------- */
 .grid{display:grid;gap:var(--sk-gap,var(--sp-16));min-height:0;position:relative}
@@ -208,16 +238,17 @@ body.posterview .hadd .hlab{display:none}
 .card.pilecut .addr,.card.pilecut .trend{display:none}
 .card.pilecut .sub{height:0;margin-top:calc(var(--sp-4) * -1);opacity:0;
   transition:height var(--dur-pile) var(--ease),margin var(--dur-pile) var(--ease),opacity var(--dur-pile) var(--ease)}
-.card.pilecut.tagsout .sub{height:20px;margin-top:0;opacity:1}
+.card.pilecut.tagsout .sub{height:3.8cqi;margin-top:0;opacity:1}
+/* the tags follow the watch's own width too, so they read at the pile's size */
+.card.pilecut :is(.badge,.tag){height:3.8cqi;padding:0 1.6cqi;font-size:1.9cqi}
+.card.pilecut .badge i{width:1.1cqi;height:1.1cqi}
 /* every box in the pile is drawn --pile-w wide, so sizes follow the box's own width */
 .card.pilecut .nm{font-size:7.6cqi;line-height:1.15}
 .card.pilecut .now{font-size:11cqi}
+.card.pilecut .unit{font-size:4.4cqi}
 /* the columns gathered with them: nothing in them answers until they are brought back */
 .panel.piled{pointer-events:none;border-color:var(--sk-edgehi,var(--line2))}
 body.pilehot,body.pilehot *{cursor:pointer}
-/* unlocked: every card can be picked up, and says so without moving */
-body.arrange .card{border-style:dashed;border-color:var(--sk-edgehi,var(--line2))}
-body.arrange .card.lifted{border-style:solid}
 
 /* A card is a size container: what it shows follows the room it has. At
    rest it is the name, the address, the status and the number. */
@@ -690,16 +721,17 @@ body.modal .app{transform:scale(var(--recede));transition:margin-left var(--dur-
 .sheet > .g-plate{top:auto;height:var(--glass-plate-h);border-top-left-radius:0;border-top-right-radius:0;
   background:linear-gradient(180deg,transparent,var(--glass-plate))}
 .sheet > .g-sheen{background:radial-gradient(540px 330px at var(--mx,50%) var(--my,12%),var(--glass-sheen),transparent 70%)}
-.sheet > .g-edge{box-shadow:inset 0 var(--bw-1) 0 var(--glass-edge-top),inset 0 0 0 var(--bw-1) var(--glass-ring)}
+.sheet > .g-lens{padding:var(--glass-lens-w);backdrop-filter:blur(var(--glass-blur)) brightness(var(--glass-lens)) saturate(var(--glass-sat));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}  /* raw-ok: a mask's opaque fill, not a colour */
+.sheet > .g-edge{box-shadow:inset 0 var(--bw-1) 0 var(--glass-edge-top),inset 0 calc(var(--bw-1) * -1) 0 var(--glass-bounce),inset 0 0 0 var(--bw-1) var(--glass-ring)}
 .sheet > .g-grain{opacity:var(--glass-grain);background-image:var(--grainimg);background-size:150px 150px}
 .sheet > .g-solid{opacity:0;background:var(--elev);border:var(--bw-1) solid var(--line2);transition:opacity var(--dur-open) var(--ease-open)}
 /* standing in for an open box it is that box's own glass, a single frosted
    pane; reshaping into a window the frost and the plate grow in, never pop */
 .sheet[data-win="ovDetail"]{border-radius:var(--r-lg)}
-.sheet > .g-frost1,.sheet > .g-frost2{transition:backdrop-filter var(--dur-open) var(--ease-open)}
-.sheet > .g-plate,.sheet > .g-sheen,.sheet > .g-grain{transition:opacity var(--dur-open) var(--ease-open)}
-.sheet[data-win="ovDetail"] > .g-frost1,.sheet[data-win="ovDetail"] > .g-frost2{backdrop-filter:blur(0px)}  /* raw-ok: no frost */
-.sheet[data-win="ovDetail"] > .g-plate,.sheet[data-win="ovDetail"] > .g-sheen,.sheet[data-win="ovDetail"] > .g-grain{opacity:0}
+/* the blur itself never animates: the frost passes fade in and out at their own strength */
+.sheet > .g-frost1,.sheet > .g-frost2,.sheet > .g-lens,.sheet > .g-plate,.sheet > .g-sheen,.sheet > .g-grain{transition:opacity var(--dur-open) var(--ease-open)}
+.sheet[data-win="ovDetail"] > :is(.g-frost1,.g-frost2,.g-lens,.g-plate,.g-sheen,.g-grain){opacity:0}
 /* less see-through, asked for by the system: a genuinely opaque window */
 @media (prefers-reduced-transparency: reduce){
   .sheet > i:not(.g-solid):not(.g-shadow){display:none}
@@ -849,7 +881,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .setpage[data-page="look"] > .gthemes{flex:0 1 auto;min-height:0}
 /* Appearance, step one: every skin, large enough to be seen, each drawn in
    itself; step two, under it, the chosen skin's own settings */
-.skins{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--sp-8)}
+.skins{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--sp-8)}
 .sktile{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0;padding:var(--sp-8);border-radius:var(--r-md);border:var(--bw-1) solid var(--line2);
   text-align:left;color:var(--mute);transition:border-color var(--dur-state) var(--ease),box-shadow var(--dur-state) var(--ease)}
 .sktile:hover{border-color:var(--lineHover)}
@@ -883,17 +915,18 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .setpage > .sechead:first-child{margin-top:var(--sp-8)}
 .setfoot{display:flex;align-items:center;gap:var(--sp-16);margin-top:var(--sp-16)}
 .setfoot small{color:var(--dim)}
-/* Alerts: one column, in the order an alert reaches you. What alerts you,
-   each kind with its two ways (a note, a sound) as labelled toggles on its
-   own row; then sound itself; then which boxes may alert you, as a wrap of
-   one chip per box. Nothing folds away, so nothing makes the page scroll. */
-.setpage[data-page="alerts"]{max-width:680px}
-.setpage[data-page="alerts"] .setfoot{margin-top:var(--sp-8)}
-.setpage[data-page="alerts"] .sw2{padding:var(--sp-4) 0}
+/* Alerts: three bands, each across the whole page, in the order an alert
+   reaches you. What alerts you, each kind a tile with its two ways (a note, a
+   sound); how it sounds, three tiles side by side; then which watches may
+   alert you, one chip each, in even columns. Nothing folds away, so nothing
+   makes the page scroll, and no part of the page sits empty. */
+.ahead{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-16);margin:var(--sp-24) 0 var(--sp-8)}
+.ahead:first-child{margin-top:var(--sp-8)}
+.ahead .sechead{margin:0}
 .alead{margin:0 0 var(--sp-8)}
 .mutenote{margin:0 0 var(--sp-8);color:var(--txt)}
-.akind{display:flex;align-items:center;gap:var(--sp-16);padding:var(--sp-4) 0;border-top:var(--bw-1) solid var(--line)}
-.akind:first-child{border-top:0}
+.akinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-8)}
+.akind{display:flex;align-items:center;gap:var(--sp-16);padding:var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16);min-width:0}
 .akind .atx{flex:1;min-width:0}
 .akind .atx b{display:block;color:var(--txt)}
 .akind .atx small{display:block;color:var(--dim);margin-top:var(--sp-4)}
@@ -905,8 +938,12 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .away.on{background:var(--ctl);border-color:var(--line2);color:var(--txt)}
 .away.muted.on{color:var(--mute)}
 .setfoot .btn{flex:none;white-space:nowrap}
-/* which boxes may alert you: every box a chip, quiet ones drawn as such */
-.bxchips{display:flex;flex-wrap:wrap;gap:var(--sp-8)}
+.asound{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-8)}
+.asound > .atile{display:flex;align-items:flex-start;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);min-width:0}
+.asound > .sfxrow{flex-direction:column;align-items:stretch;justify-content:center}
+.sfxctl{display:flex;align-items:center;gap:var(--sp-8)}
+/* which watches may alert you: every watch a chip, in even columns, quiet ones drawn as such */
+.bxchips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-8)}
 .bxchip{display:inline-flex;align-items:center;gap:var(--sp-8);max-width:100%;height:32px;padding:0 var(--sp-16) 0 var(--sp-8);border-radius:var(--r-pill);
   border:var(--bw-1) solid var(--line2);background:var(--ctl);color:var(--txt);transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease)}
 .bxchip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -916,7 +953,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .bxsay{display:flex;align-items:center;gap:var(--sp-16);margin:0 0 var(--sp-8)}
 .bxsay p{flex:1;margin:0}
 .bxsay .minibtn{flex:none}
-.sfxrow{display:flex;align-items:center;gap:var(--sp-16);padding:var(--sp-8) 0}
+.sfxrow{display:flex;align-items:center;gap:var(--sp-8)}
 .sfxrow .lb{color:var(--dim)}
 
 .sechead{color:var(--dim);margin:var(--sp-16) 0 var(--sp-8);display:flex;align-items:center}
@@ -1072,13 +1109,14 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .abrow{display:flex;align-items:center;gap:var(--sp-8);min-width:0}
 .abrow span{flex:1;min-width:0}
 .abrow .minibtn{flex:none}
-/* the easter eggs: how many are found, then a slot for every one */
-.eghead{display:flex;align-items:center;gap:var(--sp-24);padding:0 var(--sp-24)}
+/* the easter eggs, a page of Settings: how many are found, then a slot for every one */
+.eghead{display:flex;align-items:center;gap:var(--sp-24)}
 .egcount{display:flex;align-items:baseline;gap:var(--sp-8);flex:none;color:var(--dim)}
 .egcount b{color:var(--txt)}
-.egmeter{height:var(--sp-4);margin:var(--sp-16) var(--sp-24) 0;border-radius:var(--r-pill);background:var(--ctl);overflow:hidden}
+.egmeter{height:var(--sp-4);margin:var(--sp-16) 0 0;border-radius:var(--r-pill);background:var(--ctl);overflow:hidden}
 .egmeter i{display:block;height:100%;border-radius:inherit;background:var(--txt);transition:width var(--dur-data) var(--ease)}
-.eglist{list-style:none;display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-16) var(--sp-24) var(--sp-24)}
+.eglist{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--sp-8);padding:var(--sp-16) 0 0}
+.egg .eghint{color:var(--mute);font-style:italic}
 .egg{display:flex;align-items:flex-start;gap:var(--sp-16);padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line2)}
 .egg.locked{border-style:dashed;border-color:var(--line);color:var(--dim)}
 .egic{flex:none;width:32px;height:32px;border-radius:var(--r-md);display:flex;align-items:center;justify-content:center;background:var(--ctl);color:var(--txt)}
@@ -1142,6 +1180,10 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .spview{margin-left:var(--sp-16);flex:none;display:inline-flex;align-items:center;gap:var(--sp-8)}
 .spbody{flex:1;min-height:0;position:relative;padding:var(--sp-8) var(--sp-24) var(--sp-24)}
 .sppane{display:none;position:absolute;inset:var(--sp-8) var(--sp-24) var(--sp-24);flex-direction:column;gap:var(--sp-16)}
+/* a skin whose face runs large (Doodle) never has its last rows cut off: the pane scrolls instead */
+.sppane > *{flex-shrink:0}
+.sppane > .spchart,.sppane > .mgrid{flex-shrink:1}
+.sppane.on{overflow-y:auto;overflow-x:hidden}
 .sppane.on{display:flex}
 .splab{color:var(--dim)}
 /* Test now: the numbers with the control on their line, the test on its chart, then what it means */
@@ -1219,7 +1261,6 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .mon .m2{animation-delay:calc(var(--dur-live) / 4)}
 @keyframes monwave{0%,100%{opacity:.25}35%{opacity:1}}
 @media (prefers-reduced-motion: reduce){ .mon .m1,.mon .m2{animation:none;opacity:1} }
-:root[data-motion="off"] .mon .m1,:root[data-motion="off"] .mon .m2{opacity:1}
 /* on the sidebar it sits on the corner of Speed test's icon, on the sidebar's own ground */
 .ri .monwatch{position:absolute;left:calc(var(--sp-4) + var(--ri-ic) - var(--sp-8));top:var(--sp-4);display:flex;border-radius:var(--r-circle);background:var(--rail);box-shadow:0 0 0 var(--bw-2) var(--rail)}
 .ri:hover .monwatch{background:var(--ctl);box-shadow:0 0 0 var(--bw-2) var(--ctl)}
@@ -1539,6 +1580,43 @@ body.nitout .nithome{opacity:.5}
 input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus,input:autofill{
   -webkit-text-fill-color:var(--txt);caret-color:var(--txt);transition:background-color 0s 99999s}  /* raw-ok: holds the engine's fill off for good */
 
+/* ---------------- the watches window ----------------
+   One row per watch, in the board's order, under a header that names its
+   columns; the list scrolls inside the window, which keeps one size. */
+.mo.watches{padding:0 var(--sp-24) var(--sp-24)}
+.mo.watches h2{margin:0 calc(var(--sp-24) * -1)}
+.mo.watches h2 .ttl{flex:none}
+.wcount{color:var(--dim);margin-left:var(--sp-8)}
+.wadd{margin-left:auto;display:inline-flex;align-items:center;gap:var(--sp-8);flex:none}
+.mo.watches h2 .x{margin-left:var(--sp-8)}
+.wlead{margin:0 0 var(--sp-16)}
+.wlhead,.wrow{display:grid;grid-template-columns:32px minmax(0,2.2fr) minmax(0,.9fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,.7fr) 32px 32px 32px;align-items:center;gap:var(--sp-8)}
+.wlhead{padding:0 calc(var(--sb) + var(--sp-8)) var(--sp-8);color:var(--dim);border-bottom:var(--bw-1) solid var(--line);flex:none}
+.wlist{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) 0}
+.wrow{position:relative;padding:var(--sp-8);border-radius:var(--r-md);background:var(--sk-tilebg,transparent);border:var(--sk-tileborder,var(--bw-1) solid var(--line));flex:none}
+.wrow.lifted{z-index:2;box-shadow:var(--sk-lift,var(--lift));border-color:var(--sk-edgehi,var(--line2))}
+.wwho{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
+.wwho b{color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wwho span{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;align-self:flex-start;max-width:100%}
+.wcell{color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wnow{color:var(--fastInk);white-space:nowrap}
+.wnow.k-warn{color:var(--slowInk)} .wnow.k-bad{color:var(--badInk)} .wnow.k-idle{color:var(--dim)}
+.whandle{cursor:grab;touch-action:none}
+.wrow.lifted .whandle{cursor:grabbing}
+.whandle,.wbell,.wedit,.wrm{width:32px;height:32px;border-radius:var(--r-md);color:var(--dim);display:flex;align-items:center;justify-content:center;
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+.whandle:hover,.wbell:hover,.wedit:hover{background:var(--sk-icohover,var(--ctl));color:var(--txt)}
+.wrm:hover{background:var(--badBg);color:var(--badInk)}
+.wbell.off{color:var(--slowInk)}
+.wask{position:absolute;inset:0;z-index:1;display:flex;align-items:center;gap:var(--sp-8);padding:0 var(--sp-8) 0 var(--sp-16);border-radius:inherit;
+  background:color-mix(in srgb,var(--elev) 94%,transparent)}
+.wask span{flex:1;min-width:0;color:var(--mute)}
+.wask b{color:var(--txt)}
+.wfoot{flex:none;padding-top:var(--sp-8);border-top:var(--bw-1) solid var(--line)}
+.wfoot .sechead{margin-top:var(--sp-8)}
+.wfoot .danger-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--sp-24)}
+.wfoot .drow{border-top:0;padding:var(--sp-8) 0}
+
 /* ---------------- add target: search, paste, browse ---------------- */
 /* one height for every tab, set by the tallest; the lists scroll inside it */
 .mo.addmo{width:min(820px,94vw);height:min(720px,calc(100vh - var(--sp-32)));padding:0 var(--sp-24) var(--sp-24)}
@@ -1719,7 +1797,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .nm{font-size:calc(var(--t-heading-size) * 1.12 * var(--fontSize))}
 
 /* Subheading */
-.mtusizes li > b,.mtusizes span,.spstate b,.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.tempty b,.relhead b,.hname b,.akind .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an{
+.mtusizes li > b,.mtusizes span,.spstate b,.wwho b,.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.tempty b,.relhead b,.hname b,.akind .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an{
   font-size:calc(var(--t-subheading-size) * var(--fontSize));
   font-weight:var(--t-subheading-weight);line-height:var(--t-subheading-line);letter-spacing:calc(var(--t-subheading-track) + var(--fontTrack))}
 
@@ -1744,7 +1822,7 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
   font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 
 /* Button */
-.asknote .aqlink,.away,.bxchip,.sktile b,.mlist.savemenu .mopt b,.btn,.wskip,.aadd,.gtheme b,.tb,.seg button,.acatb,.lreg,.achip,.setnav button,.cwho b,
+.asknote .aqlink,.away,.bxchip,.hslab,.sktile b,.mlist.savemenu .mopt b,.btn,.wskip,.aadd,.gtheme b,.tb,.seg button,.acatb,.lreg,.achip,.setnav button,.cwho b,
 .mbub .asks button{
   font-size:calc(var(--t-button-size) * var(--fontSize));
   font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
@@ -1759,12 +1837,13 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
 .heat .lbl,.ftverd,.ftcmd,table.t td,.about .credits li,.about .fine,
 .wsn,.wlive,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spstate span,.mwait span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
 .gtheme small,.sktile small,.skn,.akind .atx small,.abval em,.ptip span,.pfoot span,.hname small,.setfoot small,.rel ul,.asknote .aq span,.wchead span,.wpickfoot span,.gthumb i,
-.mtuscale,.mtufacts,.heatkey,.cgn,.cwho em,.ckind,.cnotes p,.cav i,.wlogo i,.egg p,.egg small,.egcount span,.abrow span{
+.mtuscale,.mtufacts,.heatkey,.cgn,.cwho em,.ckind,.cnotes p,.cav i,.wlogo i,.egg p,.egg small,.egcount span,.abrow span,
+.wcount,.wwho span,.wcell,.wask span,.wlhead{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 
 /* Inline metric */
-.tcount,.unit,.trend,.meta,.spval i,.sprow b,.mct b i,.evts time,.evts .evn,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
+.tcount,.unit,.trend,.meta,.wnow,.chtip,.spval i,.sprow b,.mct b i,.evts time,.evts .evn,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
 .wms i,.wcont li b,.nv,.nstats b,.ek b,.etl time,.etl .etn,.hb b,.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn,.slowtip .stv i{
   font-size:calc(var(--t-metric-size) * var(--fontSize));
   font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));
@@ -1832,7 +1911,7 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
    inside a window or a column would be cut off from what is behind it while
    the window fades. */
 /* a tile: a block of its own inside a window or a column */
-.tile,.abcard,.egg,.spgrade,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.sktile,.gtheme,.wframe{
+.tile,.abcard,.egg,.spgrade,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.sktile,.gtheme,.wframe,.akind,.atile{
   background:var(--sk-tilebg,none);border:var(--sk-tileborder,var(--bw-1) solid var(--line));
   border-radius:var(--sk-tilerad,var(--r-md));box-shadow:var(--sk-tileshadow,none)}
 .mcell,.mbig,.spchart,.wframe{background:var(--sk-tilebg,var(--panel))}
@@ -1850,10 +1929,10 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   color:var(--sk-icoink,var(--dim));background:var(--sk-icobg,none);border:var(--sk-icoborder,0);
   border-radius:var(--sk-icorad,var(--r-md));box-shadow:var(--sk-icoshadow,none)}
 /* a popover: anything that floats over the app on its own */
-.mmenu,.typed,.rsask,.notice,.asknote,.slowtip,.drum{
+.mmenu,.typed,.rsask,.notice,.asknote,.slowtip,.drum,.cptip,.chtip{
   background:var(--sk-popbg,var(--sk-winbg,var(--elev)));border:var(--sk-popborder,var(--sk-winborder,var(--bw-1) solid var(--line2)));
   box-shadow:var(--sk-popshadow,var(--sk-winshadow,none));backdrop-filter:var(--sk-popblur,var(--sk-winblur,none))}
-.mmenu,.typed,.rsask,.asknote,.slowtip,.drum{border-radius:var(--sk-poprad,var(--r-md))}
+.mmenu,.typed,.rsask,.asknote,.slowtip,.drum,.cptip,.chtip{border-radius:var(--sk-poprad,var(--r-md))}
 .notice{border-radius:var(--sk-pillrad,var(--r-pill))}
 /* type: a skin's heading face on every heading, its number face on every number */
 :root[data-skin] :is(.mo h2 .ttl,.sechead,.panel h3,.nsec,.thead b,.tempty b,.akind .atx b,.egg b,.abname,.wtitle,.wtitle2,
@@ -1885,8 +1964,8 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   --sk-popbg:initial; --sk-popborder:initial; --sk-popshadow:initial; --sk-popblur:initial; --sk-poprad:initial}
 /* Glass's tile: the product's own boxes, frosted, over a poster */
 [data-skinprev="glass"]{--sk-bg:radial-gradient(130% 110% at 16% -10%,#2b1248,transparent 62%),linear-gradient(168deg,#3a1550,#8e2a52 54%,#f6b24a)}
-[data-skinprev="glass"] .skcard{background:linear-gradient(180deg,rgba(10,14,20,.70),rgba(10,14,20,.44));border-color:rgba(255,255,255,.08);
-  backdrop-filter:blur(7px) saturate(1.52) brightness(1.06) contrast(1.06)}
+[data-skinprev="glass"] .skcard{background:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));border-color:var(--glass-ring);
+  backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) contrast(var(--glass-contrast))}
 
 /* ==== Glass: every surface frosted glass, over the game's poster ==== */
 :root:not([data-skin]){
@@ -1925,79 +2004,6 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
 :root[data-skin] .nm,:root[data-skin] .pill{font-family:var(--sk-fonthead,inherit)}
 :root[data-skin] .now{font-family:var(--sk-fontnum,var(--sk-fonthead,inherit))}
 
-/* ==== Chrome: brushed metal ==== */
-:root[data-skin="chrome"],[data-skinprev="chrome"]{
-  --bg:#0d1116; --rail:#12171d; --panel:#3a434e; --elev:#4b5663; --ctl:#56616d;
-  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.18); --lineHover:rgba(255,255,255,.3);
-  --txt:#eaf0f6; --mute:#9fadbb; --dim:#73828f; --off:#56616d; --logoInk:#eaf0f6;
-  --fast:#dfeaf4; --fastInk:#f2f7fc; --fastBg:#56616d; --slow:#ffcf6b; --slowInk:#ffcf6b; --slowBg:#5a4a2a;
-  --bad:#ff7a93; --badInk:#ff7a93; --badBg:#5a2a34; --slowWash:#4a4434; --badWash:#4a3038;
-  --info:#a9cdf0; --infoInk:#cfe5fb; --infoBg:#3b4a5a;
-  --sbThumb:rgba(220,232,244,.26); --sbThumbHover:rgba(220,232,244,.48);
-  --sk-bg:linear-gradient(172deg,#1b2129 0%,#0d1116 46%,#161c23 100%);
-  --sk-tex:repeating-linear-gradient(91deg,rgba(255,255,255,.012) 0 1px,transparent 1px 2px);
-  --sk-fonthead:"Bebas Neue",Saira,sans-serif;
-  --sk-rad:9px;
-  --sk-cardbg:
-    var(--grainimg) 0 0/150px 150px,
-    repeating-linear-gradient(90deg,rgba(255,255,255,.055) 0 1px,rgba(0,0,0,.05) 1px 2px),
-    conic-gradient(from var(--sweep,208deg) at 32% 124%,
-      rgba(255,255,255,.16) 0deg, rgba(0,0,0,.22) 42deg, rgba(255,255,255,.07) 96deg,
-      rgba(0,0,0,.26) 150deg, rgba(255,255,255,.13) 210deg, rgba(0,0,0,.2) 290deg,
-      rgba(255,255,255,.16) 360deg),
-    linear-gradient(180deg,#90a0b0 0%,#6a7786 18%,#4d5866 44%,#39424d 70%,
-                    #aebdcb 83.4%,#cbd9e6 84%,#9fadbb 84.6%,
-                    #262d36 86%,#333c47 93%,#4a5461 100%);
-  --sk-cardopen:var(--sk-cardbg);
-  --sk-cardborder:1px solid rgba(255,255,255,.08);
-  --sk-cardshadow:
-    inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 0 rgba(0,0,0,.6),
-    inset 1px 0 0 rgba(255,255,255,.08), inset -1px 0 0 rgba(0,0,0,.3),
-    0 1px 2px rgba(0,0,0,.5), 0 10px 22px rgba(0,0,0,.4);
-  --sk-edgehi:rgba(255,255,255,.2); --sk-lift:0 26px 48px rgba(0,0,0,.6); --sk-pile:0 -4px 22px rgba(0,0,0,.45);
-  --sk-railbg:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,rgba(0,0,0,.045) 1px 2px),
-           linear-gradient(90deg,#7b8a99 0%,#3a444f 30%,#dce7f1 48%,#2a323b 54%,#4b5663 100%);
-  --sk-sidebg:repeating-linear-gradient(90deg,rgba(255,255,255,.03) 0 1px,rgba(0,0,0,.04) 1px 2px),linear-gradient(90deg,#1d242c,#141a20);
-  --sk-sideborder:1px solid rgba(0,0,0,.7); --sk-sideshadow:inset -1px 0 0 rgba(255,255,255,.07);
-  --sk-okbg:linear-gradient(180deg,#cfe8dc,#6d9484); --sk-okink:#0e241c; --sk-pillrad:4px;
-  --sk-icobg:linear-gradient(180deg,#59646f,#343c45); --sk-icorad:6px;
-  --sk-icoborder:1px solid rgba(255,255,255,.14); --sk-icoink:#dfe8f0;
-  --sk-icoshadow:inset 0 1px 0 rgba(255,255,255,.3), 0 1px 2px rgba(0,0,0,.5);
-  --sk-icohover:linear-gradient(180deg,#6d7884,#434c57);
-  --sk-winbg:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,rgba(0,0,0,.045) 1px 2px),
-          conic-gradient(from 196deg at 24% 128%, rgba(255,255,255,.14) 0deg, rgba(0,0,0,.2) 60deg,
-            rgba(255,255,255,.08) 130deg, rgba(0,0,0,.24) 220deg, rgba(255,255,255,.14) 360deg),
-          linear-gradient(180deg,#8fa0b1 0%,#66727f 22%,#4b5663 52%,#3a434f 78%,
-                          #b4c3d1 89.4%,#d2e0ec 90%,#a6b4c2 90.6%,
-                          #2b323b 92%,#38414c 97%,#4e5866 100%);
-  --sk-winrad:13px;
-  --sk-winshadow:inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 0 rgba(0,0,0,.65),
-    0 2px 4px rgba(0,0,0,.5), 0 34px 66px rgba(0,0,0,.55);
-  --sk-btbg:linear-gradient(180deg,#eef4fa,#8e9daa 56%,#606e7c); --sk-btink:#111922;
-  --sk-btaltbg:linear-gradient(180deg,#56616d,#343c45); --sk-btaltborder:1px solid rgba(255,255,255,.18);
-  --sk-btrad:6px; --sk-btshadow:inset 0 1px 0 rgba(255,255,255,.3), 0 1px 2px rgba(0,0,0,.5);
-  --sk-tilebg:linear-gradient(180deg,rgba(255,255,255,.07),rgba(0,0,0,.14)); --sk-tileborder:1px solid rgba(255,255,255,.1); --sk-tilerad:6px;
-  --sk-tileshadow:inset 0 1px 0 rgba(255,255,255,.12), 0 1px 2px rgba(0,0,0,.45);
-  --sk-fieldbg:linear-gradient(180deg,#151a20,#232a32); --sk-fieldborder:1px solid rgba(0,0,0,.7); --sk-fieldrad:5px;
-  --sk-fieldshadow:inset 0 1px 3px rgba(0,0,0,.7), 0 1px 0 rgba(255,255,255,.1);
-  --sk-poprad:10px; --sk-popshadow:inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 0 rgba(0,0,0,.65), 0 2px 4px rgba(0,0,0,.5), 0 18px 40px rgba(0,0,0,.5);
-  --sk-lnw:1.6; --sk-under:rgba(0,0,0,.6); --sk-underdy:1.2; --sk-lnshadow:rgba(0,0,0,.7);
-  --sk-fill:rgba(223,234,244,.07); --sk-thc:rgba(255,207,107,.4);
-}
-/* engraved: every heading and every big number is cut into the metal */
-:root[data-skin="chrome"] :is(.nm,.mo h2 .ttl,.sechead,.panel h3,.thead b,.akind .atx b,.egg b,.abname,.wtitle,.wtitle2,.spgrade b,.mtx b,
-  .relhead b,.hname b,.cgh b,.dtx b,.sktile b,.gtheme b,.rail .rt b,.brandmini span,.pname,.wsn b),[data-skinprev="chrome"] .skn{
-  color:#f4f9fd; text-shadow:0 1px 0 rgba(0,0,0,.8), 0 -1px 0 rgba(255,255,255,.14)}
-:root[data-skin="chrome"] .nm,[data-skinprev="chrome"] .skn{text-transform:uppercase; letter-spacing:.08em; font-weight:400}
-:root[data-skin="chrome"] :is(.mo h2 .ttl,.sechead,.panel h3,.thead b,.rail .rt b,.pname){text-transform:uppercase; letter-spacing:.03em; font-weight:400}
-:root[data-skin="chrome"] .addr .ip,:root[data-skin="chrome"] .trend{color:#c3cfdb; text-shadow:0 1px 1px rgba(0,0,0,.8)}
-:root[data-skin="chrome"] :is(.now,.mtunum b,.wms,.ftnow b,.tile b,.ftstat b,.abnow b,.abval b,.spval b,.mct b),[data-skinprev="chrome"] .skp{
-  font-weight:400; text-shadow:0 1px 0 rgba(0,0,0,.55), 0 -1px 0 rgba(255,255,255,.18)}
-/* on the metal, the quiet words are lighter and cut in, so they read on its light and dark bands alike */
-:root[data-skin="chrome"] :is(#cards > .card,.card.open,.panel){--mute:#d3dde6; --dim:#bcc8d3; --off:#8d9aa6; text-shadow:0 1px 1px rgba(0,0,0,.75)}
-[data-skinprev="chrome"] .skcard:nth-child(2){--sweep:164deg}
-[data-skinprev="chrome"] .skl{filter:drop-shadow(0 1px 1px rgba(0,0,0,.7))}
-
 /* ==== Doodle: hand-drawn; skins.js draws the outlines once, CSS lays them round everything ==== */
 :root[data-skin="doodle"],[data-skinprev="doodle"]{
   --font:Caveat,"Comic Sans MS",cursive; --fontSize:1.3; --fontTrack:0em;
@@ -2032,8 +2038,8 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
 :root[data-skin="doodle"] :is(#cards > .card,.card.open,.panel,.rail,.sheet > .g-solid),[data-skinprev="doodle"] .skcard{
   border-style:solid; border-color:transparent; border-image:var(--rough-twice) 24 / 24px / 4.5px round}
 [data-skinprev="doodle"] .skcard{border-image-width:12px; border-image-outset:2px}
-:root[data-skin="doodle"] :is(.btn,.pill,.tb,.minibtn,.addbtn,.aadd,.achip,.nadd,.away,.acatb,.lreg,.seg,.bxchip,
-  .tile,.abcard,.egg,.spgrade,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.sktile,.gtheme,.wframe,
+:root[data-skin="doodle"] :is(.btn,.pill,.tb,.minibtn,.addbtn,.aadd,.achip,.nadd,.away,.acatb,.lreg,.seg,.bxchip,.hsplit,.wrow,
+  .tile,.abcard,.egg,.akind,.atile,.spgrade,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.sktile,.gtheme,.wframe,
   .form input,.form select,.selbtn,.asearch,.wsearch input,.mmenu,.typed,.rsask,.notice,.asknote,.slowtip,.drum){
   border-style:solid; border-color:transparent; border-image:var(--rough-once) 14 / 14px / 2.5px round}
 :root[data-skin="doodle"] :is(.hicon,.pcol,.mo .x,.dclose,.mo h2 .goback,.dacts .edit){
@@ -2078,44 +2084,54 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   --line:rgba(190,250,255,.16); --line2:rgba(190,250,255,.32); --lineHover:rgba(190,250,255,.6);
   --txt:#f3e9ff; --mute:#a08cba; --dim:#6b5a84; --off:#3d3150; --logoInk:#9ff7ff;
   --fast:#6ef3ff; --fastInk:#6ef3ff; --fastBg:transparent; --slow:#ffe36e; --slowInk:#ffe36e; --slowBg:rgba(255,227,110,.12);
-  --bad:#ff5ea8; --badInk:#ff5ea8; --badBg:rgba(255,94,168,.14); --slowWash:rgba(255,227,110,.08); --badWash:rgba(255,94,168,.1);
+  --bad:#ff5ea8; --badInk:#ff5ea8; --badBg:rgba(255,94,168,.14); --slowWash:transparent; --badWash:transparent;
   --info:#6ef3ff; --infoInk:#6ef3ff; --infoBg:rgba(110,243,255,.1);
   --sbThumb:rgba(110,243,255,.32); --sbThumbHover:rgba(110,243,255,.6);
   --sk-bg:radial-gradient(90% 70% at 50% 110%,#120a1e,#05030a 70%),#05030a;
   --sk-tex:repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px);
-  --sk-cardbg:rgba(8,5,16,.72); --sk-cardopen:rgba(8,5,16,.94); --sk-rad:16px;
+  --sk-cardbg:transparent; --sk-cardopen:transparent; --sk-rad:16px;
   --sk-cardborder:1.5px solid rgba(190,250,255,.92);
   --sk-cardshadow:
     0 0 2px rgba(255,255,255,.9), 0 0 6px rgba(110,243,255,.85),
     0 0 16px rgba(110,243,255,.5), 0 0 38px rgba(110,243,255,.26),
     inset 0 0 7px rgba(110,243,255,.4), inset 0 0 20px rgba(110,243,255,.14);
   --sk-edgehi:#e6feff; --sk-lift:0 26px 54px rgba(0,0,0,.75); --sk-pile:0 -4px 24px rgba(0,0,0,.6);
-  --sk-railbg:rgba(8,5,16,.7); --sk-sidebg:#08050f;
+  --sk-railbg:transparent; --sk-sidebg:transparent;
   --sk-sideborder:1.5px solid rgba(190,250,255,.55); --sk-sideshadow:0 0 10px rgba(110,243,255,.35), inset -1px 0 9px rgba(110,243,255,.12);
   --sk-okbg:transparent; --sk-okink:#7dffd0; --sk-okborder:1.5px solid rgba(125,255,208,.55); --sk-pillrad:99px;
   --sk-icobg:transparent; --sk-icoborder:1.5px solid rgba(255,220,235,.9); --sk-icorad:50%; --sk-icoink:#ff9ec6;
   --sk-icoshadow:0 0 2px rgba(255,255,255,.8), 0 0 7px rgba(255,94,168,.8), 0 0 18px rgba(255,94,168,.4);
   --sk-icohover:rgba(255,94,168,.16);
-  --sk-winbg:rgba(8,5,16,.82); --sk-winblur:blur(10px);
+  --sk-winbg:transparent; --sk-winblur:none;
   --sk-winborder:1.5px solid rgba(255,227,110,.55); --sk-winrad:18px;
   --sk-winshadow:0 0 9px rgba(255,227,110,.4), 0 0 30px rgba(255,227,110,.16),
     inset 0 0 16px rgba(255,227,110,.1), 0 30px 60px rgba(0,0,0,.7);
   --sk-btbg:transparent; --sk-btink:#6ef3ff; --sk-btborder:1.5px solid rgba(110,243,255,.6); --sk-btrad:99px;
   --sk-btaltbg:transparent; --sk-btaltborder:1.5px solid rgba(160,140,186,.4);
   --sk-btshadow:0 0 7px rgba(110,243,255,.35), inset 0 0 6px rgba(110,243,255,.14);
-  --sk-tilebg:rgba(8,5,16,.55); --sk-tileborder:1px solid rgba(190,250,255,.4); --sk-tilerad:12px;
+  --sk-tilebg:transparent; --sk-tileborder:1px solid rgba(190,250,255,.4); --sk-tilerad:12px;
   --sk-tileshadow:0 0 6px rgba(110,243,255,.25), inset 0 0 6px rgba(110,243,255,.1);
-  --sk-fieldbg:rgba(5,3,10,.8); --sk-fieldborder:1.5px solid rgba(110,243,255,.55); --sk-fieldrad:10px;
+  --sk-fieldbg:transparent; --sk-fieldborder:1.5px solid rgba(110,243,255,.55); --sk-fieldrad:10px;
   --sk-fieldshadow:0 0 7px rgba(110,243,255,.3), inset 0 0 5px rgba(110,243,255,.12);
-  --sk-popshadow:0 0 9px rgba(255,227,110,.4), 0 0 26px rgba(255,227,110,.14), 0 20px 44px rgba(0,0,0,.7); --sk-poprad:14px;
-  --sk-lnw:2.2; --sk-glow:5; --sk-core:rgba(255,255,255,.8);
-  --sk-fill:rgba(110,243,255,.06); --sk-warnfill:rgba(255,227,110,.06); --sk-badfill:rgba(255,94,168,.07);
+  --sk-popbg:rgba(5,3,10,.92); --sk-popshadow:0 0 9px rgba(255,227,110,.4), 0 0 26px rgba(255,227,110,.14), 0 20px 44px rgba(0,0,0,.7); --sk-poprad:14px;
+  /* the chart is the same tube, drawn a little thinner than an edge */
+  --sk-lnw:1.2; --sk-glow:4; --sk-core:rgba(255,255,255,.85);
+  --sk-fill:none; --sk-warnfill:none; --sk-badfill:none;
   --sk-thc:rgba(255,94,168,.45); --sk-thd:5 4;
 }
 /* every word is lit in its own colour, a white-hot core in a halo */
 :root[data-skin="neon"] body{text-shadow:0 0 1px rgba(255,255,255,.4), 0 0 6px currentColor}
 :root[data-skin="neon"] :is(svg.ic,svg.ti,.logo){filter:drop-shadow(0 0 1.5px currentColor) drop-shadow(0 0 5px currentColor)}
-:root[data-skin="neon"] :is(.tag,.chip,.badge,.pill,.bxchip){box-shadow:0 0 6px rgba(110,243,255,.28), inset 0 0 4px rgba(110,243,255,.12)}
+:root[data-skin="neon"] :is(.tag,.chip,.badge,.pill,.bxchip){background:transparent; box-shadow:0 0 6px rgba(110,243,255,.28), inset 0 0 4px rgba(110,243,255,.12)}
+:root[data-skin="neon"] :is(.termbar,.cgh,.card.open .tag,.hop .node){background:transparent}
+/* a window open: every other tube on the wall loses its power and goes dark,
+   words and all; nothing moves or resizes, only the light goes. Closed, they
+   come back on (skins.js has a few of them stutter as they do) */
+:root[data-skin="neon"] :is(.rail,header > *,#cards > .card,.panel){
+  transition:filter var(--dur-quick) steps(3,jump-none),box-shadow var(--dur-quick) steps(3,jump-none),border-color var(--dur-quick) steps(3,jump-none)}
+:root[data-skin="neon"] body.modal :is(.rail,header > *,#cards > .card,.panel){
+  --sk-cardshadow:none; --sk-sideshadow:none; --sk-icoshadow:none; --sk-btshadow:none;
+  box-shadow:none; text-shadow:none; border-color:rgba(190,250,255,.12); filter:brightness(.13) saturate(.3)}
 :root[data-skin="neon"] :is(.meter i,.mtubar i,.egmeter i,.verbar i,.rfill,.spbar i,.ftgraph i,.hb i,.heat .cells i,.hopbar i){
   filter:drop-shadow(0 0 3px rgba(255,255,255,.45))}
 :root[data-skin="neon"] :is(.sw2.on .tg,.rthumb,.rail .ri.on::before,.ind){box-shadow:0 0 4px #fff, 0 0 12px rgba(110,243,255,.7)}
@@ -2150,6 +2166,7 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
 
 /* ==== Ink: sumi-e, brush and empty space ==== */
 :root[data-skin="ink"],[data-skinprev="ink"]{
+  --font:"Cormorant Garamond",Georgia,serif; --fontSize:1.14; --fontTrack:.01em;
   --bg:#f4f1e9; --rail:#f4f1e9; --panel:#f4f1e9; --elev:#faf8f2; --ctl:rgba(28,28,26,.06);
   --line:rgba(28,28,26,.14); --line2:rgba(28,28,26,.25); --lineHover:rgba(28,28,26,.45);
   --txt:#1c1c1a; --mute:#4a4a46; --dim:#7b7a74; --off:#b0aea5; --logoInk:#1c1c1a; --muteInk:#f4f1e9;
@@ -2191,8 +2208,3 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
 :root[data-skin="ink"] .card.k-bad:not(.open) .readout{margin-right:36px}
 [data-skinprev="ink"] .skl{filter:url(#brush)}
 /* raw-ok:end */
-
-/* ---------------- no motion ----------------
-   Settings, Accessibility: nothing moves, grows, fades or slides, anywhere. */
-:root[data-motion="off"] *,:root[data-motion="off"] *::before,:root[data-motion="off"] *::after{
-  transition:none !important;animation:none !important;scroll-behavior:auto !important}

@@ -250,8 +250,31 @@ function canvasFor(cv){
 }
 function niceTop(v){ var p = Math.pow(10, Math.floor(Math.log10(Math.max(v, 1)))), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
 function speedChart(s){
-  var c = canvasFor($("spCanvas")); if (!c) return;
-  drawSpeed(c.g, s, {txt:cssVar("--txt"), mute:cssVar("--mute"), dim:cssVar("--dim"), line:cssVar("--line"), font:cssVar("--font"), skin:true}, 0, 0, c.W, c.H, s.state !== "done" && s.state !== "running");
+  var cv = $("spCanvas"), c = canvasFor(cv); if (!c) return;
+  var empty = s.state !== "done" && s.state !== "running";
+  drawSpeed(c.g, s, {txt:cssVar("--txt"), mute:cssVar("--mute"), dim:cssVar("--dim"), line:cssVar("--line"), font:cssVar("--font"), skin:true}, 0, 0, c.W, c.H, empty);
+  /* the readings under the pointer: the quiet pings, then each quarter second of download and upload */
+  var pad = {l:8, r:56, t:24, b:12}, iw = c.W - pad.l - pad.r, ih = c.H - pad.t - pad.b;
+  var down = empty ? [] : s.down || [], up = empty ? [] : s.up || [], idle = empty ? [] : s.idle || [];
+  var top = niceTop(Math.max(10, Math.max.apply(null, down.concat(up, [0])) * 1.1)), pmax = Math.max(60, Math.max.apply(null, idle.concat([0])) * 1.2);
+  cv._find = function(x){
+    var f = (x - pad.l) / iw;
+    var part = function(vals, from, to, secs, unit, col, word){
+      if (!vals.length) return null;
+      var n = Math.max(vals.length, Math.round((secs || 0) * 4)), i = Math.round((f - from) / (to - from) * n - 0.5);
+      i = Math.max(0, Math.min(vals.length - 1, i));
+      var v = vals[i];
+      return {x:pad.l + (from + (to - from) * (i + 0.5) / n) * iw, y:pad.t + ih - Math.min(1, v / top) * ih,
+              v:fmtMbps(v) + " " + unit, t:word + ", " + ((i + 1) / 4).toFixed(2).replace(/\.?0+$/, "") + " s in", k:col};
+    };
+    if (f < 0.12){
+      if (!idle.length) return null;
+      var j = Math.max(0, Math.min(idle.length - 1, Math.round(f / 0.12 * 20 - 0.5))), p = idle[j];
+      return {x:pad.l + (0.12 * (j + 0.5) / 20) * iw, y:pad.t + ih - p / pmax * ih, v:fmtMs(p) + " ms", t:"ping " + (j + 1) + " of 20, quiet", k:cssVarOf(msFill(p))};
+    }
+    return f < 0.56 ? part(down, 0.12, 0.56, s.downloadSecs, "Mbps", cssVar("--txt"), "download") : part(up, 0.56, 1, s.uploadSecs, "Mbps", cssVar("--mute"), "upload");
+  };
+  chartHover(cv); chartFresh(cv);
 }
 /* drawn the same on screen and in a saved picture; col holds the colours */
 function drawSpeed(g, s, col, x0, y0, W, H, empty){
@@ -395,6 +418,19 @@ function monPaint(m){
 function monLine(cv, pts, from, to, o){
   var c = canvasFor(cv); if (!c) return;
   drawMon(c.g, pts, from, to, o, 0, 0, c.W, c.H, null);
+  /* the reading nearest the pointer, by its own time */
+  var pad = 4, W = c.W, H = c.H, good = pts.filter(function(p){ return p[1] != null; });
+  var vals = good.filter(function(p){ return p[1] >= 0; }).map(function(p){ return p[1]; });
+  var top = o.max || (o.pct ? Math.max(5, niceTop(Math.max.apply(null, vals.concat([0])) * 1.2)) : niceTop(Math.max.apply(null, vals.concat([10])) * 1.2));
+  cv._find = !good.length ? null : function(x){
+    var t = from + (x - pad) / (W - pad * 2) * (to - from), best = good[0];
+    good.forEach(function(p){ if (Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p; });
+    var v = best[1], lost = v < 0;
+    return {x:pad + (best[0] - from) / (to - from) * (W - pad * 2), y:lost ? H / 2 : H - pad - Math.min(1, v / top) * (H - pad * 2),
+            v:lost ? "No answer" : o.max ? Math.round(v) + " of 100" : o.pct ? (v === 0 ? "0" : v.toFixed(v < 1 ? 2 : 1)) + "%" : Math.round(v) + " ms",
+            t:clockAt(best[0] * 1000), k:lost ? cssVar("--bad") : cssVarOf(o.kind(v))};
+  };
+  chartHover(cv); chartFresh(cv);
 }
 /* drawn the same on screen and in a saved picture; col overrides the colours */
 function drawMon(g, pts, from, to, o, x0, y0, W, H, col){
