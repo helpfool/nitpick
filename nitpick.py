@@ -440,6 +440,8 @@ RESOLVERS = [
 # ---------------------------------------------------------------------------
 RAW_KEEP = 900          # probes kept behind each card for the raw view: 15 minutes
 RESOLVE_EVERY = 60      # seconds between fresh name lookups
+FINE_KEEP = 300         # 200 ms probes kept for the open watch's chart: one minute
+FAST_HOLD = 4.0         # seconds the 200 ms lane runs on without the window asking again
 
 
 class Target:
@@ -453,6 +455,9 @@ class Target:
         self.long = deque(maxlen=14400)        # the same, four hours, for the chart
         self.history = deque(maxlen=60)
         self.raw = deque(maxlen=RAW_KEEP)
+        self.fine = deque(maxlen=FINE_KEEP)    # (fid, seq, sub, ms): drawn only, never counted
+        self.fid = 0
+        self.sent_at = 0.0                     # when the last one-second probe left
         self.inflight = deque()                # [seq, sent, ms or None, outcome, ttl]
         self.hourly = {}
         self.status = "ONLINE"
@@ -489,8 +494,27 @@ class Target:
             return
         slot = [self.seq, time.time(), None, "", 0]
         self.seq += 1
+        self.sent_at = time.monotonic()
         self.inflight.append(slot)
         threading.Thread(target=self._probe, args=(slot,), daemon=True).start()
+
+    def send_fine(self):
+        """A 200 ms probe between two one-second ones, for the chart only: it
+        never reaches the history, the statistics or the alerts."""
+        if not self.cfg["host"] or self.cfg.get("probe") == "tcp" or not self.seq:
+            return
+        sub = int(round((time.monotonic() - self.sent_at) / 0.2))
+        if 1 <= sub <= 4:
+            threading.Thread(target=self._fine_probe, args=(self.seq - 1, sub), daemon=True).start()
+
+    def _fine_probe(self, seq, sub):
+        try:
+            ms, how = ping_detail(self.cfg["host"], LOST_MS, self.address())
+        except Exception:
+            ms = -1
+        with S.lock:
+            self.fid += 1
+            self.fine.append((self.fid, seq, sub, ms))
 
     def _probe(self, slot):
         c = self.cfg
@@ -516,6 +540,9 @@ class Target:
         while self.inflight and self.inflight[0][2] is not None:
             seq, sent, ms, how, ttl = self.inflight.popleft()
             self.record(ms, sent, how, ttl)
+            if self.key == S.fast_key:         # the chart's 200 ms line holds its own second too
+                self.fid += 1
+                self.fine.append((self.fid, seq, 0, ms))
 
     def record(self, v, sent, how, ttl=0):
         was, was_misses = self.status, self.misses
@@ -629,6 +656,8 @@ class State:
         self.sample = 0
         self.started = time.time()
         self.paused = False
+        self.fast_key = ""                # the one open watch checked every 200 ms, if any
+        self.fast_until = 0.0
         self.events = deque(maxlen=200)
         self.event_id = 0
         self.dns = {"host": "cm0.steampowered.com", "current": [], "seen": []}
@@ -1262,13 +1291,25 @@ def ping_loop():
             with S.lock:
                 S.sample += 1
                 ts = list(S.targets)
+                fast = S.fast_key if time.monotonic() < S.fast_until else ""
+            # the open watch at 200 ms: four more between its own, history untouched
+            plan = []
             for i, t in enumerate(ts):
-                wait = due + i / float(len(ts)) - time.monotonic()
+                at = i / float(len(ts))
+                plan.append((at, t, False))
+                if t.key == fast:
+                    plan += [((at + j * 0.2) % 1.0, t, True) for j in range(1, 5)]
+            plan.sort(key=lambda p: p[0])
+            for at, t, fine in plan:
+                wait = due + at - time.monotonic()
                 if wait > 0:
                     time.sleep(wait)
                 with S.lock:
                     if t in S.targets and not S.paused:
-                        t.send()
+                        if fine:
+                            t.send_fine()
+                        else:
+                            t.send()
         due += 1.0
         late = time.monotonic() - due
         if late > 2.0:              # we were held up: carry on from now, never send a burst
@@ -3437,9 +3478,22 @@ def sound_route(path):
     return "sounds/" + name, "audio/ogg"
 
 
+SKINPICS = "/skins/"
+
+
+def skin_route(path):
+    """('skins/[backgrounds/]<name>.webp', ctype) for a character or its background, else None."""
+    if not path.startswith(SKINPICS):
+        return None
+    name = path[len(SKINPICS):]
+    if not re.match(r"^(backgrounds/)?[a-z-]+\.webp$", name):
+        return None
+    return "skins/" + name, "image/webp"
+
+
 def read_web(name):
     """Read off disk on every request, so editing a file and refreshing is enough."""
-    folder = ASSETS if name.endswith(".svg") else WEB
+    folder = ASSETS if name.endswith(".svg") or name.startswith("skins/") else WEB
     with open(os.path.join(folder, name), "rb") as f:
         return f.read()
 # --- end static files ---
@@ -3469,7 +3523,7 @@ class Handler(BaseHTTPRequestHandler):
         LIFE.touch((q.get("id") or [""])[0])
         p = u.path
         # --- serve static (build.py swaps this region for the embedded UI) ---
-        hit = STATIC.get(p) or font_route(p) or img_route(p) or sound_route(p)
+        hit = STATIC.get(p) or font_route(p) or img_route(p) or sound_route(p) or skin_route(p)
         if hit:
             name, ctype = hit
             try:
@@ -3487,8 +3541,21 @@ class Handler(BaseHTTPRequestHandler):
             with S.lock:
                 for t in S.targets:
                     if t.key == key:
-                        return self.send(json.dumps({"values": list(t.long)[-mins * 60:]}))
+                        return self.send(json.dumps({"values": list(t.long)[-mins * 60:], "n": t.n}))
             return self.send(json.dumps({"values": []}))
+        if p == "/fine.json":
+            # asking for them is what keeps the 200 ms lane running
+            key = (q.get("key") or [""])[0]
+            after = int((q.get("after") or ["0"])[0] or 0)
+            out = {"rows": [], "fast": False}
+            with S.lock:
+                if key and key == S.fast_key:
+                    S.fast_until = time.monotonic() + FAST_HOLD
+                    out["fast"] = True
+                for t in S.targets:
+                    if t.key == key:
+                        out["rows"] = [r for r in t.fine if r[0] > after]
+            return self.send(json.dumps(out))
         if p == "/raw.json":
             key = (q.get("key") or [""])[0]
             with S.lock:
@@ -3589,6 +3656,17 @@ class Handler(BaseHTTPRequestHandler):
             if seen != before:
                 S.event("Now watching %d address%s" % (len(fresh), "" if len(fresh) == 1 else "es"), "info")
             return self.send('{"ok":true}')
+        if p == "/fast":
+            # one watch at a time, and never a connection watch
+            key = body.get("key") or ""
+            with S.lock:
+                t = next((x for x in S.targets if x.key == key), None)
+                if body.get("on") and t and t.cfg.get("probe") != "tcp":
+                    S.fast_key, S.fast_until = key, time.monotonic() + FAST_HOLD
+                elif not key or key == S.fast_key:
+                    S.fast_key, S.fast_until = "", 0.0
+                fast = S.fast_key
+            return self.send(json.dumps({"fast": fast}))
         if p == "/control":
             a = body.get("action")
             if a == "pause":

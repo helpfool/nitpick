@@ -11,7 +11,7 @@ License 1.1**, which asks that they be credited.
 | Family | Authors | Where |
 | --- | --- | --- |
 | Saira | The Saira Project Authors | the app |
-| Bebas Neue | Dharma Type | the app: the Chrome and Slab skins |
+| Bebas Neue | Dharma Type | the app: the Slab skin |
 | Caveat | The Caveat Project Authors | the app: the Doodle skin |
 | Cormorant Garamond | The Cormorant Project Authors | the app: the Ink skin |
 | Figtree | The Figtree Project Authors | the download page |

@@ -74,6 +74,7 @@
   --ease-open:cubic-bezier(0.25, 0.1, 0, 1); /* opening to fit: a quick start, a soft landing */
   --ease-hold:cubic-bezier(0.4, 0, 0.8, 0.8); /* a held card growing: a soft start, still moving at the end */
   --ease-swing:cubic-bezier(0.37, 0, 0.63, 1); /* a swing back and forth: as slow at either end as a pendulum */
+  --ease-snap:cubic-bezier(0.05, 0.9, 0.1, 1); /* snaps away, then settles: most of the way in the first few frames */
   /* How often it happens decides how long it takes (MOTION.md). Once a
      session: 250-350ms. Several times a minute: 120-180ms. Driven by the
      measurement: never animated. */
@@ -106,7 +107,7 @@
   --pane-lifted:1.025;   /* and lifted, ready to carry */
   --dur-wiggle:780ms;  /* one whole swing, there and back */
   --dur-pop:320ms;     /* the burst and its settle */
-  --dur-unpile:45ms;   /* between one box leaving the pile and the next: well before it lands */
+  --dur-unpile:160ms;  /* the whole pile going home, every box at once */
   --dur-pile:320ms;    /* a pile opening out under the pointer, and closing up again */
   --dur-live:1800ms;   /* one ring of the live dot: something is being watched right now */
   --planet-hover:1.04; /* a planet under the pointer in the welcome */

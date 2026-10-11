@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, "web")
 IMG = os.path.join(WEB, "img", "planets")
 SND = os.path.join(WEB, "sounds")
+SKN = os.path.join(HERE, "assets", "skins")
 DIST = os.path.join(HERE, "dist")
 
 TOKENS_TAG = '<link rel="stylesheet" href="tokens.css">\n'
@@ -47,6 +48,11 @@ def font_uri(name):
 
 def img_uri(name):
     with open(os.path.join(IMG, name), "rb") as f:
+        return "data:image/webp;base64," + base64.b64encode(f.read()).decode("ascii")
+
+
+def skin_uri(rel):
+    with open(os.path.join(SKN, rel), "rb") as f:
         return "data:image/webp;base64," + base64.b64encode(f.read()).decode("ascii")
 
 
@@ -82,6 +88,11 @@ def bundle():
     pics = sorted(f for f in os.listdir(IMG) if f.endswith(".webp"))
     js = "<script>\nvar PLANETURI = {%s};\n</script>\n" % ",".join(
         '"%s":"%s"' % (f[:-5], img_uri(f)) for f in pics) + js
+    # the characters and their backgrounds, inline, by the path they are asked for
+    skins = sorted(f for f in os.listdir(SKN) if f.endswith(".webp"))
+    skins += sorted("backgrounds/" + f for f in os.listdir(os.path.join(SKN, "backgrounds")) if f.endswith(".webp"))
+    js = "<script>\nvar SKINURI = {%s};\n</script>\n" % ",".join(
+        '"%s":"%s"' % (f[:-5], skin_uri(f)) for f in skins) + js
     # the interface sounds, inline, by name
     snds = sorted(f for f in os.listdir(SND) if f.endswith(".ogg"))
     js = "<script>\nvar SOUNDURI = {%s};\n</script>\n" % ",".join(
