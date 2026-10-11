@@ -139,7 +139,7 @@ function msNum(v){ return v === 0 ? "<1" : v; }
 function msTxt(v){ return v == null || v < 0 ? "--" : msNum(v) + "ms"; }
 /* The once-a-second repaint rewrites card classes. Anything the drag owns has
    to survive it, or a held card drops back under its neighbours mid-drag. */
-var CARDKEEP = ["lifted", "carried", "moving", "leaving", "fl", "open", "growing", "skinless", "asking", "piled", "pilecut", "tagsout"];
+var CARDKEEP = ["lifted", "carried", "moving", "leaving", "fl", "open", "growing", "skinless", "asking", "piled", "pilecut", "tagsout", "rowcut", "rowcutdone", "rowback", "rowstill"];
 function setCardClass(c, base){
   var keep = "";
   CARDKEEP.forEach(function(k){ if (c.classList.contains(k)) keep += " " + k; });
@@ -225,14 +225,15 @@ function paintPoster(){
   };
   load(url, game ? posterUrl(t.app, false) : "");
 }
-function charBg(){ return window.SKINS ? skinBg(skinOf(skinNow())) : ""; }
-/* a game poster or a character's own background: either can be looked at whole */
-function posterOn(){ return themeOn() || !!document.documentElement.dataset.charbg; }
+function charBg(){ return window.SKINS && BGOK[skinNow()] ? skinBg(skinOf(skinNow())) : ""; }
+/* whatever is behind the board, a poster, a character's own background or
+   the look's own, can be looked at whole, in every character */
+function posterOn(){ return true; }
 var gtheme = "";
 try { gtheme = localStorage.getItem("nit.gtheme") || ""; if (gtheme === "tww2") gtheme = "vt2"; } catch(e){}
-/* game themes belong to the Glass skin: under any other skin the one picked
+/* game posters belong to Nyx Arai: under any other character the one picked
    is kept, but shows nothing */
-function themeOn(){ return !!gtheme && !document.documentElement.dataset.skin; }
+function themeOn(){ return !!gtheme && document.documentElement.dataset.skin === "neon"; }
 function setGTheme(id){
   var ok = GTHEMES.some(function(t){ return t.id === id; });
   gtheme = ok ? id : "";
@@ -241,11 +242,10 @@ function setGTheme(id){
   if (!themeOn() && charBg()) document.documentElement.dataset.charbg = skinNow(); else delete document.documentElement.dataset.charbg;
   document.querySelectorAll(".gtheme").forEach(function(b){ b.classList.toggle("on", b.dataset.id === gtheme); });
   paintPoster();
-  if (!posterOn()) unpileBoxes();
   if (window.SKINS) paintGThemeNone();
 }
 /* ---- poster view ----
-   With a game theme on, three clicks on the bare background gather every watch
+   In any character, three clicks on the bare background gather every watch
    into a pile at the bottom left of the board, its foot level with the
    columns' foot, so the poster shows whole. Whatever was open closes first:
    an open column folds to its strip, from any state the board was in. The
@@ -292,9 +292,8 @@ function homeOf(c){
 function pileGeom(cards, spread){
   var a = pileAnchor(), air = MO.px("--sp-8"), step = 0;
   var info = cards.map(function(c){
-    /* a row in the pile is its words alone (the rest fades out): that part is what is sized */
-    var w = c.offsetWidth, h = c.offsetHeight, vw = rowsOn ? Math.min(w, rowWords(c)) : w, tp = pileTop(c);
-    var s = Math.min(1, (MO.px("--pile-w") + (rowsOn ? MO.px("--sp-64") : 0)) / vw);
+    var w = c.offsetWidth, h = c.offsetHeight, vw = w, tp = pileTop(c);
+    var s = Math.min(1, MO.px("--pile-w") / vw);
     /* the step shows its name and its ping, and a little air */
     step = Math.max(step, ((spread ? tp.wide : tp.tight) + air) * s);
     return {c:c, w:w, h:h, s:s, vw:vw};
@@ -309,7 +308,6 @@ function pileGeom(cards, spread){
   });
   return {at:at, zone:zone};
 }
-function rowWords(c){ var t = c.querySelector(".top"); return t.offsetLeft + t.offsetWidth + MO.px("--sp-32"); }
 function zoneHas(z, x, y){ return !!z && x >= z.l && x <= z.r && y >= z.t && y <= z.b; }
 /* a column's move, from wherever it is drawn now, so a change of mind mid-way never jumps */
 function moveTo(el, to, opt){
@@ -349,6 +347,7 @@ function pileGo(c, o){
 }
 /* gathering staggers in; opening out and closing up under the pointer glide on the standard curve */
 function placePile(spread, first){
+  if (rowsOn) return;
   var n = piled.length;
   piled.forEach(function(c, i){
     c.style.zIndex = String(20 + n - i);
@@ -356,7 +355,19 @@ function placePile(spread, first){
     pileGo(c, first ? {dur:MO.ms("--dur-enter"), delay:i * MO.ms("--stagger"), ease:"--ease-out"} : {dur:MO.ms("--dur-pile"), ease:"--ease"});
   });
 }
-function measurePile(){ pileZone = {tight:pileGeom(piled, false).zone, wide:pileGeom(piled, true).zone}; }
+function measurePile(){
+  if (rowsOn){
+    var g = $("cards").getBoundingClientRect(), z = {l:Infinity, r:-Infinity, t:Infinity, b:-Infinity};
+    piled.forEach(function(c){
+      var sl = c._slot, sm = c._small; if (!sl || !sm) return;
+      var l = g.left + sl.offsetLeft, t = g.top + sl.offsetTop;
+      z.l = Math.min(z.l, l); z.r = Math.max(z.r, l + sm.w); z.t = Math.min(z.t, t); z.b = Math.max(z.b, t + sm.h);
+    });
+    pileZone = {tight:z, wide:z};
+    return;
+  }
+  pileZone = {tight:pileGeom(piled, false).zone, wide:pileGeom(piled, true).zone};
+}
 /* a column's place in its dock, whatever it wears now */
 function paneRect(p){
   var op = p.offsetParent, r = op.getBoundingClientRect(), l = r.left + op.clientLeft + p.offsetLeft, t = r.top + op.clientTop + p.offsetTop;
@@ -423,10 +434,15 @@ function pileBoxes(){
   var cards = Array.prototype.slice.call($("cards").querySelectorAll(":scope > .card:not(.leaving)"));
   if (!cards.length) return;
   piled = cards; pileSpread = false;
-  pileEnds = performance.now() + (MO.still() ? 0 : MO.ms("--dur-enter") + (cards.length - 1) * MO.ms("--stagger"));
+  pileEnds = performance.now() + (MO.still() ? 0 : rowsOn ? MO.ms("--dur-pile") : MO.ms("--dur-enter") + (cards.length - 1) * MO.ms("--stagger"));
   sfx("collapse");
-  foldAllPanes();
-  cards.forEach(function(c){ c._pa = null; c._pv = homeOf(c); if (rowsOn) c.style.setProperty("--rowcut", rowWords(c) + "px"); c.classList.add("piled", "pilecut"); });
+  if (!rowsOn) foldAllPanes();
+  if (rowsOn){
+    foldAllPanes(); pilePanes(); rowsCut(cards); measurePile();
+    document.body.classList.add("posterview"); eggFound("poster");
+    return;
+  }
+  cards.forEach(function(c){ c._pa = null; c._pv = homeOf(c); c.classList.add("piled", "pilecut"); });
   pilePanes();
   measurePile();
   placePile(false, true);
@@ -447,7 +463,13 @@ function unpileBoxes(){
   clearTimeout(unpileT);
   if (!piled) return;
   var cards = piled;
-  piled = null; pileSpread = false; pileBack = cards.slice();
+  piled = null; pileSpread = false;
+  if (rowsOn){
+    sfx("expand"); rowsUncut(cards, false); openPanes();
+    document.body.classList.remove("posterview", "pilehot");
+    return;
+  }
+  pileBack = cards.slice();
   sfx("expand");
   cards.forEach(function(c){
     pileGo(c, {dur:MO.ms("--dur-unpile"), ease:"--ease-snap", home:true,
@@ -461,12 +483,74 @@ function homeCard(c){
   c.style.transform = ""; c.style.zIndex = ""; c.classList.remove("piled", "pilecut", "tagsout");
   pileBack = pileBack.filter(function(x){ return x !== c; });
 }
+/* ---- rows, out of the way ----
+   In the row layout three clicks do not pile the rows: each one, in its own
+   place, shrinks from its right edge leftwards to its name and its ping,
+   both small. A slot holds its place on the board meanwhile. Brought back,
+   all of them grow out again at once, on the same snap as the pile. */
+function rowsCut(cards){
+  var g = $("cards");
+  cards.forEach(function(c){
+    var sl = document.createElement("div"); sl.className = "cardslot"; g.insertBefore(sl, c); c._slot = sl;
+    var r = layoutRect(c), sp = c.querySelector(".spark");
+    c._full = r;
+    /* the chart keeps its width: the edge passes over it rather than squeezing it */
+    sp.style.width = sp.offsetWidth + "px"; sp.style.right = "auto";
+    c.style.position = "absolute"; c.style.left = r.l + "px"; c.style.top = r.t + "px"; c.style.width = r.w + "px"; c.style.height = r.h + "px";
+    c.classList.add("piled");
+  });
+  /* what each comes down to, measured once in its final state */
+  cards.forEach(function(c){
+    /* a watch is a size container, so it is measured by its name and ping */
+    c.classList.add("rowcut", "rowcutdone", "rowstill");
+    var t = c.querySelector(".top"), cs = getComputedStyle(c);
+    t.style.width = "max-content";
+    var bx = c.offsetWidth - c.clientWidth + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    var by = c.offsetHeight - c.clientHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    /* room for the ping to grow by two digits */
+    var room = MO.px("--sp-24");
+    c._small = {w:Math.ceil(t.offsetWidth + bx + room), h:Math.ceil(t.offsetHeight + by), tw:Math.ceil(t.offsetWidth + room)};
+    t.style.width = "";
+    c.classList.remove("rowcut", "rowcutdone", "rowstill");
+  });
+  void g.offsetWidth;
+  cards.forEach(function(c){
+    var sm = c._small, r = c._full;
+    c.style.setProperty("--cutw", sm.tw + "px");
+    c.classList.add("rowcut");
+    c.style.width = sm.w + "px"; c.style.height = sm.h + "px";
+    var done = function(){ if (c.classList.contains("rowcut")) c.classList.add("rowcutdone"); };
+    if (MO.still()) return done();
+    c.animate([{width:r.w + "px", height:r.h + "px"}, {width:sm.w + "px", height:sm.h + "px"}],
+              {duration:MO.ms("--dur-pile"), easing:MO.tok("--ease")}).onfinish = done;
+  });
+}
+function rowsUncut(cards, instant){
+  cards.forEach(function(c){
+    var sl = c._slot; if (!sl) return;
+    var to = {w:sl.offsetWidth, h:sl.offsetHeight}, from = {w:c.offsetWidth, h:c.offsetHeight};
+    c.classList.remove("rowcutdone", "rowcut"); c.classList.add("rowback");
+    c.style.left = sl.offsetLeft + "px"; c.style.top = sl.offsetTop + "px"; c.style.width = to.w + "px"; c.style.height = to.h + "px";
+    var home = function(){
+      if (c._slot !== sl) return;
+      sl.remove(); c._slot = null;
+      c.classList.remove("rowback", "piled");
+      c.style.position = c.style.left = c.style.top = c.style.width = c.style.height = "";
+      c.style.removeProperty("--cutw");
+      var sp = c.querySelector(".spark"); sp.style.width = sp.style.right = "";
+      var e = els[c.dataset.key]; if (e){ e.lastSample = -1; paintLine(e, 0); }
+    };
+    if (instant || MO.still()) return home();
+    c.animate([{width:from.w + "px", height:from.h + "px"}, {width:to.w + "px", height:to.h + "px"}],
+              {duration:MO.ms("--dur-unpile"), easing:MO.tok("--ease-snap")}).onfinish = home;
+  });
+}
 /* the board is rebuilt under it: everything straight back */
 function dropPoster(){
   clearTimeout(unpileT);
   pileBack.slice().forEach(homeCard);
   if (!piled) return;
-  piled.forEach(homeCard);
+  if (rowsOn) rowsUncut(piled, true); else piled.forEach(homeCard);
   piled = null; pileSpread = false;
   openPanes(true);
   document.body.classList.remove("posterview", "pilehot");
@@ -512,6 +596,11 @@ document.documentElement.addEventListener("mouseleave", function(){ pileHover(-1
    or opening): both follow it at once, every frame it changes */
 function relayPiles(){
   if (!piled && !pileBack.length) return;
+  if (rowsOn && piled){
+    piled.forEach(function(c){ if (c._slot){ c.style.left = c._slot.offsetLeft + "px"; c.style.top = c._slot.offsetTop + "px"; } });
+    measurePile();
+    return;
+  }
   if (piled && panesPiled){
     if (paneTop && paneTop._pileAnim){ paneTop._pileAnim.cancel(); paneTop._pileAnim = null; }
     measurePanes(); placePanes(!panesSpread, true);
@@ -1147,11 +1236,11 @@ function drawLine(cv, vals, t, o){
   var dpr = window.devicePixelRatio || 1;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-  var a = o.axes || 0, hi = t ? t.highMs : 300, n = Math.max(2, o.n), sub = 1, real = null, kvl = null;
+  var a = o.axes || 0, hi = t ? t.highMs : 300, n = Math.max(2, o.n), sub = 1, real = null, kvl = null, pos = null, tms = null;
   vals = vals.slice(-n);
   var off = n - vals.length;
-  /* at 200 ms the scale is still the one-second readings', so nothing re-scales */
-  var sv = vals, S = chartScale(sv, hi), S1 = null;
+  /* at 200 ms the scale is still the one-second readings', those in view, so nothing re-scales */
+  var sv = o.fv && o.fv.scale ? o.fv.scale : vals, S = chartScale(sv, hi), S1 = null;
   /* open, the scale always reaches the slow line, so it is there to be dragged;
      it eases into that scale as the card opens. Held while the line is dragged. */
   if (o.fixS) S1 = o.fixS;
@@ -1170,9 +1259,17 @@ function drawLine(cv, vals, t, o){
   if (o.fv){
     if (n <= Math.floor(iw)){
       var n5 = 5 * (n - 1) + 1;
-      vals = o.fv.vals.slice(-n5); real = o.fv.real.slice(-n5); kvl = o.fv.kv.slice(-n5); n = n5; sub = 5;
+      if (o.fv.pos){
+        /* flowing: every point at its own place, one either side of the window kept so the line runs off both edges */
+        var i0 = 0, i1 = o.fv.pos.length;
+        while (i0 < i1 - 1 && o.fv.pos[i0 + 1] < 0) i0++;
+        while (i1 > i0 + 1 && o.fv.pos[i1 - 2] > n5 - 1 + FLOWAHEAD) i1--;
+        vals = o.fv.vals.slice(i0, i1); real = o.fv.real.slice(i0, i1); kvl = o.fv.kv.slice(i0, i1);
+        pos = o.fv.pos.slice(i0, i1); tms = o.fv.tms.slice(i0, i1);
+      } else { vals = o.fv.vals.slice(-n5); real = o.fv.real.slice(-n5); kvl = o.fv.kv.slice(-n5); }
+      n = n5; sub = 5;
     } else vals = o.fv.sec.slice(-n);
-    off = n - vals.length;
+    off = pos ? 0 : n - vals.length;
   }
   var sq = sub > 1 ? {vals:vals, k:1} : squeeze(vals, Math.max(2, Math.floor(iw)));
   var pts = sq.vals, m = pts.length, offp = off / sq.k, np = n / sq.k;
@@ -1181,7 +1278,7 @@ function drawLine(cv, vals, t, o){
   var kindAt = function(q){ return lineKind(Math.max(kp[q], kp[q - 1]), hi); };
   /* after a reset the new line slides in from the right edge */
   var sh = o.reveal != null ? (1 - o.reveal) * (iw * (1 - offp / (np - 1)) + 2) : 0;
-  var xs = function(i){ return pad.l + ((i + offp) / (np - 1)) * iw + sh; }, ys = function(v){ return pad.t + ih - Y(v) * ih; };
+  var xs = function(i){ return pad.l + ((pos ? pos[i] : i + offp) / (np - 1)) * iw + sh; }, ys = function(v){ return pad.t + ih - Y(v) * ih; };
   var C = {fast:cssVar("--fast"), slow:cssVar("--slow"), bad:cssVar("--bad")}, cLine = cssVar("--line2"), cDim = cssVar("--dim"), SK = skinChart();
   var card = cv.closest ? cv.closest(".card") : null, kind = card && card.classList.contains("k-bad") ? "bad" : card && card.classList.contains("k-warn") ? "slow" : "fast";
   g.lineWidth = 1;
@@ -1220,6 +1317,8 @@ function drawLine(cv, vals, t, o){
   var at = Date.now(), nv = vals.length, isReal = function(q){ return !real || real[q]; };
   cv._find = !nv ? null : function(x){
     var j = Math.round(((x - sh - pad.l) / iw) * (np - 1) - offp);
+    var sx = pos ? (cv._shiftPx || 0) : 0;
+    if (pos){ var fx = (x - pad.l + sx) / iw * (np - 1), bd = Infinity; for (var q0 = 0; q0 < nv; q0++){ var dd = Math.abs(pos[q0] - fx); if (dd < bd && isReal(q0) && vals[q0] != null && pos[q0] <= np - 1){ bd = dd; j = q0; } } }
     if (sq.k > 1){ j = Math.max(0, Math.min(m - 1, j)); var from = Math.floor(j * sq.k), to = Math.min(nv, Math.floor((j + 1) * sq.k)), best = -1;
       for (var q = from; q < to; q++){ var u = vals[q]; if (u != null && isReal(q) && (best < 0 || vals[best] == null || u > vals[best])) best = q; }
       var bv = best < 0 ? null : vals[best];
@@ -1233,7 +1332,7 @@ function drawLine(cv, vals, t, o){
       j = near;
     }
     var v = vals[j]; if (v == null) return null;
-    return {x:xs(j), y:v < 0 ? pad.t + ih / 2 : ys(v), v:v < 0 ? "No reply" : msNum(v) + " ms", t:clockAt(at - (nv - 1 - j) * 1000 / sub),
+    return {x:xs(j) - sx, y:v < 0 ? pad.t + ih / 2 : ys(v), v:v < 0 ? "No reply" : msNum(v) + " ms", t:clockAt(tms ? tms[j] : at - (nv - 1 - j) * 1000 / sub),
             k:v < 0 ? C.bad : C[lineKind(v, hi)]};
   };
   chartHover(cv); chartFresh(cv);
@@ -1245,6 +1344,15 @@ function drawLine(cv, vals, t, o){
      keep a gap between them and each wears a solid cap, so a run of them reads
      as so many separate checks, never one blur. Open at a short range, each
      cluster says how many above itself. */
+  /* flowing, the readings go on a canvas of their own behind a clip at the
+     plot's edges, drawn a little past the clock; between redraws the
+     compositor slides it left, so the flow costs nothing a frame */
+  var G = g, X = xs, PC = cv;
+  if (pos){
+    var F = flowCanvas(cv, pad.l, iw, H, Math.ceil(FLOWAHEAD * iw / (np - 1)) + 2), fr = pad.l - Math.floor(pad.l);
+    G = F.g; PC = F.c; X = function(i){ return fr + (pos[i] / (np - 1)) * iw; };
+    cv._fh = o.fv.head; cv._slotPx = iw / (np - 1); cv._shiftPx = 0;
+  } else if (cv._fl) cv._fl.d.style.display = "none";
   /* at 200 ms a lost second is still as wide as its second; a lost 200 ms check is its own width */
   var stepW = iw / Math.max(1, np - 1), secW = Math.max(stepW, iw * sub / Math.max(1, n - 1));
   var gapOf = function(w){ return w >= 10 ? 2 : w >= 3 ? 1 : 0; };
@@ -1252,32 +1360,32 @@ function drawLine(cv, vals, t, o){
   var label = a > 0.5 && (np - 1) / sub < 90, runs = [];
   for (var j = 0; j < m; j++){
     if (pts[j] == null || pts[j] >= 0) continue;
-    var bw = pts[j] === -2 ? bw2 : bw1, x = xs(j), x0 = Math.round(x - bw / 2);
-    g.fillStyle = C.bad; g.globalAlpha = .32; g.fillRect(x0, pad.t, Math.max(1, Math.round(bw)), ih);
-    g.globalAlpha = .9; g.fillRect(x0, pad.t, Math.max(1, Math.round(bw)), cap);
-    g.globalAlpha = 1;
+    var bw = pts[j] === -2 ? bw2 : bw1, x = X(j), x0 = Math.round(x - bw / 2);
+    G.fillStyle = C.bad; G.globalAlpha = .32; G.fillRect(x0, pad.t, Math.max(1, Math.round(bw)), ih);
+    G.globalAlpha = .9; G.fillRect(x0, pad.t, Math.max(1, Math.round(bw)), cap);
+    G.globalAlpha = 1;
     var last = runs[runs.length - 1], between = true;
     if (last) for (var q2 = last.to + 1; q2 < j; q2++) if (pts[q2] != null) between = false;
     if (last && j - last.to <= sub && between){ last.to = j; last.n++; } else runs.push({from:j, to:j, n:1});
   }
   if (label && runs.length){
     /* one label per cluster: runs whose labels would touch are counted together */
-    g.font = "600 10px " + cssVar("--font");
+    G.font = "600 10px " + cssVar("--font");
     var groups = [], word = function(n){ return n > 1 ? "timed out ×" + n : "timed out"; };
     runs.forEach(function(rn){
-      var cx = (xs(rn.from) + xs(rn.to)) / 2, gp = groups[groups.length - 1];
+      var cx = (X(rn.from) + X(rn.to)) / 2, gp = groups[groups.length - 1];
       if (gp){
-        var merged = gp.n + rn.n, mx = (gp.x0 + xs(rn.to)) / 2, half = g.measureText(word(merged)).width / 2;
-        if (cx - g.measureText(word(rn.n)).width / 2 < gp.right + 8){ gp.n = merged; gp.x1 = xs(rn.to); gp.right = mx + half; return; }
+        var merged = gp.n + rn.n, mx = (gp.x0 + X(rn.to)) / 2, half = G.measureText(word(merged)).width / 2;
+        if (cx - G.measureText(word(rn.n)).width / 2 < gp.right + 8){ gp.n = merged; gp.x1 = X(rn.to); gp.right = mx + half; return; }
       }
-      var hw = g.measureText(word(rn.n)).width / 2;
-      groups.push({x0:xs(rn.from), x1:xs(rn.to), n:rn.n, right:cx + hw});
+      var hw = G.measureText(word(rn.n)).width / 2;
+      groups.push({x0:X(rn.from), x1:X(rn.to), n:rn.n, right:cx + hw});
     });
-    g.fillStyle = cssVar("--badInk");
+    G.fillStyle = cssVar("--badInk");
     groups.forEach(function(gp){
       var x = (gp.x0 + gp.x1) / 2;
-      g.textAlign = x > W - 80 ? "right" : x < pad.l + 40 ? "left" : "center";
-      g.fillText(word(gp.n), x, pad.t - 4);
+      G.textAlign = x > (pos ? iw : W) - 80 ? "right" : x < (pos ? 0 : pad.l) + 40 ? "left" : "center";
+      G.fillText(word(gp.n), x, pad.t - 4);
     });
   }
   /* the area under the line, then the line, coloured by how each stretch did */
@@ -1291,63 +1399,81 @@ function drawLine(cv, vals, t, o){
       if (rl[i0]){ prv = i0; continue; }
       if (py[i0] == null || prv < 0) continue;
       var nx = i0; while (nx < m && !rl[nx]) nx++;
-      if (nx < m && py[nx] != null) py[i0] = py[prv] + (py[nx] - py[prv]) * (i0 - prv) / (nx - prv);
+      if (nx < m && py[nx] != null) py[i0] = py[prv] + (py[nx] - py[prv]) * (pos ? (pos[i0] - pos[prv]) / (pos[nx] - pos[prv]) : (i0 - prv) / (nx - prv));
     }
   }
   var PY = function(q){ return py[q]; };
   var base = H - (H - pad.t - ih) * a;
-  g.beginPath(); var open = false, first = 0;
+  G.beginPath(); var open = false, first = 0;
   for (var k = 0; k < m; k++){
-    if (!ok(pts[k])){ if (open){ g.lineTo(xs(k - 1), base); g.lineTo(xs(first), base); g.closePath(); open = false; } continue; }
-    if (!open){ g.moveTo(xs(k), PY(k)); first = k; open = true; } else g.lineTo(xs(k), PY(k));
+    if (!ok(pts[k])){ if (open){ G.lineTo(X(k - 1), base); G.lineTo(X(first), base); G.closePath(); open = false; } continue; }
+    if (!open){ G.moveTo(X(k), PY(k)); first = k; open = true; } else G.lineTo(X(k), PY(k));
   }
-  if (open){ g.lineTo(xs(m - 1), base); g.lineTo(xs(first), base); g.closePath(); }
+  if (open){ G.lineTo(X(m - 1), base); G.lineTo(X(first), base); G.closePath(); }
   if (SK.rough && window.rough){
     roughLine(cv, pts, xs, PY, base, ok, kind !== "fast", C.fast);
   } else {
     var fill = SK.fill[kind] || SK.fill.fast;
     if (fill === "none"){}
-    else if (fill){ g.fillStyle = fill; g.fill(); }
-    else { g.fillStyle = C.fast; g.globalAlpha = .1; g.fill(); g.globalAlpha = 1; }
-    if (SK.brush) g.filter = "url(#brush)";
-    g.lineJoin = SK.lnj; g.lineCap = SK.lnc;
+    else if (fill){ G.fillStyle = fill; G.fill(); }
+    else { G.fillStyle = C.fast; G.globalAlpha = .1; G.fill(); G.globalAlpha = 1; }
+    if (SK.brush) G.filter = "url(#brush)";
+    G.lineJoin = SK.lnj; G.lineCap = SK.lnc;
     var pass = function(w, dy, col, blur, glowCol){
-      g.lineWidth = w; g.shadowBlur = blur || 0; g.shadowColor = glowCol || "transparent"; g.shadowOffsetY = 0;
+      G.lineWidth = w; G.shadowBlur = blur || 0; G.shadowColor = glowCol || "transparent"; G.shadowOffsetY = 0;
       ["fast", "slow", "bad"].forEach(function(kd){
-        g.strokeStyle = col || C[kd]; if (blur && !glowCol) g.shadowColor = C[kd];
-        g.beginPath();
+        G.strokeStyle = col || C[kd]; if (blur && !glowCol) G.shadowColor = C[kd];
+        G.beginPath();
         for (var q = 1; q < m; q++){
           if (!ok(pts[q]) || !ok(pts[q - 1])) continue;
           if (kindAt(q) !== kd) continue;
-          g.moveTo(xs(q - 1), PY(q - 1) + dy); g.lineTo(xs(q), PY(q) + dy);
+          G.moveTo(X(q - 1), PY(q - 1) + dy); G.lineTo(X(q), PY(q) + dy);
         }
-        g.stroke();
+        G.stroke();
       });
     };
     /* a second stroke under the line: engraved, or a broad wet pass of ink */
     if (SK.under) pass(SK.underW || SK.lnw, SK.underDy, SK.under);
-    if (SK.shadow){ g.shadowColor = SK.shadow; g.shadowBlur = 1; g.shadowOffsetY = 1; }
+    if (SK.shadow){ G.shadowColor = SK.shadow; G.shadowBlur = 1; G.shadowOffsetY = 1; }
     if (SK.glow){ pass(SK.lnw, 0, null, SK.glow * 2.8); pass(SK.lnw, 0, null, SK.glow); }
     else if (SK.shadow){
-      g.lineWidth = SK.lnw;
+      G.lineWidth = SK.lnw;
       ["fast", "slow", "bad"].forEach(function(kd){
-        g.strokeStyle = C[kd]; g.beginPath();
+        G.strokeStyle = C[kd]; G.beginPath();
         for (var q = 1; q < m; q++){
           if (!ok(pts[q]) || !ok(pts[q - 1]) || kindAt(q) !== kd) continue;
-          g.moveTo(xs(q - 1), PY(q - 1)); g.lineTo(xs(q), PY(q));
+          G.moveTo(X(q - 1), PY(q - 1)); G.lineTo(X(q), PY(q));
         }
-        g.stroke();
+        G.stroke();
       });
     }
     else pass(SK.lnw, 0);
     /* a lit tube: a white-hot core down the middle */
     if (SK.core) pass(Math.max(.8, SK.lnw * .4), 0, SK.core);
-    g.shadowBlur = 0; g.shadowOffsetY = 0; g.shadowColor = "transparent"; g.filter = "none";
+    G.shadowBlur = 0; G.shadowOffsetY = 0; G.shadowColor = "transparent"; G.filter = "none";
   }
   /* a lone reading between two gaps still shows */
   for (var r = 0; r < m; r++){
-    if (ok(pts[r]) && !ok(pts[r - 1]) && !ok(pts[r + 1])){ g.fillStyle = C[lineKind(pts[r], hi)]; g.beginPath(); g.arc(xs(r), PY(r), 1.6, 0, 7); g.fill(); }
+    if (ok(pts[r]) && !ok(pts[r - 1]) && !ok(pts[r + 1])){ G.fillStyle = C[lineKind(pts[r], hi)]; G.beginPath(); G.arc(X(r), PY(r), 1.6, 0, 7); G.fill(); }
   }
+}
+/* the sliding canvas over a chart's plot, made once per chart */
+var FLOWAHEAD = 10;                      /* 200 ms steps drawn past the clock */
+function flowCanvas(cv, l, w, h, ahead){
+  var f = cv._fl;
+  if (!f){
+    var d = document.createElement("div"); d.className = "flowclip";
+    var c = document.createElement("canvas"); d.appendChild(c); cv.parentNode.appendChild(d);
+    f = cv._fl = {d:d, c:c};
+  }
+  var dpr = window.devicePixelRatio || 1, cw = w + ahead;
+  /* on whole pixels, the fraction drawn into it, so it matches the chart under it exactly */
+  var l0 = Math.floor(l); w += l - l0;
+  f.d.style.display = ""; f.d.style.left = l0 + "px"; f.d.style.width = w + "px"; f.d.style.height = h + "px";
+  f.c.style.width = cw + "px"; f.c.style.height = h + "px"; f.c.style.transform = "none";
+  if (f.c.width !== Math.round(cw * dpr) || f.c.height !== Math.round(h * dpr)){ f.c.width = Math.round(cw * dpr); f.c.height = Math.round(h * dpr); }
+  var g = f.c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, h);
+  return {g:g, c:f.c};
 }
 /* the Doodle skin: the reading as one sketched stroke, hatched under it while
    something is wrong. Each card keeps its own pen, so it never jitters */
@@ -1391,7 +1517,11 @@ function trendWord(vals){
    from a game (MOTION.md, never animated). */
 function paintLine(e, k){
   var t = cfg[e.card.dataset.key]; if (!t) return;
-  if (e.card.classList.contains("open")) return drawDetail(e.card.dataset.key);
+  if (e.card.classList.contains("open")){
+    /* flowing, readings land ahead of the clock: the next step's redraw takes them in */
+    if (fast.flow && fast.key === e.card.dataset.key) return;
+    return drawDetail(e.card.dataset.key);
+  }
   var W = e.spark.clientWidth; if (!W || !e.spark.clientHeight) return;
   var cv = e.cv;
   cv.style.transition = "none"; cv.style.transform = "none"; cv.style.width = W + "px";
@@ -1615,8 +1745,8 @@ function stopAbout(){ if (abLive){ abLive.stop(); abLive = null; } }
 var EGGS = [
   {id:"poster", name:"Poster view", glyph:"image",
    hint:"Knock three times on nothing, and the picture behind it all steps forward.",
-   what:"Every watch gathers into a pile at the bottom left, so the whole picture behind the board shows.",
-   how:"Pick Iris Valmont in Settings, Appearance: the background that comes with the character and every game poster both work. Then click three times quickly on an empty part of the board. Click the pile, or double click the picture, to bring everything back."},
+   what:"Every watch steps aside, so the whole picture behind the board shows.",
+   how:"Click three times quickly on an empty part of the board, in any character. Click the watches, or double click the picture, to bring everything back."},
   {id:"startle", name:"Startle Nit", glyph:"bolt",
    hint:"Where the makers sign their names, someone is watching. Wave too fast and see who flinches.",
    what:"Nit's frown softens and his eyes open wide, as if you made him jump.",
@@ -3291,9 +3421,11 @@ function drawDetail(key){
   /* closing, the axes go on the shrink's own clock, so the chart lands with the card */
   if (key === closingKey && e.shrink){ var sp = e.shrink.effect && e.shrink.effect.getComputedTiming().progress; a = sp == null ? 0 : 1 - sp; }
   e.cv.style.transition = "none"; e.cv.style.transform = "none"; e.cv.style.width = W + "px";
+  /* flowing, the clock is what draws it, every frame */
+  if (fast.flow && fast.key === key && !flowDraw){ fast.dirty = true; return; }
   var vals = detailHist || e.buf, n = Math.round(detailMins * 60);
   var o = {n:n, axes:Math.max(0, Math.min(1, a)), mins:detailMins, withHi:true, fixS:slowDrag ? slowDrag.S : null, thrHot:!!(slowHot || slowDrag)};
-  o.fv = fineVals(key, vals, (detailHist ? detailN : e.lastSample) - 1, n);
+  o.fv = fineVals(key, vals, lastSeq(e), n);
   drawLine(e.cv, vals, cfg[key], o);
   e.trend.textContent = trendWord(vals.slice(-n));
 }
@@ -3376,13 +3508,18 @@ function saveSlow(key, v){
 /* ---- 1s or 200 ms ----
    Only the open watch can be checked every 200 ms, only while it is open,
    and it opens at one second every time. History, numbers and alerts stay
-   at one a second: the faster checks are drawn, never stored or counted. On
-   the chart each second's own reading stays where it was, and the 200 ms
-   ones fill the straight line between, so nothing moves or re-scales either
-   way. Connection watches stay at one second (the note says why). */
-var FASTCPU = "12%";       /* measured: one watch open, 60 s at each rate, three rounds: +11.6% of one core */
+   at one a second: the faster checks are drawn, never stored or counted.
+   At 200 ms the chart runs on a clock, redrawn every frame: each reading is
+   placed by when it was sent and the line is drawn in up to the clock, so
+   it flows on evenly. The clock starts where the one-second chart stands
+   and, switched back, runs on until it meets the newest second again, so
+   neither way jumps. Connection watches stay at one second (the note says why). */
+var FASTCPU = "30%";       /* measured: one watch open, flowing, 60 s at each rate, three rounds: +29.7% of one core */
 var fast = null;
-function fastReset(){ if (fast) clearInterval(fast.timer); fast = {on:false, key:detailKey || "", at:0, m:{}, hi:-1, timer:0, busy:false}; }
+function fastReset(){
+  if (fast){ clearInterval(fast.timer); cancelAnimationFrame(fast.raf); }
+  fast = {on:false, key:detailKey || "", at:0, m:{}, hi:-1, timer:0, busy:false, anchor:null, flow:false, dirty:false, off:0, late:[], raf:0, t0:0};
+}
 fastReset();
 function fastAllowed(key){ var t = cfg[key]; return !!t && t.probe !== "tcp"; }
 function paintFast(){
@@ -3398,15 +3535,28 @@ function setFast(on){
   fast.on = on; fast.key = key;
   clearInterval(fast.timer); fast.timer = 0;
   api("/fast", {key:key, on:on});
-  if (on) fast.timer = setInterval(fineFetch, 200);
+  if (on){ fast.timer = setInterval(fineFetch, 200); fineFetch(); }
   paintFast(); sfx("select");
 }
 /* closing: back to one second at once; what was drawn stays until it has landed */
 function fastStop(){
+  fast.flow = false; cancelAnimationFrame(fast.raf);
   if (!fast.on) return;
   clearInterval(fast.timer); fast.timer = 0; fast.on = false;
   api("/fast", {key:fast.key, on:false});
 }
+/* when a one-second check left, from the newest one the engine has settled */
+function sentAt(seq){ var a = fast.anchor; return a[1] + (seq - a[0]) * 1000; }
+function lastSeq(e){ return (detailHist ? detailN : e.lastSample) - 1; }
+/* the right edge of the one-second chart: its newest reading, 200 ms ones included */
+function edgeOf(e){
+  var m = fast.m, end = lastSeq(e), k = 0;
+  while (m[(end + 1) * 5] !== undefined) end++;
+  while (k < 4 && m[end * 5 + k + 1] !== undefined) k++;
+  return {seq:end, k:k};
+}
+function edgeTime(e){ var d = edgeOf(e); return sentAt(d.seq) + d.k * 200; }
+function clockNow(){ return performance.timeOrigin + performance.now(); }
 function fineFetch(){
   if (fast.busy || !fast.on || detailKey !== fast.key) return;
   var f0 = fast, key = f0.key;
@@ -3416,40 +3566,90 @@ function fineFetch(){
     .then(function(f){
       f0.busy = false;
       if (fast !== f0) return;
+      if (f.main && f.main[0] >= 0) f0.anchor = f.main;
+      var now = clockNow(), first = !f0.at, e0 = els[key];
+      /* switching on, the chart as it stands is where the clock starts, and
+         readings from an earlier time at 200 ms are left out */
+      var pre = !f0.flow && e0 ? edgeOf(e0) : null;
       (f.rows || []).forEach(function(r){
+        if (first && pre && (r[1] < pre.seq || (r[1] === pre.seq && r[2] <= pre.k))){ f0.at = Math.max(f0.at, r[0]); return; }
         f0.at = Math.max(f0.at, r[0]); f0.hi = Math.max(f0.hi, r[1]);
         f0.m[r[1] * 5 + r[2]] = r[3] < 0 ? (r[2] ? -2 : -1) : r[3];
+        /* how late a reading reaches the page: the clock runs that far behind */
+        if (f0.anchor && r[3] >= 0 && !first) f0.late.push(now - sentAt(r[1]) - r[2] * 200);
       });
+      if (f0.late.length > 40) f0.late = f0.late.slice(-40);
       if (!f.fast && f0.on) api("/fast", {key:key, on:true});      /* the engine restarted: ask again */
-      if (f.rows && f.rows.length) drawSoon();
+      if (f0.on && !f0.flow && f0.anchor && pre) flowStart(pre);
     }).catch(function(){ f0.busy = false; });
 }
+function flowStart(pre){
+  var e = els[fast.key]; if (!e) return;
+  fast.off = clockNow() - (sentAt(pre.seq) + pre.k * 200);
+  fast.flow = true; fast.t0 = performance.now();
+  cancelAnimationFrame(fast.raf);
+  fast.raf = requestAnimationFrame(flowFrame);
+}
+function flowFrame(now){
+  var f = fast, e = els[f.key];
+  if (!f.flow || !e || detailKey !== f.key){ f.flow = false; return; }
+  var dt = Math.min(100, now - f.t0); f.t0 = now;
+  /* at 200 ms the clock stays just behind the latest reading; switched back,
+     it catches up with the newest second and hands over to the one-second chart */
+  var want = 0;
+  if (f.on){ var l = f.late.slice().sort(function(a, b){ return a - b; }); want = Math.min(2000, Math.max(250, (l.length ? l[Math.floor(l.length * .95)] : 400) + 80)); }
+  f.off += Math.max(-dt * .12, Math.min(dt * .12, want - f.off));
+  if (!f.on && clockNow() - f.off >= edgeTime(e)){ f.flow = false; drawDetail(f.key); return; }
+  var cv = e.cv, px = cv._fl && cv._fh ? (clockNow() - f.off - cv._fh) / 200 * cv._slotPx : Infinity;
+  if (!f.dirty && px >= 0 && px < cv._slotPx){
+    /* moved a whole device pixel at a time, the smallest step a screen shows:
+       every move costs the window a whole new frame */
+    if (Math.abs(px - cv._shiftPx) * (window.devicePixelRatio || 1) >= 1){
+      cv._shiftPx = px; cv._fl.c.style.transform = "translate3d(" + (-px).toFixed(2) + "px,0,0)";
+      if (chOn === cv) chartRead(cv);
+    }
+  } else { f.dirty = false; flowDraw = true; drawDetail(f.key); flowDraw = false; }
+  f.raf = requestAnimationFrame(flowFrame);
+}
+var flowDraw = false;
 /* the open chart at five points a second: each second's own reading, the
    200 ms ones after it where there are any, else the point on the straight
-   line to the next second, which is where the one-second chart draws it */
+   line to the next second, which is where the one-second chart draws it.
+   Flowing, each point also gets its place by when it was sent */
 function fineVals(key, vals, last, n){
-  var m = fast.m, nv = Math.min(vals.length, n);
-  if (fast.key !== key || fast.hi < last - nv + 1 || !nv) return null;
-  var b0 = vals.length - nv, out = [], real = [], kv = [], sec = vals.slice(-nv);
+  var m = fast.m, nv = Math.min(vals.length, n), flow = fast.flow && fast.anchor;
+  if (fast.key !== key || (!flow && fast.hi < last - nv + 1) || !nv) return null;
+  var b0 = vals.length - nv, out = [], real = [], kv = [], sec = vals.slice(-nv), pos = flow ? [] : null, tms = flow ? [] : null;
+  var head = flow ? clockNow() - fast.off : 0, N = 5 * (n - 1) + 1;
   var one = function(seq){ return seq <= last ? vals[b0 + nv - 1 - (last - seq)] : m[seq * 5]; };
   var end = last; while (m[(end + 1) * 5] !== undefined) end++;
+  var put = function(v, r, k, seq, s){
+    out.push(v); real.push(r); kv.push(k);
+    if (flow){ var t = sentAt(seq) + s * 200; pos.push((N - 1) - (head - t) / 200); tms.push(t); }
+  };
   for (var seq = last - nv + 1; seq <= end; seq++){
     var a = one(seq), b = seq < end ? one(seq + 1) : undefined;
-    out.push(a); real.push(1); kv.push(a);
+    put(a, 1, a, seq, 0);
     for (var s = 1; s <= 4; s++){
       var f = m[seq * 5 + s];
       if (f !== undefined){
-        out.push(f); real.push(1); kv.push(f);
+        put(f, 1, f, seq, s);
         if (seq <= last && f >= 0){ var si = nv - 1 - (last - seq); if (!(sec[si] >= f)) sec[si] = f; }
         continue;
       }
       if (b === undefined) break;
       var both = a != null && a >= 0 && b != null && b >= 0;
       /* a point on the straight line takes that second's colour, as the one-second line has it */
-      out.push(both ? a + (b - a) * s / 5 : null); real.push(0); kv.push(both ? Math.max(a, b) : null);
+      put(both ? a + (b - a) * s / 5 : null, 0, both ? Math.max(a, b) : null, seq, s);
     }
   }
-  return {vals:out, real:real, kv:kv, sec:sec};
+  /* flowing, the scale is the one-second readings in view at the clock */
+  var scale = null;
+  if (flow){
+    scale = [];
+    for (var q = last - nv + 1; q <= end; q++){ var tq = sentAt(q); if (tq <= head + 1 && tq >= head - (n - 1) * 1000 - 1) scale.push(one(q)); }
+  }
+  return {vals:out, real:real, kv:kv, sec:sec, pos:pos, tms:tms, head:head, scale:scale};
 }
 $("dFast").addEventListener("click", function(){ setFast(!fast.on); });
 $("dFast").addEventListener("keydown", function(ev){ if (ev.key === " " || ev.key === "Enter"){ ev.preventDefault(); setFast(!fast.on); } });

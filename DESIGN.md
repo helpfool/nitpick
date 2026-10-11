@@ -766,8 +766,12 @@ helpers that move things (`handoff`, `swapContent`, `swapText`,
   wiggles the way icons do on a phone held down: a slow swing of `--wiggle`
   either side of upright over `--dur-wiggle`, on `--ease-swing`, each a
   little out of step. Put back, each swings home before it stops.
-- **Poster view.** Entering it, any open column folds first, from whatever
-  state the board was in. The pile opens and closes under the pointer on
+- **Poster view.** Three clicks on the bare board, in any character. Entering
+  it, any open column folds first, from whatever state the board was in. In
+  the row layout the rows do not pile: each one, in its own place, shrinks
+  from its right edge leftwards over `--dur-pile` until only its name and
+  its ping are left, small, and comes back out on the same snap as the pile.
+  The pile opens and closes under the pointer on
   `--ease` over `--dur-pile`. Brought back, the whole stack goes home at
   once in one movement over `--dur-unpile` on `--ease-snap`: every watch
   starts and lands together, snapping most of the way in the first frames
@@ -919,18 +923,27 @@ answer, and a found one says what it is and how to do it again.
 
 **The board has two layouts**, switched by an icon among the header's: a
 grid, or one watch to a row at full width. A row reads left to right (its
-name, status and tags with the address under them; the ping and its word;
-with more shown, its numbers) and its chart starts at the row's right edge
-and runs left, fading out just under the last of the words. The choice is
-kept. Both carry the skin and everything a watch does: dragging, opening,
-slow and down, and poster view, where a row in the pile is its words alone.
+name, the address under it and the status and tags under that; the ping
+and its word; with more shown, its numbers) and its chart starts at the
+row's right edge and runs left, fading out just under the last of the words.
+The choice is kept. Both carry the skin and everything a watch does:
+dragging, opening, slow and down, and poster view.
+
+**A folded column shows no selection and no counts**: each Under the hood
+tab is its icon and its dot, and Live events each kind's icon, lit while
+there is any.
 
 **A watch is checked once a second**, everywhere. An open watch alone has a
 1s / 200 ms switch right above its chart, off every time it opens and back
 to one second when it closes. At 200 ms the history, the numbers and the
-alerts stay at one a second; the faster checks are only drawn. Each second's
-own reading stays where it was and the 200 ms ones fill the line between, on
-the same scale, so switching either way never moves or re-scales the chart.
+alerts stay at one a second; the faster checks are only drawn. At 200 ms the
+chart runs on a clock and is redrawn every frame: each reading is placed by
+when it was sent, the line is drawn in up to the clock at the right edge,
+and the clock stays just behind the newest reading, so the chart flows on
+evenly instead of stepping. Switched on, the clock starts where the
+one-second chart stands; switched back, it runs on until it meets the newest
+second and hands over. On the one-second scale both ways, so switching never
+moves or re-scales the chart.
 Beside it a quiet line in the muted text says what it costs, measured, not
 guessed. A connection watch stays at one second: opening five connections a
 second to one server is what trips rate limits and shows losses that are
@@ -1056,34 +1069,37 @@ and the character's name is the only name the interface uses: Iris Valmont
 (Glass), Lucien Charbonneau (Doodle), Vera Brandt (Slab), Nyx Arai (Neon) and
 Theodore Blackwell (Ink). The style words below are for this document and
 the code alone. `SKINS` in `web/skins.js` is the one place a character is
-bound to its skin, its picture (`pic`, in `assets/skins/`) and its
-background (`bg`, in `assets/skins/backgrounds/`); a new picture or
-background is a file dropped in and named there. A character with no
-background keeps the skin's own. A background is shown on the poster layer,
-under the same fade and blur a game poster gets, so everything over it reads
-the same, and poster view shows it whole. A game poster, where there is one,
-takes its place.
+bound to its skin and its picture (`pic`, in `assets/skins/`). Every
+character has a background of its own, behind the app for good: the file of
+the same name in `assets/skins/backgrounds/`. Which of them are there is
+found at start, so a new one is a file dropped in and nothing else; until
+then the skin's own background shows. A background is shown on the poster
+layer, under the same fade and blur a game poster gets, so everything over
+it reads the same, and poster view shows it whole. Nyx Arai alone offers the
+game posters: one picked takes the place of that character's own background.
 
 A skin is a whole look, not a colour nudged: surfaces, edges, depth,
 texture, type weight and how panels and windows are drawn all change, so
 switching between two of them feels like opening a different product. There
-are five. **Glass** is the default: every surface frosted glass over the game
-theme's poster, the boxes, the columns, the sidebar, the windows and every
+are five. **Glass** is the default: every surface frosted glass, the boxes, the columns, the sidebar, the windows and every
 popover, with the product's own colours.
 **Doodle** is ink on paper,
 every outline sketched by rough.js twice over, the chart drawn the same way
 and hatched under it while something is wrong. **Slab** is flat blocks, 3px
 black outlines and hard offset shadows, where a slow box floods yellow and a
-broken one pink. **Neon** is nothing but lit tube: a surface has no fill at
-all, its edge is the whole of it, and the chart is the same tube drawn a
-little thinner than an edge. Every word is lit too, a white core inside a
-coloured halo. Open a window or a watch and every other tube loses its power
-and goes dark, its words dimmed with it; nothing moves or resizes, only the
-light goes. Closed, they come back on and a few of them, never the same ones
-twice, stutter as they do. Apart from that, now and then and at no fixed
-time, one thing somewhere on screen misbehaves the way a real sign does: a
-word stutters, a letter drops out and comes back, an edge buzzes; it waits
-while the tubes are coming back on. **Ink** is sumi-e: hairlines instead of
+broken one pink. **Neon** is nothing but lit tube: a watch has no fill at
+all and no light inside it, its edge is the whole of it, a white-hot core
+whose glow spills out the same width on every side, narrower than the gap
+between two; the chart is the same tube drawn a little thinner. Every word
+is lit too, and whatever is picked burns brighter. Open a window or a watch
+and the wall behind goes nearly dark under one veil, so what is open reads
+on its own; the open watch has a dark surface of its own. Closed, the wall
+comes back and a few of its tubes, never the same ones twice, stutter as
+they do. Apart from that, often and at no fixed time, one thing on screen
+misbehaves the way a real sign does, a watch most often: its tube buzzes
+out and back, a word stutters, a letter drops out; it waits while the wall
+is coming back. Nothing in it dims by a filter: a filter over a glow makes
+every frame of a moving window redraw the wall. **Ink** is sumi-e: hairlines instead of
 cards, washes instead of fills, a brushed chart and a red seal on a watch
 that is down, all of it in Cormorant Garamond.
 
@@ -1099,9 +1115,7 @@ does. Every skin but Glass also swaps the product's colour tokens. Its values
 live together in one marked block at the end of style.css. Only top-level
 surfaces are frosted, because a frosted surface inside something that fades
 would lose what is behind it until the fade ended; and nothing that fades
-ever passes through a look it does not have at rest. A skin
-replaces the game theme: the posters belong to Glass, and every other skin
-brings its own background. A skin may use one face besides Saira: Slab
+ever passes through a look it does not have at rest. A skin may use one face besides Saira: Slab
 heads in Bebas Neue, Doodle is written in Caveat and Ink in Cormorant
 Garamond, every word of it, all under the SIL Open Font License and shipped in
 `web/fonts/`. No skin's surfaces use an image file (the pictures are the
@@ -1118,12 +1132,12 @@ the skin writes in. Switching cross-fades the whole window, unless Windows'
 animation effects are off.
 
 Appearance in Settings is built around them: the five characters first, each
-standing on its own look, then the chosen one's own settings under it.
-Clicking a character only selects it: a confirmation shows its look larger,
-with two watches drawn in it, and only confirming puts it on. For Iris
-Valmont the settings are the background and the game posters; for the others
-the page says why there is none and offers the way back. Per-character
-settings live in that second place.
+standing whole, head to foot, with nothing behind. The one worn now is in
+full colour with a bar under its name; the others wait greyed until pointed
+at; one clicked stands in colour with its bar dashed while a confirmation
+shows it beside its look, two watches drawn in it, and only confirming puts
+it on. Under them, what the chosen character can change: for Nyx Arai the
+game posters, for the others nothing yet, and nothing is shown.
 
 ## Licensing
 
