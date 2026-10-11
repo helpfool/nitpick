@@ -22,6 +22,8 @@ body{
   font-family:var(--font);            /* the token, never a family name */
   -webkit-font-smoothing:antialiased;cursor:none;touch-action:none;
 }
+/* the top keeps its own face; the app's --font is for the journey */
+.scene,#fallen,.foot,.toast{--font:"Figtree",system-ui,sans-serif;font-family:var(--font)}
 body.native-cursor,body.native-cursor *{cursor:auto}
 body.native-cursor button{cursor:pointer}
 a,button{cursor:none}
@@ -56,9 +58,9 @@ a,button{cursor:none}
 .plane[data-fx="cta"]{position:relative;top:-24px}
 
 /* ---- Nit's eyes ---- */
-.eyes{width:70%;max-width:min(560px,58.8vh)}
+.eyes{width:49%;max-width:min(392px,41.16vh);position:relative;top:-12px}
 /* a phone is barely wider than Nit, so leave him room to look about */
-@media (pointer: coarse) and (hover: none) and (any-hover: none){ .eyes{width:56%} }
+@media (pointer: coarse) and (hover: none) and (any-hover: none){ .eyes{width:39.2%} }
 .eyes svg{width:100%;height:auto;display:block;overflow:visible}
 .eyes path{fill:var(--eye)}
 
@@ -145,11 +147,96 @@ a,button{cursor:none}
   width:100%;height:100%;height:100dvh;
 }
 
+/* ---- the journey's windows: the app's frosted glass (web/style.css .sheet, .card) ---- */
+#journey{position:fixed;inset:0;z-index:7;pointer-events:none;overflow:hidden;color:var(--txt);
+  /* the app's Glass skin */
+  --line:rgba(240,246,252,.08); --line2:rgba(240,246,252,.15); --ctl:rgba(240,246,252,.08);
+  --sk-edgehi:rgba(255,255,255,.17)}
+.win{position:absolute;left:0;top:0;width:560px;border-radius:var(--r-win);visibility:hidden;transform-origin:50% 50%;--a:0}
+.win.end{width:760px}
+.win.on{visibility:visible}
+.win.hit{pointer-events:auto}
+.win > i{position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:var(--a)}
+.win > .g-shadow{box-shadow:var(--glass-shadow)}
+.win > .g-base{backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) contrast(var(--glass-contrast))}
+.win > .g-frost1{backdrop-filter:blur(calc(var(--glass-frost) / 2));-webkit-mask-image:var(--glass-mask-1);mask-image:var(--glass-mask-1)}
+.win > .g-frost2{backdrop-filter:blur(var(--glass-frost));-webkit-mask-image:var(--glass-mask-2);mask-image:var(--glass-mask-2)}
+.win > .g-tint{background:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom))}
+.win > .g-plate{top:auto;height:var(--glass-plate-h);border-top-left-radius:0;border-top-right-radius:0;
+  background:linear-gradient(180deg,transparent,var(--glass-plate))}
+.win > .g-sheen{background:radial-gradient(540px 330px at 50% 12%,var(--glass-sheen),transparent 70%)}
+.win > .g-lens{padding:var(--glass-lens-w);backdrop-filter:blur(var(--glass-blur)) brightness(var(--glass-lens)) saturate(var(--glass-sat));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}  /* raw-ok: a mask's opaque fill, not a colour */
+.win > .g-edge{box-shadow:inset 0 var(--bw-1) 0 var(--glass-edge-top),inset 0 calc(var(--bw-1) * -1) 0 var(--glass-bounce),inset 0 0 0 var(--bw-1) var(--glass-ring);
+  transition:box-shadow var(--dur-state) var(--ease)}
+/* the app's .card:hover: the edge one step brighter, nothing else */
+.win:hover > .g-edge{box-shadow:inset 0 var(--bw-1) 0 var(--glass-edge-top),inset 0 calc(var(--bw-1) * -1) 0 var(--glass-bounce),inset 0 0 0 var(--bw-1) var(--sk-edgehi)}
+.win > .g-grain{opacity:calc(var(--glass-grain) * var(--a));background-image:var(--grainimg);background-size:150px 150px}
+.win > .g-solid{opacity:0;background:var(--elev);border:var(--bw-1) solid var(--line2)}
+@media (prefers-reduced-transparency: reduce){
+  .win > i:not(.g-solid):not(.g-shadow){display:none}
+  .win > .g-solid{opacity:var(--a)}
+}
+.wbody{position:relative;display:flex;flex-direction:column;padding:var(--sp-16) var(--sp-24) var(--sp-24);opacity:var(--a)}
+
+/* a box, as the app lays it out open: name, address and status on the left, the reading on the right */
+.win .top{display:flex;align-items:flex-end;gap:var(--sp-8);min-width:0}
+.win .who{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-8)}
+.win .addr{color:var(--mute)}
+.win .sub{display:flex;align-items:center;gap:var(--sp-4);height:20px}
+.win .badge{display:inline-flex;align-items:center;gap:var(--sp-4);height:20px;padding:0 var(--sp-8);border-radius:var(--r-sm);white-space:nowrap;
+  color:var(--fastInk);background:var(--fastBg)}
+.win .badge i{width:6px;height:6px;border-radius:var(--r-circle);background:currentColor}
+.win .k-warn .badge{color:var(--slowInk);background:var(--slowBg)}
+.win .k-bad .badge{color:var(--badInk);background:var(--badBg)}
+.win .k-idle .badge{color:var(--mute);background:var(--ctl)}
+.win .readout{display:flex;flex-direction:column;align-items:flex-end;gap:var(--sp-4);flex:none}
+.win .val{display:flex;align-items:baseline;gap:var(--sp-4)}
+.win .now{color:var(--fastInk)}
+.win .k-warn .now{color:var(--slowInk)} .win .k-bad .now{color:var(--badInk)} .win .k-idle .now{color:var(--txt)}
+.win .unit{color:var(--dim)}
+.win .trend{color:var(--mute);white-space:nowrap}
+.win .spark{height:112px;margin-top:var(--sp-16);position:relative}
+.win .spark canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.win .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-16);margin:var(--sp-8) 0 0}
+.win .stats div{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-8);min-width:0;
+  padding:var(--sp-4) 0;border-top:var(--bw-1) solid var(--line)}
+.win .stats dt{color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.win .stats dd{color:var(--txt);flex:none}
+.win .stats dd.warn{color:var(--slowInk)} .win .stats dd.bad{color:var(--badInk)}
+
+/* the verdict, as the app's speed test gives one */
+.win .ehead{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-16)}
+.win .splab{color:var(--dim)}
+.win .ecap{color:var(--mute)}
+.win .spnums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-16);margin:var(--sp-16) 0 var(--sp-24)}
+.win .spnum{display:flex;flex-direction:column;gap:var(--sp-4)}
+.win .spval{display:flex;align-items:baseline;gap:var(--sp-8)}
+.win .spval b{color:var(--txt)}
+.win .spval i{font-style:normal;color:var(--dim)}
+.win .spnum small{color:var(--dim)}
+.win .spgrades{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-16)}
+.win .spgrade{display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line);min-width:0}
+.win .spgrade b{color:var(--dim)}
+.win .spgrade p{color:var(--mute)}
+.win .spgrade.k-ok b{color:var(--fastInk)} .win .spgrade.k-warn b{color:var(--slowInk)} .win .spgrade.k-bad b{color:var(--badInk)}
+.win .spsay{color:var(--mute);margin-top:var(--sp-16)}
+
+/* the app's type roles, in the app's face */
+.win .nm{font-size:calc(var(--t-verdict-size) * var(--fontSize));font-weight:var(--t-heading-weight);line-height:var(--t-heading-line);letter-spacing:calc(var(--t-heading-track) + var(--fontTrack))}
+.win .now{font-size:calc(var(--t-metric-xl-size) * 1.33 * var(--fontSize));font-weight:var(--t-metric-xl-weight);line-height:var(--t-metric-xl-line);letter-spacing:calc(var(--t-metric-xl-track) + var(--fontTrack));font-variant-numeric:tabular-nums}
+.win .spval b{font-size:calc(var(--t-display-size) * var(--fontSize));font-weight:var(--t-display-weight);line-height:var(--t-display-line);letter-spacing:calc(var(--t-display-track) + var(--fontTrack));font-variant-numeric:tabular-nums}
+.win .stats dd{font-size:calc(var(--t-metric-lg-size) * 0.8 * var(--fontSize));font-weight:var(--t-metric-lg-weight);line-height:1;letter-spacing:calc(var(--t-metric-lg-track) + var(--fontTrack));font-variant-numeric:tabular-nums}
+.win .spgrade b{font-size:calc(var(--t-verdict-size) * var(--fontSize));font-weight:var(--t-verdict-weight);line-height:var(--t-verdict-line);letter-spacing:calc(var(--t-verdict-track) + var(--fontTrack))}
+.win .unit,.win .trend,.win .spval i{font-size:calc(var(--t-metric-size) * var(--fontSize));font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));font-variant-numeric:tabular-nums}
+.win .addr,.win .stats dt,.win .spnum small,.win .spgrade p,.win .spsay,.win .ecap{font-size:calc(var(--t-body-sm-size) * var(--fontSize));font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
+.win .badge,.win .splab{font-size:calc(var(--t-label-micro-size) * var(--fontSize));font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));text-transform:uppercase}
+
 /* tokens.css swaps the ladder to the squircle radii; these are the shapes on
    this page that must stay round */
 @supports (corner-shape: squircle){
   *,*::before,*::after{ corner-shape:squircle }
-  #cursor,.toast{ corner-shape:round }
+  #cursor,.toast,.win .badge i{ corner-shape:round }
 }
 @media (prefers-reduced-motion: reduce){
   #cursor{display:none} body{cursor:auto}
@@ -202,6 +289,7 @@ a,button{cursor:none}
 </div>
 
 <canvas id="fx" aria-hidden="true"></canvas>
+<div id="journey" aria-hidden="true"></div>
 
 <div id="cursor" aria-hidden="true"></div>
 <div class="foot" id="foot"></div>
@@ -263,7 +351,8 @@ const T = (()=>{
   const o = {};
   for (const n of ["slate-1","slate-2","slate-3","slate-5","slate-6","slate-7",
                    "slate-8","slate-9","slate-11","slate-12",
-                   "jade-9","jade-11","amber-9","amber-11","red-9","red-11"])
+                   "jade-9","jade-11","amber-9","amber-11","red-9","red-11",
+                   "fast","slow","bad"])
     o[n.replace("-","")] = solve(raw("--" + n));
   o.mix = (c, pct) => solve("color-mix(in srgb," + c + " " + pct + "%,transparent)");
   return o;
@@ -691,7 +780,7 @@ for (const k of FXKEYS) FX.planeFade[k] = 1;
 
 /* the eye goes from lit to dark as the camera closes */
 const rgbOf = c => c.match(/[\d.]+/g).map(Number);
-const EYE_LIT = rgbOf(T.slate12), EYE_DARK = rgbOf(T.slate1);
+const EYE_LIT = rgbOf(T.slate12), EYE_DARK = rgbOf(T.slate1), EYE_RED = rgbOf(T.red9);
 const mixRGB = (a, b, t) => [lerp(a[0],b[0],t), lerp(a[1],b[1],t), lerp(a[2],b[2],t)];
 const rgbStr = a => "rgb(" + (a[0]|0) + "," + (a[1]|0) + "," + (a[2]|0) + ")";
 
@@ -787,8 +876,12 @@ function drawEyes(dt, ctaPull, focusPoint){
   const ox = eye.lookX.v * 0.42, oy = eye.lookY.v * 0.40;
   // the mark's own corners (RROUND, nit-core.js), never a frown
   const o = { r0: RROUND, r1: RROUND, r2: RROUND, r3: RROUND, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
-  EYES.L = eyePath(lx + ox*(1 + (dx<0?0.35:0)), y + oy, EYE.w, h, o);
-  EYES.R = eyePath(rx + ox*(1 + (dx>0?0.35:0)), y + oy, EYE.w, h, o);
+  // a temper: each inner top corner drops a little and sharpens, a mild frown
+  const fr = rage();
+  const oL = Object.assign({}, o, { c1y: fr*0.13, r1: RROUND*(1 - fr*0.35) });
+  const oR = Object.assign({}, o, { c0y: fr*0.13, r0: RROUND*(1 - fr*0.35) });
+  EYES.L = eyePath(lx + ox*(1 + (dx<0?0.35:0)), y + oy, EYE.w, h, oL);
+  EYES.R = eyePath(rx + ox*(1 + (dx>0?0.35:0)), y + oy, EYE.w, h, oR);
   EYES.both = new Path2D();
   EYES.both.addPath(EYES.L); EYES.both.addPath(EYES.R);
   return box;
@@ -814,6 +907,7 @@ addEventListener("pointerdown", e=>{
   RAGE.hits.push(now);
   while (RAGE.hits.length && now - RAGE.hits[0] > 1700) RAGE.hits.shift();
 });
+const rage = () => RAGE.v > 0.004 ? RAGE.v : 0;   // what the eyes show of it
 function stepRage(dt, now){
   while (RAGE.hits.length && now - RAGE.hits[0] > 1700) RAGE.hits.shift();
   const want = clamp((RAGE.hits.length - 2)/5, 0, 1);
@@ -1094,7 +1188,7 @@ if (!TOUCH) addEventListener("wheel", e=>{
   e.preventDefault();
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? VH : 1;
   const d = clamp(e.deltaY * unit, -220, 220);
-  if (d) W.pt = clamp(W.pt + d/2600, 0, 1);
+  if (d) W.pt = clamp(W.pt + d/1150, 0, 1);
 }, {passive:false});
 addEventListener("touchmove", e=>e.preventDefault(), {passive:false});
 
@@ -1109,7 +1203,7 @@ const NET = navigator.connection || navigator.mozConnection || navigator.webkitC
 
 const D = {
   ping:null, wobble:null, fps:60, answering:false,
-  pingH:[], fpsH:[], nextFpsH:0,
+  pingH:[], fpsH:[], cpuH:[], nextFpsH:0,
   rtts:[], fails:0, busy:false,
   nextProbe:0, said:"", lines:null, lineKey:"",
   loss:0.2, cpuL:38, gpuL:54, memP:42, bgL:18, hops:11, drv:0
@@ -1170,23 +1264,43 @@ function probe(){
     .finally(()=>{ D.busy = false; });
 }
 
-/* one plain sentence, and it follows the numbers */
-function verdict(){
-  const p = D.ping, w = wob(), f = Math.round(D.fps);
-  if (p == null) return f < 45
-    ? "I can't reach anything from here, but this machine is already struggling at " + f + " frames a second."
-    : "I can't reach anything from here, so I can't tell you about your connection yet.";
-  const ms = Math.round(p);
-  const netBad  = p > 110 || w > 22 || D.loss > 2;
-  const netWarn = p > 45 || w > 8;
-  const rigBad  = f < 38, rigWarn = f < 55;
-  if (netBad && rigBad) return "Both, I'm afraid. " + ms + " ms out there, and only " + f + " frames a second in here.";
-  if (netBad)  return "It's your connection. " + ms + " ms is the kind of delay that loses fights.";
-  if (rigBad)  return "It's this machine, not the internet. " + f + " frames a second is too few to aim with.";
-  if (netWarn) return "Your connection is a little unsteady — " + ms + " ms, wandering by " + w.toFixed(0) + ". Playable, but you'll feel it.";
-  if (rigWarn) return "The internet is fine. It's this machine, dipping to " + f + " frames a second.";
-  return "Nothing wrong here. " + ms + " ms and a steady " + f + " — this is a good day.";
+/* the speed test's grading (web/speed.js), on what a page can measure */
+const AIM = { lat:[[10,20],[20,10],[50,5],[100,0],[500,-10],[Infinity,-20]],
+              jit:[[10,10],[20,5],[100,0],[500,-10],[Infinity,-20]] };
+const aim = (b, v) => { for (const [lim, pts] of AIM[b]) if (v < lim) return pts; return 0; };
+const GRADES = ["bad","poor","average","good","great"];
+const gradeOf = (pts, edges) => GRADES[edges.filter(e => pts >= e).length];
+// packet loss and lag under load cannot be measured from a page: scored at their best band
+const UNMEASURED = 10 + 20;
+const GRADEWORD = {great:"Great", good:"Good", average:"Average", poor:"Poor", bad:"Bad"};
+const gradeKind = g => g === "great" || g === "good" ? "ok" : g === "bad" ? "bad" : "warn";
+const GRADESAY = {
+  gaming:{great:"Fights feel instant. Nothing about this line will cost you a round.",
+          good:"Smooth for any online game. You will not notice the connection.",
+          average:"Fine for most games. In fast shooters a shot may land a moment late now and then.",
+          poor:"Expect lag in fast games: shots that land late, players that jump.",
+          bad:"Online games will feel broken: rubber-banding, late shots, dropped matches."},
+  calls:{great:"Calls are clear and in sync, even with video on.",
+          good:"Calls work well, with a rare stutter at most.",
+          average:"Voice is fine; video may freeze for a moment now and then.",
+          poor:"Expect talking over each other, frozen video and a robotic voice.",
+          bad:"Calls will cut out. Voice only, if at all."}
+};
+/* jitter as the speed test takes it: the mean step between one round trip and the next */
+function jitter(){
+  const r = D.rtts;
+  if (r.length < 3) return null;
+  let s = 0;
+  for (let i=1;i<r.length;i++) s += Math.abs(r[i] - r[i-1]);
+  return s/(r.length - 1);
 }
+function grades(){
+  if (D.ping == null || D.rtts.length < 3) return null;
+  const lat = aim("lat", D.ping);
+  return { gaming: gradeOf(Math.max(0, lat + UNMEASURED), [5, 15, 25, 30]),
+           calls:  gradeOf(Math.max(0, lat + UNMEASURED + aim("jit", jitter())), [5, 15, 25, 40]) };
+}
+const msKind = ms => ms < 60 ? "ok" : ms < 260 ? "warn" : "bad";
 
 function stepDiag(dt, now, live){
   for (const m of SIM){
@@ -1195,8 +1309,8 @@ function stepDiag(dt, now, live){
   }
   if (now > D.nextFpsH){
     D.nextFpsH = now + 180;
-    D.fpsH.push(D.fps);
-    if (D.fpsH.length > 72) D.fpsH.shift();
+    D.fpsH.push(D.fps); D.cpuH.push(D.cpuL);
+    if (D.fpsH.length > 72){ D.fpsH.shift(); D.cpuH.shift(); }
   }
   if (!live) return;
   if (now > D.nextProbe && D.fails < 3 && document.visibilityState === "visible"){
@@ -1209,17 +1323,13 @@ function stepDiag(dt, now, live){
    THE JOURNEY
    One camera. It starts at rest, pushes toward Nit's right eye, and carries
    on through it into a volume of falling code with the readings floating in
-   it. Everything is drawn on one canvas, behind the eye and clipped to it
+   it. The rain is drawn on one canvas, behind the eye and clipped to it
    until the camera has passed through.
    ====================================================================== */
 const fxc = $("fx"), fx = fxc.getContext("2d");
-const TAU = Math.PI*2;
-const TONE = [T.jade11, T.amber11, T.red11, T.slate11];
-const FG = T.slate12, FAINT = T.slate11;
-const rgba = (c,a) => T.mix(c, a*100);
 
 /* camera, in the same units as the volume */
-const FOCAL = 1100, RUN = 7900, T_EYE = 0.22, T_READ = 0.46;
+const FOCAL = 1100, RUN = 7900, T_EYE = 0.22;
 let camZ = 0, Fx = 0, Fy = 0;              // where the camera is aimed, on screen
 
 /* ---------------- the code rain ----------------
@@ -1276,7 +1386,20 @@ function clearCell(c, i, row){
   c.fillStyle = T.slate1; c.fillRect(i*SW, row*CELL_A, SW, CELL_A);
   c.globalCompositeOperation = "source-over";
 }
+/* the rain falls in step with the camera: one second of it per RAIN_K of travel */
+const RAIN_K = 360;
+let rainZ = 0;
 function stepRain(dt){
+  if (dt <= 0) return;
+  const n = Math.min(8, Math.ceil(dt/0.05));
+  for (let k=0;k<n;k++) rainTick(dt/n);
+  // the out-of-focus copy, in two cheap steps
+  tctx.clearRect(0, 0, tcv.width, tcv.height);
+  tctx.drawImage(acv, 0, 0, tcv.width, tcv.height);
+  bctx.clearRect(0, 0, AW, AH);
+  bctx.drawImage(tcv, 0, 0, tcv.width, tcv.height, 0, 0, AW, AH);
+}
+function rainTick(dt){
   const c = actx;
   c.globalCompositeOperation = "destination-out";
   c.fillStyle = T.mix(T.slate1, (1 - Math.exp(-2.35*dt))*100);
@@ -1286,9 +1409,9 @@ function stepRain(dt){
   c.textAlign = "center"; c.textBaseline = "top";
   for (let i=0;i<STRIPS;i++){
     const s = STRIP[i], x = i*SW + SW/2;
-    s.t += dt;
-    if (s.t >= s.iv){
-      s.t = 0;
+    s.t = Math.min(s.t + dt, s.iv*4);
+    while (s.t >= s.iv){
+      s.t -= s.iv;
       // the glyph that was the head hands its brightness back to the green
       clearCell(c, i, s.row);
       c.fillStyle = RAIN.trail;
@@ -1300,7 +1423,7 @@ function stepRain(dt){
       c.fillText(s.last, x, s.row*CELL_A);
     }
     // a glyph somewhere down the tail changes where it stands
-    if (Math.random() < 0.3){
+    if (Math.random() < 1 - Math.exp(-18*dt)){
       const back = 2 + ((Math.random()*9)|0);
       const r = (s.row - back + ROWS) % ROWS;
       clearCell(c, i, r);
@@ -1308,428 +1431,192 @@ function stepRain(dt){
       c.fillText(RAINSET[(Math.random()*RAINSET.length)|0], x, r*CELL_A);
     }
   }
-  // the out-of-focus copy, in two cheap steps
-  tctx.clearRect(0, 0, tcv.width, tcv.height);
-  tctx.drawImage(acv, 0, 0, tcv.width, tcv.height);
-  bctx.clearRect(0, 0, AW, AH);
-  bctx.drawImage(tcv, 0, 0, tcv.width, tcv.height, 0, 0, AW, AH);
 }
 
 /* ======================================================================
-   THE CARDS
-   Three of them, floating in the space at a slight angle, roughly facing the
-   camera. Frosted glass, lit from the front, with the rain behind showing
-   only faintly through. Nothing of them exists until the eye is behind us.
+   THE WINDOWS
+   Three of the app's own windows, in its frosted glass, one after another
+   down the corridor, then Nit's verdict. They face the camera and never
+   tilt: they grow as it nears and slide out of the way as it passes.
    ====================================================================== */
-const PW = 900, PH = 560;                    // the card's own design space
-const PLW = 780, PLH = PLW*PH/PW;            // card size in the world
-const VIEW = 820;                            // where a click travels to
-const HOVZ = 0.92;                           // hover comes only a little closer
-let hoverAmt = 0;                            // how much any panel is hovered
-const CARD_R = 46;                           // corner radius, in design units
-const UI = getComputedStyle(document.documentElement).getPropertyValue("--font").trim();
-const uiF = (px,w) => (w||400) + " " + px.toFixed(1) + "px " + UI;
-/* Apple's dark-background system colours, on charcoal */
-/* Slate for chrome and data, the status scales only for status. */
-const AP = { ink:T.slate12, ink2:T.slate11, ink3:T.slate11, line:T.slate12 };
-const HUE = [T.jade11, T.amber11, T.red11, T.slate11];     // text: step 11
-const FILL = [T.jade9, T.amber9, T.red9, T.slate9];        // fills: step 9
-const RULE = T.mix(T.slate12, 9);
-let ux = null, cardHV = 0;                   // the buffer a card is drawing into
-function sp(v){ ux.letterSpacing = v; }
+const journey = $("journey");
+const GLASS = ["shadow","base","frost1","frost2","tint","plate","sheen","lens","edge","grain","solid"]
+  .map(k => '<i class="g-' + k + '"></i>').join("");
+const WIN_T = [0.36, 0.52, 0.68];                   // where each is at reading distance
+const W_IN = 2300, W_FULL = 1700, W_PASS = 950, W_OUT = 450;
+const T_END = 0.80;                                 // the verdict arrives from here
 
-/* A true squircle, from the rig's own superellipse. The rig samples its corner
-   as points; joining them with cubics, and giving each end the exact tangent of
-   the edge it meets, makes the outline a real curve that stays clean at any
-   size, tilt or moment of an animation. */
-const ARC = { p:[], moveTo(x,y){ this.p.push([x,y]); }, lineTo(x,y){ this.p.push([x,y]); } };
-function seArc(c, s, v, e){
-  ARC.p = [];
-  seCorner(ARC, s, v, e);
-  const p = [s, ...ARC.p], n = p.length;
-  const cx = s[0] + e[0] - v[0], cy = s[1] + e[1] - v[1];
-  const T = [];
-  for (let i=0;i<n;i++){
-    if (i === 0)        T.push(u2(e[0] - cx, e[1] - cy));
-    else if (i === n-1) T.push(u2(cx - s[0], cy - s[1]));
-    else                T.push(u2(p[i+1][0] - p[i-1][0], p[i+1][1] - p[i-1][1]));
-  }
-  for (let i=0;i<n-1;i++){
-    const A = p[i], B = p[i+1], L = Math.hypot(B[0]-A[0], B[1]-A[1])/3;
-    c.bezierCurveTo(A[0] + T[i][0]*L,   A[1] + T[i][1]*L,
-                    B[0] - T[i+1][0]*L, B[1] - T[i+1][1]*L, B[0], B[1]);
-  }
-}
-function squircle(c, x, y, w, h, r){
-  r = Math.min(r, w/2, h/2);
-  c.beginPath();
-  c.moveTo(x + r, y);
-  c.lineTo(x + w - r, y);      seArc(c, [x+w-r, y], [x+w, y], [x+w, y+r]);
-  c.lineTo(x + w, y + h - r);  seArc(c, [x+w, y+h-r], [x+w, y+h], [x+w-r, y+h]);
-  c.lineTo(x + r, y + h);      seArc(c, [x+r, y+h], [x, y+h], [x, y+h-r]);
-  c.lineTo(x, y + r);          seArc(c, [x, y+r], [x, y], [x+r, y]);
-  c.closePath();
-}
-/* how far the squircle's edge sits in from the top, at a given x */
-function cornerInset(x){
-  let t = 0;
-  if (x < CARD_R) t = (CARD_R - x)/CARD_R;
-  else if (x > PW - CARD_R) t = (x - (PW - CARD_R))/CARD_R;
-  else return 0;
-  return CARD_R*(1 - Math.pow(Math.max(0, 1 - Math.pow(t, SEN)), 1/SEN));
-}
+/* the glass's grain, as the app makes it */
+(function(){
+  try {
+    const c = document.createElement("canvas"); c.width = c.height = 150;
+    const x = c.getContext("2d"), d = x.createImageData(150, 150), px = d.data;
+    for (let i=0;i<px.length;i+=4){ const v = 150 + Math.random()*62; px[i] = px[i+1] = px[i+2] = v; px[i+3] = 14; }
+    x.putImageData(d, 0, 0);
+    document.documentElement.style.setProperty("--grainimg", 'url("' + c.toDataURL() + '")');
+  } catch(e){}
+})();
 
-/* ---- the pieces a panel is built from ----
-   A panel is 900 wide in its own space but only about 0.42 to 0.67 of that on
-   screen, so every size here is roughly twice what it would be in a page.
-   Three weights only: 400 supporting, 500 values, 600 labels and titles.
-   Every measure below is a multiple of eight, so the three share one rhythm. */
-const M = 56, CW = PW - M*2;
-const TRK_LAB = "0.07em", TRK_MID = "0px", TRK_BIG = "-0.02em";
-
-/* Canvas has no font-variant-numeric, so tabular figures are drawn: every
-   digit sits in a cell as wide as the widest one and never shifts sideways. */
-const DWC = new Map();
-function digitW(c){
-  const k = c.font + "|" + c.letterSpacing;
-  let w = DWC.get(k);
-  if (w === undefined){
-    w = 0;
-    for (let i=0;i<10;i++) w = Math.max(w, c.measureText(String(i)).width);
-    if (DWC.size > 96) DWC.clear();
-    DWC.set(k, w);
-  }
+function makeWin(cls, body){
+  const w = document.createElement("section");
+  w.className = "win" + (cls ? " " + cls : "");
+  w.innerHTML = GLASS + '<div class="wbody">' + body + '</div>';
+  w.addEventListener("pointerdown", e => e.stopPropagation());     // a click on a window does nothing
+  journey.appendChild(w);
   return w;
 }
-const isNum = ch => ch >= "0" && ch <= "9";
-function numW(c, s){
-  const dw = digitW(c);
-  let w = 0;
-  for (const ch of s) w += isNum(ch) ? dw : c.measureText(ch).width;
-  return w;
-}
-function numText(c, s, x, y, right){
-  const dw = digitW(c), prev = c.textAlign;
-  let cx = right ? x - numW(c, s) : x;
-  c.textAlign = "left";
-  for (const ch of s){
-    if (isNum(ch)){ c.fillText(ch, cx + (dw - c.measureText(ch).width)/2, y); cx += dw; }
-    else { c.fillText(ch, cx, y); cx += c.measureText(ch).width; }
-  }
-  c.textAlign = prev;
-}
-/* the largest size at or below px that still fits w */
-function fitFont(txt, px, wt, w, floor){
-  ux.font = uiF(px, wt);
-  const m = ux.measureText(txt).width;
-  if (m > w) ux.font = uiF(Math.max(floor, px*w/m), wt);
-}
-function fitNum(txt, px, wt, w, floor){
-  ux.font = uiF(px, wt);
-  const m = numW(ux, txt);
-  if (m > w) ux.font = uiF(Math.max(floor, px*w/m), wt);
-}
-function rule(y){
-  ux.strokeStyle = RULE; ux.lineWidth = 1.5;
-  ux.beginPath(); ux.moveTo(M, y); ux.lineTo(PW - M, y); ux.stroke();
-}
+const q = (w, sel) => w.querySelector(sel);
+const statsHTML = list => list.map(([k, v, g]) =>
+  '<div><dt>' + k + '</dt><dd' + (g === 1 ? ' class="warn"' : g === 2 ? ' class="bad"' : '') + '>' + v + '</dd></div>').join("");
 
-function chart(x, y, w, h, hist, col, now){
-  const c = ux;
-  squircle(c, x, y, w, h, 16);
-  c.save(); c.clip();
-  c.fillStyle = T.mix(T.slate12, 3); c.fillRect(x, y, w, h);
-  c.strokeStyle = T.mix(T.slate12, 5); c.lineWidth = 1;
-  c.beginPath(); c.moveTo(x, y + h/2); c.lineTo(x + w, y + h/2); c.stroke();
-  if (hist.length >= 2){
-    let lo = Infinity, hi = -Infinity;
-    for (const v of hist){ if (v < lo) lo = v; if (v > hi) hi = v; }
-    const pad = Math.max((hi-lo)*0.3, hi*0.06 + 0.001);
-    lo -= pad; hi += pad;
-    const n = hist.length, sx = w/(n-1), k = (h-32)/Math.max(hi-lo, 0.001);
-    const px = i => x + i*sx, py = i => y + h - 16 - (hist[i]-lo)*k;
-
-    c.beginPath(); c.moveTo(px(0), py(0));
-    for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
-    c.lineTo(x+w, y+h); c.lineTo(x, y+h); c.closePath();
-    const g = c.createLinearGradient(0, y, 0, y+h);
-    g.addColorStop(0, T.mix(col, 20)); g.addColorStop(1, T.mix(col, 0));
-    c.fillStyle = g; c.fill();
-
-    c.beginPath(); c.moveTo(px(0), py(0));
-    for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
-    c.strokeStyle = col; c.lineWidth = 4; c.lineJoin = "round"; c.lineCap = "round"; c.stroke();
-
-    const hx = px(n-1), hy = py(n-1);
-    c.fillStyle = T.mix(col, 18);
-    c.beginPath(); c.arc(hx, hy, 12 + 1.5*Math.sin(now/560), 0, TAU); c.fill();
-    c.fillStyle = col; c.beginPath(); c.arc(hx, hy, 6, 0, TAU); c.fill();
-  }
-  c.restore();
-}
-
-function bar(x, y, w, label, val, pct, col){
-  const c = ux;
-  c.textAlign = "left"; sp(TRK_MID);
-  fitFont(label, 32, 400, w*0.60, 26); c.fillStyle = AP.ink2;
-  c.fillText(label, x, y);
-  fitNum(val, 40, 500, w*0.36, 30); c.fillStyle = AP.ink;
-  numText(ux, val, x + w, y, true);
-  const by = y + 16, bh = 12;
-  c.fillStyle = T.mix(T.slate12, 9);
-  squircle(c, x, by, w, bh, bh/2); c.fill();
-  const fw = Math.max(bh, w*clamp(pct/100, 0, 1));
-  c.fillStyle = col;
-  squircle(c, x, by, fw, bh, bh/2); c.fill();
-}
-
-function stats(list, x, y, w){
-  const c = ux, n = list.length, slot = w/n, inner = slot - 32;
-  for (let i=0;i<n;i++){
-    const it = list[i], sx = x + slot*i;
-    c.textAlign = "left"; sp(TRK_LAB);
-    fitFont(it.k, 28, 600, inner, 22); c.fillStyle = AP.ink3;
-    c.fillText(it.k, sx, y);
-    sp(TRK_MID); fitNum(it.v, 46, 500, inner, 32);
-    c.fillStyle = it.g === undefined ? AP.ink : HUE[it.g];
-    numText(ux, it.v, sx, y + 48, false);
-  }
-}
-
-/* ---- the panel surface: charcoal frosted glass, quiet and restrained ---- */
-function card(title, value, unit, note, tag, tagCol){
-  const c = ux;
-  c.clearRect(0, 0, PW, PH);
-  const solid = cardHV;                       // pointing at it settles the glass
-  squircle(c, 0, 0, PW, PH, CARD_R);
-  const g = c.createLinearGradient(0, 0, 0, PH);
-  g.addColorStop(0, T.mix(T.slate3, lerp(87.5, 98.5, solid)));
-  g.addColorStop(1, T.mix(T.slate2, lerp(91.5, 99.2, solid)));
-  c.fillStyle = g; c.fill();
-  c.save(); c.clip();
-  c.strokeStyle = T.mix(T.slate12, 13); c.lineWidth = 2;
-  c.beginPath(); c.moveTo(CARD_R*0.7, 1); c.lineTo(PW - CARD_R*0.7, 1); c.stroke();
-  c.restore();
-  squircle(c, 0.75, 0.75, PW-1.5, PH-1.5, CARD_R);
-  c.strokeStyle = T.mix(T.slate12, 10); c.lineWidth = 1.5; c.stroke();
-
-  c.textBaseline = "alphabetic"; c.textAlign = "left";
-  sp(TRK_LAB); c.font = uiF(28, 600); c.fillStyle = AP.ink3;
-  c.fillText(title.toUpperCase(), M, 64);
-  if (tag){                                   // a status, or the honest disclaimer
-    c.textAlign = "right"; c.font = uiF(26, 600);
-    c.fillStyle = tagCol || AP.ink3;
-    c.fillText(tag, PW - M, 64);
-    c.textAlign = "left";
-  }
-  sp(TRK_BIG); fitNum(value, 128, 500, CW*0.74, 88); c.fillStyle = AP.ink;
-  const vw = numW(c, value);
-  numText(c, value, M, 200, false);
-  if (unit){                                  // the unit rides beside the number
-    sp(TRK_MID); c.font = uiF(48, 500); c.fillStyle = AP.ink2;
-    c.fillText(unit, M + vw + 16, 200);
-  }
-  sp(TRK_MID); fitFont(note, 30, 400, CW, 24); c.fillStyle = AP.ink2;
-  c.fillText(note, M, 248);
-  rule(272);
-}
-
-/* every measure below sits on the eight grid: 296 content, 456 rule, 488/536 */
-const CARDS = [
-  { y:-20, sy:-0.3, draw(P, now){
-      ux = P.ctx;
-      const nl = netLine(), st = steady();
-      const ans = D.answering ? ["ANSWERING", T.jade11]
-                : D.rtts.length ? ["NO ANSWER", T.red11] : ["WAITING", AP.ink3];
-      card("Connection", D.ping == null ? "—" : String(Math.round(D.ping)), "ms",
-        "Round trip to this server, measured live", ans[0], ans[1]);
-      chart(M, 296, CW, 136, D.pingH, AP.line, now);
-      rule(456);
-      stats([
-        { k:"WOBBLE", v:D.rtts.length < 3 ? "—" : D.wobble.toFixed(1) + " ms", g:D.rtts.length < 3 ? 3 : band(D.wobble, 8, 22) },
-        { k:"STEADY", v:st[0], g:st[1] },
-        { k:"LINK", v:nl[0], g:nl[1] },
-        { k:"HOPS", v:String(Math.round(D.hops)), g:band(D.hops, 14, 20) }
-      ], M, 488, CW);
+/* each box: what the app would show on it, from the same readings as before */
+const BOXES = [
+  { name:"Connection", addr:"Round trip to this server, measured live", unit:"ms", hist:()=>D.pingH,
+    read(){
+      const k = D.answering ? msKind(D.ping) : D.rtts.length ? "bad" : "idle";
+      return { k, badge: D.answering ? "Answering" : D.rtts.length ? "No answer" : "Waiting",
+        now: D.ping == null ? "—" : String(Math.round(D.ping)), trend: steady()[0],
+        stats: [["Wobble", D.rtts.length < 3 ? "—" : D.wobble.toFixed(1) + " ms", D.rtts.length < 3 ? 0 : band(D.wobble, 8, 22)],
+                ["Best", D.rtts.length ? Math.round(Math.min(...D.rtts)) + " ms" : "—", 0],
+                ["Link", netLine()[0], netLine()[1] % 3],
+                ["Hops", String(Math.round(D.hops)), band(D.hops, 14, 20)]] };
     } },
-  { y:14, sy:-1.0, draw(P, now){
-      ux = P.ctx;
-      card("This machine", String(Math.round(D.fps)), "fps",
-        "Frames this page is drawing on your machine", "", null);
-      chart(M, 296, CW, 136, D.fpsH, AP.line, now);
-      rule(456);
-      stats([
-        { k:"FRAME TIME", v:(1000/Math.max(D.fps,1)).toFixed(1) + " ms", g:D.fps >= 55 ? 0 : 1 },
-        { k:"PROCESSOR", v:CORES ? CORES + " cores" : "—", g:CORES ? 0 : 3 },
-        { k:"MEMORY", v:GIB ? GIB + " GB" : "—", g:GIB ? 0 : 3 }
-      ], M, 488, CW);
+  { name:"This machine", addr:"Frames this page is drawing on your machine", unit:"fps", hist:()=>D.fpsH,
+    read(){
+      const f = Math.round(D.fps), k = f >= 55 ? "ok" : f >= 38 ? "warn" : "bad";
+      return { k, badge: {ok:"Smooth", warn:"Dipping", bad:"Struggling"}[k], now:String(f),
+        trend: (1000/Math.max(D.fps, 1)).toFixed(1) + " ms a frame",
+        stats: [["Frame time", (1000/Math.max(D.fps,1)).toFixed(1) + " ms", D.fps >= 55 ? 0 : 1],
+                ["Processor", CORES ? CORES + " cores" : "—", 0],
+                ["Memory", GIB ? GIB + " GB" : "—", 0],
+                ["Display scale", Math.round((devicePixelRatio || 1)*100) + " %", 0]] };
     } },
-  { y:-12, sy:-0.3, draw(P, now){
-      ux = P.ctx;
-      card("Load", String(Math.round(D.cpuL)), "%",
-        "Processor load. None of it is measured.", "SAMPLE DATA", AP.ink3);
-      [["Graphics", D.gpuL, band(D.gpuL, 80, 92)],
-       ["Memory pressure", D.memP, band(D.memP, 72, 89)]]
-        .forEach((r, k)=> bar(M, 304 + k*88, CW, r[0], Math.round(r[1]) + " %", r[1], FILL[r[2]]));
-      rule(456);
-      stats([
-        { k:"BACKGROUND", v:Math.round(D.bgL) + " %", g:band(D.bgL, 45, 70) },
-        { k:"LOST DATA", v:D.loss.toFixed(1) + " %", g:band(D.loss, 1, 3) },
-        { k:"DRIVERS", v:D.drv < 0.5 ? "Current" : "Stale", g:D.drv < 0.5 ? 0 : 1 }
-      ], M, 488, CW);
+  { name:"Load", addr:"Processor load. None of it is measured.", unit:"%", hist:()=>D.cpuH,
+    read(){
+      return { k:"idle", badge:"Sample data", now:String(Math.round(D.cpuL)), trend:"not measured",
+        stats: [["Graphics", Math.round(D.gpuL) + " %", band(D.gpuL, 80, 92)],
+                ["Memory pressure", Math.round(D.memP) + " %", band(D.memP, 72, 89)],
+                ["Background", Math.round(D.bgL) + " %", band(D.bgL, 45, 70)],
+                ["Lost data", D.loss.toFixed(1) + " %", band(D.loss, 1, 3)]] };
     } }
 ];
-if (!TOUCH) for (const p of CARDS){
-  const cv = document.createElement("canvas");
-  cv.width = PW; cv.height = PH;
-  p.buf = { cv, ctx:cv.getContext("2d"), next:0, w:0, hv:0 };
-  p.hv = 0; p.lockF = 1; p.quad = null; p.vis = 0; p.x = 0; p.z = 0; p.yaw = 0;
-}
-/* Redraw the card at the size it actually covers on screen, at the display's
-   density, so it is never a small picture stretched large. Stepped, so a slow
-   approach does not reallocate every frame. */
-function fitBuf(p, sw){
-  const want = clamp(Math.round(sw*gdpr/128)*128, 512, PW*2);
-  if (p.buf.w === want) return;
-  p.buf.w = want;
-  p.buf.cv.width = want;
-  p.buf.cv.height = Math.round(want*PH/PW);
-  const k = want/PW;
-  p.buf.ctx.setTransform(k, 0, 0, k, 0, 0);   // keep the 900x560 design space
-  p.buf.next = 0;
-}
-if (!TOUCH && document.fonts && document.fonts.ready)
-  document.fonts.ready.then(()=>{ for (const p of CARDS) p.buf.next = 0; });
-/* all three the same distance out, in one row across the view, the outer two
-   turned a little toward the middle */
-function layoutCards(){
-  const wide = VW*0.312;                       // each card, on screen
-  const R = PLW*FOCAL/wide;
-  const step = (wide + VW*0.014)*R/FOCAL;
-  CARDS.forEach((p, i)=>{
-    p.x = (i - 1)*step;
-    p.z = T_READ*RUN + R;
-    p.yaw = (i - 1)*0.2 + (i === 1 ? 0.07 : 0);
+
+const WINS = [];
+let endWin = null;
+if (!TOUCH){
+  BOXES.forEach((b, i)=>{
+    const w = makeWin("", '<div class="top"><div class="who"><div class="nm">' + b.name + '</div>' +
+      '<div class="addr">' + b.addr + '</div>' +
+      '<div class="sub"><div class="badge"><i></i><span></span></div></div></div>' +
+      '<div class="readout"><div class="val"><div class="now">—</div><div class="unit">' + b.unit + '</div></div>' +
+      '<div class="trend"></div></div></div>' +
+      '<div class="spark"><canvas></canvas></div><dl class="stats"></dl>');
+    WINS.push({ el:w, box:b, body:q(w, ".wbody"), cv:q(w, "canvas"), z:WIN_T[i]*RUN + FOCAL, a:0, next:0 });
   });
+  endWin = makeWin("end",
+    '<div class="ehead"><span class="splab">Nit\'s verdict</span><span class="ecap">Measured live from this page</span></div>' +
+    '<div class="spnums">' +
+      '<div class="spnum"><span class="splab">Ping</span><div class="spval"><b id="vPing">—</b><i>ms</i></div><small>Round trip to this server</small></div>' +
+      '<div class="spnum"><span class="splab">Jitter</span><div class="spval"><b id="vJit">—</b><i>ms</i></div><small>How much the round trip varies</small></div>' +
+    '</div>' +
+    '<div class="spgrades">' + [["gaming","Gaming"],["calls","Video calls"],["streaming","Watching streams"]].map(([k, l]) =>
+      '<div class="spgrade" id="g_' + k + '"><span class="splab">' + l + '</span><b>—</b><p></p></div>').join("") + '</div>' +
+    '<p class="spsay">Ping and jitter are measured live from this page. Packet loss and lag while the line is busy can\'t be measured here, ' +
+    'so gaming and video calls show the best this ping allows. Nitpick\'s speed test measures all of it.</p>');
 }
 
-/* the frosted backdrop: what is behind the card, blurred by being resampled */
-const gcv = document.createElement("canvas"), gctx2 = gcv.getContext("2d");
-gcv.width = 180; gcv.height = 120;
-
-/* where a card's edge sits, blended from its angle in space to facing you */
-function cardPt(p, u, hv, out){
-  const cz = camZ + (p.z - camZ)*lerp(1, HOVZ, hv);   // a nudge closer, no flight
-  const yaw = p.yaw*(1 - hv);                         // and it straightens up
-  out[0] = p.x + (u - 0.5)*PLW*Math.cos(yaw);
-  out[1] = cz + (u - 0.5)*PLW*Math.sin(yaw);
-  return out;
+/* the app's line: a soft fill under one stroke, in the colour of how it is doing */
+function sparkline(cv, hist, kind){
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  const R = Math.min(devicePixelRatio || 1, 2)*1.5;
+  if (cv.width !== Math.round(W*R)){ cv.width = Math.round(W*R); cv.height = Math.round(H*R); }
+  const c = cv.getContext("2d");
+  c.setTransform(R, 0, 0, R, 0, 0);
+  c.clearRect(0, 0, W, H);
+  if (hist.length < 2) return;
+  let lo = Infinity, hi = -Infinity;
+  for (const v of hist){ if (v < lo) lo = v; if (v > hi) hi = v; }
+  const pad = Math.max((hi - lo)*0.3, hi*0.06 + 0.001);
+  lo -= pad; hi += pad;
+  const n = hist.length, sx = W/(n - 1), k = (H - 8)/Math.max(hi - lo, 0.001);
+  const px = i => i*sx, py = i => H - 4 - (hist[i] - lo)*k;
+  const col = kind === "bad" ? T.bad : kind === "warn" ? T.slow : kind === "idle" ? T.slate11 : T.fast;
+  c.beginPath(); c.moveTo(px(0), py(0));
+  for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
+  c.lineTo(W, H); c.lineTo(0, H); c.closePath();
+  c.globalAlpha = 0.1; c.fillStyle = col; c.fill(); c.globalAlpha = 1;
+  c.beginPath(); c.moveTo(px(0), py(0));
+  for (let i=1;i<n;i++) c.lineTo(px(i), py(i));
+  c.strokeStyle = col; c.lineWidth = 2; c.lineJoin = "round"; c.lineCap = "round"; c.stroke();
 }
 
-const cardAlpha = d => clamp((3400 - d)/900, 0, 1) * clamp((d - 260)/300, 0, 1);
-
-/* where to sample the outline: dense through the corners, sparse between */
-const OUTL = (()=>{ const a = [], r = CARD_R/PW;
-  for (let i=0;i<=16;i++) a.push(r*i/16);
-  a.push(0.5);
-  for (let i=0;i<=16;i++) a.push(1 - r + r*i/16);
-  return a; })();
-const oPt = [0,0];
-/* the card's real silhouette in screen space, corners and all */
-function outline(p, hv, top){
-  const k = PLH/PH, pth = new Path2D(), tp = [], bt = [];
-  for (const u of OUTL){
-    cardPt(p, u, hv, oPt);
-    const d = oPt[1] - camZ;
-    if (d < 200) return null;
-    const m = FOCAL/d, ins = cornerInset(u*PW)*k, x = Fx + oPt[0]*m;
-    tp.push(x, Fy + (top + ins)*m);
-    bt.push(x, Fy + (top + PLH - ins)*m);
-  }
-  const loop = tp.slice();
-  for (let i=bt.length-2;i>=0;i-=2) loop.push(bt[i], bt[i+1]);
-  loopInto(pth, loop, 1, 0, 0);
-  return pth;
-}
-const tmpPt = [0,0];
-function drawCard(c, p, now){
-  const hv = p.hv, dz = p.z - camZ, dmid = dz*lerp(1, HOVZ, hv);
-  if (dmid < 180) return;
-  const N = clamp(Math.round(FOCAL/dmid*PLW/18), 10, 54);
-  // as the camera pushes through they part and clear the view, hovered or not
-  const part = clamp((1500 - dz)/1200, 0, 1);
-  const top = -PLH/2 + p.y + p.sy*part*part*900, pts = [];
-  for (let jj=0; jj<=N; jj++){
-    cardPt(p, jj/N, hv, tmpPt);
-    const d = tmpPt[1] - camZ;
-    if (d < 200) return;
-    const m = FOCAL/d;
-    pts.push({ x:Fx + tmpPt[0]*m, yt:Fy + top*m, yb:Fy + (top + PLH)*m });
-  }
-  const aDist = cardAlpha(dz);
-  p.vis = aDist;
-  const a = aDist*lerp(1, 0.86, hoverAmt*(1 - hv));   // the others stand back
-  if (a <= 0.012) return;
-
-  const x0 = pts[0].x, x1 = pts[N].x;
-  fitBuf(p, Math.abs(x1 - x0));
-  if (now > p.buf.next || Math.abs(hv - p.buf.hv) > 0.03){
-    p.buf.next = now + 100; p.buf.hv = cardHV = hv; p.draw(p.buf, now);
-  }
-
-  const q = [x0, pts[0].yt, x1, pts[N].yt, x1, pts[N].yb, x0, pts[0].yb];
-  p.quad = q;
-  const shape = outline(p, hv, top);
-
-  // frost: resample what is behind the card, then lay the glass over it
-  const bx = Math.min(x0, x1), bw = Math.abs(x1 - x0);
-  const by = Math.min(pts[0].yt, pts[N].yt), bh = Math.max(pts[0].yb, pts[N].yb) - by;
-  c.globalCompositeOperation = "source-over";
-  if (shape && bw > 8 && bh > 8 && bx < VW && bx + bw > 0){
-    c.save();
-    c.clip(shape);                       // the squircle itself, at any distance
-    gctx2.clearRect(0, 0, gcv.width, gcv.height);
-    gctx2.drawImage(fxc, Math.max(0,bx)*gdpr, Math.max(0,by)*gdpr,
-                    Math.max(1,bw)*gdpr, Math.max(1,bh)*gdpr, 0, 0, gcv.width, gcv.height);
-    c.globalAlpha = a*0.55;              // faint, so the card never washes out
-    c.drawImage(gcv, Math.max(0,bx), Math.max(0,by), Math.max(1,bw), Math.max(1,bh));
-    c.restore();
-  }
-
-  c.globalAlpha = a;
-  for (let jj=0; jj<N; jj++){
-    const A = pts[jj], B = pts[jj+1];
-    const sx = Math.round(A.x), ex = Math.round(B.x), wdt = ex - sx;
-    if (wdt < 1 || ex < -80 || sx > VW + 80) continue;
-    const y = (A.yt + B.yt)/2, hh = ((A.yb - A.yt) + (B.yb - B.yt))/2;
-    const BW = p.buf.cv.width, BH = p.buf.cv.height;
-    c.drawImage(p.buf.cv, (jj/N)*BW, 0, BW/N, BH, sx, y, wdt, hh);
-  }
-  c.globalAlpha = 1;
+function paintBox(w){
+  const r = w.box.read();
+  w.body.className = "wbody k-" + (r.k === "ok" ? "fast" : r.k);
+  q(w.el, ".badge span").textContent = r.badge;
+  q(w.el, ".now").textContent = r.now;
+  q(w.el, ".trend").textContent = r.trend;
+  q(w.el, ".stats").innerHTML = statsHTML(r.stats);
+  sparkline(w.cv, w.box.hist(), r.k);
 }
 
-/* ---- pointer over a card, and click to travel to it ---- */
-function inQuad(q, px, py){
-  let sign = 0;
-  for (let i=0;i<4;i++){
-    const ax = q[i*2], ay = q[i*2+1], bx = q[((i+1)%4)*2], by = q[((i+1)%4)*2+1];
-    const cr = (bx - ax)*(py - ay) - (by - ay)*(px - ax);
-    if (cr === 0) continue;
-    const sg = cr > 0 ? 1 : -1;
-    if (sign === 0) sign = sg; else if (sg !== sign) return false;
+function paintVerdict(){
+  const g = grades(), j = jitter();
+  const vp = $("vPing"), vj = $("vJit");
+  vp.textContent = g ? String(Math.round(D.ping)) : "—";
+  vp.style.color = g ? "var(--" + {ok:"fastInk", warn:"slowInk", bad:"badInk"}[msKind(D.ping)] + ")" : "";
+  vj.textContent = j == null ? "—" : String(Math.round(j));
+  vj.style.color = j == null ? "" : "var(--" + (j < 20 ? "fastInk" : j < 50 ? "slowInk" : "badInk") + ")";
+  const waiting = !D.answering && D.fails ? "I can't reach the server from here, so there is nothing to grade."
+                                          : "Measuring your line.";
+  for (const k of ["gaming", "calls"]){
+    const el = $("g_" + k), gr = g && g[k];
+    el.className = "spgrade" + (gr ? " k-" + gradeKind(gr) : "");
+    q(el, "b").textContent = gr ? GRADEWORD[gr] : "—";
+    q(el, "p").textContent = gr ? GRADESAY[k][gr] : waiting;
   }
-  return true;
+  const st = $("g_streaming");
+  q(st, "b").textContent = "Not measured";
+  q(st, "p").textContent = "Streaming depends on download speed, which a web page can't measure properly.";
 }
-let hotCard = null;
-function pickCard(){
-  hotCard = null;
-  if (FX.zoom < T_EYE) return;
-  for (const p of CARDS)
-    if (p.lockF > 0.05 && p.quad && (p.vis > 0.3 || p.hv > 0.2) && inQuad(p.quad, P.tx, P.ty)){ hotCard = p; break; }
+
+/* place a window: facing the camera, centred on the path, scaled by distance */
+function setWin(el, a, x, y, s){
+  const on = a > 0.004;
+  el.classList.toggle("on", on);
+  el.classList.toggle("hit", a > 0.5);
+  if (!on) return;
+  el.style.setProperty("--a", a.toFixed(3));
+  el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%) scale(${s.toFixed(4)})`;
 }
-addEventListener("pointerdown", ()=>{
-  if (hotCard) W.pt = clamp((hotCard.z - VIEW)/RUN, 0, 1);   // fly to it, same easing
-});
+
+/* returns how much of a window is in view, so the rain can stand back */
+function placeWins(t, calm, now){
+  if (TOUCH) return 0;
+  const inside = t >= T_EYE, enter = clamp((t - T_EYE)/0.02, 0, 1);
+  let near = 0;
+  for (const w of WINS){
+    const d = w.z - camZ;
+    const part = clamp((W_PASS - d)/(W_PASS - W_OUT), 0, 1);
+    const a = inside && d > W_OUT ? clamp((W_IN - d)/(W_IN - W_FULL), 0, 1)*(1 - part)*enter : 0;
+    w.a = a; near = Math.max(near, a);
+    if (a > 0.004){
+      const fit = Math.min(1, VW*0.86/w.el.offsetWidth, VH*0.8/Math.max(w.el.offsetHeight, 1));
+      const m = FOCAL/d;
+      if (now > w.next){ w.next = now + 200; paintBox(w); }
+      setWin(w.el, a, Fx, Fy - part*part*900*m, fit*m);
+    } else setWin(w.el, 0);
+  }
+  if (endWin){
+    if (calm > 0.004){
+      if (now > (endWin.next || 0)){ endWin.next = now + 300; paintVerdict(); }
+      const fit = Math.min(1, VW*0.92/endWin.offsetWidth, VH*0.86/Math.max(endWin.offsetHeight, 1));
+      setWin(endWin, calm, VW/2, VH/2 + (1 - calm)*24, fit);
+    } else setWin(endWin, 0);
+  }
+  return near;
+}
 
 /* ---------------- drawing the volume ---------------- */
 /* distance cross-fades a column from the sharp sheet to the blurred one */
@@ -1745,27 +1632,8 @@ function billboardCol(c, strip, x, y, w, h, alpha, soft){
   }
 }
 
-function drawVolume(c, now, gate, calm, inside){
-  pickCard();
-  let near = 0, hov = 0;
-  const ps = [];
-  for (const p of CARDS){
-    const dz = p.z - camZ;
-    p.lockF = clamp((dz - 1300)/500, 0, 1);      // hover lets go before the exit
-    p.hv += ((p === hotCard ? p.lockF : 0) - p.hv) * Math.min(1, DT*4.4);
-    hov = Math.max(hov, p.hv);
-    const d = dz*lerp(1, HOVZ, p.hv);
-    p.quad = null;
-    if (inside && d > 200 && d < 4200){
-      ps.push({ p, d });
-      near = Math.max(near, Math.max(cardAlpha(dz), p.hv));
-    }
-  }
-  hoverAmt = hov;
-  ps.sort((a,b)=> b.d - a.d);
-  gate *= 1 - 0.72*near - 0.68*calm;          // the rain stands back around a reading, and at the end
-  let pi = 0;
-
+function drawVolume(c, gate, calm, near){
+  gate *= 1 - 0.35*near - 0.45*calm;          // the rain stands back behind a window, and at the end
   const order = [];
   for (const col of COLS){
     const B = col.B;
@@ -1778,168 +1646,23 @@ function drawVolume(c, now, gate, calm, inside){
   }
   order.sort((a,b)=> b.d - a.d);
 
-  let front = 1;
   c.globalCompositeOperation = "lighter";
   for (const col of order){
-    while (pi < ps.length && ps[pi].d > col.d){
-      const it = ps[pi++];
-      drawCard(c, it.p, now);
-      front = Math.min(front, 1 - 0.78*near);
-      c.globalCompositeOperation = "lighter";
-    }
     const m = FOCAL/col.d;
     const w = CELL_W*(SW/CELL_A)*m, h = STRIP_H*m;
     const x = Fx + col.x*m - w/2, y = Fy + col.y*m;
     if (x > VW + w || x < -w*2 || y > VH || y < -h) continue;
-    const a = clamp(1.35 - col.d/2400, 0.3, 1) * gate * front;
+    const a = clamp(1.35 - col.d/2400, 0.3, 1) * gate;
     const soft = clamp((col.d - 540)/1700, 0, 0.86);
     billboardCol(c, col.strip, x, y, w, h, a, soft);
   }
-  while (pi < ps.length) drawCard(c, ps[pi++].p, now);
   c.globalCompositeOperation = "source-over";
   c.globalAlpha = 1;
 }
-
-/* ---------------- the end of the corridor ----------------
-   Nit's sentence, arriving as the camera comes to rest. The heading belongs to
-   the rain: its green, its glow, its spacing. The numbers are badged so the
-   figure you care about is the easiest thing to find. */
-const ELH = 1.3;                                  // line height of the sentence
-/* the heading and the badges are chrome, so Slate 11 and 12 */
-const NUM_INK = T.slate12, NUM_BG = T.mix(T.slate12, 8), NUM_LN = T.mix(T.slate12, 18);
-
-/* a line is plain runs with the numbers picked out of it */
-const runsOf = line => line.split(/(\d+(?:\.\d+)?)/).filter(t=>t !== "")
-  .map(t => ({ n: /^\d/.test(t), s:t }));
-const numPad = fs => fs*0.26;
-function runsW(c, runs, fs){
-  let w = 0;
-  for (const r of runs) w += r.n ? numW(c, r.s) + numPad(fs)*2 : c.measureText(r.s).width;
-  return w;
-}
-/* draw a wrapped line centred, with every number in its own badge */
-function drawRuns(c, runs, cx, y, fs, alpha, ink){
-  let x = cx - runsW(c, runs, fs)/2;
-  for (const r of runs){
-    if (!r.n){ c.globalAlpha = alpha; c.fillStyle = ink; c.textAlign = "left";
-               c.fillText(r.s, x, y); x += c.measureText(r.s).width; continue; }
-    const pad = numPad(fs), nw = numW(c, r.s), bw = nw + pad*2;
-    const bh = fs*1.04, by = y - fs*0.76;
-    c.globalAlpha = alpha;
-    squircle(c, x, by, bw, bh, bh*0.40);
-    c.fillStyle = NUM_BG; c.fill();
-    c.strokeStyle = NUM_LN; c.lineWidth = 1; c.stroke();
-    c.fillStyle = NUM_INK;
-    numText(c, r.s, x + pad, y, false);         // fixed-width digits, never shifting
-    x += bw;
-  }
-}
-
-/* lines of roughly equal length, badges included, so the break reads as chosen */
-function wrapEven(c, text, maxW, fs){
-  const words = text.split(" ");
-  const W = t => runsW(c, runsOf(t), fs);
-  const total = W(text), n = Math.max(1, Math.ceil(total/maxW));
-  const target = Math.min(maxW, total/n*1.04);
-  const out = []; let cur = "";
-  for (const q of words){
-    const t = cur ? cur + " " + q : q;
-    if (W(t) > target && cur){ out.push(cur); cur = q; } else cur = t;
-  }
-  if (cur) out.push(cur);
-  return out.map(runsOf);
-}
-
-let endRuns = null, endKey = "";
-/* one previous verdict lingers underneath, in one slot that never stacks */
-const PV = { line:null, runs:null, a:0, hold:0, next:null };
-function stepPrev(c, dt, maxW, fs, live){
-  if (PV.next === live) PV.next = null;      // never echo the sentence above it
-  if (PV.line === live) PV.hold = 0;         // it echoes the sentence, so let it go
-  if (PV.next && PV.a < 0.02){                  // only swap once the slot is clear
-    PV.line = PV.next; PV.next = null; PV.runs = null; PV.hold = 2.8;
-  }
-  if (PV.hold > 0) PV.hold = Math.max(0, PV.hold - dt);
-  const want = (PV.line && PV.hold > 0 && !PV.next) ? 1 : 0;
-  PV.a += (want - PV.a)*Math.min(1, dt*(want ? 4.5 : 6));
-  if (!want && PV.a < 0.004 && !PV.next){ PV.line = null; PV.runs = null; }
-  if (PV.line && !PV.runs) PV.runs = wrapEven(c, PV.line, maxW, fs);
-}
-
-function drawEnd(c, now, k){
-  if (k <= 0.004) return;
-  const size = clamp(VW*0.038, 25, 54);
-  const cap  = clamp(VW*0.0088, 10, 13);   // small, and the better for it
-  const psz  = size*0.52;
-  const maxW = Math.min(VW*0.70, 1040);
-  const fnt  = (document.fonts && document.fonts.status === "loaded") ? 1 : 0;
-  const line = verdict(), key = line + "|" + (maxW|0) + "|" + (size|0) + "|" + fnt;
-
-  c.globalCompositeOperation = "source-over";
-  c.textBaseline = "alphabetic";
-  sp2(c, "0.004em"); c.font = uiF(size, 400);
-  if (key !== endKey){
-    const was = endKey ? endKey.split("|")[0] : null;
-    if (was && was !== line){
-      // swap the slot outright while it is still faint, dip first once it is not
-      if (PV.a < 0.12){ PV.line = was; PV.runs = null; PV.next = null; PV.hold = 2.8; }
-      else PV.next = was;
-    }
-    endKey = key; endRuns = wrapEven(c, line, maxW, size);
-  }
-
-  sp2(c, "0.004em"); c.font = uiF(psz, 400);
-  stepPrev(c, DT, maxW, psz, line);
-
-  // heading, tick and sentence settle in turn, each eased, none of them snapping
-  const kL = easeInOut(clamp(k/0.55, 0, 1));
-  const kR = easeInOut(clamp((k - 0.16)/0.56, 0, 1));
-  const kS = easeInOut(clamp((k - 0.28)/0.72, 0, 1));
-
-  const n = endRuns.length;
-  const total = cap*0.75 + cap*2.2 + size*1.15 + (n-1)*size*ELH + size*0.28;
-  const cx = VW/2, cy = VH*0.455;
-  const yLab = cy - total/2 + cap*0.75;
-  const yRule = yLab + cap*2.2;
-  const yFirst = yRule + size*1.15;
-
-  // it is written in the rain's own hand: its green, its glow, its spacing
-  c.globalAlpha = k*kL;
-  c.textAlign = "center";
-  sp2(c, "0.62em"); c.font = uiF(cap, 600);
-  c.fillStyle = T.slate11;
-  c.fillText("NIT'S VERDICT", cx + cap*0.31, yLab + (1 - kL)*10);
-
-  const half = cap*2.4*kR;
-  if (half > 0.5){
-    c.globalAlpha = k*kR*0.8;
-    c.strokeStyle = T.mix(T.slate12, 22); c.lineWidth = 1;
-    c.beginPath(); c.moveTo(cx - half, yRule); c.lineTo(cx + half, yRule); c.stroke();
-  }
-
-  sp2(c, "0.004em"); c.font = uiF(size, 400);
-  const rise = (1 - kS)*26;
-  for (let i=0;i<n;i++)
-    drawRuns(c, endRuns[i], cx, yFirst + i*size*ELH + rise, size, k*kS*0.92, T.slate12);
-
-  if (PV.runs && PV.a > 0.004){                  // the one before, quietly below
-    sp2(c, "0.004em"); c.font = uiF(psz, 400);
-    const py = yFirst + (n-1)*size*ELH + size*1.05 + psz;
-    const a = k*kS*PV.a*0.34;
-    for (let i=0;i<PV.runs.length;i++)
-      drawRuns(c, PV.runs[i], cx, py + i*psz*ELH, psz, a, T.slate12);
-  }
-
-  sp2(c, "0px");
-  c.globalAlpha = 1;
-  c.textAlign = "left";
-}
-function sp2(c, v){ c.letterSpacing = v; }
 
 /* ---------------- the whole picture, once a frame ---------------- */
-let lastBox = null, DT = 1/60;
+let lastBox = null;
 function paintFx(dt, now, t, box, tiltDeg){
-  DT = dt;
   const c = fx;
   c.setTransform(gdpr, 0, 0, gdpr, 0, 0);
   // clear only what was drawn, and what is about to be
@@ -1967,8 +1690,10 @@ function paintFx(dt, now, t, box, tiltDeg){
   }
 
   const awake = t > 0.002 && document.visibilityState === "visible" && !TOUCH;
-  const calm = easeInOut(clamp((t - 0.60)/0.15, 0, 1));    // the arrival
-  if (awake) stepRain(dt*(1 - 0.72*calm));                 // the rain quietens with it
+  const calm = easeInOut(clamp((t - T_END)/0.18, 0, 1));   // the arrival
+  if (awake) stepRain(Math.abs(camZ - rainZ)/RAIN_K);
+  rainZ = camZ;
+  const near = placeWins(awake ? t : 0, calm*(awake ? 1 : 0), now);
 
   if (!through){
     c.save();
@@ -1976,17 +1701,16 @@ function paintFx(dt, now, t, box, tiltDeg){
     c.scale(m*k, m*k);
     c.translate(-ex, -EYE.cy);
     c.translate(EYE.bw/2, EYE.cy); c.rotate(tiltDeg*Math.PI/180); c.translate(-EYE.bw/2, -EYE.cy);
-    c.fillStyle = rgbStr(mixRGB(EYE_LIT, EYE_DARK, dark));
+    c.fillStyle = rgbStr(mixRGB(mixRGB(EYE_LIT, EYE_RED, rage()), EYE_DARK, dark));
     c.fill(EYES.both);
     if (awake && !TOUCH){
       c.clip(EYES.both);
       c.setTransform(gdpr, 0, 0, gdpr, 0, 0);
-      drawVolume(c, now, dark, 0, false);
+      drawVolume(c, dark, 0, 0);
     }
     c.restore();
   } else if (awake){
-    drawVolume(c, now, 1, calm, true);
-    drawEnd(c, now, calm);
+    drawVolume(c, 1, calm, near);
   }
 }
 
@@ -2013,7 +1737,7 @@ function measure(){
   fxc.width = VW*gdpr; fxc.height = VH*gdpr;
   btnc.width = VW*gdpr; btnc.height = VH*gdpr;
   lastBox = null;
-  if (!TOUCH){ buildCols(); layoutCards(); primeRain(); }
+  if (!TOUCH){ buildCols(); primeRain(); }
   const h = world.offsetHeight;
   // the wordmark never wraps, so it can be wider than the column it sits in
   const w = Math.max(world.offsetWidth, $("title").scrollWidth);
