@@ -217,10 +217,15 @@ a,button{cursor:none}
 .win .spnum small{color:var(--dim)}
 .win .spgrades{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-16)}
 .win .spgrade{display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line);min-width:0}
-.win .spgrade b{color:var(--dim)}
+.win .spgrade b{color:var(--txt)}
 .win .spgrade p{color:var(--mute)}
-.win .spgrade.k-ok b{color:var(--fastInk)} .win .spgrade.k-warn b{color:var(--slowInk)} .win .spgrade.k-bad b{color:var(--badInk)}
-.win .spsay{color:var(--mute);margin-top:var(--sp-16)}
+.win .efoot{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-16);margin-top:var(--sp-16)}
+.win .spsay{color:var(--mute)}
+/* the app's secondary .btn, as its Glass skin draws it */
+.win .btn{flex:none;padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);white-space:nowrap;
+  background:rgba(240,246,252,.08);color:var(--txt);border:var(--bw-1) solid rgba(240,246,252,.07)}
+.win .btn:hover{filter:brightness(1.12)}
+.win .btn:focus-visible{outline:var(--bw-2) solid var(--txt);outline-offset:2px}
 
 /* the app's type roles, in the app's face */
 .win .nm{font-size:calc(var(--t-verdict-size) * var(--fontSize));font-weight:var(--t-heading-weight);line-height:var(--t-heading-line);letter-spacing:calc(var(--t-heading-track) + var(--fontTrack))}
@@ -230,6 +235,7 @@ a,button{cursor:none}
 .win .spgrade b{font-size:calc(var(--t-verdict-size) * var(--fontSize));font-weight:var(--t-verdict-weight);line-height:var(--t-verdict-line);letter-spacing:calc(var(--t-verdict-track) + var(--fontTrack))}
 .win .unit,.win .trend,.win .spval i{font-size:calc(var(--t-metric-size) * var(--fontSize));font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));font-variant-numeric:tabular-nums}
 .win .addr,.win .stats dt,.win .spnum small,.win .spgrade p,.win .spsay,.win .ecap{font-size:calc(var(--t-body-sm-size) * var(--fontSize));font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
+.win .btn{font-family:inherit;font-size:calc(var(--t-button-size) * var(--fontSize));font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
 .win .badge,.win .splab{font-size:calc(var(--t-label-micro-size) * var(--fontSize));font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));text-transform:uppercase}
 
 /* tokens.css swaps the ladder to the squircle radii; these are the shapes on
@@ -1183,9 +1189,11 @@ cta.addEventListener("click", ()=>{
    that the zoom below is driven by.
    ====================================================================== */
 const W = { p:0, pt:0 };
+let rewind = null;                         // Back to start: { from, at }
 
 if (!TOUCH) addEventListener("wheel", e=>{
   e.preventDefault();
+  if (rewind) return;
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? VH : 1;
   const d = clamp(e.deltaY * unit, -220, 220);
   if (d) W.pt = clamp(W.pt + d/1150, 0, 1);
@@ -1264,28 +1272,6 @@ function probe(){
     .finally(()=>{ D.busy = false; });
 }
 
-/* the speed test's grading (web/speed.js), on what a page can measure */
-const AIM = { lat:[[10,20],[20,10],[50,5],[100,0],[500,-10],[Infinity,-20]],
-              jit:[[10,10],[20,5],[100,0],[500,-10],[Infinity,-20]] };
-const aim = (b, v) => { for (const [lim, pts] of AIM[b]) if (v < lim) return pts; return 0; };
-const GRADES = ["bad","poor","average","good","great"];
-const gradeOf = (pts, edges) => GRADES[edges.filter(e => pts >= e).length];
-// packet loss and lag under load cannot be measured from a page: scored at their best band
-const UNMEASURED = 10 + 20;
-const GRADEWORD = {great:"Great", good:"Good", average:"Average", poor:"Poor", bad:"Bad"};
-const gradeKind = g => g === "great" || g === "good" ? "ok" : g === "bad" ? "bad" : "warn";
-const GRADESAY = {
-  gaming:{great:"Fights feel instant. Nothing about this line will cost you a round.",
-          good:"Smooth for any online game. You will not notice the connection.",
-          average:"Fine for most games. In fast shooters a shot may land a moment late now and then.",
-          poor:"Expect lag in fast games: shots that land late, players that jump.",
-          bad:"Online games will feel broken: rubber-banding, late shots, dropped matches."},
-  calls:{great:"Calls are clear and in sync, even with video on.",
-          good:"Calls work well, with a rare stutter at most.",
-          average:"Voice is fine; video may freeze for a moment now and then.",
-          poor:"Expect talking over each other, frozen video and a robotic voice.",
-          bad:"Calls will cut out. Voice only, if at all."}
-};
 /* jitter as the speed test takes it: the mean step between one round trip and the next */
 function jitter(){
   const r = D.rtts;
@@ -1293,12 +1279,6 @@ function jitter(){
   let s = 0;
   for (let i=1;i<r.length;i++) s += Math.abs(r[i] - r[i-1]);
   return s/(r.length - 1);
-}
-function grades(){
-  if (D.ping == null || D.rtts.length < 3) return null;
-  const lat = aim("lat", D.ping);
-  return { gaming: gradeOf(Math.max(0, lat + UNMEASURED), [5, 15, 25, 30]),
-           calls:  gradeOf(Math.max(0, lat + UNMEASURED + aim("jit", jitter())), [5, 15, 25, 40]) };
 }
 const msKind = ms => ms < 60 ? "ok" : ms < 260 ? "warn" : "bad";
 
@@ -1519,10 +1499,18 @@ if (!TOUCH){
       '<div class="spnum"><span class="splab">Ping</span><div class="spval"><b id="vPing">—</b><i>ms</i></div><small>Round trip to this server</small></div>' +
       '<div class="spnum"><span class="splab">Jitter</span><div class="spval"><b id="vJit">—</b><i>ms</i></div><small>How much the round trip varies</small></div>' +
     '</div>' +
-    '<div class="spgrades">' + [["gaming","Gaming"],["calls","Video calls"],["streaming","Watching streams"]].map(([k, l]) =>
-      '<div class="spgrade" id="g_' + k + '"><span class="splab">' + l + '</span><b>—</b><p></p></div>').join("") + '</div>' +
-    '<p class="spsay">Ping and jitter are measured live from this page. Packet loss and lag while the line is busy can\'t be measured here, ' +
-    'so gaming and video calls show the best this ping allows. Nitpick\'s speed test measures all of it.</p>');
+    '<div class="spgrades">' + [
+      ["Gaming", "A browser can't see dropped packets or lag under load. Nitpick's speed test can."],
+      ["Video calls", "Calls break on dropped packets and lag under load, which a browser can't see. Nitpick's speed test can."],
+      ["Watching streams", "Streams depend on download speed, which a browser can't measure well. Nitpick's speed test can."]
+    ].map(([l, say]) => '<div class="spgrade"><span class="splab">' + l + '</span><b>Ask Nit</b><p>' + say + '</p></div>').join("") + '</div>' +
+    '<div class="efoot"><p class="spsay">Ping and jitter are measured live from this page. For the full picture, download Nitpick.</p>' +
+    '<button class="btn" id="vBack" type="button">Back to start</button></div>');
+  $("vBack").addEventListener("click", e=>{
+    if (rewind || W.p < 0.001) return;
+    e.currentTarget.blur();
+    rewind = { from:W.p, at:performance.now() };
+  });
 }
 
 /* the app's line: a soft fill under one stroke, in the colour of how it is doing */
@@ -1562,23 +1550,12 @@ function paintBox(w){
 }
 
 function paintVerdict(){
-  const g = grades(), j = jitter();
+  const g = D.ping != null && D.rtts.length >= 3, j = jitter();
   const vp = $("vPing"), vj = $("vJit");
   vp.textContent = g ? String(Math.round(D.ping)) : "—";
   vp.style.color = g ? "var(--" + {ok:"fastInk", warn:"slowInk", bad:"badInk"}[msKind(D.ping)] + ")" : "";
   vj.textContent = j == null ? "—" : String(Math.round(j));
   vj.style.color = j == null ? "" : "var(--" + (j < 20 ? "fastInk" : j < 50 ? "slowInk" : "badInk") + ")";
-  const waiting = !D.answering && D.fails ? "I can't reach the server from here, so there is nothing to grade."
-                                          : "Measuring your line.";
-  for (const k of ["gaming", "calls"]){
-    const el = $("g_" + k), gr = g && g[k];
-    el.className = "spgrade" + (gr ? " k-" + gradeKind(gr) : "");
-    q(el, "b").textContent = gr ? GRADEWORD[gr] : "—";
-    q(el, "p").textContent = gr ? GRADESAY[k][gr] : waiting;
-  }
-  const st = $("g_streaming");
-  q(st, "b").textContent = "Not measured";
-  q(st, "p").textContent = "Streaming depends on download speed, which a web page can't measure properly.";
 }
 
 /* place a window: facing the camera, centred on the path, scaled by distance */
@@ -1716,7 +1693,11 @@ function paintFx(dt, now, t, box, tiltDeg){
 
 /* ---------------- the scroll drives the camera ---------------- */
 function fxZoom(dt, now){
-  W.p += (W.pt - W.p) * Math.min(1, dt*5.5);
+  if (rewind){
+    const k = clamp((now - rewind.at)/1500, 0, 1);
+    W.p = W.pt = rewind.from*(1 - easeInOut(k));
+    if (k >= 1){ W.p = W.pt = 0; rewind = null; }
+  } else W.p += (W.pt - W.p) * Math.min(1, dt*5.5);
   const t = W.p;
   FX.zoom = t;
   const f = clamp(1 - t*8, 0, 1);
