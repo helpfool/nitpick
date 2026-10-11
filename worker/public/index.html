@@ -73,6 +73,8 @@ a,button{cursor:none}
 .desc{max-width:36ch;text-align:center;color:var(--mute)}
 .meta{display:flex;gap:var(--sp-16);flex-wrap:wrap;justify-content:center;color:var(--mute)}
 .version{color:inherit}
+.meta a{color:inherit;text-decoration:none;transition:color var(--dur-state) var(--ease)}
+.meta a:hover{color:var(--txt)}
 
 /* ---- download ---- */
 .ctaWrap{position:relative;display:inline-flex;border-radius:var(--r-md)}
@@ -278,6 +280,7 @@ a,button{cursor:none}
         <span class="version" id="ver"></span>
         <span id="platform"></span>
         <span id="size"></span>
+        <a href="https://helpfool.dev/brandbook/" target="_blank" rel="noopener">Brand book</a>
       </div>
     </div>
 
@@ -905,8 +908,8 @@ addEventListener("pointerdown", ()=>{ click = 1; });
 /* a click on the page is a blink, and a fast run of them is a temper */
 const RAGE = { v:0, hits:[], shake:0, full:0 };
 addEventListener("pointerdown", e=>{
-  // the download button is a download and nothing else, label and size included
-  if (e.target.closest && e.target.closest("#cta")) return;
+  // the download button and the brand book link are only what they are
+  if (e.target.closest && e.target.closest("#cta, .meta a")) return;
   eye.blink = 1;
   if (FX.zoom > 0.05) return;                // in the corridor a click is a destination
   const now = performance.now();
