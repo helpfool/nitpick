@@ -7,6 +7,30 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.4.0 — Five characters, a 200 ms view, and rows
+
+- Nitpick's looks are now five characters: Iris Valmont, Lucien
+  Charbonneau, Vera Brandt, Nyx Arai and Theodore Blackwell. Pick one in
+  Settings, Appearance: you see the look first, and it only changes when you
+  confirm.
+- Iris Valmont brings a background of her own, a hall of crystal and violet
+  light. Everything on top of it stays easy to read, and three clicks on an
+  empty part of the board still show it whole.
+- An open watch has a switch above its chart: one check a second, or one
+  every 200 ms for a closer look. It starts at one second every time and
+  goes back when you close the watch. The history and every number stay at
+  one a second, so nothing is lost, and the chart never jumps when you
+  switch. It costs about 12% of one CPU core while it is on. Connection
+  watches stay at one second, because five connections a second can trip a
+  server's limits and show losses that are not real.
+- The board can show your watches as rows: one watch to a row, its numbers
+  on the left and its live chart running in from the right. The new icon at
+  the top right switches between rows and the grid, and Nitpick remembers.
+- Leaving poster view, every watch goes back at once, quickly.
+- Every look now reaches every corner: switches, the Watches window, the
+  packet size test, Last 24 hours and loading placeholders, and a watch you
+  pick up, all wear the look you chose.
+
 ## 2.3.0 — Watches, truer numbers, and Neon made of light
 
 - The things on the board are called watches now, everywhere in Nitpick.
