@@ -8,15 +8,23 @@
    over your game's poster; every other skin brings its own background, so the
    game themes belong to Glass alone.
    =========================================================================== */
+/* Each skin is worn by a character, and the character is all the user sees.
+   pic names the picture in assets/skins/, bg the background in
+   assets/skins/backgrounds/: drop a file in, name it here, and that is all.
+   A character with no bg keeps the skin's own. */
 var SKINS = [
-  {id:"glass",  name:"Glass",  say:"Frosted windows over your game's poster."},
-  {id:"doodle", name:"Doodle", say:"Ink on paper, every line by hand."},
-  {id:"slab",   name:"Slab",   say:"Flat blocks, fat outlines, hard shadows."},
-  {id:"neon",   name:"Neon",   say:"Every edge a lit glass tube."},
-  {id:"ink",    name:"Ink",    say:"Brush, wash and empty space."}
+  {id:"glass",  name:"Iris Valmont",       pic:"iris-valmont",       bg:"iris-valmont", bgsay:"A hall of crystal and violet light.", say:"Frosted crystal windows over a hall of light."},
+  {id:"doodle", name:"Lucien Charbonneau", pic:"lucien-charbonneau", bg:"",             say:"Pencil on paper, every line by hand."},
+  {id:"slab",   name:"Vera Brandt",        pic:"vera-brandt",        bg:"",             say:"Flat blocks, fat outlines, hard shadows."},
+  {id:"neon",   name:"Nyx Arai",           pic:"nyx-arai",           bg:"",             say:"Every edge a lit tube in the dark."},
+  {id:"ink",    name:"Theodore Blackwell", pic:"theodore-blackwell", bg:"",             say:"Brush, wash and empty space."}
 ];
 function skinNow(){ return document.documentElement.dataset.skin || "glass"; }
-function skinName(id){ var s = SKINS.filter(function(x){ return x.id === id; })[0]; return s ? s.name : "Glass"; }
+function skinOf(id){ return SKINS.filter(function(x){ return x.id === id; })[0] || SKINS[0]; }
+function skinName(id){ return skinOf(id).name; }
+/* the single-file build carries them inline, as SKINURI */
+function skinPic(s){ return (window.SKINURI && SKINURI[s.pic]) || "skins/" + s.pic + ".webp"; }
+function skinBg(s){ return !s.bg ? "" : (window.SKINURI && SKINURI["backgrounds/" + s.bg]) || "skins/backgrounds/" + s.bg + ".webp"; }
 function setSkin(id, quiet){
   if (!SKINS.some(function(s){ return s.id === id; })) id = "glass";
   if (id === skinNow() && !quiet) return;
@@ -180,39 +188,75 @@ try {
   }).observe(document.body, {attributes:true, attributeFilter:["class"]});
 } catch(e){}
 
-/* ---- Appearance: the skins themselves, then the chosen one's own settings ---- */
+/* ---- Appearance: the characters, then what the chosen one can change ----
+   Picking a character only selects it: a confirmation shows its look, and
+   only confirming puts it on. */
 var SKLINE = "M0 30 L8 26 L16 29 L24 20 L32 24 L40 14 L48 22 L56 18 L64 25 L72 12 L80 19 L88 16 L96 22";
-function skinTile(s){
+var skPending = "";
+function skMini(id){
   var mini = function(cls, name, ms){
     return '<span class="skcard' + cls + '"><b class="skn">' + name + '</b><i class="skp">' + ms + '</i>' +
       '<svg class="skl" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true"><path class="ska" d="' + SKLINE + ' L96 40 L0 40 Z"/>' +
       '<path class="sku" d="' + SKLINE + '"/><path class="skw" d="' + SKLINE + '"/></svg></span>';
   };
+  return mini("", "Steam", "24") + mini(id === "neon" || id === "ink" ? " bad" : " warn", "Discord", "96");
+}
+function skinTile(s){
   return '<button class="sktile" data-skin="' + s.id + '" role="radio" aria-checked="false">' +
-    '<span class="skprev" data-theme="dark" data-font="saira" data-skinprev="' + s.id + '">' +
-      mini("", "Steam", "24") + mini(s.id === "neon" || s.id === "ink" ? " bad" : " warn", "Discord", "96") + '</span>' +
+    '<span class="skprev skfig" data-theme="dark" data-skinprev="' + s.id + '"' + (s.bg ? ' style="--skbgimg:url(&quot;' + skinBg(s) + '&quot;)"' : '') + '>' +
+      '<img class="skpic" src="' + skinPic(s) + '" alt="" decoding="async" draggable="false"><i class="sknow">Now</i></span>' +
     '<b>' + esc(s.name) + '</b><small>' + esc(s.say) + '</small></button>';
+}
+function askSkin(id){
+  skPending = id === skinNow() ? "" : id;
+  var s = skinOf(id), box = $("skAsk");
+  if (skPending){
+    var p = $("skAskPrev");
+    p.dataset.skinprev = s.id;
+    p.style.setProperty("--skbgimg", s.bg ? 'url("' + skinBg(s) + '")' : "none");
+    p.innerHTML = '<img class="skpic" src="' + skinPic(s) + '" alt="" decoding="async" draggable="false"><span class="skminis">' + skMini(s.id) + '</span>';
+    $("skAskName").textContent = s.name;
+    $("skAskSay").textContent = s.say + " Every window, button and chart takes on this look.";
+    $("skAskYes").textContent = "Switch to " + s.name;
+    $("skAskNo").textContent = "Keep " + skinName(skinNow());
+  }
+  box.hidden = !skPending;
+  box.parentNode.classList.toggle("asking", !!skPending);
+  paintSkins();
+  if (skPending) sfx("select");
 }
 function paintSkins(){
   var list = $("skinList"); if (!list) return;
   if (!list.firstChild){
     list.innerHTML = SKINS.map(skinTile).join("");
-    list.querySelectorAll(".sktile").forEach(function(b){ b.addEventListener("click", function(){ setSkin(b.dataset.skin); }); });
+    list.querySelectorAll(".sktile").forEach(function(b){ b.addEventListener("click", function(){ askSkin(b.dataset.skin); }); });
   }
-  var now = skinNow();
+  var now = skinNow(), me = skinOf(now);
   list.querySelectorAll(".sktile").forEach(function(b){
     var on = b.dataset.skin === now;
-    b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false");
+    b.classList.toggle("on", on); b.classList.toggle("pick", b.dataset.skin === skPending);
+    b.setAttribute("aria-checked", on ? "true" : "false");
   });
-  /* the game posters are Glass's own setting; under another skin it says why they are not here */
+  /* the game posters belong to the one character who can show them */
   var glass = now === "glass";
-  $("skOptHead").textContent = glass ? "GLASS: GAME POSTER" : skinName(now).toUpperCase() + ": ITS OWN SETTINGS";
+  $("skOptHead").textContent = me.name.toUpperCase() + ": BACKGROUND";
   $("gthemeList").hidden = !glass;
   $("skNone").hidden = glass;
-  $("skNoneTxt").textContent = skinName(now) + " brings its own background, so it has no game poster: the game themes belong to Glass. " +
-    skinName(now) + " has no settings of its own yet." + (gtheme ? " The poster you picked comes back when you return to Glass." : "");
+  $("skNoneTxt").textContent = me.name + (me.bg ? " brings a background of their own" : "'s look brings its own background") + ", so there is no game poster here: posters belong to " +
+    skinName("glass") + "." + (gtheme ? " The poster you picked comes back with " + skinName("glass") + "." : "");
+  $("skToGlass").textContent = "Pick " + skinName("glass");
+  paintGThemeNone();
 }
-$("skToGlass").addEventListener("click", function(){ setSkin("glass"); });
+/* with no game poster picked, the first tile is the character's own background */
+function paintGThemeNone(){
+  var b = document.querySelector('.gtheme[data-id=""]'), s = skinOf("glass"), bg = skinBg(s); if (!b) return;
+  b.querySelector("b").textContent = bg ? s.name + "'s own" : "None";
+  b.querySelector("small").textContent = bg ? s.bgsay || "Comes with " + s.name + "." : "Just Nitpick.";
+  b.querySelector(".gtswatch").style.setProperty("--poster", bg ? 'url("' + bg + '")' : "none");
+}
+$("skAskYes").addEventListener("click", function(){ var id = skPending; askSkin(skinNow()); if (id) setSkin(id); });
+$("skAskNo").addEventListener("click", function(){ askSkin(skinNow()); });
+$("skToGlass").addEventListener("click", function(){ askSkin("glass"); });
 (function(){
   var k = "glass";
   try { k = localStorage.getItem("nit.skin") || "glass"; } catch(e){}

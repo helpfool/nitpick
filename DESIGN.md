@@ -768,8 +768,10 @@ helpers that move things (`handoff`, `swapContent`, `swapText`,
   little out of step. Put back, each swings home before it stops.
 - **Poster view.** Entering it, any open column folds first, from whatever
   state the board was in. The pile opens and closes under the pointer on
-  `--ease` over `--dur-pile`. Brought back, the watches leave the pile
-  `--dur-unpile` apart, each well before the one ahead has landed. Every
+  `--ease` over `--dur-pile`. Brought back, the whole stack goes home at
+  once in one movement over `--dur-unpile` on `--ease-snap`: every watch
+  starts and lands together, snapping most of the way in the first frames
+  and settling. Every
   watch in or out of the pile is placed frame by frame against the board as
   it is laid out at that moment, so a column folding or the window changing
   size moves the pile as a whole and never scrambles it.
@@ -915,6 +917,25 @@ The easter eggs have that page of their own. Every egg is a slot; a locked
 slot shows only a riddle that points at it in a riddling voice, never the
 answer, and a found one says what it is and how to do it again.
 
+**The board has two layouts**, switched by an icon among the header's: a
+grid, or one watch to a row at full width. A row reads left to right (its
+name, status and tags with the address under them; the ping and its word;
+with more shown, its numbers) and its chart starts at the row's right edge
+and runs left, fading out just under the last of the words. The choice is
+kept. Both carry the skin and everything a watch does: dragging, opening,
+slow and down, and poster view, where a row in the pile is its words alone.
+
+**A watch is checked once a second**, everywhere. An open watch alone has a
+1s / 200 ms switch right above its chart, off every time it opens and back
+to one second when it closes. At 200 ms the history, the numbers and the
+alerts stay at one a second; the faster checks are only drawn. Each second's
+own reading stays where it was and the 200 ms ones fill the line between, on
+the same scale, so switching either way never moves or re-scales the chart.
+Beside it a quiet line in the muted text says what it costs, measured, not
+guessed. A connection watch stays at one second: opening five connections a
+second to one server is what trips rate limits and shows losses that are
+not real.
+
 **Anything that is an address copies on a click**, wherever it is: an IP, a
 host name, a link. One shared behaviour does it (`.cp`, or `[data-copy]` for a
 shortened label), and a small note saying Copied appears right beside what was
@@ -1030,6 +1051,19 @@ something to grab.
 
 ## Skins
 
+**The user sees characters, never skins.** Each skin is worn by a character,
+and the character's name is the only name the interface uses: Iris Valmont
+(Glass), Lucien Charbonneau (Doodle), Vera Brandt (Slab), Nyx Arai (Neon) and
+Theodore Blackwell (Ink). The style words below are for this document and
+the code alone. `SKINS` in `web/skins.js` is the one place a character is
+bound to its skin, its picture (`pic`, in `assets/skins/`) and its
+background (`bg`, in `assets/skins/backgrounds/`); a new picture or
+background is a file dropped in and named there. A character with no
+background keeps the skin's own. A background is shown on the poster layer,
+under the same fade and blur a game poster gets, so everything over it reads
+the same, and poster view shows it whole. A game poster, where there is one,
+takes its place.
+
 A skin is a whole look, not a colour nudged: surfaces, edges, depth,
 texture, type weight and how panels and windows are drawn all change, so
 switching between two of them feels like opening a different product. There
@@ -1070,7 +1104,8 @@ replaces the game theme: the posters belong to Glass, and every other skin
 brings its own background. A skin may use one face besides Saira: Slab
 heads in Bebas Neue, Doodle is written in Caveat and Ink in Cormorant
 Garamond, every word of it, all under the SIL Open Font License and shipped in
-`web/fonts/`. No skin uses an image file: every texture is a gradient, an
+`web/fonts/`. No skin's surfaces use an image file (the pictures are the
+characters' own, and their backgrounds): every texture is a gradient, an
 SVG filter or something drawn once at startup (the noise tile, and Doodle's
 three pen strokes, drawn by rough.js and laid round each element as its
 border image, so they are there on its first frame at any size). The skin is
@@ -1082,10 +1117,13 @@ folded sidebar's icons, for one, are one size in every skin, whatever face
 the skin writes in. Switching cross-fades the whole window, unless Windows'
 animation effects are off.
 
-Appearance in Settings is built around them: the five skins first, each a
-tile drawn in that skin, then the chosen skin's own settings under it. For
-Glass that is the game poster; for the others it says why there is none and
-offers the way back to Glass. Per-skin settings live in that second place.
+Appearance in Settings is built around them: the five characters first, each
+standing on its own look, then the chosen one's own settings under it.
+Clicking a character only selects it: a confirmation shows its look larger,
+with two watches drawn in it, and only confirming puts it on. For Iris
+Valmont the settings are the background and the game posters; for the others
+the page says why there is none and offers the way back. Per-character
+settings live in that second place.
 
 ## Licensing
 

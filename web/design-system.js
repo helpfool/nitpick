@@ -493,7 +493,7 @@ function drawMotionWords(host){
 }
 function drawEasing(){
   var host = $("easing"); host.innerHTML = "";
-  ["--ease", "--ease-out", "--ease-in", "--ease-open", "--ease-hold", "--ease-swing"].forEach(function(t){ drawCurve(host, t); });
+  ["--ease", "--ease-out", "--ease-in", "--ease-open", "--ease-hold", "--ease-swing", "--ease-snap"].forEach(function(t){ drawCurve(host, t); });
   drawMotionWords(host);
 }
 function drawCurve(host, tok){

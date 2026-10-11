@@ -144,7 +144,7 @@ body.posterview .poster::after{opacity:0}
     linear-gradient(90deg,color-mix(in oklab,var(--fade) 72%,transparent) 0%,transparent 30%,transparent 70%,color-mix(in oklab,var(--fade) 72%,transparent) 100%);
   background-size:128px 128px,100% 100%,100% 100%;transition:opacity var(--dur-data) var(--ease)}
 body.pinned .poster{left:var(--railOpen)}
-:root[data-gtheme] .poster.ready{opacity:1}
+:root[data-gtheme] .poster.ready,:root[data-charbg] .poster.ready{opacity:1}
 .app{position:relative;z-index:1;height:100vh;margin-left:var(--railw);display:flex;flex-direction:column;gap:var(--sk-gap,var(--sp-16));
   padding:var(--sk-pad,var(--sp-16));transition:margin-left var(--dur-move) var(--ease)}
 /* the boxes, with the two panel columns beside them, left or right */
@@ -226,6 +226,7 @@ body.posterview .hsadd:hover{background:var(--ctl);color:var(--txt)}
 .card.s-high::before,.card.s-unstable::before,.card.s-down::before,.card.s-timeout::before{opacity:1}
 .card > *{position:relative}
 /* picked up: a little larger, on a very soft shadow, above everything */
+.card.lifted,.card.piled{background:var(--sk-liftbg,var(--sk-cardbg,var(--panel)))}
 .card.lifted{z-index:40;box-shadow:var(--sk-cardshadow,var(--sk-noshadow)),var(--sk-lift,var(--lift));border-color:var(--sk-edgehi,var(--line2))}
 .card.carried{cursor:grabbing}
 
@@ -331,6 +332,43 @@ body.detail .stats{opacity:1}
 /* the name matters more than the word in the badge: narrow, the badge is its dot */
 @container card (max-width:220px){ .card:not(.open) .badge span{display:none} .card:not(.open) .badge{padding:0 var(--sp-8)} }
 
+/* ---------------- the board as rows ----------------
+   One watch to a row, full width. It reads left to right: the name, then its
+   status and tags, the address under them; the ping and its word; with more
+   shown, its numbers. The chart starts at the row's right edge and runs left,
+   fading out just under the last of them, so the two barely overlap. On a
+   body class, so a row keeps its shape lifted, closing or in the pile. */
+body.rows .card:not(.open){--rowtop:clamp(200px,46cqi,400px);--rowdata:var(--rowtop);
+  flex-direction:row;align-items:center;gap:var(--sp-24)}
+body.rows.detail .card:not(.open){--rowstat:clamp(280px,30cqi,420px);--rowdata:calc(var(--rowtop) + var(--sp-24) + var(--rowstat))}
+body.rows .card:not(.open) .top{width:var(--rowtop);align-items:center}
+body.rows .card:not(.open) .who{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);grid-template-areas:"nm sub" "addr addr";
+  align-items:center;column-gap:var(--sp-8);row-gap:var(--sp-4)}
+body.rows .card:not(.open) .nmrow{grid-area:nm}
+body.rows .card:not(.open) .sub{grid-area:sub}
+body.rows .card:not(.open) .addr{grid-area:addr}
+body.rows .card:not(.open) .readout{justify-content:center}
+body.rows .card:not(.open) .spark{position:absolute;top:0;right:0;bottom:0;left:calc(var(--rowdata) + var(--sp-8));display:block;margin:0;
+  -webkit-mask-image:linear-gradient(90deg,transparent,black var(--sp-64));mask-image:linear-gradient(90deg,transparent,black var(--sp-64))}
+body.rows .card:not(.open) .statwrap{display:none}
+body.rows.detail .card:not(.open) .statwrap{display:block;width:var(--rowstat);margin:0;padding:0;overflow:visible}
+body.rows.detail .card:not(.open) .stats{opacity:1;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:var(--sp-16);row-gap:var(--sp-4)}
+body.rows.detail .card:not(.open) .stats::before{display:none}
+body.rows .card:not(.open) .stats div{flex-direction:column;align-items:flex-start;gap:0;padding:0;border-top:0}
+body.rows .card:not(.open) .stats .xs{display:none}
+/* a narrow row: its numbers step aside for the chart, and the status is its dot */
+@container card (max-width:860px){ body.rows.detail .card:not(.open) .statwrap{display:none} body.rows.detail .card:not(.open) .spark{left:calc(var(--rowtop) + var(--sp-8))} }
+@container card (max-width:560px){ body.rows .card:not(.open) .badge span{display:none} body.rows .card:not(.open) .badge{padding:0 var(--sp-8)} }
+/* a short row keeps to one line of words under the name */
+@container card (max-height:84px){ body.rows .card:not(.open) .trend{display:none} }
+@container card (max-height:64px){ body.rows .card:not(.open) .addr{display:none} body.rows .card:not(.open) .who{grid-template-areas:"nm sub"} }
+/* in the pile a row is its words alone, the rest fading out */
+body.rows .card.pilecut{-webkit-mask-image:linear-gradient(90deg,black calc(var(--rowcut) - var(--sp-32)),transparent var(--rowcut));
+  mask-image:linear-gradient(90deg,black calc(var(--rowcut) - var(--sp-32)),transparent var(--rowcut))}
+body.rows .card.pilecut .statwrap{display:none}
+body.rows .card.pilecut :is(.badge,.tag){height:20px;padding:0 var(--sp-8)}
+body.rows .card.pilecut .badge i{width:6px;height:6px}
+
 /* ---------------- removing a box, asked in its own card ---------------- */
 /* reset stats, asked right under the pointer */
 .rsask{position:fixed;z-index:151;width:min(300px,calc(100vw - var(--sp-16)));display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-16);
@@ -376,6 +414,13 @@ body.detail .stats{opacity:1}
 .card.open .xtra{height:auto}
 .dwhat{margin:var(--sp-8) 0 0}
 .dtools .row{margin:var(--sp-16) 0 0}
+/* the open watch's check rate, right above its chart, and what the faster one costs */
+.drate{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-4) var(--sp-16);margin:var(--sp-8) 0 0}
+.drate .sw2{padding:0;gap:var(--sp-8);cursor:pointer;border-radius:var(--r-pill)}
+.drate .sw2 .rl{color:var(--dim);transition:color var(--dur-state) var(--ease)}
+.drate .sw2:not(.on) .rl:first-child,.drate .sw2.on .rl:last-child{color:var(--txt)}
+.drate .sw2.off{cursor:default;opacity:.5}
+.drnote{color:var(--dim)}
 .card.open .tb{background:var(--sk-btaltbg,var(--panel));border-color:var(--sk-edgehi,var(--line2));color:var(--txt)}
 .card.open .tb:hover{background:var(--ctl)}
 .card.open.k-warn .tb{border-color:color-mix(in srgb,var(--slow) 30%,var(--line2))}
@@ -900,6 +945,29 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .skl .ska{fill:var(--sk-fill,color-mix(in srgb,var(--k) 10%,transparent));stroke:none}
 .skl .sku{fill:none;stroke:var(--sk-under,transparent);stroke-width:var(--sk-underw,var(--sk-lnw,1.6));transform:translateY(calc(var(--sk-underdy,0) * 1px));vector-effect:non-scaling-stroke}
 .skl .skw{fill:none;stroke:var(--k);stroke-width:var(--sk-lnw,1.6);stroke-linejoin:var(--sk-lnj,round);stroke-linecap:var(--sk-lnc,round);vector-effect:non-scaling-stroke}
+/* a character, standing in the look they bring, on their own background if they have one */
+.skprev.skfig{display:block;height:auto;aspect-ratio:3 / 4;padding:0;
+  background:var(--skbgimg,none) 30% 40% / cover no-repeat,var(--sk-tex,none),var(--sk-bg,var(--bg))}
+.skpic{position:absolute;left:50%;top:var(--sp-8);height:190%;width:auto;max-width:none;transform:translateX(-50%);pointer-events:none;user-select:none;
+  transition:transform var(--dur-move) var(--ease)}
+.sktile:hover .skfig .skpic,.sktile.pick .skfig .skpic{transform:translateX(-50%) translateY(calc(var(--sp-4) * -1))}
+.sktile.pick{border-color:var(--txt);border-style:dashed}
+.sknow{position:absolute;left:var(--sp-8);bottom:var(--sp-8);display:none;padding:0 var(--sp-8);border-radius:var(--r-pill);
+  background:var(--elev);color:var(--txt);font-style:normal}
+.sktile.on .sknow{display:block}
+/* the confirmation: the look itself, bigger, with two watches in it, and the two answers */
+.skask{display:flex;align-items:stretch;gap:var(--sp-16);margin:var(--sp-8) 0 0;padding:var(--sp-8)}
+.skask[hidden]{display:none}
+/* while a character is being confirmed, what the current one can change steps aside */
+.setpage.asking > :is(#skOptHead,.gthemes,.sknone){display:none}
+.skprev.skaskprev{display:block;flex:none;width:min(300px,45%);height:auto;min-height:150px;padding:0;
+  background:var(--skbgimg,none) 30% 40% / cover no-repeat,var(--sk-tex,none),var(--sk-bg,var(--bg))}
+.skaskprev .skpic{left:22%;height:260%}
+.skminis{position:absolute;top:var(--sp-8);right:var(--sp-8);bottom:var(--sp-8);width:52%;display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4)}
+.skasktx{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:var(--sp-4)}
+.skasktx b{color:var(--txt)}
+.skasktx small{color:var(--dim)}
+.skasktx .askb{margin-top:var(--sp-8)}
 .sknone{display:flex;align-items:center;gap:var(--sp-16);padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) dashed var(--line2)}
 .sknone p{flex:1;margin:0}
 .sknone .btn{flex:none}
@@ -958,10 +1026,12 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 
 .sechead{color:var(--dim);margin:var(--sp-16) 0 var(--sp-8);display:flex;align-items:center}
 .sw2{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) 0}
-.sw2 .tg{width:40px;height:22px;border-radius:var(--r-pill);background:var(--ctl);position:relative;transition:background var(--dur-state) var(--ease);flex:none}
-.sw2 .tg::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:var(--r-circle);background:var(--mute);transition:transform var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
-.sw2.on .tg{background:color-mix(in srgb,var(--txt) 45%,transparent)}
-.sw2.on .tg::after{transform:translateX(18px);background:var(--txt)}
+.sw2 .tg{width:40px;height:22px;border-radius:var(--sk-swrad,var(--r-pill));background:var(--sk-swbg,var(--ctl));border:var(--sk-swborder,0);border-image:var(--sk-swimg,none);box-shadow:var(--sk-swshadow,none);
+  position:relative;transition:background var(--dur-state) var(--ease);flex:none}
+.sw2 .tg::after{content:"";position:absolute;top:var(--sk-swin,3px);left:var(--sk-swin,3px);width:16px;height:16px;border-radius:var(--sk-swknobrad,var(--r-circle));
+  background:var(--sk-swknob,var(--mute));transition:transform var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
+.sw2.on .tg{background:var(--sk-swonbg,color-mix(in srgb,var(--txt) 45%,transparent))}
+.sw2.on .tg::after{transform:translateX(18px);background:var(--sk-swonknob,var(--txt))}
 .sw2 small{color:var(--dim);display:block;margin-top:var(--sp-4)}
 
 /* ---- game themes: each its own poster, under the same fade ---- */
@@ -1163,6 +1233,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .heat .cells i{border-radius:var(--r-xs);background:var(--ctl)}
 .heat .cells i.cur{box-shadow:0 0 0 var(--bw-1) var(--bg),0 0 0 var(--bw-2) var(--mute)}
 .heat .cells i.sk{background:var(--line)}
+.heat .cells i.none,.heatkey i.none{background:var(--line2)}
 .heatax{display:grid;grid-template-columns:150px 1fr;gap:var(--sp-16);margin-top:var(--sp-8)}
 .heatax .cells{display:grid;grid-template-columns:repeat(24,1fr);gap:var(--sp-4);color:var(--dim);text-align:center}
 .heatax .cells .cur{color:var(--txt)}
@@ -1593,7 +1664,8 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .wlhead,.wrow{display:grid;grid-template-columns:32px minmax(0,2.2fr) minmax(0,.9fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,.7fr) 32px 32px 32px;align-items:center;gap:var(--sp-8)}
 .wlhead{padding:0 calc(var(--sb) + var(--sp-8)) var(--sp-8);color:var(--dim);border-bottom:var(--bw-1) solid var(--line);flex:none}
 .wlist{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) 0}
-.wrow{position:relative;padding:var(--sp-8);border-radius:var(--r-md);background:var(--sk-tilebg,transparent);border:var(--sk-tileborder,var(--bw-1) solid var(--line));flex:none}
+.wrow{position:relative;padding:var(--sp-8);border-radius:var(--sk-tilerad,var(--r-md));background:var(--sk-tilebg,transparent);border:var(--sk-tileborder,var(--bw-1) solid var(--line));
+  box-shadow:var(--sk-tileshadow,none);flex:none}
 .wrow.lifted{z-index:2;box-shadow:var(--sk-lift,var(--lift));border-color:var(--sk-edgehi,var(--line2))}
 .wwho{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
 .wwho b{color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1603,7 +1675,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .wnow.k-warn{color:var(--slowInk)} .wnow.k-bad{color:var(--badInk)} .wnow.k-idle{color:var(--dim)}
 .whandle{cursor:grab;touch-action:none}
 .wrow.lifted .whandle{cursor:grabbing}
-.whandle,.wbell,.wedit,.wrm{width:32px;height:32px;border-radius:var(--r-md);color:var(--dim);display:flex;align-items:center;justify-content:center;
+.whandle,.wbell,.wedit,.wrm{width:32px;height:32px;border-radius:var(--sk-icorad,var(--r-md));color:var(--sk-icoink,var(--dim));display:flex;align-items:center;justify-content:center;
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .whandle:hover,.wbell:hover,.wedit:hover{background:var(--sk-icohover,var(--ctl));color:var(--txt)}
 .wrm:hover{background:var(--badBg);color:var(--badInk)}
@@ -1794,10 +1866,11 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .planet b{font-size:calc(var(--t-heading-size) * 1.2 * var(--fontSize))}
 
 /* a card's name: the Heading role, a little larger */
-.nm{font-size:calc(var(--t-heading-size) * 1.12 * var(--fontSize))}
+.nm,body.rows .card.pilecut .nm{font-size:calc(var(--t-heading-size) * 1.12 * var(--fontSize));line-height:var(--t-heading-line)}
+body.rows .card.pilecut :is(.badge,.tag){font-size:calc(var(--t-label-micro-size) * var(--fontSize))}
 
 /* Subheading */
-.mtusizes li > b,.mtusizes span,.spstate b,.wwho b,.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.tempty b,.relhead b,.hname b,.akind .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an{
+.mtusizes li > b,.mtusizes span,.skasktx b,.spstate b,.wwho b,.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.tempty b,.relhead b,.hname b,.akind .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an{
   font-size:calc(var(--t-subheading-size) * var(--fontSize));
   font-weight:var(--t-subheading-weight);line-height:var(--t-subheading-line);letter-spacing:calc(var(--t-subheading-track) + var(--fontTrack))}
 
@@ -1836,9 +1909,9 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
 .whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
 .heat .lbl,.ftverd,.ftcmd,table.t td,.about .credits li,.about .fine,
 .wsn,.wlive,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spstate span,.mwait span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
-.gtheme small,.sktile small,.skn,.akind .atx small,.abval em,.ptip span,.pfoot span,.hname small,.setfoot small,.rel ul,.asknote .aq span,.wchead span,.wpickfoot span,.gthumb i,
+.gtheme small,.sktile small,.skasktx small,.skn,.akind .atx small,.abval em,.ptip span,.pfoot span,.hname small,.setfoot small,.rel ul,.asknote .aq span,.wchead span,.wpickfoot span,.gthumb i,
 .mtuscale,.mtufacts,.heatkey,.cgn,.cwho em,.ckind,.cnotes p,.cav i,.wlogo i,.egg p,.egg small,.egcount span,.abrow span,
-.wcount,.wwho span,.wcell,.wask span,.wlhead{
+.wcount,.wwho span,.wcell,.wask span,.wlhead,.drnote{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 
@@ -1863,6 +1936,9 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
   font-size:min(calc(var(--t-metric-xl-size) * var(--fontSize)), 18cqi);
   font-weight:var(--t-metric-xl-weight);line-height:var(--t-metric-xl-line);letter-spacing:calc(var(--t-metric-xl-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
+/* a row: the ping as large as the row is tall allows, in the pile too */
+body.rows .card:not(.open) .now{font-size:min(calc(var(--t-metric-xl-size) * var(--fontSize)), 56cqb, 10cqi)}
+body.rows .card.pilecut .unit{font-size:calc(var(--t-metric-size) * var(--fontSize))}
 
 /* the packet size: one number, larger than the ping on a card: it is the whole answer */
 .mtunum b{
@@ -1896,7 +1972,7 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
   text-transform:uppercase}
 
 /* Micro label (uppercase) */
-table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badge,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
+table.t th,.slowtip .stl,.tabs .tlab,.sknow,.pname,.nstats span,.planet em,.splab,.badge,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
 .verrow .vnums span,.heatax .cells,.relhead em{
   font-size:calc(var(--t-label-micro-size) * var(--fontSize));
   font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));
@@ -1911,7 +1987,7 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
    inside a window or a column would be cut off from what is behind it while
    the window fades. */
 /* a tile: a block of its own inside a window or a column */
-.tile,.abcard,.egg,.spgrade,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.sktile,.gtheme,.wframe,.akind,.atile{
+.tile,.abcard,.egg,.spgrade,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.sktile,.gtheme,.wframe,.akind,.atile,.skask{
   background:var(--sk-tilebg,none);border:var(--sk-tileborder,var(--bw-1) solid var(--line));
   border-radius:var(--sk-tilerad,var(--r-md));box-shadow:var(--sk-tileshadow,none)}
 .mcell,.mbig,.spchart,.wframe{background:var(--sk-tilebg,var(--panel))}
@@ -1961,7 +2037,9 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   --sk-blur:initial; --sk-edgehi:initial; --sk-lift:initial; --sk-pile:initial; --sk-openshadow:initial; --sk-sideborder:initial;
   --sk-sideshadow:initial; --sk-icohover:initial; --sk-tilebg:initial; --sk-tileborder:initial; --sk-tilerad:initial; --sk-tileshadow:initial;
   --sk-fieldbg:initial; --sk-fieldborder:initial; --sk-fieldrad:initial; --sk-fieldshadow:initial; --sk-btshadow:initial;
-  --sk-popbg:initial; --sk-popborder:initial; --sk-popshadow:initial; --sk-popblur:initial; --sk-poprad:initial}
+  --sk-popbg:initial; --sk-popborder:initial; --sk-popshadow:initial; --sk-popblur:initial; --sk-poprad:initial;
+  --sk-swrad:initial; --sk-swbg:initial; --sk-swborder:initial; --sk-swimg:initial; --sk-swshadow:initial; --sk-swin:initial;
+  --sk-swknob:initial; --sk-swknobrad:initial; --sk-swonbg:initial; --sk-swonknob:initial; --sk-liftbg:initial}
 /* Glass's tile: the product's own boxes, frosted, over a poster */
 [data-skinprev="glass"]{--sk-bg:radial-gradient(130% 110% at 16% -10%,#2b1248,transparent 62%),linear-gradient(168deg,#3a1550,#8e2a52 54%,#f6b24a)}
 [data-skinprev="glass"] .skcard{background:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));border-color:var(--glass-ring);
@@ -2027,6 +2105,8 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   --sk-fieldbg:rgba(26,22,18,.03); --sk-fieldborder:1px solid transparent; --sk-fieldrad:0; --sk-fieldshadow:none;
   --sk-popbg:#fffdf6; --sk-popborder:1px solid transparent; --sk-popshadow:3px 5px 0 rgba(26,22,18,.12); --sk-poprad:0;
   --sk-gap:17px; --sk-rough:1; --sk-fill:none;
+  --sk-swrad:0; --sk-swbg:transparent; --sk-swborder:2px solid transparent; --sk-swimg:var(--rough-once) 14 / 7px / 1px round; --sk-swin:1px;
+  --sk-swknob:#a89a8c; --sk-swonbg:rgba(26,22,18,.12); --sk-swonknob:#1a1612; --sk-liftbg:#fffdf6;
 }
 :root[data-skin="doodle"] .nm,:root[data-skin="doodle"] .now,:root[data-skin="doodle"] .mo h2 .ttl,
 [data-skinprev="doodle"] .skn,[data-skinprev="doodle"] .skp{font-weight:700}
@@ -2039,7 +2119,7 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   border-style:solid; border-color:transparent; border-image:var(--rough-twice) 24 / 24px / 4.5px round}
 [data-skinprev="doodle"] .skcard{border-image-width:12px; border-image-outset:2px}
 :root[data-skin="doodle"] :is(.btn,.pill,.tb,.minibtn,.addbtn,.aadd,.achip,.nadd,.away,.acatb,.lreg,.seg,.bxchip,.hsplit,.wrow,
-  .tile,.abcard,.egg,.akind,.atile,.spgrade,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.sktile,.gtheme,.wframe,
+  .tile,.abcard,.egg,.akind,.atile,.spgrade,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.sktile,.skask,.gtheme,.wframe,
   .form input,.form select,.selbtn,.asearch,.wsearch input,.mmenu,.typed,.rsask,.notice,.asknote,.slowtip,.drum){
   border-style:solid; border-color:transparent; border-image:var(--rough-once) 14 / 14px / 2.5px round}
 :root[data-skin="doodle"] :is(.hicon,.pcol,.mo .x,.dclose,.mo h2 .goback,.dacts .edit){
@@ -2069,6 +2149,8 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   --sk-popshadow:6px 6px 0 #000; --sk-poprad:0;
   --sk-lnw:4; --sk-lnj:miter; --sk-lnc:butt; --sk-fill:#86e3ff; --sk-warnfill:rgba(0,0,0,.14); --sk-badfill:rgba(0,0,0,.16);
   --sk-thc:#ff4f8b; --sk-thd:0; --sk-gap:13px;
+  --sk-swrad:0; --sk-swbg:#ffffff; --sk-swborder:2px solid #000; --sk-swshadow:2px 2px 0 #000; --sk-swin:1px;
+  --sk-swknob:#000; --sk-swknobrad:0; --sk-swonbg:#39e08b; --sk-swonknob:#000;
 }
 :root[data-skin="slab"] .card.k-warn,[data-skinprev="slab"] .skcard.warn{background:#ffd84d}
 :root[data-skin="slab"] .card.k-bad,[data-skinprev="slab"] .skcard.bad{background:#ff7aa2}
@@ -2118,6 +2200,8 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   --sk-lnw:1.2; --sk-glow:4; --sk-core:rgba(255,255,255,.85);
   --sk-fill:none; --sk-warnfill:none; --sk-badfill:none;
   --sk-thc:rgba(255,94,168,.45); --sk-thd:5 4;
+  --sk-swbg:transparent; --sk-swborder:1.5px solid rgba(190,250,255,.55); --sk-swin:1.5px;
+  --sk-swknob:#6b5a84; --sk-swonbg:transparent; --sk-swonknob:#e6feff; --sk-liftbg:rgba(5,3,10,.92);
 }
 /* every word is lit in its own colour, a white-hot core in a halo */
 :root[data-skin="neon"] body{text-shadow:0 0 1px rgba(255,255,255,.4), 0 0 6px currentColor}
@@ -2195,6 +2279,8 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   --sk-lnw:2.2; --sk-lnc:round; --sk-under:rgba(28,28,26,.2); --sk-underw:6.5; --sk-brush:1;
   --sk-fill:rgba(28,28,26,.06); --sk-warnfill:rgba(28,28,26,.07); --sk-badfill:rgba(168,31,22,.07);
   --sk-thc:rgba(28,28,26,.2); --sk-thd:2 5;
+  --sk-swrad:0; --sk-swbg:transparent; --sk-swborder:1px solid rgba(28,28,26,.25); --sk-swin:2px;
+  --sk-swknob:#b0aea5; --sk-swonbg:rgba(168,31,22,.08); --sk-swonknob:#a81f16; --sk-liftbg:#faf8f2;
 }
 :root[data-skin="ink"] #cards > .card,:root[data-skin="ink"] .panel,[data-skinprev="ink"] .skcard{border-left:1px solid rgba(28,28,26,.14)}
 :root[data-skin="ink"] .card .top{padding-left:14px; position:relative}
@@ -2207,4 +2293,15 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   border-radius:2px; box-shadow:0 1px 3px rgba(120,20,12,.3)}
 :root[data-skin="ink"] .card.k-bad:not(.open) .readout{margin-right:36px}
 [data-skinprev="ink"] .skl{filter:url(#brush)}
+/* the last of the product's own corners and fills, in each skin's terms: the
+   picked packet size, the empty hours of a day, and loading placeholders */
+:root[data-skin="slab"] .mtusizes li.on{background:#86e3ff; border-radius:0; box-shadow:inset 0 0 0 2px #000, 3px 3px 0 #000; color:#000}
+:root[data-skin="neon"] .mtusizes li.on{background:transparent; border-radius:12px; box-shadow:0 0 6px rgba(110,243,255,.25), inset 0 0 0 1px rgba(190,250,255,.45)}
+:root[data-skin="doodle"] .mtusizes li.on{background:transparent; border-radius:0; box-shadow:inset 0 0 0 2px rgba(26,22,18,.3)}
+:root[data-skin="ink"] .mtusizes li.on{border-radius:0}
+:root[data-skin="neon"] :is(.heat .cells i,.heatkey i.none){background:transparent; box-shadow:inset 0 0 0 1px rgba(190,250,255,.16)}
+:root[data-skin] .heat .cells i{border-radius:0}
+:root[data-skin="neon"] .heat .cells i.cur{box-shadow:inset 0 0 0 1px rgba(190,250,255,.6), 0 0 6px rgba(110,243,255,.4)}
+:root[data-skin] .sk{border-radius:0}
+:root[data-skin="neon"] .sk{background:transparent; border-radius:99px; box-shadow:inset 0 0 0 1px rgba(190,250,255,.22)}
 /* raw-ok:end */
