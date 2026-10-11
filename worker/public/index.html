@@ -56,9 +56,9 @@ a,button{cursor:none}
 .plane[data-fx="cta"]{position:relative;top:-24px}
 
 /* ---- Nit's eyes ---- */
-.eyes{width:100%;max-width:min(800px,84vh)}
+.eyes{width:70%;max-width:min(560px,58.8vh)}
 /* a phone is barely wider than Nit, so leave him room to look about */
-@media (pointer: coarse) and (hover: none) and (any-hover: none){ .eyes{width:80%} }
+@media (pointer: coarse) and (hover: none) and (any-hover: none){ .eyes{width:56%} }
 .eyes svg{width:100%;height:auto;display:block;overflow:visible}
 .eyes path{fill:var(--eye)}
 
@@ -689,19 +689,20 @@ const FX = { planeFade:{}, zoom:0, rotDamp:1 };
 const FXKEYS = ["eyes","title","desc","meta","cta"];
 for (const k of FXKEYS) FX.planeFade[k] = 1;
 
-/* the eye goes from lit, to dark as the camera closes, to red at full temper */
+/* the eye goes from lit to dark as the camera closes */
 const rgbOf = c => c.match(/[\d.]+/g).map(Number);
-const EYE_LIT = rgbOf(T.slate12), EYE_DARK = rgbOf(T.slate1), EYE_RAGE = rgbOf(T.red9);
+const EYE_LIT = rgbOf(T.slate12), EYE_DARK = rgbOf(T.slate1);
 const mixRGB = (a, b, t) => [lerp(a[0],b[0],t), lerp(a[1],b[1],t), lerp(a[2],b[2],t)];
 const rgbStr = a => "rgb(" + (a[0]|0) + "," + (a[1]|0) + "," + (a[2]|0) + ")";
 
 /* ---------------- Nit's eyes ---------------- */
 // sizes from the logo (nit-shape.js); edge is the left eye's outer edge in the viewBox
-const EYE = { w:NITSHAPE.eyeWidth, h:NITSHAPE.eyeHeight, r:NITSHAPE.cornerRadius, gap:NITSHAPE.gap,
-              drop:NITSHAPE.scowlDrop, bw:NITSHAPE.boxWidth, bh:NITSHAPE.boxHeight, cy:NITSHAPE.boxHeight/2 };
+const EYE = { w:NITSHAPE.eyeWidth, h:NITSHAPE.eyeHeight, gap:NITSHAPE.gap,
+              bw:NITSHAPE.boxWidth, bh:NITSHAPE.boxHeight, cy:NITSHAPE.boxHeight/2 };
 EYE.edge = EYE.bw/2 - EYE.gap/2 - EYE.w;
 document.querySelector("#eyesPlane svg").setAttribute("viewBox", "0 0 " + EYE.bw + " " + EYE.bh);
 const EYES = { L:null, R:null, both:null };     // this frame's shapes, in viewBox units
+const EYES_REACT_TO_CTA = false;                // press, squint and glance at the download button
 
 /* The shape is drawn by the shared rig in nit-core.js, so the page, the app and
    the logo can never drift apart. o is the rig's own deformation: r0..r3 corner
@@ -723,8 +724,7 @@ function eyePath(x, y, w, h, o){
 
 const eye = {
   lookX: spring(0), lookY: spring(0),
-  press: spring(0.10), open: spring(1), tilt: spring(0),
-  scowl: spring(1),                      // 1 = fully angry
+  press: spring(0), open: spring(1), tilt: spring(0),
   blink: 0, nextBlink: performance.now() + 2500 + Math.random()*3000,
   // he does not stare. a slow wander runs underneath, and takes over when you stop moving.
   wx: 0, wy: 0, wtx: 0, wty: 0, nextWander: 0
@@ -762,14 +762,12 @@ function drawEyes(dt, ctaPull, focusPoint){
   eye.lookY.target = (dy*(1-drift) + eye.wy*drift) * 34;
   eye.tilt.target  = dx * 3.4;
 
-  // he is angry to begin with, and narrows further at the download button
-  eye.press.target = 0.10 + ctaPull*0.42 + RAGE.v*0.46;
-  eye.scowl.target = 1 - P.speed*0.30 - ctaPull*0.15 + RAGE.v*0.55;
-  eye.open.target  = 0.92 + P.speed*0.14 - ctaPull*0.05 - RAGE.v*0.26;
+  // at rest the eyes are the mark; they press slightly at the download button
+  eye.press.target = ctaPull*0.42;
+  eye.open.target  = 1 + P.speed*0.14 - ctaPull*0.05;
 
   eye.lookX.step(dt, 80, 13); eye.lookY.step(dt, 80, 13);
   eye.press.step(dt, 110, 15); eye.open.step(dt, 130, 16); eye.tilt.step(dt, 90, 14);
-  eye.scowl.step(dt, 90, 14);
 
   // blinking
   const now = performance.now();
@@ -781,23 +779,16 @@ function drawEyes(dt, ctaPull, focusPoint){
   const lid = Math.sin(clamp(eye.blink,0,1) * Math.PI);   // 0 → 1 → 0
 
   const h  = EYE.h * eye.open.v * (1 - lid*0.9);
-  const r  = Math.min(EYE.r, h/2.4);
   const y  = EYE.cy - h/2;                                 // stay vertically centred
   const lx = EYE.edge;
   const rx = EYE.bw/2 + EYE.gap/2;
 
   // the near eye tracks a touch further — reads as depth
   const ox = eye.lookX.v * 0.42, oy = eye.lookY.v * 0.40;
-  const sc = clamp(eye.scowl.v, 0, 1.2);
-  const rr = r / (Math.min(EYE.w, h)/2);            // radii as a fraction, like the rig
-  // angry: the inner top corner drops and sharpens, the outer stays soft.
-  // written for the left eye, mirrored for the right.
-  const L = { r0: rr*0.56, r1: rr*0.04, r2: rr*0.52, r3: rr*0.52,
-              c1y: sc*EYE.drop, c0y: 0, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
-  const R = { r0: rr*0.04, r1: rr*0.56, r2: rr*0.52, r3: rr*0.52,
-              c0y: sc*EYE.drop, c1y: 0, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
-  EYES.L = eyePath(lx + ox*(1 + (dx<0?0.35:0)), y + oy, EYE.w, h, L);
-  EYES.R = eyePath(rx + ox*(1 + (dx>0?0.35:0)), y + oy, EYE.w, h, R);
+  // the mark's own corners (RROUND, nit-core.js), never a frown
+  const o = { r0: RROUND, r1: RROUND, r2: RROUND, r3: RROUND, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
+  EYES.L = eyePath(lx + ox*(1 + (dx<0?0.35:0)), y + oy, EYE.w, h, o);
+  EYES.R = eyePath(rx + ox*(1 + (dx>0?0.35:0)), y + oy, EYE.w, h, o);
   EYES.both = new Path2D();
   EYES.both.addPath(EYES.L); EYES.both.addPath(EYES.R);
   return box;
@@ -1985,8 +1976,7 @@ function paintFx(dt, now, t, box, tiltDeg){
     c.scale(m*k, m*k);
     c.translate(-ex, -EYE.cy);
     c.translate(EYE.bw/2, EYE.cy); c.rotate(tiltDeg*Math.PI/180); c.translate(-EYE.bw/2, -EYE.cy);
-    const red = clamp((RAGE.v - 0.52)/0.34, 0, 1);
-    c.fillStyle = rgbStr(mixRGB(mixRGB(EYE_LIT, EYE_DARK, dark), EYE_RAGE, red));
+    c.fillStyle = rgbStr(mixRGB(EYE_LIT, EYE_DARK, dark));
     c.fill(EYES.both);
     if (awake && !TOUCH){
       c.clip(EYES.both);
@@ -2115,7 +2105,7 @@ function frame(now){
   drawCtaSurface();                       // after the planes, so the quad is current
 
   // the eye shape is rebuilt every frame and drawn crisp at whatever size it is
-  const eb = drawEyes(dt, s, downloadFocus || (ctaHot ? ctaCentre() : null));
+  const eb = EYES_REACT_TO_CTA ? drawEyes(dt, s, downloadFocus || (ctaHot ? ctaCentre() : null)) : drawEyes(dt, 0, null);
   paintFx(dt, now, FX.zoom, eb, eye.tilt.v);
 
   /* title letters: nudged by the pointer, scrambled while it is over them */
