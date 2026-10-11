@@ -172,12 +172,11 @@ header{flex:none;display:flex;align-items:center;gap:var(--sp-16);min-height:0;m
 body.posterview .diag,body.posterview .meta{opacity:0;visibility:hidden}
 .meta b{color:var(--mute)}
 .hacts{position:relative;display:flex;align-items:center;gap:var(--sp-4);flex:none;margin-left:var(--sp-8)}
-/* poster view: the icons sit on a plate of frosted glass of their own, so they
+/* poster view: the icons sit on a plate of their own, a popover in the look worn, so they
    read over any poster, light or dark, at any size of the window */
-.hacts::before{content:"";position:absolute;inset:calc(var(--sp-4) * -1);z-index:-1;border-radius:var(--r-lg);pointer-events:none;opacity:0;
-  background:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
-  backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) contrast(var(--glass-contrast));
-  box-shadow:inset 0 var(--bw-1) 0 var(--glass-edge-top),0 0 0 var(--bw-1) var(--glass-ring);
+.hacts::before{content:"";position:absolute;inset:calc(var(--sp-4) * -1);z-index:-1;border-radius:var(--sk-poprad,var(--r-lg));pointer-events:none;opacity:0;
+  background:var(--sk-popbg,var(--elev));border:var(--sk-popborder,var(--bw-1) solid var(--line2));
+  backdrop-filter:var(--sk-popblur,none);box-shadow:var(--sk-popshadow,none);
   transition:opacity var(--dur-move) var(--ease)}
 body.posterview .hacts::before{opacity:1}
 body.posterview .hacts .hicon,body.posterview .hsplit{color:var(--txt)}
@@ -301,6 +300,9 @@ body.detail .spark{min-height:var(--sp-24)}
 /* the statistics under it: the chart stands on one hairline, the numbers sit below */
 body.detail .card:not(.open) .spark{margin-bottom:0;transition:margin-bottom var(--dur-open) var(--ease-open)}
 .spark canvas.line{position:absolute;left:0;top:0;display:block;will-change:transform}
+/* the 200 ms line, slid under a clip at the plot's edges */
+.flowclip{position:absolute;top:0;overflow:hidden;pointer-events:none}
+.flowclip canvas{display:block;will-change:transform}
 /* the extra statistics: label on the left in the muted step, the number on
    the right at full strength, one hairline between rows */
 /* the statistics open to their own height and the graph gives way in step */
@@ -333,20 +335,15 @@ body.detail .stats{opacity:1}
 @container card (max-width:220px){ .card:not(.open) .badge span{display:none} .card:not(.open) .badge{padding:0 var(--sp-8)} }
 
 /* ---------------- the board as rows ----------------
-   One watch to a row, full width. It reads left to right: the name, then its
-   status and tags, the address under them; the ping and its word; with more
-   shown, its numbers. The chart starts at the row's right edge and runs left,
+   One watch to a row, full width. It reads left to right: the name, the
+   address under it and the status and tags under that; the ping and its
+   word; with more shown, its numbers. The chart starts at the row's right edge and runs left,
    fading out just under the last of them, so the two barely overlap. On a
    body class, so a row keeps its shape lifted, closing or in the pile. */
 body.rows .card:not(.open){--rowtop:clamp(200px,46cqi,400px);--rowdata:var(--rowtop);
   flex-direction:row;align-items:center;gap:var(--sp-24)}
 body.rows.detail .card:not(.open){--rowstat:clamp(280px,30cqi,420px);--rowdata:calc(var(--rowtop) + var(--sp-24) + var(--rowstat))}
 body.rows .card:not(.open) .top{width:var(--rowtop);align-items:center}
-body.rows .card:not(.open) .who{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);grid-template-areas:"nm sub" "addr addr";
-  align-items:center;column-gap:var(--sp-8);row-gap:var(--sp-4)}
-body.rows .card:not(.open) .nmrow{grid-area:nm}
-body.rows .card:not(.open) .sub{grid-area:sub}
-body.rows .card:not(.open) .addr{grid-area:addr}
 body.rows .card:not(.open) .readout{justify-content:center}
 body.rows .card:not(.open) .spark{position:absolute;top:0;right:0;bottom:0;left:calc(var(--rowdata) + var(--sp-8));display:block;margin:0;
   -webkit-mask-image:linear-gradient(90deg,transparent,black var(--sp-64));mask-image:linear-gradient(90deg,transparent,black var(--sp-64))}
@@ -359,15 +356,22 @@ body.rows .card:not(.open) .stats .xs{display:none}
 /* a narrow row: its numbers step aside for the chart, and the status is its dot */
 @container card (max-width:860px){ body.rows.detail .card:not(.open) .statwrap{display:none} body.rows.detail .card:not(.open) .spark{left:calc(var(--rowtop) + var(--sp-8))} }
 @container card (max-width:560px){ body.rows .card:not(.open) .badge span{display:none} body.rows .card:not(.open) .badge{padding:0 var(--sp-8)} }
-/* a short row keeps to one line of words under the name */
-@container card (max-height:84px){ body.rows .card:not(.open) .trend{display:none} }
-@container card (max-height:64px){ body.rows .card:not(.open) .addr{display:none} body.rows .card:not(.open) .who{grid-template-areas:"nm sub"} }
-/* in the pile a row is its words alone, the rest fading out */
-body.rows .card.pilecut{-webkit-mask-image:linear-gradient(90deg,black calc(var(--rowcut) - var(--sp-32)),transparent var(--rowcut));
-  mask-image:linear-gradient(90deg,black calc(var(--rowcut) - var(--sp-32)),transparent var(--rowcut))}
-body.rows .card.pilecut .statwrap{display:none}
-body.rows .card.pilecut :is(.badge,.tag){height:20px;padding:0 var(--sp-8)}
-body.rows .card.pilecut .badge i{width:6px;height:6px}
+/* a short row lets go of the lines under its name, the tags first */
+@container card (max-height:92px){ body.rows .card:not(.open) .trend{display:none} }
+@container card (max-height:80px){ body.rows .card:not(.open) .sub{display:none} }
+@container card (max-height:58px){ body.rows .card:not(.open) .addr{display:none} }
+/* three clicks in rows: each row's right edge travels left until only its
+   name and ping are left, small, in its own top left corner */
+body.rows .card.rowcut{flex-direction:row;align-items:flex-start;gap:0;overflow:hidden}
+body.rows .card.rowcut .top{width:var(--cutw);align-items:flex-start;gap:var(--sp-16);transition:width var(--dur-pile) var(--ease)}
+body.rows .card.rowcut :is(.addr,.sub,.trend,.statwrap,.spark){opacity:0;transition:opacity var(--dur-quick) var(--ease)}
+body.rows .card.rowcut.piled .nm{font-size:calc(var(--t-body-sm-size) * var(--fontSize));transition:font-size var(--dur-pile) var(--ease)}
+body.rows .card.rowcut.piled .now{font-size:calc(var(--t-metric-size) * var(--fontSize));transition:font-size var(--dur-pile) var(--ease)}
+body.rows .card.rowcut .readout{flex-direction:row;align-items:baseline}
+body.rows .card.rowcutdone :is(.addr,.sub,.trend,.statwrap,.spark){display:none}
+body.rows .card.rowstill,body.rows .card.rowstill *{transition:none!important}
+body.rows .card.rowback .top{transition:width var(--dur-unpile) var(--ease-snap)}
+body.rows .card.rowback :is(.nm,.now){transition:font-size var(--dur-unpile) var(--ease-snap)}
 
 /* ---------------- removing a box, asked in its own card ---------------- */
 /* reset stats, asked right under the pointer */
@@ -412,10 +416,12 @@ body.rows .card.pilecut .badge i{width:6px;height:6px}
 .slowtip .stv i{font-style:normal;color:var(--dim)}
 .xtra{height:0;overflow:hidden;flex:none}
 .card.open .xtra{height:auto}
+/* once open, nothing in them is cut off at their edge: a glow spills over it */
+.card.open:not(.growing) .xtra{overflow:visible}
 .dwhat{margin:var(--sp-8) 0 0}
 .dtools .row{margin:var(--sp-16) 0 0}
 /* the open watch's check rate, right above its chart, and what the faster one costs */
-.drate{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-4) var(--sp-16);margin:var(--sp-8) 0 0}
+.drate{position:relative;z-index:1;display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-4) var(--sp-16);margin:var(--sp-8) 0 0}
 .drate .sw2{padding:0;gap:var(--sp-8);cursor:pointer;border-radius:var(--r-pill)}
 .drate .sw2 .rl{color:var(--dim);transition:color var(--dur-state) var(--ease)}
 .drate .sw2:not(.on) .rl:first-child,.drate .sw2.on .rl:last-child{color:var(--txt)}
@@ -515,16 +521,15 @@ body.paused .grid{
 .tabs .tic .tdot{position:absolute;right:-4px;top:-2px}
 .tabs .tlab{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tabs .tcount{margin-left:auto}
-/* folded, each tab is its icon alone, centred on the fold button; its count
-   sits on the icon as a badge, in place of the dot, and never moves anything */
+/* folded, each tab is its icon alone, centred on the fold button, with its
+   dot for how it is doing: no count, and nothing in it looks picked */
 .panel.collapsed .tabs button{justify-content:center;gap:0;padding:var(--sp-8) 0}
-.panel.collapsed .tabs .tlab{display:none}
-.panel.collapsed .tabs .tcount{position:absolute;left:calc(50% + var(--sp-4));top:var(--sp-4);margin:0;
-  min-width:var(--sp-16);height:var(--sp-16);padding:0 var(--sp-4);border-radius:var(--r-pill);
-  display:flex;align-items:center;justify-content:center;background:var(--ctl);color:var(--txt);box-shadow:0 0 0 var(--bw-2) var(--panel)}
-.panel.collapsed .tabs .tcount.warn{background:var(--slowBg);color:var(--slowInk)} .panel.collapsed .tabs .tcount.bad{background:var(--badBg);color:var(--badInk)}
-.panel.collapsed .tabs .tcount:empty{display:none}
-.panel.collapsed .tabs button:has(.tcount:not(:empty)) .tdot{visibility:hidden}
+.panel.collapsed .tabs :is(.tlab,.tcount){display:none}
+.panel.collapsed .tabs > .ind{visibility:hidden}
+.panel.collapsed .tabs button.on{color:var(--dim)}
+.panel.collapsed .tabs button:hover{color:var(--mute)}
+/* folded Live events: each kind lit while there is any, never a number */
+.panel.collapsed :is(.ek b,.etn){display:none}
 /* each tab says how it is doing without being opened */
 .tdot{width:6px;height:6px;border-radius:var(--r-circle);background:var(--dim);flex:none}
 .tdot.ok{background:var(--fast)} .tdot.warn{background:var(--slow)} .tdot.bad{background:var(--bad)}
@@ -924,14 +929,29 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .setpage.on[data-page="look"]{display:flex;flex-direction:column;min-height:0;flex:0 1 auto}
 .setpage[data-page="look"] > *{flex:none}
 .setpage[data-page="look"] > .gthemes{flex:0 1 auto;min-height:0}
-/* Appearance, step one: every skin, large enough to be seen, each drawn in
-   itself; step two, under it, the chosen skin's own settings */
-.skins{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--sp-8)}
-.sktile{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0;padding:var(--sp-8);border-radius:var(--r-md);border:var(--bw-1) solid var(--line2);
-  text-align:left;color:var(--mute);transition:border-color var(--dur-state) var(--ease),box-shadow var(--dur-state) var(--ease)}
-.sktile:hover{border-color:var(--lineHover)}
-.sktile.on{border-color:var(--txt);box-shadow:0 0 0 var(--bw-1) var(--txt)}
-.sktile b{color:var(--txt);margin-top:var(--sp-4)}
+/* Appearance, step one: the five characters, each whole, head to foot, with
+   nothing behind them. The one worn now stands in full colour with a bar
+   under its name; the others wait greyed until pointed at; one picked and
+   not yet confirmed stands in colour too, its bar drawn dashed. Step two,
+   under it, what the chosen character can change. */
+/* with a game list under them, they stand a little smaller so it fits whole */
+.setpage:has(> #gthemeList:not([hidden])) .skins,.setpage.asking .skins{--skfigh:clamp(110px,17vh,200px)}
+.skins{--skfigh:clamp(150px,30vh,300px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--sp-16);align-items:start}
+.sktile{display:flex;flex-direction:column;align-items:center;gap:var(--sp-8);min-width:0;padding:var(--sp-8) 0;text-align:center;color:var(--mute);
+  background:none;border:0;border-radius:var(--r-md)}
+.skfig{display:block;width:100%;height:var(--skfigh)}
+.skpic{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%;pointer-events:none;user-select:none;transform-origin:50% 100%;
+  transition:opacity var(--dur-move) var(--ease),filter var(--dur-move) var(--ease),transform var(--dur-move) var(--ease)}
+.sktile:not(.on):not(.pick) .skpic{opacity:.42;filter:grayscale(.85)}
+.skins.picking .sktile.on:not(:hover) .skpic{opacity:.7;filter:grayscale(.5)}
+.sktile:hover .skpic{opacity:1;filter:none;transform:translateY(calc(var(--sp-4) * -1))}
+.skname{display:flex;flex-direction:column;align-items:center;gap:var(--sp-8);max-width:100%}
+.skname b{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;transition:color var(--dur-state) var(--ease)}
+.sktile:hover .skname b,.sktile.on .skname b,.sktile.pick .skname b{color:var(--txt)}
+.skmark{order:2;display:block;width:var(--sp-24);height:var(--bw-2);border-radius:var(--r-pill);background:transparent;
+  transition:width var(--dur-move) var(--ease),background var(--dur-state) var(--ease)}
+.sktile.on .skmark{width:var(--sp-48);background:var(--txt)}
+.sktile.pick .skmark{width:var(--sp-48);background:repeating-linear-gradient(90deg,var(--txt) 0 var(--sp-4),transparent var(--sp-4) var(--sp-8))}
 .sktile small{color:var(--dim);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .skprev{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4);height:84px;padding:var(--sp-8);overflow:hidden;
   border-radius:var(--r-sm);background:var(--sk-tex,none),var(--sk-bg,var(--bg));font-family:var(--font)}
@@ -945,33 +965,19 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .skl .ska{fill:var(--sk-fill,color-mix(in srgb,var(--k) 10%,transparent));stroke:none}
 .skl .sku{fill:none;stroke:var(--sk-under,transparent);stroke-width:var(--sk-underw,var(--sk-lnw,1.6));transform:translateY(calc(var(--sk-underdy,0) * 1px));vector-effect:non-scaling-stroke}
 .skl .skw{fill:none;stroke:var(--k);stroke-width:var(--sk-lnw,1.6);stroke-linejoin:var(--sk-lnj,round);stroke-linecap:var(--sk-lnc,round);vector-effect:non-scaling-stroke}
-/* a character, standing in the look they bring, on their own background if they have one */
-.skprev.skfig{display:block;height:auto;aspect-ratio:3 / 4;padding:0;
-  background:var(--skbgimg,none) 30% 40% / cover no-repeat,var(--sk-tex,none),var(--sk-bg,var(--bg))}
-.skpic{position:absolute;left:50%;top:var(--sp-8);height:190%;width:auto;max-width:none;transform:translateX(-50%);pointer-events:none;user-select:none;
-  transition:transform var(--dur-move) var(--ease)}
-.sktile:hover .skfig .skpic,.sktile.pick .skfig .skpic{transform:translateX(-50%) translateY(calc(var(--sp-4) * -1))}
-.sktile.pick{border-color:var(--txt);border-style:dashed}
-.sknow{position:absolute;left:var(--sp-8);bottom:var(--sp-8);display:none;padding:0 var(--sp-8);border-radius:var(--r-pill);
-  background:var(--elev);color:var(--txt);font-style:normal}
-.sktile.on .sknow{display:block}
-/* the confirmation: the look itself, bigger, with two watches in it, and the two answers */
-.skask{display:flex;align-items:stretch;gap:var(--sp-16);margin:var(--sp-8) 0 0;padding:var(--sp-8)}
+/* the confirmation: the character whole beside its look, two watches drawn in it, and the two answers */
+.skask{display:flex;align-items:flex-end;gap:var(--sp-24);margin:var(--sp-16) 0 0}
 .skask[hidden]{display:none}
 /* while a character is being confirmed, what the current one can change steps aside */
-.setpage.asking > :is(#skOptHead,.gthemes,.sknone){display:none}
-.skprev.skaskprev{display:block;flex:none;width:min(300px,45%);height:auto;min-height:150px;padding:0;
-  background:var(--skbgimg,none) 30% 40% / cover no-repeat,var(--sk-tex,none),var(--sk-bg,var(--bg))}
-.skaskprev .skpic{left:22%;height:260%}
-.skminis{position:absolute;top:var(--sp-8);right:var(--sp-8);bottom:var(--sp-8);width:52%;display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4)}
-.skasktx{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:var(--sp-4)}
+.setpage.asking > :is(#skOptHead,.gthemes){display:none}
+.skaskfig{flex:none;width:calc(var(--sp-64) * 1.75);height:calc(var(--sp-64) * 3.2)}
+.skaskfig .skpic{opacity:1;filter:none}
+.skasktx{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-4)}
 .skasktx b{color:var(--txt)}
 .skasktx small{color:var(--dim)}
+.skprev.skaskprev{width:min(320px,100%);margin-top:var(--sp-8)}
 .skasktx .askb{margin-top:var(--sp-8)}
-.sknone{display:flex;align-items:center;gap:var(--sp-16);padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) dashed var(--line2)}
-.sknone p{flex:1;margin:0}
-.sknone .btn{flex:none}
-.sknone[hidden],.gthemes[hidden]{display:none}
+.gthemes[hidden],.sechead[hidden]{display:none}
 .setnav{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) var(--sp-16) var(--sp-16) var(--sp-16);border-right:var(--bw-1) solid var(--line)}
 .setnav button{text-align:left;padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);color:var(--mute);
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
@@ -1972,7 +1978,7 @@ body.rows .card.pilecut .unit{font-size:calc(var(--t-metric-size) * var(--fontSi
   text-transform:uppercase}
 
 /* Micro label (uppercase) */
-table.t th,.slowtip .stl,.tabs .tlab,.sknow,.pname,.nstats span,.planet em,.splab,.badge,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
+table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badge,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
 .verrow .vnums span,.heatax .cells,.relhead em{
   font-size:calc(var(--t-label-micro-size) * var(--fontSize));
   font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));
@@ -1987,7 +1993,7 @@ table.t th,.slowtip .stl,.tabs .tlab,.sknow,.pname,.nstats span,.planet em,.spla
    inside a window or a column would be cut off from what is behind it while
    the window fades. */
 /* a tile: a block of its own inside a window or a column */
-.tile,.abcard,.egg,.spgrade,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.sktile,.gtheme,.wframe,.akind,.atile,.skask{
+.tile,.abcard,.egg,.spgrade,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.gtheme,.wframe,.akind,.atile{
   background:var(--sk-tilebg,none);border:var(--sk-tileborder,var(--bw-1) solid var(--line));
   border-radius:var(--sk-tilerad,var(--r-md));box-shadow:var(--sk-tileshadow,none)}
 .mcell,.mbig,.spchart,.wframe{background:var(--sk-tilebg,var(--panel))}
@@ -2119,12 +2125,12 @@ table.t th,.slowtip .stl,.tabs .tlab,.sknow,.pname,.nstats span,.planet em,.spla
   border-style:solid; border-color:transparent; border-image:var(--rough-twice) 24 / 24px / 4.5px round}
 [data-skinprev="doodle"] .skcard{border-image-width:12px; border-image-outset:2px}
 :root[data-skin="doodle"] :is(.btn,.pill,.tb,.minibtn,.addbtn,.aadd,.achip,.nadd,.away,.acatb,.lreg,.seg,.bxchip,.hsplit,.wrow,
-  .tile,.abcard,.egg,.akind,.atile,.spgrade,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.sktile,.skask,.gtheme,.wframe,
+  .tile,.abcard,.egg,.akind,.atile,.spgrade,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.gtheme,.wframe,
   .form input,.form select,.selbtn,.asearch,.wsearch input,.mmenu,.typed,.rsask,.notice,.asknote,.slowtip,.drum){
   border-style:solid; border-color:transparent; border-image:var(--rough-once) 14 / 14px / 2.5px round}
 :root[data-skin="doodle"] :is(.hicon,.pcol,.mo .x,.dclose,.mo h2 .goback,.dacts .edit){
   border-style:solid; border-color:transparent; border-image:var(--rough-ring) 50% / 50% / 1px stretch}
-:root[data-skin="doodle"] :is(.sktile.on,.gtheme.on,.dbox.on){box-shadow:inset 0 0 0 var(--bw-2) var(--line2)}
+:root[data-skin="doodle"] :is(.gtheme.on,.dbox.on){box-shadow:inset 0 0 0 var(--bw-2) var(--line2)}
 
 /* ==== Slab: flat blocks, fat outlines, hard shadows; a warning floods the card ==== */
 :root[data-skin="slab"],[data-skinprev="slab"]{
@@ -2171,14 +2177,13 @@ table.t th,.slowtip .stl,.tabs .tlab,.sknow,.pname,.nstats span,.planet em,.spla
   --sbThumb:rgba(110,243,255,.32); --sbThumbHover:rgba(110,243,255,.6);
   --sk-bg:radial-gradient(90% 70% at 50% 110%,#120a1e,#05030a 70%),#05030a;
   --sk-tex:repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px);
-  --sk-cardbg:transparent; --sk-cardopen:transparent; --sk-rad:16px;
-  --sk-cardborder:1.5px solid rgba(190,250,255,.92);
-  --sk-cardshadow:
-    0 0 2px rgba(255,255,255,.9), 0 0 6px rgba(110,243,255,.85),
-    0 0 16px rgba(110,243,255,.5), 0 0 38px rgba(110,243,255,.26),
-    inset 0 0 7px rgba(110,243,255,.4), inset 0 0 20px rgba(110,243,255,.14);
+  /* a watch is a tube and nothing else: no fill, no light inside it, and its
+     glow the same width all round, narrower than the gap between two */
+  --sk-cardbg:transparent; --sk-cardopen:rgba(5,3,10,.94); --sk-rad:16px; --sk-gap:20px;
+  --sk-cardborder:2px solid #dffdff;
+  --sk-cardshadow:0 0 1px 0 rgba(255,255,255,.9), 0 0 4px 0 rgba(110,243,255,.95), 0 0 9px 1px rgba(110,243,255,.55);
   --sk-edgehi:#e6feff; --sk-lift:0 26px 54px rgba(0,0,0,.75); --sk-pile:0 -4px 24px rgba(0,0,0,.6);
-  --sk-railbg:transparent; --sk-sidebg:transparent;
+  --sk-railbg:transparent; --sk-sidebg:#08050f;
   --sk-sideborder:1.5px solid rgba(190,250,255,.55); --sk-sideshadow:0 0 10px rgba(110,243,255,.35), inset -1px 0 9px rgba(110,243,255,.12);
   --sk-okbg:transparent; --sk-okink:#7dffd0; --sk-okborder:1.5px solid rgba(125,255,208,.55); --sk-pillrad:99px;
   --sk-icobg:transparent; --sk-icoborder:1.5px solid rgba(255,220,235,.9); --sk-icorad:50%; --sk-icoink:#ff9ec6;
@@ -2202,20 +2207,18 @@ table.t th,.slowtip .stl,.tabs .tlab,.sknow,.pname,.nstats span,.planet em,.spla
   --sk-thc:rgba(255,94,168,.45); --sk-thd:5 4;
   --sk-swbg:transparent; --sk-swborder:1.5px solid rgba(190,250,255,.55); --sk-swin:1.5px;
   --sk-swknob:#6b5a84; --sk-swonbg:transparent; --sk-swonknob:#e6feff; --sk-liftbg:rgba(5,3,10,.92);
+  /* a window open: the wall behind it all but goes dark */
+  --ovBg:rgba(3,2,8,.86);
 }
+/* whatever is picked carries its own light, and so does selected text */
+:root[data-skin="neon"] ::selection{background:rgba(110,243,255,.2); color:#fff; text-shadow:0 0 2px #fff, 0 0 8px #6ef3ff, 0 0 16px #6ef3ff}
+:root[data-skin="neon"] :is(.panel:not(.collapsed) .tabs button.on,.setnav button.on,.seg button.on,.rticks button.on,.rail .ri.on,.gtheme.on b,.sktile.on .skname b,.away.on,.mopt.on,
+  .drate .sw2:not(.on) .rl:first-child,.drate .sw2.on .rl:last-child){color:#fff; text-shadow:0 0 2px #fff, 0 0 8px #6ef3ff, 0 0 16px rgba(110,243,255,.7)}
 /* every word is lit in its own colour, a white-hot core in a halo */
 :root[data-skin="neon"] body{text-shadow:0 0 1px rgba(255,255,255,.4), 0 0 6px currentColor}
 :root[data-skin="neon"] :is(svg.ic,svg.ti,.logo){filter:drop-shadow(0 0 1.5px currentColor) drop-shadow(0 0 5px currentColor)}
 :root[data-skin="neon"] :is(.tag,.chip,.badge,.pill,.bxchip){background:transparent; box-shadow:0 0 6px rgba(110,243,255,.28), inset 0 0 4px rgba(110,243,255,.12)}
 :root[data-skin="neon"] :is(.termbar,.cgh,.card.open .tag,.hop .node){background:transparent}
-/* a window open: every other tube on the wall loses its power and goes dark,
-   words and all; nothing moves or resizes, only the light goes. Closed, they
-   come back on (skins.js has a few of them stutter as they do) */
-:root[data-skin="neon"] :is(.rail,header > *,#cards > .card,.panel){
-  transition:filter var(--dur-quick) steps(3,jump-none),box-shadow var(--dur-quick) steps(3,jump-none),border-color var(--dur-quick) steps(3,jump-none)}
-:root[data-skin="neon"] body.modal :is(.rail,header > *,#cards > .card,.panel){
-  --sk-cardshadow:none; --sk-sideshadow:none; --sk-icoshadow:none; --sk-btshadow:none;
-  box-shadow:none; text-shadow:none; border-color:rgba(190,250,255,.12); filter:brightness(.13) saturate(.3)}
 :root[data-skin="neon"] :is(.meter i,.mtubar i,.egmeter i,.verbar i,.rfill,.spbar i,.ftgraph i,.hb i,.heat .cells i,.hopbar i){
   filter:drop-shadow(0 0 3px rgba(255,255,255,.45))}
 :root[data-skin="neon"] :is(.sw2.on .tg,.rthumb,.rail .ri.on::before,.ind){box-shadow:0 0 4px #fff, 0 0 12px rgba(110,243,255,.7)}
@@ -2228,10 +2231,8 @@ table.t th,.slowtip .stl,.tabs .tlab,.sknow,.pname,.nstats span,.planet em,.spla
 :root[data-skin="neon"] .card.k-bad,[data-skinprev="neon"] .skcard.bad{--_g:255,94,168}
 :root[data-skin="neon"] .card.k-warn,:root[data-skin="neon"] .card.k-bad,
 [data-skinprev="neon"] .skcard.warn,[data-skinprev="neon"] .skcard.bad{
-  --sk-cardborder:1.5px solid rgba(255,255,255,.9); --sk-edgehi:#fff;
-  --sk-cardshadow:0 0 2px rgba(255,255,255,.9), 0 0 6px rgba(var(--_g),.9),
-    0 0 17px rgba(var(--_g),.55), 0 0 40px rgba(var(--_g),.28),
-    inset 0 0 7px rgba(var(--_g),.42), inset 0 0 20px rgba(var(--_g),.15)}
+  --sk-cardborder:2px solid #fff; --sk-edgehi:#fff;
+  --sk-cardshadow:0 0 1px 0 rgba(255,255,255,.9), 0 0 4px 0 rgba(var(--_g),.95), 0 0 9px 1px rgba(var(--_g),.55)}
 :root[data-skin="neon"] .card.k-warn .nm,:root[data-skin="neon"] .card.k-bad .nm,
 [data-skinprev="neon"] .skcard.warn .skn,[data-skinprev="neon"] .skcard.bad .skn{color:rgb(var(--_g)); text-shadow:0 0 7px rgba(var(--_g),.8)}
 /* the tube: a white-hot core inside a coloured halo, and now and then a buzz */

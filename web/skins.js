@@ -4,27 +4,35 @@
    (style.css, "surfaces, by role") and every skin sets every role, so a skin
    reaches the whole product, Glass included. The attribute is on the root
    before the first paint (index.html), and everything a skin draws is CSS, so
-   nothing is drawn late or redrawn after it is placed. Glass is frosted glass
-   over your game's poster; every other skin brings its own background, so the
-   game themes belong to Glass alone.
+   nothing is drawn late or redrawn after it is placed.
    =========================================================================== */
 /* Each skin is worn by a character, and the character is all the user sees.
-   pic names the picture in assets/skins/, bg the background in
-   assets/skins/backgrounds/: drop a file in, name it here, and that is all.
-   A character with no bg keeps the skin's own. */
+   pic names the picture in assets/skins/; the character's background is the
+   file of the same name in assets/skins/backgrounds/, behind the app for
+   good. A missing one is simply not there yet: the skin's own shows, and
+   dropping the file in is all it takes. Nyx Arai alone can put a game's
+   poster in its place. */
 var SKINS = [
-  {id:"glass",  name:"Iris Valmont",       pic:"iris-valmont",       bg:"iris-valmont", bgsay:"A hall of crystal and violet light.", say:"Frosted crystal windows over a hall of light."},
-  {id:"doodle", name:"Lucien Charbonneau", pic:"lucien-charbonneau", bg:"",             say:"Pencil on paper, every line by hand."},
-  {id:"slab",   name:"Vera Brandt",        pic:"vera-brandt",        bg:"",             say:"Flat blocks, fat outlines, hard shadows."},
-  {id:"neon",   name:"Nyx Arai",           pic:"nyx-arai",           bg:"",             say:"Every edge a lit tube in the dark."},
-  {id:"ink",    name:"Theodore Blackwell", pic:"theodore-blackwell", bg:"",             say:"Brush, wash and empty space."}
+  {id:"glass",  name:"Iris Valmont",       pic:"iris-valmont",       say:"Frosted crystal windows over a hall of light."},
+  {id:"doodle", name:"Lucien Charbonneau", pic:"lucien-charbonneau", say:"Pencil on paper, every line by hand."},
+  {id:"slab",   name:"Vera Brandt",        pic:"vera-brandt",        say:"Flat blocks, fat outlines, hard shadows."},
+  {id:"neon",   name:"Nyx Arai",           pic:"nyx-arai",           say:"Every edge a lit tube in the dark.", games:true},
+  {id:"ink",    name:"Theodore Blackwell", pic:"theodore-blackwell", say:"Brush, wash and empty space."}
 ];
 function skinNow(){ return document.documentElement.dataset.skin || "glass"; }
 function skinOf(id){ return SKINS.filter(function(x){ return x.id === id; })[0] || SKINS[0]; }
 function skinName(id){ return skinOf(id).name; }
 /* the single-file build carries them inline, as SKINURI */
 function skinPic(s){ return (window.SKINURI && SKINURI[s.pic]) || "skins/" + s.pic + ".webp"; }
-function skinBg(s){ return !s.bg ? "" : (window.SKINURI && SKINURI["backgrounds/" + s.bg]) || "skins/backgrounds/" + s.bg + ".webp"; }
+function skinBg(s){ return (window.SKINURI && SKINURI["backgrounds/" + s.pic]) || "skins/backgrounds/" + s.pic + ".webp"; }
+/* which backgrounds are there, found once at start */
+var BGOK = {};
+SKINS.forEach(function(s){
+  var im = new Image();
+  im.onload = function(){ BGOK[s.id] = true; if (s.id === skinNow()) setGTheme(gtheme); paintGThemeNone(); };
+  im.onerror = function(){ BGOK[s.id] = false; };
+  im.src = skinBg(s);
+});
 function setSkin(id, quiet){
   if (!SKINS.some(function(s){ return s.id === id; })) id = "glass";
   if (id === skinNow() && !quiet) return;
@@ -138,9 +146,11 @@ function neonLetter(el){
 }
 function neonFire(){
   if (skinNow() !== "neon" || MO.still() || document.hidden || neonAnim || performance.now() < neonWakeUntil) return;
+  /* the watches act up most: half of every fault is one of them */
   var kind = Math.random(), el, a = null;
-  if (kind < 0.34){ el = pick(neonPool(NEONBOX)); if (el) a = neonBox(el); }
-  else if (kind < 0.62){ el = pick(neonPool(NEONLETTER)); if (el) a = neonLetter(el); }
+  if (kind < 0.5){ el = pick(neonPool(["#cards > .card"])) || pick(neonPool(NEONBOX)); if (el) a = neonBox(el); }
+  else if (kind < 0.62){ el = pick(neonPool(NEONBOX)); if (el) a = neonBox(el); }
+  else if (kind < 0.8){ el = pick(neonPool(NEONLETTER)); if (el) a = neonLetter(el); }
   else { el = pick(neonPool(NEONTEXT.concat(["svg.ic"]))); if (el) a = neonText(el); }
   if (!a) return;
   neonLast = el; neonAnim = a;
@@ -149,7 +159,7 @@ function neonFire(){
 }
 function neonLoop(){
   clearTimeout(neonTimer);
-  neonTimer = setTimeout(function(){ neonFire(); neonLoop(); }, 1600 + Math.random() * Math.random() * 5200);
+  neonTimer = setTimeout(function(){ neonFire(); neonLoop(); }, 500 + Math.random() * Math.random() * 2400);
 }
 /* left Neon: whatever is acting up stops at once */
 function neonStop(){
@@ -158,8 +168,8 @@ function neonStop(){
   document.querySelectorAll(".nletter").forEach(function(s){ var p = s.parentNode; p.replaceChild(s.firstChild || document.createTextNode(""), s); p.normalize(); });
 }
 neonLoop();
-/* a window closes: the tubes it switched off come back on, and a few of
-   them, never the same ones twice running, stutter on the way. The ambient
+/* a window closes: the wall comes back out of the dark, and a few of its
+   tubes, never the same ones twice running, stutter on the way. The ambient
    misbehaving waits until they have settled */
 var NEONWAKE = ["#cards > .card", ".panel", "header .hicon", "header .hsplit", ".rail", "header .pill"];
 var neonWakeUntil = 0, neonWasModal = false;
@@ -168,11 +178,11 @@ function neonWake(){
   NEONWAKE.forEach(function(q){ document.querySelectorAll(q).forEach(function(el){ if (neonSeen(el)) pool.push(el); }); });
   var n = Math.min(pool.length, 2 + Math.floor(Math.random() * 3)), longest = 0;
   for (var i = 0; i < n; i++){
-    var el = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], k = [{filter:"brightness(.13) saturate(.3)"}], t = [];
+    var el = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], k = [{opacity:.15}], t = [];
     var steps = 3 + Math.floor(Math.random() * 5), delay = Math.random() * 260, dur = 380 + Math.random() * 520;
     for (var j = 0; j < steps; j++) t.push(0.08 + Math.random() * 0.8);
-    t.sort().forEach(function(o, j){ k.push({filter:j % 2 ? "brightness(.13) saturate(.3)" : "none", offset:o, easing:"steps(1,end)"}); });
-    k.push({filter:"none"});
+    t.sort().forEach(function(o, j){ k.push({opacity:j % 2 ? .15 : 1, offset:o, easing:"steps(1,end)"}); });
+    k.push({opacity:1});
     el.animate(k, {duration:dur, delay:delay});
     longest = Math.max(longest, delay + dur);
   }
@@ -189,8 +199,9 @@ try {
 } catch(e){}
 
 /* ---- Appearance: the characters, then what the chosen one can change ----
-   Picking a character only selects it: a confirmation shows its look, and
-   only confirming puts it on. */
+   Each character stands whole, head to foot, with nothing behind. Picking
+   one only selects it: a confirmation shows its look, and only confirming
+   puts it on. */
 var SKLINE = "M0 30 L8 26 L16 29 L24 20 L32 24 L40 14 L48 22 L56 18 L64 25 L72 12 L80 19 L88 16 L96 22";
 var skPending = "";
 function skMini(id){
@@ -203,18 +214,15 @@ function skMini(id){
 }
 function skinTile(s){
   return '<button class="sktile" data-skin="' + s.id + '" role="radio" aria-checked="false">' +
-    '<span class="skprev skfig" data-theme="dark" data-skinprev="' + s.id + '"' + (s.bg ? ' style="--skbgimg:url(&quot;' + skinBg(s) + '&quot;)"' : '') + '>' +
-      '<img class="skpic" src="' + skinPic(s) + '" alt="" decoding="async" draggable="false"><i class="sknow">Now</i></span>' +
-    '<b>' + esc(s.name) + '</b><small>' + esc(s.say) + '</small></button>';
+    '<span class="skfig"><img class="skpic" src="' + skinPic(s) + '" alt="" decoding="async" draggable="false"></span>' +
+    '<span class="skname"><i class="skmark" aria-hidden="true"></i><b>' + esc(s.name) + '</b></span><small>' + esc(s.say) + '</small></button>';
 }
 function askSkin(id){
   skPending = id === skinNow() ? "" : id;
   var s = skinOf(id), box = $("skAsk");
   if (skPending){
-    var p = $("skAskPrev");
-    p.dataset.skinprev = s.id;
-    p.style.setProperty("--skbgimg", s.bg ? 'url("' + skinBg(s) + '")' : "none");
-    p.innerHTML = '<img class="skpic" src="' + skinPic(s) + '" alt="" decoding="async" draggable="false"><span class="skminis">' + skMini(s.id) + '</span>';
+    $("skAskFig").innerHTML = '<img class="skpic" src="' + skinPic(s) + '" alt="" decoding="async" draggable="false">';
+    var p = $("skAskPrev"); p.dataset.skinprev = s.id; p.innerHTML = skMini(s.id);
     $("skAskName").textContent = s.name;
     $("skAskSay").textContent = s.say + " Every window, button and chart takes on this look.";
     $("skAskYes").textContent = "Switch to " + s.name;
@@ -232,31 +240,26 @@ function paintSkins(){
     list.querySelectorAll(".sktile").forEach(function(b){ b.addEventListener("click", function(){ askSkin(b.dataset.skin); }); });
   }
   var now = skinNow(), me = skinOf(now);
+  list.classList.toggle("picking", !!skPending);
   list.querySelectorAll(".sktile").forEach(function(b){
     var on = b.dataset.skin === now;
     b.classList.toggle("on", on); b.classList.toggle("pick", b.dataset.skin === skPending);
     b.setAttribute("aria-checked", on ? "true" : "false");
   });
   /* the game posters belong to the one character who can show them */
-  var glass = now === "glass";
+  $("skOptHead").hidden = $("gthemeList").hidden = !me.games;
   $("skOptHead").textContent = me.name.toUpperCase() + ": BACKGROUND";
-  $("gthemeList").hidden = !glass;
-  $("skNone").hidden = glass;
-  $("skNoneTxt").textContent = me.name + (me.bg ? " brings a background of their own" : "'s look brings its own background") + ", so there is no game poster here: posters belong to " +
-    skinName("glass") + "." + (gtheme ? " The poster you picked comes back with " + skinName("glass") + "." : "");
-  $("skToGlass").textContent = "Pick " + skinName("glass");
   paintGThemeNone();
 }
-/* with no game poster picked, the first tile is the character's own background */
+/* the first tile is the character's own background, the one a game poster replaces */
 function paintGThemeNone(){
-  var b = document.querySelector('.gtheme[data-id=""]'), s = skinOf("glass"), bg = skinBg(s); if (!b) return;
-  b.querySelector("b").textContent = bg ? s.name + "'s own" : "None";
-  b.querySelector("small").textContent = bg ? s.bgsay || "Comes with " + s.name + "." : "Just Nitpick.";
+  var b = document.querySelector('.gtheme[data-id=""]'), s = skinOf("neon"), bg = BGOK[s.id] ? skinBg(s) : ""; if (!b) return;
+  b.querySelector("b").textContent = s.name + "'s own";
+  b.querySelector("small").textContent = bg ? "Comes with " + s.name + "." : "The dark this look brings.";
   b.querySelector(".gtswatch").style.setProperty("--poster", bg ? 'url("' + bg + '")' : "none");
 }
 $("skAskYes").addEventListener("click", function(){ var id = skPending; askSkin(skinNow()); if (id) setSkin(id); });
 $("skAskNo").addEventListener("click", function(){ askSkin(skinNow()); });
-$("skToGlass").addEventListener("click", function(){ askSkin("glass"); });
 (function(){
   var k = "glass";
   try { k = localStorage.getItem("nit.skin") || "glass"; } catch(e){}
