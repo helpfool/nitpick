@@ -137,12 +137,17 @@ body.raildrag,body.raildrag *{cursor:ew-resize !important}
 body.posterview .poster::before{filter:none}
 body.posterview .poster{outline-color:color-mix(in srgb,var(--txt) 10%,transparent)}
 body.posterview .poster::after{opacity:0}
+/* over a character's own picture each character sets how much more it is
+   veiled (--veil), in its own background colour, so what sits on top reads */
 .poster::after{
   background:var(--grain),
+    linear-gradient(color-mix(in oklab,var(--fade) var(--veil,0%),transparent),color-mix(in oklab,var(--fade) var(--veil,0%),transparent)),
     linear-gradient(180deg,color-mix(in oklab,var(--fade) 84%,transparent) 0%,color-mix(in oklab,var(--fade) 66%,transparent) 24%,
       color-mix(in oklab,var(--fade) 80%,transparent) 55%,var(--fade) 92%),
     linear-gradient(90deg,color-mix(in oklab,var(--fade) 72%,transparent) 0%,transparent 30%,transparent 70%,color-mix(in oklab,var(--fade) 72%,transparent) 100%);
-  background-size:128px 128px,100% 100%,100% 100%;transition:opacity var(--dur-data) var(--ease)}
+  background-size:128px 128px,100% 100%,100% 100%,100% 100%;transition:opacity var(--dur-data) var(--ease)}
+/* a game's poster keeps the fade alone */
+:root[data-gtheme] .poster::after{--veil:0%}
 body.pinned .poster{left:var(--railOpen)}
 :root[data-gtheme] .poster.ready,:root[data-charbg] .poster.ready{opacity:1}
 .app{position:relative;z-index:1;height:100vh;margin-left:var(--railw);display:flex;flex-direction:column;gap:var(--sk-gap,var(--sp-16));
@@ -2071,6 +2076,7 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   --sk-popbg:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom)); --sk-popborder:var(--bw-1) solid var(--glass-ring);
   --sk-popshadow:var(--glass-shadow),inset 0 var(--bw-1) 0 var(--glass-edge-top);
   --sk-popblur:blur(var(--glass-frost)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) contrast(var(--glass-contrast));
+  --veil:0%;
 }
 /* over a poster the header's words keep their contrast */
 :root:not([data-skin]) header{text-shadow:0 1px 2px rgba(1,4,9,.55)}
@@ -2110,7 +2116,7 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   --sk-tilebg:transparent; --sk-tileborder:1px solid transparent; --sk-tilerad:0; --sk-tileshadow:none;
   --sk-fieldbg:rgba(26,22,18,.03); --sk-fieldborder:1px solid transparent; --sk-fieldrad:0; --sk-fieldshadow:none;
   --sk-popbg:#fffdf6; --sk-popborder:1px solid transparent; --sk-popshadow:3px 5px 0 rgba(26,22,18,.12); --sk-poprad:0;
-  --sk-gap:17px; --sk-rough:1; --sk-fill:none;
+  --sk-gap:17px; --sk-rough:1; --sk-fill:none; --veil:50%;
   --sk-swrad:0; --sk-swbg:transparent; --sk-swborder:2px solid transparent; --sk-swimg:var(--rough-once) 14 / 7px / 1px round; --sk-swin:1px;
   --sk-swknob:#a89a8c; --sk-swonbg:rgba(26,22,18,.12); --sk-swonknob:#1a1612; --sk-liftbg:#fffdf6;
 }
@@ -2154,7 +2160,7 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   --sk-fieldbg:#ffffff; --sk-fieldborder:2px solid #000; --sk-fieldrad:0; --sk-fieldshadow:none;
   --sk-popshadow:6px 6px 0 #000; --sk-poprad:0;
   --sk-lnw:4; --sk-lnj:miter; --sk-lnc:butt; --sk-fill:#86e3ff; --sk-warnfill:rgba(0,0,0,.14); --sk-badfill:rgba(0,0,0,.16);
-  --sk-thc:#ff4f8b; --sk-thd:0; --sk-gap:13px;
+  --sk-thc:#ff4f8b; --sk-thd:0; --sk-gap:13px; --veil:15%;
   --sk-swrad:0; --sk-swbg:#ffffff; --sk-swborder:2px solid #000; --sk-swshadow:2px 2px 0 #000; --sk-swin:1px;
   --sk-swknob:#000; --sk-swknobrad:0; --sk-swonbg:#39e08b; --sk-swonknob:#000;
 }
@@ -2208,7 +2214,7 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   --sk-swbg:transparent; --sk-swborder:1.5px solid rgba(190,250,255,.55); --sk-swin:1.5px;
   --sk-swknob:#6b5a84; --sk-swonbg:transparent; --sk-swonknob:#e6feff; --sk-liftbg:rgba(5,3,10,.92);
   /* a window open: the wall behind it all but goes dark */
-  --ovBg:rgba(3,2,8,.86);
+  --ovBg:rgba(3,2,8,.86); --veil:55%;
 }
 /* whatever is picked carries its own light, and so does selected text */
 :root[data-skin="neon"] ::selection{background:rgba(110,243,255,.2); color:#fff; text-shadow:0 0 2px #fff, 0 0 8px #6ef3ff, 0 0 16px #6ef3ff}
@@ -2276,7 +2282,7 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
   --sk-tilebg:transparent; --sk-tileborder:0 solid transparent; --sk-tilerad:0; --sk-tileshadow:inset 1px 0 0 rgba(28,28,26,.14);
   --sk-fieldbg:transparent; --sk-fieldborder:0 solid transparent; --sk-fieldrad:0; --sk-fieldshadow:inset 0 -1px 0 rgba(28,28,26,.35);
   --sk-popborder:1px solid rgba(28,28,26,.12); --sk-poprad:0;
-  --sk-gap:30px; --sk-pad:26px;
+  --sk-gap:30px; --sk-pad:26px; --veil:68%;
   --sk-lnw:2.2; --sk-lnc:round; --sk-under:rgba(28,28,26,.2); --sk-underw:6.5; --sk-brush:1;
   --sk-fill:rgba(28,28,26,.06); --sk-warnfill:rgba(28,28,26,.07); --sk-badfill:rgba(168,31,22,.07);
   --sk-thc:rgba(28,28,26,.2); --sk-thd:2 5;
