@@ -2,6 +2,9 @@
 /* Saira is the app's one face, self-hosted, latin + latin-ext, weights
    400-700. Nothing here requests an external server. */
 
+@font-face{font-family:"Saira";font-style:normal;font-weight:400 700;font-display:swap;
+  src:url("fonts/saira.woff2") format("woff2")}
+
 /* The skins' own faces, one each at most: Slab heads in Bebas Neue,
    Doodle is written in Caveat, Ink's numbers are Cormorant Garamond. */
 

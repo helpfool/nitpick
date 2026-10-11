@@ -23,8 +23,10 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUBLIC = os.path.join(ROOT, "worker", "public")
 COPY = [("web", "nit-shape.js"), ("web", "nit-core.js"), ("assets", "logo.svg"), ("assets", "icon.svg"),
-        ("web/fonts", "figtree.woff2"), ("web/fonts", "OFL-figtree.txt")]
-SUBDIR = {"figtree.woff2": "fonts", "OFL-figtree.txt": "fonts"}
+        ("web/fonts", "figtree.woff2"), ("web/fonts", "OFL-figtree.txt"),
+        ("web/fonts", "saira.woff2"), ("web/fonts", "OFL-saira.txt")]
+SUBDIR = {"figtree.woff2": "fonts", "OFL-figtree.txt": "fonts",
+          "saira.woff2": "fonts", "OFL-saira.txt": "fonts"}
 
 TOKENS_SRC = os.path.join(ROOT, "web", "tokens.css")
 TOKENS_DST = os.path.join(PUBLIC, "tokens.css")
@@ -67,9 +69,9 @@ def copy_design_system(check):
 def tokens_for_page():
     """web/tokens.css with the faces this page does not ship taken out.
 
-    One file is edited, web/tokens.css. The page carries only Figtree, so the
-    @font-face rules and data-font blocks for the alternates would promise six
-    faces that are not in worker/public/fonts. Which ones survive is decided by
+    One file is edited, web/tokens.css. The page carries Figtree and the app's
+    Saira, so the @font-face rules and data-font blocks for the other faces
+    would promise files that are not in worker/public/fonts. Which ones survive is decided by
     what is actually there, not by a list kept in step by hand.
     """
     with open(TOKENS_SRC, encoding="utf-8") as f:
