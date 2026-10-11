@@ -18,7 +18,7 @@
 /* dvh so the usable height follows the mobile address bar; % is the fallback */
 html,body{height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:none}
 body{
-  background:var(--bg);color:var(--txt);
+  background:#000000;color:var(--txt);   /* raw-ok: every Helpfool page sits on pure black */
   font-family:var(--font);            /* the token, never a family name */
   -webkit-font-smoothing:antialiased;cursor:none;touch-action:none;
 }
@@ -789,7 +789,8 @@ for (const k of FXKEYS) FX.planeFade[k] = 1;
 
 /* the eye goes from lit to dark as the camera closes */
 const rgbOf = c => c.match(/[\d.]+/g).map(Number);
-const EYE_LIT = rgbOf(T.slate12), EYE_DARK = rgbOf(T.slate1), EYE_RED = rgbOf(T.red9);
+const PAGE_BG = getComputedStyle(document.body).backgroundColor;   // the journey darkens to the page
+const EYE_LIT = rgbOf(T.slate12), EYE_DARK = rgbOf(PAGE_BG), EYE_RED = rgbOf(T.red9);
 const mixRGB = (a, b, t) => [lerp(a[0],b[0],t), lerp(a[1],b[1],t), lerp(a[2],b[2],t)];
 const rgbStr = a => "rgb(" + (a[0]|0) + "," + (a[1]|0) + "," + (a[2]|0) + ")";
 
@@ -1665,7 +1666,7 @@ function paintFx(dt, now, t, box, tiltDeg){
   const m = through ? 60 : Math.min(1/(1 - t/T_EYE), 60);
 
   if (dark > 0.001){
-    c.fillStyle = T.mix(T.slate1, dark*99);
+    c.fillStyle = T.mix(PAGE_BG, dark*99);
     c.fillRect(0, 0, VW, VH);
   }
 
