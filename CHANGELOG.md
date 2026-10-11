@@ -7,6 +7,18 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.4.2 — Every character's own background
+
+- Lucien Charbonneau, Vera Brandt, Nyx Arai and Theodore Blackwell now each
+  have a background of their own behind the app, like Iris Valmont: a Paris
+  rooftop, a concrete city under a yellow sky, a neon city at night, and an
+  old city in ink.
+- Each background is dimmed by its own amount, so the watches, their
+  numbers and the panels read clearly over every one.
+- Nyx Arai can still put a game's poster in place of that background.
+- Three clicks on an empty part of the board show the whole picture, in
+  every character, in the grid and in rows.
+
 ## 2.4.1 — A flowing chart, characters whole, and faster windows
 
 - At 200 ms the chart in an open watch now flows on smoothly, drawing the
