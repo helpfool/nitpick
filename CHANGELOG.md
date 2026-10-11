@@ -7,6 +7,33 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.4.1 — A flowing chart, characters whole, and faster windows
+
+- At 200 ms the chart in an open watch now flows on smoothly, drawing the
+  line in as each reading arrives, instead of moving in steps. Switching
+  between one second and 200 ms still never jumps. It uses about 30% of one
+  CPU core while it is on.
+- Opening and closing watches is quick again in Nyx Arai's look. Every open
+  dimmed the whole wall of glowing tubes through a filter, which made each
+  frame of the animation slow; the wall now goes dark under one veil.
+- Settings, Appearance shows each character whole, head to foot, with
+  nothing behind them. The one you wear is in colour with a bar under its
+  name; the one you click is shown beside its look before you confirm.
+- Every character has a background of its own behind the app. Iris
+  Valmont's is here now; the others arrive soon.
+- The game posters now belong to Nyx Arai: pick a game there and its poster
+  replaces Nyx Arai's own background.
+- Three clicks on an empty part of the board now show the background in
+  every character. In the row layout each row shrinks to its name and ping
+  instead of piling up.
+- In the row layout the tags sit under the address.
+- Folded panels no longer show a selected tab or any counts, only each
+  tab's dot.
+- Nyx Arai: watches are pure glowing tubes with an even glow all round, the
+  thing you picked lights up, the signs flicker more, an open watch is easy
+  to read over a darkened wall, and the folded sidebar opens on a proper
+  surface. The 1s / 200 ms switch's glow is no longer cut off.
+
 ## 2.4.0 — Five characters, a 200 ms view, and rows
 
 - Nitpick's looks are now five characters: Iris Valmont, Lucien
