@@ -171,3 +171,10 @@ node logo/generate.mjs
 
 It remakes every file in `logo/exports`, the app's copy of the shape, the three
 files in `assets` and the file list. Only Node is needed, nothing to install.
+
+## Nit's faces
+
+Nit's sixteen faces and eleven movements, reworked for this mark and approved
+in the brand book, live in `logo/faces`. They are not in the app yet. See
+`logo/faces/FACES.md` for what each one looks like, what changed and how to
+bring them into the app. That folder is their approved source.
