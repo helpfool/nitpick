@@ -7,6 +7,42 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.5.0 — Under The Hood in the sidebar, a bin, and pages redone
+
+- Under The Hood is now an ordinary item in the sidebar. It opens a window
+  with its eight checks as a row of tabs, and every page now says what that
+  check is and when it is worth a look. Live Events is the one column left
+  on the board.
+- Live Events slides open and shut instead of being cut off, keeps its strip
+  on its left wherever it stands, and folds without anything jumping across
+  the screen.
+- Every title is capitalised, on every word.
+- The watches are a little smaller, with more room between them.
+- In the row layout, three clicks gather the rows into one tidy column at the
+  bottom left, all the same size.
+- Hold a watch and a bin appears in the corner of the board. Drop the watch
+  on it and it is deleted at once; Undo brings it back for a few seconds
+  afterwards, history and all.
+- Game Servers leads every tile with the service's own mark, large.
+- The packet size test is redone: the answer first, where it sits between
+  squeezed and full size, and four sizes you can press to test each one.
+- Your Last 24 Hours names every hour as a time of day, ends at now, shows
+  every watch together on one row, and reads out any hour you point at:
+  its average, its worst, what was lost and how many checks that was.
+- About gives Nit's eyes room to look about without being cut off, and they
+  blink when you click. The page now fills its window evenly.
+- Appearance shows every character at full strength, marks the one you wear
+  on a lit ground, grows a character a little when you point at it, previews
+  the chosen look underneath, and puts it on with one button at the bottom
+  right.
+- The speed test's watching sign now leads its name in the sidebar.
+- Windows that load show the whole page from the first moment, and nothing
+  moves when the numbers arrive.
+- Every character's background now drifts, too slowly to notice, for under
+  one percent of a CPU core.
+- Iris Valmont is no longer flat: watches, rows, tiles and buttons stand on
+  soft shadows, and a button you point at rises towards you.
+
 ## 2.4.2 — Every character's own background
 
 - Lucien Charbonneau, Vera Brandt, Nyx Arai and Theodore Blackwell now each
