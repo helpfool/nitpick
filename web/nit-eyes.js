@@ -32,22 +32,50 @@ var NITEYES = (function(){
   var S = NITSHAPE, EYE = { w:S.eyeWidth, h:S.eyeHeight, gap:S.gap,
                           bw:S.boxWidth, bh:S.boxHeight, cy:S.boxHeight/2 };
   var ROUND = S.cornerRadius / (Math.min(S.eyeWidth, S.eyeHeight)/2);
+  /* The approved bow (logo/faces/rig.js, bowed()): a top or bottom bow is one
+     smooth warp of the whole eye, its middle moving most and its sides not at
+     all, so it never pinches a notch into an edge. The outline itself is the
+     mark's, drawn with its edge bows at zero. */
+  function bowed(ctx, w, h, bT, bB, bend){
+    if (!bT && !bB && !bend) return ctx;
+    var hw = w/2, hh = h/2, lx = 0, ly = 0;
+    function put(f, x, y){
+      var g = 1 - (x/hw)*(x/hw), v = (y + hh)/h;
+      ctx[f](x, y + g*h*(bT*(1-v)*(1-v) - bB*v*v - bend)); lx = x; ly = y;
+    }
+    function to(x, y){
+      var x0 = lx, y0 = ly, n = Math.max(1, Math.ceil(Math.hypot(x - x0, y - y0)/(w*0.015)));
+      for (var i=1;i<=n;i++) put("lineTo", x0 + (x - x0)*i/n, y0 + (y - y0)*i/n);
+    }
+    return {
+      beginPath: function(){ ctx.beginPath(); },
+      moveTo: function(x, y){ put("moveTo", x, y); },
+      lineTo: to,
+      quadraticCurveTo: function(a, b, x, y){
+        var x0 = lx, y0 = ly;
+        for (var i=1;i<=8;i++){ var t = i/8, u = 1 - t; to(u*u*x0 + 2*u*t*a + t*t*x, u*u*y0 + 2*u*t*b + t*t*y); }
+      },
+      closePath: function(){ ctx.closePath(); }
+    };
+  }
   function eyePath(x, y, w, h, o){
     var e = reye();
     for (var k in o) e[k] = o[k];
+    var flat = {}; for (var k2 in e) flat[k2] = e[k2];
+    flat.bT = flat.bB = 0;
     var p = new Path2D(), cx = x + w/2, cy = y + h/2;
-    rEyePath({
+    rEyePath(bowed({
       beginPath:function(){},
       moveTo:function(a, b){ p.moveTo(a + cx, b + cy); },
       lineTo:function(a, b){ p.lineTo(a + cx, b + cy); },
       quadraticCurveTo:function(a, b, c2, d2){ p.quadraticCurveTo(a + cx, b + cy, c2 + cx, d2 + cy); },
       closePath:function(){ p.closePath(); }
-    }, e, w, h);
+    }, w, h, e.bT, e.bB, e.bend || 0), flat, w, h);
     return p;
   }
   var eye = {
     lookX: spring(0), lookY: spring(0),
-    press: spring(0.10), open: spring(1), tilt: spring(0),
+    press: spring(0), open: spring(1), tilt: spring(0),
     blink: 0, nextBlink: performance.now() + 2500 + Math.random()*3000,
     // he does not stare. a slow wander runs underneath, and takes over when you stop moving.
     wx: 0, wy: 0, wtx: 0, wty: 0, nextWander: 0
@@ -70,8 +98,9 @@ var NITEYES = (function(){
     eye.lookX.target = (dx*(1-drift) + eye.wx*drift) * 62;
     eye.lookY.target = (dy*(1-drift) + eye.wy*drift) * 34;
     eye.tilt.target  = dx * 3.4;
-    eye.press.target = 0.10;
-    eye.open.target  = 0.92 + P.speed*0.14;
+    // at rest the eyes are the mark, as on the website
+    eye.press.target = 0;
+    eye.open.target  = 1 + P.speed*0.14;
     eye.lookX.step(dt, 80, 13); eye.lookY.step(dt, 80, 13);
     eye.press.step(dt, 110, 15); eye.open.step(dt, 130, 16); eye.tilt.step(dt, 90, 14);
     // blinking
@@ -94,8 +123,10 @@ var NITEYES = (function(){
     both.addPath(eyePath(rx + ox*(1 + (dx>0?0.35:0)), y + oy, EYE.w, h, E));
     return both;
   }
-  /* draw into a canvas, every frame, until stop() */
-  function run(cv, ink){
+  /* draw into a canvas, every frame, until stop(). pad is room round the
+     eyes, in the logo's own units, so they are never cut off as they look about */
+  function run(cv, ink, pad){
+    pad = pad || {x:0, y:0};
     var raf = 0, last = performance.now(), still = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
     function frame(now){
       var dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -107,7 +138,7 @@ var NITEYES = (function(){
       if (W && H){
         var dpr = Math.min(2, window.devicePixelRatio || 1);
         if (cv.width !== Math.round(W*dpr)){ cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
-        var g = cv.getContext("2d"), k = Math.min(W / EYE.bw, H / EYE.bh);
+        var g = cv.getContext("2d"), k = Math.min(W / (EYE.bw + 2*pad.x), H / (EYE.bh + 2*pad.y));
         g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
         g.translate((W - EYE.bw*k) / 2, (H - EYE.bh*k) / 2); g.scale(k, k);
         g.fillStyle = ink(); g.fill(shape(dt, box, still));

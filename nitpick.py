@@ -568,14 +568,19 @@ class Target:
         self.samples.append(v)
         self.long.append(v)
         self.history.append(v)
-        hr = datetime.now().hour
-        b = self.hourly.setdefault(hr, {"sum": 0, "n": 0, "lost": 0, "tot": 0})
+        at = datetime.now()
+        hr, day = at.hour, at.toordinal()
+        b = self.hourly.get(hr)
+        if not b or b.get("day") != day:
+            # the same hour yesterday makes way for today's
+            b = self.hourly[hr] = {"sum": 0, "n": 0, "lost": 0, "tot": 0, "max": 0, "day": day}
         b["tot"] += 1
         if v < 0:
             b["lost"] += 1
         else:
             b["sum"] += v
             b["n"] += 1
+            b["max"] = max(b["max"], v)
         self.now = None if v < 0 else v
         if v >= 0:
             self.ever = True
@@ -2171,8 +2176,36 @@ def ping_hops():
         h["hist"] = (h["hist"] + [ms])[-40:]
 
 
+def size_gets_through(host, ip, total):
+    """Whether one packet of exactly this size, never split, reaches host. Three tries."""
+    data = total - 28
+    for _ in range(3):
+        if IS_WIN:
+            if ip and icmp_echo(ip, 2000, size=data, df=True)[1] == "reply":
+                return True
+            continue
+        if IS_MAC:
+            cmd = ["ping", "-c", "1", "-D", "-s", str(data), "-W", "1200", host]
+        else:
+            cmd = ["ping", "-c", "1", "-M", "do", "-s", str(data), "-W", "2", host]
+        out = run(cmd, timeout=6).lower()
+        if ("time=" in out) and ("too long" not in out) and ("fragment" not in out):
+            return True
+    return False
+
+
+def test_mtu_size(host, total):
+    """One of the sizes a line usually has, tried on its own when asked."""
+    sizes = S.mtu.setdefault("sizes", {})
+    sizes[str(total)] = {"status": "testing", "ok": False}
+    ip = resolve(host) if IS_WIN else ""
+    ok = size_gets_through(host, ip, total)
+    if S.mtu.get("sizes") is sizes:
+        sizes[str(total)] = {"status": "done", "ok": ok}
+
+
 def find_mtu(host):
-    S.mtu = {"host": host, "status": "testing", "value": 0, "text": ""}
+    S.mtu = {"host": host, "status": "testing", "value": 0, "text": "", "sizes": {}}
     lo, hi, best = 1200, 1500, 0
     ip = resolve(host) if IS_WIN else ""
     while lo <= hi:
@@ -2205,7 +2238,7 @@ def find_mtu(host):
                 "speed and can break some game traffic." % total)
     else:
         text = "Could not measure. The host may be ignoring the oversized pings used for this test."
-    S.mtu = {"host": host, "status": "done", "value": total, "text": text}
+    S.mtu = {"host": host, "status": "done", "value": total, "text": text, "sizes": S.mtu.get("sizes", {})}
 
 
 def diagnose():
@@ -3574,18 +3607,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(json.dumps({"rows": []}))
         if p == "/heatmap.json":
             rows = []
+            at = datetime.now()
+            today, hr = at.toordinal(), at.hour
             with S.lock:
                 for t in S.targets:
                     hours = []
                     for h in range(24):
                         b = t.hourly.get(h)
-                        if b and b["tot"]:
-                            hours.append({"n": b["tot"], "avg": int(b["sum"] / max(1, b["n"])),
-                                          "loss": int(round(b["lost"] * 100 / b["tot"]))})
+                        # only the last 24 hours: today's, and yesterday's later than this hour
+                        if b and b["tot"] and (b.get("day") == today or (b.get("day") == today - 1 and h > hr)):
+                            hours.append({"n": b["tot"], "avg": int(b["sum"] / max(1, b["n"])), "max": b.get("max", 0),
+                                          "lost": b["lost"], "loss": round(b["lost"] * 100 / b["tot"], 1)})
                         else:
-                            hours.append({"n": 0, "avg": 0, "loss": 0})
+                            hours.append({"n": 0, "avg": 0, "max": 0, "lost": 0, "loss": 0})
                     rows.append({"name": t.cfg["name"], "high": t.cfg.get("highMs", 300), "hours": hours})
-            return self.send(json.dumps({"rows": rows}))
+            return self.send(json.dumps({"rows": rows, "hour": hr}))
         if p == "/path.json":
             return self.send(json.dumps(S.path))
         if p == "/mtu.json":
@@ -3734,7 +3770,13 @@ class Handler(BaseHTTPRequestHandler):
             S.cmd["path"] = body.get("host", "")
             return self.send('{"ok":true}')
         if p == "/mtu":
-            S.cmd["mtu"] = body.get("host", "")
+            size = int(body.get("size") or 0)
+            if size:
+                if S.mtu.get("host") != body.get("host", ""):
+                    S.mtu = {"host": body.get("host", ""), "status": "idle", "value": 0, "text": "", "sizes": {}}
+                threading.Thread(target=test_mtu_size, args=(body.get("host", ""), size), daemon=True).start()
+            else:
+                S.cmd["mtu"] = body.get("host", "")
             return self.send('{"ok":true}')
         if p == "/conns":
             S.cmd["conns"] = 1
