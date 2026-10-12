@@ -2372,6 +2372,8 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
 :root[data-skin="neon"] :is(.meter i,.mtufill,.egmeter i,.verbar i,.rfill,.spbar i,.ftgraph i,.hc:not(.none):not(.sk),.hopbar i){
   filter:drop-shadow(0 0 3px rgba(255,255,255,.45))}
 :root[data-skin="neon"] :is(.sw2.on .tg,.rthumb,.rail .ri.on::before,.ind){box-shadow:0 0 4px #fff, 0 0 12px rgba(110,243,255,.7)}
+:root[data-skin="neon"] .htabs.has-ind > i.ind{box-shadow:none}
+:root[data-skin="neon"] .htabs > .ind::after{background:#e6feff; box-shadow:0 0 4px #fff, 0 0 12px rgba(110,243,255,.7)}
 :root[data-skin="neon"] :is(hr,.rail hr){border-top-color:rgba(190,250,255,.35); box-shadow:0 0 6px rgba(110,243,255,.3)}
 :root[data-skin="neon"] .nm,[data-skinprev="neon"] .skn{color:#9ff7ff; text-shadow:0 0 7px rgba(110,243,255,.75); text-transform:uppercase; letter-spacing:.17em; font-weight:600}
 :root[data-skin="neon"] :is(.mo h2 .ttl,.sechead,.panel h3,.thead b,.pname){text-transform:uppercase; letter-spacing:.1em}
@@ -2453,6 +2455,13 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
 :root[data-skin="doodle"] .mtusz.near{background:rgba(26,22,18,.05)}
 :root[data-skin="neon"] :is(.hc.none,.hc.sk,.hk.none){background:transparent; box-shadow:inset 0 0 0 1px rgba(190,250,255,.16)}
 :root[data-skin] :is(.hc,.hk){border-radius:0}
+/* an hour's colour where a look draws its statuses all in one ink: its own fills, light to heavy */
+:root[data-skin="slab"] :is(.hc,.hk).fast{background:#39e08b} :root[data-skin="slab"] :is(.hc,.hk).slow{background:#ffd84d} :root[data-skin="slab"] :is(.hc,.hk).bad{background:#ff7aa2}
+:root[data-skin="slab"] .hc{color:#0a0a0a; box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+:root[data-skin="doodle"] :is(.hc,.hk).fast{background:rgba(26,22,18,.16)} :root[data-skin="doodle"] :is(.hc,.hk).slow{background:rgba(26,22,18,.45)} :root[data-skin="doodle"] :is(.hc,.hk).bad{background:#1a1612}
+:root[data-skin="doodle"] :is(.hc,.hk).none{background:transparent; box-shadow:inset 0 0 0 1px rgba(26,22,18,.2)}
+:root[data-skin="ink"] :is(.hc,.hk).fast{background:rgba(28,28,26,.18)} :root[data-skin="ink"] :is(.hc,.hk).slow{background:rgba(28,28,26,.5)} :root[data-skin="ink"] :is(.hc,.hk).bad{background:#a81f16}
+:root[data-skin="ink"] :is(.hc,.hk).none{background:rgba(28,28,26,.05)}
 :root[data-skin="neon"] .hc.cur{box-shadow:inset 0 0 0 1px rgba(190,250,255,.6), 0 0 6px rgba(110,243,255,.4)}
 :root[data-skin] .sk{border-radius:0}
 :root[data-skin="neon"] .sk{background:transparent; border-radius:99px; box-shadow:inset 0 0 0 1px rgba(190,250,255,.22)}
