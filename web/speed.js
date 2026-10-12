@@ -363,11 +363,13 @@ function monIcon(){
 }
 function paintMonDot(on){
   SPD.live = !!on;
+  /* on the sidebar it leads Speed Test's name, and folded it is a live dot on the icon */
   var b = document.querySelector('.ri[data-a="speed"]');
   if (b){
-    var d = b.querySelector(".monwatch");
-    if (on && !d){ d = document.createElement("i"); d.className = "monwatch"; d.innerHTML = monIcon(); b.appendChild(d); }
+    var d = b.querySelector(".monwatch"), t = b.querySelector(".rt b");
+    if (on && !d){ d = document.createElement("i"); d.className = "monwatch"; d.innerHTML = monIcon(); t.insertBefore(d, t.firstChild); }
     else if (!on && d) d.remove();
+    b.classList.toggle("watching", !!on);
   }
   paintSpView();
 }

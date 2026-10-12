@@ -29,7 +29,7 @@ function skinBg(s){ return (window.SKINURI && SKINURI["backgrounds/" + s.pic]) |
 var BGOK = {};
 SKINS.forEach(function(s){
   var im = new Image();
-  im.onload = function(){ BGOK[s.id] = true; if (s.id === skinNow()) setGTheme(gtheme); paintGThemeNone(); };
+  im.onload = function(){ BGOK[s.id] = true; if (s.id === skinNow()) setGTheme(gtheme); paintGThemeNone(); paintSkins(); };
   im.onerror = function(){ BGOK[s.id] = false; };
   im.src = skinBg(s);
 });
@@ -198,40 +198,40 @@ try {
   }).observe(document.body, {attributes:true, attributeFilter:["class"]});
 } catch(e){}
 
-/* ---- Appearance: the characters, then what the chosen one can change ----
-   Each character stands whole, head to foot, with nothing behind. Picking
-   one only selects it: a confirmation shows its look, and only confirming
-   puts it on. */
+/* ---- Appearance: the characters, then what the chosen one changes ----
+   Each character stands whole, head to foot, at full strength. The one worn
+   now stands on its own lit ground and says so; one picked stands on dashed
+   ground. Under them, the look of whichever is chosen, drawn in it: two
+   watches over its background, and the controls it restyles. Picking only
+   chooses; the one button at the bottom right puts it on. */
 var SKLINE = "M0 30 L8 26 L16 29 L24 20 L32 24 L40 14 L48 22 L56 18 L64 25 L72 12 L80 19 L88 16 L96 22";
 var skPending = "";
-function skMini(id){
-  var mini = function(cls, name, ms){
-    return '<span class="skcard' + cls + '"><b class="skn">' + name + '</b><i class="skp">' + ms + '</i>' +
-      '<svg class="skl" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true"><path class="ska" d="' + SKLINE + ' L96 40 L0 40 Z"/>' +
-      '<path class="sku" d="' + SKLINE + '"/><path class="skw" d="' + SKLINE + '"/></svg></span>';
-  };
-  return mini("", "Steam", "24") + mini(id === "neon" || id === "ink" ? " bad" : " warn", "Discord", "96");
+function skCard(cls, name, ms, word){
+  return '<span class="skcard' + cls + '"><span class="skct"><b class="skn">' + name + '</b><i class="skp">' + ms + '<em>ms</em></i></span>' +
+    '<span class="skcs"><span class="badge"><i></i><span>' + word + '</span></span><span class="tag">Ping</span></span>' +
+    '<svg class="skl" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true"><path class="ska" d="' + SKLINE + ' L96 40 L0 40 Z"/>' +
+    '<path class="sku" d="' + SKLINE + '"/><path class="skw" d="' + SKLINE + '"/></svg></span>';
+}
+/* the chosen look, drawn in itself: two watches, then the controls it restyles */
+function skStage(id){
+  var s = skinOf(id), bg = BGOK[id] ? skinBg(s) : "";
+  return '<span class="skprev skstageprev" data-skinprev="' + id + '" data-theme="dark" data-font="saira"' + (bg ? ' style="--skbg:url(&quot;' + bg + '&quot;)"' : '') + '>' +
+    '<span class="skcards">' + skCard("", "Steam", "24", "Online") + skCard(id === "neon" || id === "ink" ? " bad" : " warn", "Discord", "96", id === "neon" || id === "ink" ? "Down" : "Slow") + '</span>' +
+    '<span class="skctl"><span class="skpvrow"><span class="btn primary">Add A Watch</span><span class="btn">Edit</span></span>' +
+    '<span class="skpvrow"><span class="sw2 on"><span class="tg"></span><span>Alerts On</span></span></span>' +
+    '<span class="skpvrow"><span class="hicon">' + icon("pause") + '</span><span class="hicon">' + icon("syncZoom") + '</span><span class="hicon">' + icon("settings") + '</span></span></span>' +
+    '</span>';
 }
 function skinTile(s){
   return '<button class="sktile" data-skin="' + s.id + '" role="radio" aria-checked="false">' +
     '<span class="skfig"><img class="skpic" src="' + skinPic(s) + '" alt="" decoding="async" draggable="false"></span>' +
-    '<span class="skname"><i class="skmark" aria-hidden="true"></i><b>' + esc(s.name) + '</b></span><small>' + esc(s.say) + '</small></button>';
+    '<span class="skname"><b>' + esc(s.name) + '</b><em class="skstate"></em></span><small>' + esc(s.say) + '</small></button>';
 }
 function askSkin(id){
+  var was = skPending;
   skPending = id === skinNow() ? "" : id;
-  var s = skinOf(id), box = $("skAsk");
-  if (skPending){
-    $("skAskFig").innerHTML = '<img class="skpic" src="' + skinPic(s) + '" alt="" decoding="async" draggable="false">';
-    var p = $("skAskPrev"); p.dataset.skinprev = s.id; p.innerHTML = skMini(s.id);
-    $("skAskName").textContent = s.name;
-    $("skAskSay").textContent = s.say + " Every window, button and chart takes on this look.";
-    $("skAskYes").textContent = "Switch to " + s.name;
-    $("skAskNo").textContent = "Keep " + skinName(skinNow());
-  }
-  box.hidden = !skPending;
-  box.parentNode.classList.toggle("asking", !!skPending);
   paintSkins();
-  if (skPending) sfx("select");
+  if (skPending && skPending !== was) sfx("select");
 }
 function paintSkins(){
   var list = $("skinList"); if (!list) return;
@@ -239,16 +239,23 @@ function paintSkins(){
     list.innerHTML = SKINS.map(skinTile).join("");
     list.querySelectorAll(".sktile").forEach(function(b){ b.addEventListener("click", function(){ askSkin(b.dataset.skin); }); });
   }
-  var now = skinNow(), me = skinOf(now);
-  list.classList.toggle("picking", !!skPending);
+  var now = skinNow(), me = skinOf(now), show = skPending || now;
   list.querySelectorAll(".sktile").forEach(function(b){
-    var on = b.dataset.skin === now;
-    b.classList.toggle("on", on); b.classList.toggle("pick", b.dataset.skin === skPending);
+    var on = b.dataset.skin === now, pick = b.dataset.skin === skPending;
+    b.classList.toggle("on", on); b.classList.toggle("pick", pick);
     b.setAttribute("aria-checked", on ? "true" : "false");
+    b.querySelector(".skstate").textContent = on ? "Wearing Now" : pick ? "Picked" : "";
   });
+  var stage = $("skStage");
+  var key = show + (BGOK[show] ? "+" : "");
+  if (stage.dataset.id !== key){ stage.dataset.id = key; stage.innerHTML = skStage(show); }
+  $("skShowHead").textContent = "How " + skinOf(show).name + " Looks";
+  var go = $("skGo");
+  go.textContent = "Switch To " + skinOf(skPending || now).name;
+  go.classList.toggle("off", !skPending); go.disabled = !skPending;
   /* the game posters belong to the one character who can show them */
-  $("skOptHead").hidden = $("gthemeList").hidden = !me.games;
-  $("skOptHead").textContent = me.name.toUpperCase() + ": BACKGROUND";
+  $("skOptHead").hidden = $("gthemeList").hidden = !me.games || !!skPending;
+  $("skOptHead").textContent = me.name + ": Background";
   paintGThemeNone();
 }
 /* the first tile is the character's own background, the one a game poster replaces */
@@ -258,8 +265,7 @@ function paintGThemeNone(){
   b.querySelector("small").textContent = bg ? "Comes with " + s.name + "." : "The dark this look brings.";
   b.querySelector(".gtswatch").style.setProperty("--poster", bg ? 'url("' + bg + '")' : "none");
 }
-$("skAskYes").addEventListener("click", function(){ var id = skPending; askSkin(skinNow()); if (id) setSkin(id); });
-$("skAskNo").addEventListener("click", function(){ askSkin(skinNow()); });
+$("skGo").addEventListener("click", function(){ var id = skPending; if (!id) return; skPending = ""; setSkin(id); });
 (function(){
   var k = "glass";
   try { k = localStorage.getItem("nit.skin") || "glass"; } catch(e){}

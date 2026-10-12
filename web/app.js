@@ -1793,7 +1793,10 @@ function paintAbNow(){
 }
 function startAbout(){
   stopAbout();
-  var eyes = NITEYES.run($("abEyes"), function(){ return cssVar("--logoInk"); });
+  var eyes = NITEYES.run($("abEyes"), function(){ return cssVar("--logoInk"); }, {x:48, y:36});
+  /* a click in the window is a blink, as on the website; its controls are only what they are */
+  var blink = function(ev){ if (!(ev.target.closest && ev.target.closest("button,a,.cp,[data-copy]"))) eyes.blink(); };
+  $("ovAbout").addEventListener("pointerdown", blink);
   /* the background scrolls with the page it belongs to */
   var mb = $("ovAbout").querySelector(".mb");
   if (mb && !mb._bg){ mb._bg = 1; mb.addEventListener("scroll", function(){ $("abBg").style.transform = "translate3d(0," + (-mb.scrollTop) + "px,0)"; }); }
@@ -1805,7 +1808,7 @@ function startAbout(){
     aboutLine(vals, t, MO.still() ? 1 : Math.min(1, (now - at) / 1000));
     raf = requestAnimationFrame(frame);
   })(at);
-  abLive = {stop:function(){ eyes.stop(); cancelAnimationFrame(raf); }};
+  abLive = {stop:function(){ eyes.stop(); cancelAnimationFrame(raf); $("ovAbout").removeEventListener("pointerdown", blink); }};
 }
 function stopAbout(){ if (abLive){ abLive.stop(); abLive = null; } }
 /* ---- easter eggs ----
@@ -4560,55 +4563,110 @@ function pathPoll(){
     setBody($("tBody"), '<p class="fnote">Every step is checked once a second, live. A step that loses checks while the steps after it are fine is only ignoring them.</p>' + renderPath(p, false));
   }).catch(function(){});
 }
-/* One number, large, against the full size it should be, and what it means:
-   the sizes a line usually has beside it, so the number has company. m is
-   the result, or null while it is being found. */
-var MTUSIZES = [[1500, "Full size", "Nothing in the way. The normal size for a cable or fibre line."],
+/* ---- the packet size test ----
+   What it found first: the biggest packet that gets through, large, with
+   what that means and where it was tested. Under it, where that sits between
+   squeezed and full size. Then the four sizes a line usually has, each a
+   real control: press one and a single packet of exactly that size is sent,
+   and the control says whether it got through. The page is laid out in full
+   from the moment it opens; what arrives fills it in place. */
+var MTUSIZES = [[1500, "Full Size", "Nothing in the way. The normal size for a cable or fibre line."],
                 [1492, "PPPoE", "Some DSL and fibre lines wrap every packet in a little extra. Usually harmless."],
                 [1420, "A VPN", "A VPN wraps every packet in its own envelope, so less of it is left for you."],
-                [1280, "Squeezed hard", "Something in the way is cutting packets down a lot. Games can stutter, or fail to connect."]];
-function mtuView(m, host){
-  var v = m && m.value > 0 ? m.value : 0, lvl = v >= 1500 ? "ok" : v > 0 ? "warn" : "bad";
-  var ink = lvl === "ok" ? "var(--fastInk)" : lvl === "warn" ? "var(--slowInk)" : "var(--badInk)";
-  var fill = lvl === "ok" ? "var(--fast)" : lvl === "warn" ? "var(--slow)" : "var(--bad)";
+                [1280, "Squeezed Hard", "Something in the way cuts packets down a lot. Games can stutter, or fail to connect."]];
+var MTULO = 1200, mtuHost = "", mtuPoll = 0;
+function mtuPos(v){ return Math.max(0, Math.min(100, (v - MTULO) / (1500 - MTULO) * 100)); }
+function mtuView(host){
+  return '<div class="mtu" id="mtuPage">' +
+    '<div class="mtuhero">' +
+      '<div class="mtures"><span class="splab">Biggest Packet That Gets Through</span>' +
+        '<div class="mtunum"><b id="mtuNum">—</b><i>bytes</i></div>' +
+        '<p class="mtusay" id="mtuSay">Trying packet sizes on the way to ' + esc(host) + '.</p></div>' +
+      '<div class="mtuside"><dl class="mtufacts"><div><dt>Tested Against</dt><dd class="copy"><span class="cp">' + esc(host) + '</span></dd></div>' +
+        '<div><dt>How</dt><dd>Packets marked never to be split, from 1200 bytes up</dd></div></dl>' +
+        '<button class="btn" id="mtuAgain" disabled>Test Again</button></div>' +
+    '</div>' +
+    '<div class="mtuscale"><div class="mtutrack"><i class="mtufill" id="mtuFill"></i>' +
+      MTUSIZES.map(function(s){ return '<u style="left:' + mtuPos(s[0]).toFixed(2) + '%"></u>'; }).join("") +
+      '<em class="mtumark" id="mtuMark"></em></div>' +
+      '<div class="mtuticks">' + MTUSIZES.map(function(s){ return '<span style="left:' + mtuPos(s[0]).toFixed(2) + '%">' + s[0] + '</span>'; }).join("") +
+      '<span class="mtulo" style="left:0">' + MTULO + '</span></div></div>' +
+    '<div class="mtupick"><div class="mtutry"><span class="splab">Try One Size</span><span class="mtutrysay">Press a size and one packet of exactly that size is sent, never split on the way.</span></div>' +
+    '<div class="mtusizes">' + MTUSIZES.map(function(s){
+      return '<button class="mtusz" type="button" data-size="' + s[0] + '"><span class="mtuszt"><b class="mtuszn">' + s[0] + '</b><i>bytes</i></span>' +
+        '<span class="mtuszname">' + s[1] + '</span><span class="mtuszp">' + s[2] + '</span>' +
+        '<span class="mtuszres"><i class="mark idle">' + ico(GLYPH.dots, 12) + '</i><span>Press to test this size</span></span>' +
+        '<em class="mtunear">Closest To Yours</em></button>';
+    }).join("") + '</div></div>' +
+    '<p class="mtuwhy">A packet too big for the line is chopped up or dropped on the way. Games feel that as stutter, or as a server that never connects.</p>' +
+  '</div>';
+}
+/* what the engine has found so far, painted into the page where it already stands */
+function mtuPaint(m){
+  var page = $("mtuPage"); if (!page || !m) return;
+  var testing = m.status === "testing" || m.status === "idle", v = !testing && m.value > 0 ? m.value : 0;
+  var lvl = testing ? "idle" : v >= 1500 ? "ok" : v > 0 ? "warn" : "bad";
+  var num = $("mtuNum");
+  num.textContent = testing ? "—" : v ? v : "--";
+  num.className = "k-" + lvl;
+  $("mtuSay").textContent = testing ? "Trying packet sizes on the way to " + mtuHost + "." : m.text;
+  $("mtuSay").className = "mtusay " + lvl;
+  $("mtuAgain").disabled = testing;
+  $("mtuFill").style.width = (v ? mtuPos(v) : 0).toFixed(2) + "%";
+  $("mtuFill").className = "mtufill k-" + lvl;
+  $("mtuMark").style.left = (v ? mtuPos(v) : 0).toFixed(2) + "%";
+  $("mtuMark").classList.toggle("on", !!v);
   var near = -1;
   if (v) MTUSIZES.forEach(function(s, i){ if (near < 0 && v >= s[0] - 30) near = i; });
   if (v && near < 0) near = MTUSIZES.length - 1;
-  return '<div class="mtu">' +
-    '<div class="mtuL">' +
-      '<span class="splab">BIGGEST PACKET THAT GETS THROUGH</span>' +
-      '<div class="mtunum">' + (m ? '<b style="color:' + ink + '">' + (v || "--") + '</b><i>bytes</i>'
-                                  : '<span class="mtuwait">Trying packet sizes on the way to ' + esc(host) + '...</span>') + '</div>' +
-      '<div class="mtubar"><i style="width:' + (m ? Math.min(100, v / 15) : 0).toFixed(1) + '%;background:' + fill + '"></i>' +
-        MTUSIZES.slice(0, 3).map(function(s){ return '<u style="left:' + (s[0] / 15).toFixed(2) + '%"></u>'; }).join("") + '</div>' +
-      '<div class="mtuscale"><span>0</span><span>1500, full size</span></div>' +
-      (m ? verdict(lvl, esc(m.text)) : '<div class="tverd"><span class="ti"></span><div><span class="sk skt" style="width:24em"></span></div></div>') +
-      '<dl class="mtufacts"><div><dt>Tested against</dt><dd class="copy"><span class="cp">' + esc(host) + '</span></dd></div>' +
-        '<div><dt>Why it matters</dt><dd>A packet too big for the line is chopped up or dropped. Games feel that as stutter, or as a server that never connects.</dd></div></dl>' +
-      (m ? '<div class="mtuact"><button class="btn" onclick="openMtu(' + (toolSize() === "side") + ')">Test Again</button></div>' : '') +
-    '</div>' +
-    '<div class="mtuR"><span class="splab">THE SIZES A LINE USUALLY HAS</span><ol class="mtusizes">' +
-      MTUSIZES.map(function(s, i){
-        return '<li class="' + (i === near ? "on" : "") + '"><b>' + (i === MTUSIZES.length - 1 ? "Under 1400" : s[0]) + '</b><div><span>' + s[1] + (i === near ? '<em>Yours is closest to this</em>' : '') + '</span><p>' + s[2] + '</p></div></li>';
-      }).join("") + '</ol></div>' +
-  '</div>';
+  var sizes = m.sizes || {};
+  page.querySelectorAll(".mtusz").forEach(function(b, i){
+    var r = sizes[b.dataset.size], st = !r ? "" : r.status === "testing" ? "testing" : r.ok ? "ok" : "no";
+    /* just pressed: testing until the engine says otherwise */
+    if (b._want && Date.now() - b._want < 900 && st !== "testing") st = "testing"; else if (st === "testing") b._want = 0;
+    b.classList.toggle("near", i === near);
+    mtuSz(b, st);
+  });
+}
+function mtuSz(b, st){
+    if (b.dataset.st === st) return;
+    b.dataset.st = st;
+    var res = b.querySelector(".mtuszres");
+    res.innerHTML = st === "testing" ? '<i class="mark idle">' + ico(GLYPH.dots, 12) + '</i><span>Sending one packet…</span>'
+      : st === "ok" ? mark("ok") + '<span>Gets through whole</span>'
+      : st === "no" ? mark("bad") + '<span>Too big for this line</span>'
+      : '<i class="mark idle">' + ico(GLYPH.dots, 12) + '</i><span>Press to test this size</span>';
+    res.className = "mtuszres " + st;
+}
+function mtuFetch(){
+  if (toolMode !== MTUTITLE){ clearInterval(mtuPoll); mtuPoll = 0; return; }
+  fetch("/mtu.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(m){
+    if (toolMode === MTUTITLE && m.host === mtuHost) mtuPaint(m);
+  }).catch(function(){});
 }
 /* which shape the tool window has right now */
 function toolSize(){ var mo = $("ovTool").querySelector(".mo"); return mo.classList.contains("side") ? "side" : mo.classList.contains("boxsize") ? "box" : ""; }
 function openMtu(fromSide){
   var t = (!fromSide && cfg[detailKey]) || (lastData && lastData.targets.length ? lastData.targets[0] : null);
   if (!t) return;
-  var host = t.host;
-  openTool(MTUTITLE, mtuView(null, host), 0, "mtu", "", fromSide === true ? "side" : "box");
-  api("/mtu", {host:host});
-  var poll = setInterval(function(){
-    if (toolMode !== MTUTITLE){ clearInterval(poll); return; }
-    fetch("/mtu.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(m){
-      if (toolMode !== MTUTITLE || m.status !== "done") return;
-      clearInterval(poll);
-      setBody($("tBody"), mtuView(m, m.host));
-    }).catch(function(){});
-  }, 700);
+  mtuHost = t.host;
+  openTool(MTUTITLE, mtuView(mtuHost), 0, "mtu", "", fromSide === true ? "side" : "box");
+  mtuStart();
+  if (!$("tBody")._mtu){ $("tBody")._mtu = true; $("tBody").addEventListener("click", mtuClick); }
+}
+function mtuStart(){
+  api("/mtu", {host:mtuHost});
+  mtuPaint({status:"testing", sizes:{}});
+  clearInterval(mtuPoll); mtuPoll = setInterval(mtuFetch, 700);
+}
+function mtuClick(ev){
+  if (toolMode !== MTUTITLE) return;
+  var b = ev.target.closest && ev.target.closest(".mtusz, #mtuAgain"); if (!b || b.disabled) return;
+  sfx("select");
+  if (b.id === "mtuAgain"){ $("tBody").querySelectorAll(".mtusz").forEach(function(x){ x._want = 0; mtuSz(x, ""); }); mtuStart(); return; }
+  if (b.dataset.st === "testing") return;
+  b._want = Date.now(); mtuSz(b, "testing");
+  api("/mtu", {host:mtuHost, size:+b.dataset.size}).then(mtuFetch);
 }
 var connFilter = "games";       /* games and game services, or everything */
 
@@ -4646,9 +4704,10 @@ function setConnFilter(f){ connFilter = f; if (lastData && lastData.conns && las
 /* the mark of a program or service we know, else its first letter */
 var APPBRAND = {"Steam":"steam", "Discord":"discord", "Epic Games":"epicgames", "Battle.net":"battledotnet",
                 "Riot Games":"riotgames", "EA app":"ea", "Ubisoft Connect":"ubisoft"};
-function brandMark(slug, name){
+function brandMark(slug, name, size){
+  var n = size || 18;
   if (slug && window.BRANDPATH && BRANDPATH[slug])
-    return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="' + BRANDPATH[slug] + '"/></svg>';
+    return '<svg viewBox="0 0 24 24" width="' + n + '" height="' + n + '" aria-hidden="true"><path fill="currentColor" d="' + BRANDPATH[slug] + '"/></svg>';
   return '<i>' + esc(String(name || "?").charAt(0).toUpperCase()) + '</i>';
 }
 
@@ -4720,8 +4779,8 @@ var CONTINENT = [
 function worldSkeleton(){
   var n = (lastData && lastData.world && lastData.world.rows && lastData.world.rows.length) || 20, cells = "";
   for (var i = 0; i < n; i++)
-    cells += '<div class="wsvc"><span class="wlogo"></span><div class="wsn"><b><span class="sk skt" style="width:' + (45 + i * 17 % 40) + '%"></span></b>' +
-      '<span><span class="sk skt" style="width:' + (30 + i * 11 % 25) + '%"></span></span></div><em class="wms"><span class="sk skt" style="width:2.4em"></span></em></div>';
+    cells += '<div class="wsvc"><span class="wlogo"></span><em class="wms"><span class="sk skt" style="width:2.4em"></span></em><div class="wsn"><b><span class="sk skt" style="width:' + (45 + i * 17 % 40) + '%"></span></b>' +
+      '<span><span class="sk skt" style="width:' + (30 + i * 11 % 25) + '%"></span></span></div></div>';
   return '<div class="wohead"><div class="tload"><span>Asking each service from your PC now. This takes a few seconds.</span></div></div>' +
     '<div class="wgrid">' + cells + '</div>';
 }
@@ -4755,10 +4814,10 @@ function renderWorld(w){
     '<p class="wlive">Live while this is open: each one is asked again every few seconds, three times, and the middle time is shown. Last asked at ' + esc(w.updated) + '.</p></div>' +
     '<div class="wgrid">' + sorted.map(function(r){
       var lvl = r.ms < 0 ? "bad" : r.ms < 120 ? "ok" : r.ms < 260 ? "warn" : "bad";
-      return '<div class="wsvc ' + lvl + '"><span class="wlogo">' + brandMark(window.BRANDOF && BRANDOF[r.name], r.name) + '</span>' +
-        '<div class="wsn"><b>' + esc(r.name) + '</b><span>' + esc(r.who) + '</span></div>' +
-        (r.ms < 0 ? '<em class="wms down">' + (r.state === "name" ? "cannot be found" : "no answer") + '</em>'
-                  : '<em class="wms" style="color:' + msInk(r.ms) + '">' + r.ms + '<i>ms</i></em>') + '</div>';
+      return '<div class="wsvc ' + lvl + '"><span class="wlogo">' + brandMark(window.BRANDOF && BRANDOF[r.name], r.name, 34) + '</span>' +
+        (r.ms < 0 ? '<em class="wms down">' + (r.state === "name" ? "Cannot be found" : "No answer") + '</em>'
+                  : '<em class="wms" style="color:' + msInk(r.ms) + '">' + r.ms + '<i>ms</i></em>') +
+        '<div class="wsn"><b>' + esc(r.name) + '</b><span>' + esc(r.who) + '</span></div></div>';
     }).join("") + '</div>';
   var rl = (w.relays || []).filter(function(r){ return r.ms >= 0; });
   if (rl.length){
@@ -4774,57 +4833,109 @@ function renderWorld(w){
   } else html += '<p class="fnote dim">Valve\'s relays are still being measured; they appear here once they have been.</p>';
   setBody($("tBody"), html);
 }
-/* Every box, hour by hour, ending in what the day says. h is the map, or null
-   while it loads: the placeholder is the same page with nothing in it, so
-   the window is the height of the finished one from the start. */
-var HEATTITLE = "Your Last 24 Hours";
-function heatView(h){
-  var rows = h ? h.rows : order.map(function(k){ return cfg[k]; }).filter(Boolean).map(function(t){ return {name:t.name}; });
-  var now = new Date().getHours(), bad = [], seen = 0;
-  for (var b = 0; b < 24; b++) bad.push(0);
-  var key = [["var(--fast)", "Fast"], ["var(--slow)", "Slow"], ["var(--bad)", "Too slow, or losing checks"], ["", "No data yet"]];
-  /* an hour with no data is drawn by the skin, so it carries no colour of its own */
-  var html = '<div class="heatview"><div class="heatkey">' + key.map(function(k){ return '<span><i' + (k[0] ? ' style="background:' + k[0] + '"' : ' class="none"') + '></i>' + k[1] + '</span>'; }).join("") + '</div>';
-  html += '<div class="heat">';
-  rows.forEach(function(r){
-    html += '<div class="heatrow"><div class="lbl">' + esc(r.name) + '</div><div class="cells">';
-    for (var i = 0; i < 24; i++){
-      var c = h && r.hours[i], bg = "", tt = "no data";
-      if (c && c.n > 0){
-        seen++;
-        if (c.loss >= 5){ bg = "var(--bad)"; bad[i]++; }
-        else if (c.avg >= r.high){ bg = "var(--hot)"; bad[i]++; }
-        else if (c.avg >= r.high * 0.5) bg = "var(--slow)";
-        else bg = "var(--fast)";
-        tt = c.avg + "ms, " + c.loss + "% lost";
-      }
-      html += '<i class="' + (h ? (bg ? "" : "none ") : "sk ") + (i === now ? "cur" : "") + '"' + (h ? (bg ? ' style="background:' + bg + '"' : '') + ' title="' + i + ':00 to ' + (i + 1) % 24 + ':00, ' + tt + '"' : '') + '></i>';
-    }
-    html += '</div></div>';
-  });
-  html += '</div><div class="heatax"><div></div><div class="cells">';
-  for (var j = 0; j < 24; j++) html += '<div' + (j === now ? ' class="cur"' : '') + '>' + (j === now ? "now" : j % 3 === 0 ? j : "") + '</div>';
-  html += '</div></div>';
-  /* the whole line, hour by hour: how many boxes had a bad hour, so a time of day stands out */
-  var top = Math.max(1, rows.length);
-  html += '<div class="heatday"><span class="splab">HOW MANY WATCHES HAD A BAD HOUR</span><div class="heatbars"><div class="hbax"><span>all ' + rows.length + '</span><span>none</span></div><div class="cells">';
-  for (var k = 0; k < 24; k++)
-    html += '<div class="hb' + (k === now ? " cur" : "") + '" title="' + k + ':00, ' + bad[k] + ' of ' + rows.length + '">' + (h && bad[k] ? '<b>' + bad[k] + '</b>' : '') + '<i style="height:' + (h ? Math.max(bad[k] ? 6 : 2, bad[k] / top * 100) : 2).toFixed(1) + '%' +
-      (bad[k] ? ';background:' + (bad[k] * 2 >= rows.length ? "var(--bad)" : "var(--slow)") : '') + '"></i></div>';
-  html += '</div></div></div>';
-  if (!h) return html + '<div class="tverd"><div>Putting the day together.</div></div></div>';
-  var worst = 0; bad.forEach(function(n, i){ if (n > bad[worst]) worst = i; });
-  var say = !seen ? verdict("idle", "It fills in hour by hour as Nitpick runs. Hours are your local time.")
-    : bad[worst] >= 2 && bad[worst] * 2 >= rows.length
-      ? verdict("warn", "Worst so far: " + worst + ":00 to " + (worst + 1) % 24 + ":00, bad on " + bad[worst] + " of " + rows.length +
-                " watches. A time of day when the whole line drops is worth showing your internet provider.")
-      : verdict("ok", "No hour has been bad across your watches so far. A column bad on every row would mean the whole line drops at that time.");
-  return html + say + '</div>';
+/* ---- your last 24 hours ----
+   What happened to the connection over the last day, answered first in three
+   numbers and a sentence. Under them the day itself: one row per watch and
+   one for every watch together, an hour to a column, oldest on the left and
+   this hour on the right, each column named by its time of day. The pointer
+   on any hour reads it out: its average, its worst, what was lost and how
+   many checks that was. h is the map, or null while it loads: the page is
+   the same page then, with nothing in it, so nothing moves when it lands. */
+var HEATTITLE = "Your Last 24 Hours", heatData = null;
+function hhmm(h){ return (h < 10 ? "0" : "") + h + ":00"; }
+/* how an hour went for one watch: fast, slow, bad, or nothing measured */
+function hourKind(c, high){
+  if (!c || !c.n) return "";
+  if (c.loss >= 5 || c.avg >= high) return "bad";
+  if (c.avg >= high * 0.5) return "slow";
+  return "fast";
 }
+function heatCols(now){ var out = []; for (var k = 0; k < 24; k++) out.push((now + 1 + k) % 24); return out; }
+function heatView(h){
+  var now = h && h.hour != null ? h.hour : new Date().getHours(), cols = heatCols(now);
+  var rows = h ? h.rows : order.map(function(k){ return cfg[k]; }).filter(Boolean).map(function(t){ return {name:t.name}; });
+  var bad = {}, seen = {}, n = rows.length;
+  cols.forEach(function(c){ bad[c] = 0; seen[c] = 0; });
+  if (h) rows.forEach(function(r){ cols.forEach(function(c){ var k = hourKind(r.hours[c], r.high); if (k) seen[c]++; if (k === "bad") bad[c]++; }); });
+  var measured = cols.filter(function(c){ return seen[c]; }).length;
+  var lineBad = cols.filter(function(c){ return seen[c] && bad[c] * 2 >= n; }).length;
+  var worst = -1; cols.forEach(function(c){ if (bad[c] && (worst < 0 || bad[c] > bad[worst])) worst = c; });
+  var stat = function(lab, val, sub, k){ return '<div class="hdstat"><span class="splab">' + lab + '</span><b class="' + (k || "") + '">' + val + '</b><small>' + sub + '</small></div>'; };
+  var html = '<div class="hday' + (h ? "" : " loading") + '"><div class="hdtop">' +
+    stat("Hours Measured", h ? measured + '<i>of 24</i>' : '—', h ? (measured < 24 ? "It fills in as Nitpick runs." : "The whole day is in.") : "Putting the day together.") +
+    stat("Hours The Whole Line Was Bad", h ? lineBad : '—', h ? (lineBad ? "Half or more of your watches bad at once." : "Never half your watches at once.") : "&nbsp;", h ? (lineBad ? "k-bad" : "k-ok") : "") +
+    stat("Worst Hour", h && worst >= 0 ? hhmm(worst) + '<i>to ' + hhmm((worst + 1) % 24) + '</i>' : '—',
+         h ? (worst >= 0 ? "Bad on " + bad[worst] + " of " + n + (n === 1 ? " watch." : " watches.") : "No hour was bad on any watch.") : "&nbsp;", h && worst >= 0 ? "k-warn" : "") +
+    '</div>';
+  var say = !h ? "" : !measured ? "Nothing measured yet. It fills in hour by hour as Nitpick runs."
+    : lineBad ? "At " + hhmm(worst) + " the whole line went bad: that is your connection, not a single server. Worth showing your internet provider."
+    : worst >= 0 ? "Some watches had a bad hour, but never most of them at once, so the line itself held up."
+    : "Every hour measured was fine on every watch.";
+  html += '<p class="hdsay' + (h ? (lineBad ? " bad" : worst >= 0 ? " warn" : measured ? " ok" : "") : "") + '">' + (say || "&nbsp;") + '</p>';
+  html += '<div class="hdkey">' + [["fast", "Fast"], ["slow", "Slow"], ["bad", "Too Slow, Or Losing Checks"], ["", "Not Measured"]].map(function(k){
+    return '<span><i class="hk ' + (k[0] || "none") + '"></i>' + k[1] + '</span>'; }).join("") + '<span class="hdkeytip">Point at any hour to read it.</span></div>';
+  /* the hours along the top, as times of day, yesterday's then today's */
+  var mid = cols.indexOf(0);
+  html += '<div class="hdgrid" style="--hcols:24">';
+  if (mid > 0) html += '<div class="hdrow hddays"><span class="hdlab"></span><span class="hdday" style="grid-column:2 / span ' + mid + '">Yesterday</span>' +
+    '<span class="hdday" style="grid-column:' + (mid + 2) + ' / span ' + (24 - mid) + '">Today</span></div>';
+  html += '<div class="hdrow hdaxis"><span class="hdlab">Hour Of The Day</span>' + cols.map(function(c, i){
+    var cls = "hdh" + (i === 23 ? " cur" : "") + (i === mid && mid > 0 ? " mid" : "");
+    return '<span class="' + cls + '">' + (i === 23 ? "Now" : c % 3 === 0 ? hhmm(c) : "") + '</span>'; }).join("") + '</div>';
+  /* every watch together: how many were bad that hour */
+  html += '<div class="hdrow hdall"><span class="hdlab"><b>Every Watch</b><small>How many were bad</small></span>' + cols.map(function(c, i){
+    var k = !h || !seen[c] ? "" : bad[c] * 2 >= n ? "bad" : bad[c] ? "slow" : "fast";
+    return '<i class="hc ' + (h ? (k || "none") : "sk") + (i === mid && mid > 0 ? " mid" : "") + (i === 23 ? " cur" : "") + '" data-a="' + c + '">' + (h && bad[c] ? bad[c] : "") + '</i>'; }).join("") + '</div>';
+  rows.forEach(function(r, ri){
+    html += '<div class="hdrow"><span class="hdlab">' + esc(r.name) + '</span>' + cols.map(function(c, i){
+      var k = h ? hourKind(r.hours[c], r.high) : "";
+      return '<i class="hc ' + (h ? (k || "none") : "sk") + (i === mid && mid > 0 ? " mid" : "") + (i === 23 ? " cur" : "") + '" data-r="' + ri + '" data-h="' + c + '"></i>'; }).join("") + '</div>';
+  });
+  return html + '</div></div>';
+}
+/* the pointer on an hour: that hour, read out beside it */
+var heatTip = null;
+function heatRead(ev){
+  var cell = ev.target.closest ? ev.target.closest(".hday .hc") : null;
+  if (!cell || !heatData || toolMode !== HEATTITLE){
+    if (heatTip && heatTip.classList.contains("on")){ heatTip.classList.remove("on"); document.querySelectorAll(".hday .hc.hot").forEach(function(x){ x.classList.remove("hot"); }); }
+    return;
+  }
+  if (!heatTip){ heatTip = document.createElement("div"); heatTip.className = "heattip"; heatTip.setAttribute("aria-hidden", "true"); document.body.appendChild(heatTip); }
+  var now = heatData.hour, rows = heatData.rows, html = "";
+  var when = function(c){ return hhmm(c) + " to " + hhmm((c + 1) % 24) + (c > now ? ", yesterday" : ", today"); };
+  if (cell.dataset.a != null){
+    var c = +cell.dataset.a, badN = rows.filter(function(r){ return hourKind(r.hours[c], r.high) === "bad"; });
+    var any = rows.some(function(r){ return r.hours[c] && r.hours[c].n; });
+    html = '<b>Every Watch</b><span class="htw">' + when(c) + '</span>' +
+      (!any ? '<p>Nothing was measured in this hour.</p>'
+            : '<p>' + (badN.length ? "Bad on " + badN.length + " of " + rows.length + ": " + esc(badN.map(function(r){ return r.name; }).join(", ")) + "."
+                                   : "Fine on all " + rows.length + ".") + '</p>');
+  } else {
+    var r = rows[+cell.dataset.r], hc = +cell.dataset.h, d = r && r.hours[hc];
+    if (!r) return;
+    var k = hourKind(d, r.high);
+    html = '<b>' + esc(r.name) + '</b><span class="htw">' + when(hc) + '</span>' +
+      (!k ? '<p>Not measured in this hour.</p>'
+          : '<dl><div><dt>Average</dt><dd class="' + k + '">' + msNum(d.avg) + ' ms</dd></div><div><dt>Worst</dt><dd>' + msNum(d.max) + ' ms</dd></div>' +
+            '<div><dt>Lost</dt><dd>' + d.loss + '%</dd></div><div><dt>Checks</dt><dd>' + d.n.toLocaleString() + '</dd></div></dl>' +
+            '<p>' + (k === "bad" ? (d.loss >= 5 ? "Too many checks got nothing back." : "Slower than this watch's slow line of " + r.high + " ms.") : k === "slow" ? "Slower than usual, but under its slow line of " + r.high + " ms." : "Fast and steady.") + '</p>');
+  }
+  heatTip.innerHTML = html; heatTip.classList.add("on");
+  var cr = cell.getBoundingClientRect(), w = heatTip.offsetWidth, th = heatTip.offsetHeight, gap = MO.px("--sp-8");
+  var x = Math.max(gap, Math.min(window.innerWidth - w - gap, cr.left + cr.width / 2 - w / 2)), y = cr.top - th - gap;
+  if (y < gap) y = cr.bottom + gap;
+  heatTip.style.transform = "translate3d(" + Math.round(x) + "px," + Math.round(y) + "px,0)";
+  document.querySelectorAll(".hday .hc.hot").forEach(function(x2){ if (x2 !== cell) x2.classList.remove("hot"); });
+  cell.classList.add("hot");
+}
+document.addEventListener("pointermove", heatRead, {passive:true});
 function openHeat(){
+  heatData = null;
   openTool(HEATTITLE, heatView(null), 0, "heat", "", "side");
   fetch("/heatmap.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(h){
     if (toolMode !== HEATTITLE) return;
+    heatData = h;
     setBody($("tBody"), heatView(h));
   }).catch(function(){});
 }
