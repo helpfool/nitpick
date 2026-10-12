@@ -60,7 +60,7 @@ function exportReport(){
              (lk.speed ? ", link " + lk.speed : "") + (lk.vpn ? ", through a VPN (" + lk.vpn + ")" : ", no VPN") : "not known";
   return {
     t:t, vals:vals, n:n, start:start, end:end,
-    title:"Ping from this PC to " + t.name + (t.name !== t.host ? " (" + t.host + ")" : ""),
+    title:"Ping From This PC To " + t.name + (t.name !== t.host ? " (" + t.host + ")" : ""),
     period:"Measured once a second by Nitpick, from " + clockS(start) + " to " + clockS(end) + " on " + dayWords(end) + " (" + zoneWords(end) + ")" +
            (start.toDateString() !== end.toDateString() ? ", starting the day before" : "") + ".",
     verdict:say.join(" "),
@@ -227,7 +227,7 @@ function saveChart(kind, R){
     if (!r || r.cancelled) return;
     if (!r.ok){ notify("That could not be saved.", "info", r && r.error ? r.error : "Nothing was written."); return; }
     ask("Saved " + r.file + ".",
-           [{label:"Show me the file", value:true, go:true}, {label:"Fine", value:false}],
+           [{label:"Show Me The File", value:true, go:true}, {label:"Fine", value:false}],
            "It is in " + r.folder + ". It explains itself, so you can send it as it is.")
       .then(function(yes){ if (yes) api("/reveal", {path:r.path}); });
   });
@@ -235,7 +235,7 @@ function saveChart(kind, R){
 /* the same two choices wherever something can be saved; report() makes the file's contents */
 function saveMenu(b, report){
   morphMenu(b, [
-    {html:'<b>PNG image</b><small>To paste into an email or a chat</small>', value:"png"},
+    {html:'<b>PNG Image</b><small>To paste into an email or a chat</small>', value:"png"},
     {html:'<b>PDF</b><small>For a support ticket or a printer</small>', value:"pdf"}
   ], function(kind){ saveChart(kind, report ? report() : null); }, "savemenu action");
 }

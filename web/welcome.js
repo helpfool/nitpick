@@ -241,14 +241,14 @@ function openWelcome(again){
   var el = $("welcome");
   el.innerHTML =
     '<div class="wtop"><span class="wbrand"><i class="logo"></i>Nitpick</span>' +
-      '<button class="wskip" id="wSkip">' + (again ? "Close" : "Skip setup") + '</button></div>' +
+      '<button class="wskip" id="wSkip">' + (again ? "Close" : "Skip Setup") + '</button></div>' +
     '<div class="wscroll" id="wScroll"><div class="wcol" id="wCol">' +
-      '<section class="wsec wwhere" id="wWhere"><div class="whead"><h1 class="wtitle">Where are you playing from?</h1>' +
+      '<section class="wsec wwhere" id="wWhere"><div class="whead"><h1 class="wtitle">Where Are You Playing From?</h1>' +
         '<p class="wlead">Nitpick watches your connection while you play and tells you, in plain words, whether a problem is yours or the game\'s.</p></div>' +
         '<div class="planets">' + PLANETS.map(function(p, i){
           return '<button class="planet' + (p.on ? "" : " off") + '" data-p="' + p.id + '"' + (p.on ? "" : ' disabled aria-disabled="true"') +
             ' style="--pd:' + p.d + 'px;--i:' + i + '"><span class="porb"><span class="pimg"><img src="' + planetImg(p.id) + '" alt="" draggable="false"></span></span>' +
-            '<b>' + p.name + '</b><i class="psoon">' + (p.soon ? "Coming soon" : "") + '</i></button>';
+            '<b>' + p.name + '</b><i class="psoon">' + (p.soon ? "Coming Soon" : "") + '</i></button>';
         }).join("") + '</div>' +
         '<p class="wmars" id="wMars">Nitpick does not reach Mars yet. Pick Earth to carry on.</p></section>' +
     '</div></div>' +
@@ -302,7 +302,7 @@ function addCountry(){
   if ($("wCountry")) return;
   var sec = document.createElement("section");
   sec.className = "wsec wcountry"; sec.id = "wCountry";
-  sec.innerHTML = '<div class="wchead"><b>Which country?</b><span>So Nitpick can pick servers that answer where you are. It stays on this PC.</span></div>' +
+  sec.innerHTML = '<div class="wchead"><b>Which Country?</b><span>So Nitpick can pick servers that answer where you are. It stays on this PC.</span></div>' +
     '<div class="wpicked" id="wPicked"></div>' +
     '<div class="wcbody"><div class="wcin"><div class="wsearch"><input id="wQ" placeholder="Search for your country" autocomplete="off" spellcheck="false"></div>' +
     '<div class="wframe"><div class="clist" id="wCountries"></div></div></div></div>';
@@ -361,7 +361,7 @@ function addGames(){
   if ($("wGames")) { showSec($("wGames")); paintGo(); return; }
   var sec = document.createElement("section");
   sec.className = "wsec wgames"; sec.id = "wGames";
-  sec.innerHTML = '<div class="whead"><h2 class="wtitle2">What do you play?</h2><p class="wlead">Pick as many as you like. Nitpick watches the servers each one uses.</p></div>' +
+  sec.innerHTML = '<div class="whead"><h2 class="wtitle2">What Do You Play?</h2><p class="wlead">Pick as many as you like. Nitpick watches the servers each one uses.</p></div>' +
     '<div class="wframe gframe"><div class="glist" id="wGameList">' + WGAMES.map(gameRow).join("") + '</div></div>' +
     '<div class="gfind"><div class="wsearch"><input id="wG" placeholder="Not in the list? Search for any game" autocomplete="off" spellcheck="false"></div>' +
     '<div class="gres" id="wRes"></div></div>';
@@ -439,11 +439,11 @@ function paintGo(){
   var b = $("wGo"), n = pickedGames().length;
   if (W.stage === "games"){
     b.hidden = !n;
-    b.textContent = "Show the servers for " + (n === 1 ? "this game" : "these " + n + " games");
+    b.textContent = "Show The Servers For " + (n === 1 ? "This Game" : "These " + n + " Games");
   } else if (W.stage === "servers"){
     var k = welcomePicks().length;
     b.hidden = false; b.disabled = !k;
-    b.textContent = k ? "Add " + k + (k === 1 ? " watch" : " watches") + " to my board" : "Nothing new to add";
+    b.textContent = k ? "Add " + k + (k === 1 ? " Watch" : " Watches") + " To My Board" : "Nothing New To Add";
   } else b.hidden = true;
   if (!b.hidden) b.disabled = W.stage === "servers" ? b.disabled : false;
   $("welcome").classList.toggle("hasgo", !b.hidden);
@@ -459,7 +459,7 @@ function addServers(){
   W.stage = "servers";
   var list = welcomeBoxes(), sec = document.createElement("section");
   sec.className = "wsec wservers"; sec.id = "wServers";
-  sec.innerHTML = '<div class="whead"><h2 class="wtitle2">Your servers</h2><p class="wlead">' +
+  sec.innerHTML = '<div class="whead"><h2 class="wtitle2">Your Servers</h2><p class="wlead">' +
     (W.country ? flagImg(W.country) + ' ' + esc(countryName(W.country)) + '. ' : '') +
     'Each one ticked joins the watches you already have and is tested every second. Untick any you do not want. Nothing is removed.</p></div>' +
     '<ol class="wboxes">' + list.map(function(b, i){
