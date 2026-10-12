@@ -142,7 +142,7 @@ function msNum(v){ return v === 0 ? "<1" : v; }
 function msTxt(v){ return v == null || v < 0 ? "--" : msNum(v) + "ms"; }
 /* The once-a-second repaint rewrites card classes. Anything the drag owns has
    to survive it, or a held card drops back under its neighbours mid-drag. */
-var CARDKEEP = ["lifted", "carried", "moving", "leaving", "fl", "open", "growing", "skinless", "asking", "piled", "pilecut", "tagsout", "rowcut", "rowcutdone", "rowback", "rowstill"];
+var CARDKEEP = ["lifted", "carried", "moving", "leaving", "fl", "open", "growing", "skinless", "asking", "piled", "pilecut", "tagsout", "rowcut", "rowcutdone", "rowback", "rowstill", "binned"];
 function setCardClass(c, base){
   var keep = "";
   CARDKEEP.forEach(function(k){ if (c.classList.contains(k)) keep += " " + k; });
@@ -359,8 +359,8 @@ function measurePile(){
   if (rowsOn){
     var g = $("cards").getBoundingClientRect(), z = {l:Infinity, r:-Infinity, t:Infinity, b:-Infinity};
     piled.forEach(function(c){
-      var sl = c._slot, sm = c._small; if (!sl || !sm) return;
-      var l = g.left + sl.offsetLeft, t = g.top + sl.offsetTop;
+      var at = c._to, sm = c._small; if (!at || !sm) return;
+      var l = g.left + at.l, t = g.top + at.t;
       z.l = Math.min(z.l, l); z.r = Math.max(z.r, l + sm.w); z.t = Math.min(z.t, t); z.b = Math.max(z.b, t + sm.h);
     });
     pileZone = {tight:z, wide:z};
@@ -445,10 +445,17 @@ function homeCard(c){
   pileBack = pileBack.filter(function(x){ return x !== c; });
 }
 /* ---- rows, out of the way ----
-   In the row layout three clicks do not pile the rows: each one, in its own
-   place, shrinks from its right edge leftwards to its name and its ping,
-   both small. A slot holds its place on the board meanwhile. Brought back,
-   all of them grow out again at once, on the same snap as the pile. */
+   In the row layout three clicks gather the rows into one column at the
+   bottom left of the board, one under another, the board's order top to
+   bottom: each comes down to its name and its ping, all of them one size,
+   an even gap apart. A slot holds each row's place on the board meanwhile.
+   Brought back, all of them grow out again at once, on the same snap as the
+   pile. */
+function rowsAt(cards){
+  var g = $("cards"), gap = MO.px("--sp-8"), n = cards.length, sm = cards[0]._small;
+  var x = Math.max(0, pileAnchor().x - g.getBoundingClientRect().left), foot = g.clientHeight;
+  cards.forEach(function(c, i){ c._to = {l:x, t:foot - (n - i) * sm.h - (n - 1 - i) * gap}; });
+}
 function rowsCut(cards){
   var g = $("cards");
   cards.forEach(function(c){
@@ -460,7 +467,8 @@ function rowsCut(cards){
     c.style.position = "absolute"; c.style.left = r.l + "px"; c.style.top = r.t + "px"; c.style.width = r.w + "px"; c.style.height = r.h + "px";
     c.classList.add("piled");
   });
-  /* what each comes down to, measured once in its final state */
+  /* what each comes down to, measured once in its final state; then one size for all */
+  var W = 0, H = 0;
   cards.forEach(function(c){
     /* a watch is a size container, so it is measured by its name and ping */
     c.classList.add("rowcut", "rowcutdone", "rowstill");
@@ -470,28 +478,37 @@ function rowsCut(cards){
     var by = c.offsetHeight - c.clientHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
     /* room for the ping to grow by two digits */
     var room = MO.px("--sp-24");
-    c._small = {w:Math.ceil(t.offsetWidth + bx + room), h:Math.ceil(t.offsetHeight + by), tw:Math.ceil(t.offsetWidth + room)};
+    c._bx = bx;
+    W = Math.max(W, Math.ceil(t.offsetWidth + bx + room)); H = Math.max(H, Math.ceil(t.offsetHeight + by));
     t.style.width = "";
     c.classList.remove("rowcut", "rowcutdone", "rowstill");
   });
+  cards.forEach(function(c){ c._small = {w:W, h:H, tw:W - c._bx}; });
+  rowsAt(cards);
   void g.offsetWidth;
   cards.forEach(function(c){
-    var sm = c._small, r = c._full;
+    var sm = c._small, r = c._full, to = c._to;
     c.style.setProperty("--cutw", sm.tw + "px");
     c.classList.add("rowcut");
-    c.style.width = sm.w + "px"; c.style.height = sm.h + "px";
+    c.style.left = to.l + "px"; c.style.top = to.t + "px"; c.style.width = sm.w + "px"; c.style.height = sm.h + "px";
     var done = function(){ if (c.classList.contains("rowcut")) c.classList.add("rowcutdone"); };
     if (MO.still()) return done();
-    c.animate([{width:r.w + "px", height:r.h + "px"}, {width:sm.w + "px", height:sm.h + "px"}],
+    c.animate([{left:r.l + "px", top:r.t + "px", width:r.w + "px", height:r.h + "px"}, {left:to.l + "px", top:to.t + "px", width:sm.w + "px", height:sm.h + "px"}],
               {duration:MO.ms("--dur-pile"), easing:MO.tok("--ease")}).onfinish = done;
   });
+}
+/* the room changed under the column: it keeps to the bottom left, at once */
+function rowsRelay(cards){
+  if (!cards[0] || !cards[0]._small) return;
+  rowsAt(cards);
+  cards.forEach(function(c){ c.style.left = c._to.l + "px"; c.style.top = c._to.t + "px"; });
 }
 function rowsUncut(cards, instant){
   cards.forEach(function(c){
     var sl = c._slot; if (!sl) return;
-    var to = {w:sl.offsetWidth, h:sl.offsetHeight}, from = {w:c.offsetWidth, h:c.offsetHeight};
+    var to = {l:sl.offsetLeft, t:sl.offsetTop, w:sl.offsetWidth, h:sl.offsetHeight}, from = layoutRect(c);
     c.classList.remove("rowcutdone", "rowcut"); c.classList.add("rowback");
-    c.style.left = sl.offsetLeft + "px"; c.style.top = sl.offsetTop + "px"; c.style.width = to.w + "px"; c.style.height = to.h + "px";
+    c.style.left = to.l + "px"; c.style.top = to.t + "px"; c.style.width = to.w + "px"; c.style.height = to.h + "px";
     var home = function(){
       if (c._slot !== sl) return;
       sl.remove(); c._slot = null;
@@ -502,7 +519,7 @@ function rowsUncut(cards, instant){
       var e = els[c.dataset.key]; if (e){ e.lastSample = -1; paintLine(e, 0); }
     };
     if (instant || MO.still()) return home();
-    c.animate([{width:from.w + "px", height:from.h + "px"}, {width:to.w + "px", height:to.h + "px"}],
+    c.animate([{left:from.l + "px", top:from.t + "px", width:from.w + "px", height:from.h + "px"}, {left:to.l + "px", top:to.t + "px", width:to.w + "px", height:to.h + "px"}],
               {duration:MO.ms("--dur-unpile"), easing:MO.tok("--ease-snap")}).onfinish = home;
   });
 }
@@ -553,7 +570,7 @@ document.documentElement.addEventListener("mouseleave", function(){ pileHover(-1
 function relayPiles(){
   if (!piled && !pileBack.length) return;
   if (rowsOn && piled){
-    piled.forEach(function(c){ if (c._slot){ c.style.left = c._slot.offsetLeft + "px"; c.style.top = c._slot.offsetTop + "px"; } });
+    rowsRelay(piled);
     measurePile();
     return;
   }
@@ -810,8 +827,10 @@ function build(list){
   });
   var gone = Object.keys(els).filter(function(k){ return !next[k]; }).map(function(k){ return els[k].card; });
   els = next;
-  /* the leaving ones keep their place on their own layer while they go */
+  /* the leaving ones keep their place on their own layer while they go;
+     one dropped in the bin has already gone */
   gone.forEach(function(c){
+    if (c.classList.contains("binned")){ c.remove(); return; }
     var r = before[c.dataset.key];
     c.classList.add("leaving");
     c.style.position = "absolute"; c.style.left = r.l + "px"; c.style.top = r.t + "px";
@@ -1003,6 +1022,7 @@ function carry(card, e, lifted, grow, at){
     if (!MO.still()) card._spring = card.animate([{transform:from, easing:MO.tok("--ease-out")}, {transform:peak, offset:.35, easing:MO.tok("--ease")}, {transform:to}],
                                                  {duration:MO.ms("--dur-pop")});
     wiggleOthers(card);
+    binShow();
   }
   function move(ev){
     if (ev.buttons === 0){ up(); return; }      /* the button came up somewhere we never heard */
@@ -1010,9 +1030,12 @@ function carry(card, e, lifted, grow, at){
       if (Math.abs(ev.clientX - e.clientX) + Math.abs(ev.clientY - e.clientY) < 5) return;
       moved = true; card.classList.add("lifted", "carried");
       wiggleOthers(card);
+      binShow();
     }
     if (card._spring){ card._spring.cancel(); card._spring = null; }
     place(ev);
+    /* over the bin nothing on the board makes room: the drop there is a delete */
+    if (binOver(ev.clientX, ev.clientY)) return;
     /* the middle of the card as it is drawn, in the grid's own pixels */
     var g = wrap.getBoundingClientRect(), w = card.offsetWidth * s, h = card.offsetHeight * s;
     var cx = ev.clientX - gx * s + w / 2 - g.left, cy = ev.clientY - gy * s + h / 2 - g.top;
@@ -1037,6 +1060,8 @@ function carry(card, e, lifted, grow, at){
     card.classList.remove("carried");
     stillOthers();
     if (card._spring){ card.style.transform = getComputedStyle(card).transform; card._spring.cancel(); card._spring = null; }
+    if (bin && bin.classList.contains("hot")){ binDrop(card); return; }
+    binHide();
     settle(card); sfx("drop");
     /* dropped somewhere new: that order is the board's from now on */
     var now = Array.prototype.map.call($("cards").querySelectorAll(":scope > .card[data-key]"), function(c){ return c.dataset.key; }).join("|");
@@ -1047,6 +1072,100 @@ function carry(card, e, lifted, grow, at){
   document.addEventListener("pointercancel", up);
   window.addEventListener("blur", up);
 }
+/* ---- the bin ----
+   While a watch is held, a bin waits in the bottom right corner of the
+   board, where it stays. Carried over it, it turns red: let go and the watch
+   is deleted at once, falling into it. A note beside it offers the watch back
+   for a few seconds, exactly as it was, its history with it. */
+var bin = null, undoBox = null, UNDOMS = 6000;
+function binPlace(el){
+  var g = $("cards").getBoundingClientRect(), edge = MO.px("--sp-16");
+  el.style.left = (g.right - el.offsetWidth - edge) + "px";
+  el.style.top = (g.bottom - el.offsetHeight - edge) + "px";
+}
+function binShow(){
+  if (!bin){
+    bin = document.createElement("div"); bin.className = "bin"; bin.setAttribute("aria-hidden", "true");
+    bin.innerHTML = '<span class="binic">' + icon("trash", 24) + '</span><span class="binlab"><b>Drop Here To Delete</b><b>Let Go To Delete</b></span>';
+    document.body.appendChild(bin);
+  }
+  if (bin.classList.contains("on")) return;
+  bin.getAnimations().forEach(function(a){ a.cancel(); });
+  bin.classList.remove("hot");
+  bin.classList.add("on");
+  binPlace(bin);
+  if (!MO.still()) bin.animate([{opacity:0, transform:"translate3d(0," + MO.px("--rise") + "px,0)"}, {opacity:1, transform:"none"}],
+                               {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
+}
+function binHide(){
+  if (!bin || !bin.classList.contains("on")) return;
+  var done = function(){ bin.classList.remove("on", "hot"); };
+  if (MO.still()) return done();
+  bin.animate([{opacity:1, transform:"none"}, {opacity:0, transform:"translate3d(0," + MO.px("--sink") + "px,0)"}],
+              {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in")}).onfinish = done;
+}
+/* the pointer over the bin, give or take a little: it lights up, and says so */
+function binOver(x, y){
+  if (!bin || !bin.classList.contains("on")) return false;
+  var r = bin.getBoundingClientRect(), s = MO.px("--sp-16");
+  var on = x >= r.left - s && x <= r.right + s && y >= r.top - s && y <= r.bottom + s;
+  if (on !== bin.classList.contains("hot")){ bin.classList.toggle("hot", on); sfx(on ? "toggle-on" : "toggle-off"); }
+  return on;
+}
+/* let go over the bin: gone from the board at once, into the bin */
+function binDrop(card){
+  var key = card.dataset.key, t = cfg[key], list = boardList();
+  var at = list.findIndex(function(x){ return tkey(x.host, x.probe, x.port, x.dyn) === key; });
+  card.classList.add("binned"); card.classList.remove("lifted");
+  var b = bin.getBoundingClientRect(), g = $("cards").getBoundingClientRect(), L = layoutRect(card);
+  var tx = b.left + b.width / 2 - (g.left + L.l + L.w / 2), ty = b.top + b.height / 2 - (g.top + L.t + L.h / 2);
+  var from = card.style.transform || "none";
+  card.style.transform = "translate3d(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px,0) scale(.1)"; card.style.opacity = "0";
+  if (!MO.still()) card.animate([{transform:from, opacity:1}, {transform:card.style.transform, opacity:0}], {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in")});
+  sfx("delete");
+  setTimeout(binHide, MO.ms("--dur-exit"));
+  if (!t || at < 0) return;
+  var item = list[at];
+  list.splice(at, 1);
+  api("/targets", {targets:list}).then(function(){ tick(); });
+  undoOffer(item, at, t.name);
+}
+/* the watch back where it was, as it was */
+function undoOffer(item, at, name){
+  if (undoBox) undoBox.close(true);
+  var box = document.createElement("div"); box.className = "undo"; box.setAttribute("role", "status");
+  box.innerHTML = '<span class="undotx">Deleted <b>' + esc(name) + '</b></span><button class="btn" type="button">Undo</button><i class="undoclock"></i>';
+  document.body.appendChild(box);
+  binPlace(box);
+  var clock = box.querySelector(".undoclock"), timer = 0;
+  var me = {close:function(now){
+    if (undoBox !== me) return;
+    undoBox = null; clearTimeout(timer);
+    if (now || MO.still()){ box.remove(); return; }
+    box.animate([{opacity:1}, {opacity:0, transform:"translate3d(0," + MO.px("--sink") + "px,0)"}],
+                {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"}).onfinish = function(){ box.remove(); };
+  }};
+  undoBox = me;
+  timer = setTimeout(function(){ me.close(); }, UNDOMS);
+  if (!MO.still()){
+    box.animate([{opacity:0, transform:"translate3d(0," + MO.px("--rise") + "px,0)"}, {opacity:1, transform:"none"}],
+                {duration:MO.ms("--dur-enter"), delay:MO.ms("--dur-exit") * .6, easing:MO.tok("--ease-out"), fill:"backwards"});
+    clock.animate([{transform:"scaleX(1)"}, {transform:"scaleX(0)"}], {duration:UNDOMS, easing:"linear", fill:"forwards"});
+  }
+  box.querySelector("button").addEventListener("click", function(){
+    me.close();
+    var list = boardList();
+    if (boxThere(item)) return;
+    if (list.length >= MAXBOXES){ notify("The board is full.", "info", BOARDFULL); return; }
+    list.splice(Math.min(at, list.length), 0, item);
+    sfx("expand");
+    api("/targets", {targets:list}).then(function(){
+      notifyConfirm(name + " is back.", "Its history came back with it.");
+      tick();
+    });
+  });
+}
+window.addEventListener("resize", function(){ if (undoBox) binPlace(document.querySelector(".undo")); });
 /* the cards that make room slide; they are the same size, so this is a move */
 function slideOthers(before, skip){
   $("cards").querySelectorAll(":scope > .card").forEach(function(c){
@@ -1151,7 +1270,7 @@ function chartRead(cv){
     chDot = document.createElement("i"); chDot.className = "chdot";
     document.body.appendChild(chDot); document.body.appendChild(chTip);
   }
-  var info = cv._hx != null && cv._find && !slowDrag && !slowHot ? cv._find(cv._hx) : null;
+  var info = cv._hx != null && cv._find && !slowDrag && !slowHot && !carrying ? cv._find(cv._hx) : null;
   if (!info || !cv.isConnected){ chartReadOff(cv); return; }
   chOn = cv;
   var r = cv.getBoundingClientRect(), px = r.left + info.x, py = r.top + info.y;

@@ -2,6 +2,9 @@
 :root{
   --railw:54px; --railOpen:232px;
   --evw:clamp(260px, 18vw, 340px);     /* Live events, open */
+  /* between two watches: the skin's own gap and a step more, so each box sits
+     a little smaller in the same board and its shadow has room to show */
+  --board-gap:calc(var(--sk-gap, var(--sp-16)) + var(--sp-16));
   /* every window the sidebar opens: one size, 1.618 wide to 1 tall, as large
      as the window allows up to 1120 wide */
   --sidew:min(1120px, calc(100vw - 2 * var(--sp-32)), calc((100vh - 2 * var(--sp-32)) * 1.618));
@@ -210,7 +213,7 @@ body.posterview .hslab,body.posterview .hsdiv{display:none}
 body.posterview .hsadd:hover{background:var(--ctl);color:var(--txt)}
 
 /* ---------------- cards ---------------- */
-.grid{display:grid;gap:var(--sk-gap,var(--sp-16));min-height:0;position:relative}
+.grid{display:grid;gap:var(--board-gap);min-height:0;position:relative}
 .card{position:relative;overflow:hidden;min-height:0;display:flex;flex-direction:column;
   padding:var(--sp-8) var(--sp-16);
   border-radius:var(--sk-rad,var(--r-lg));background:var(--sk-cardbg,var(--panel));border:var(--sk-cardborder,var(--bw-1) solid var(--line));box-shadow:var(--sk-cardshadow,var(--sk-noshadow));
@@ -343,18 +346,19 @@ body.detail .stats{opacity:1}
    word; with more shown, its numbers. The chart starts at the row's right edge and runs left,
    fading out just under the last of them, so the two barely overlap. On a
    body class, so a row keeps its shape lifted, closing or in the pile. */
-body.rows .card:not(.open){--rowtop:clamp(200px,46cqi,400px);--rowdata:var(--rowtop);
+body.rows .card:not(.open){--rowtop:clamp(200px,40cqi,360px);--rowdata:var(--rowtop);
   flex-direction:row;align-items:center;gap:var(--sp-24)}
-body.rows.detail .card:not(.open){--rowstat:clamp(280px,30cqi,420px);--rowdata:calc(var(--rowtop) + var(--sp-24) + var(--rowstat))}
+body.rows.detail .card:not(.open){--rowstat:clamp(300px,34cqi,440px);--rowdata:calc(var(--rowtop) + var(--sp-24) + var(--rowstat))}
 body.rows .card:not(.open) .top{width:var(--rowtop);align-items:center}
 body.rows .card:not(.open) .readout{justify-content:center}
+body.rows .card:not(.open) .xtra{display:none}
 body.rows .card:not(.open) .spark{position:absolute;top:0;right:0;bottom:0;left:calc(var(--rowdata) + var(--sp-8));display:block;margin:0;
   -webkit-mask-image:linear-gradient(90deg,transparent,black var(--sp-64));mask-image:linear-gradient(90deg,transparent,black var(--sp-64))}
 body.rows .card:not(.open) .statwrap{display:none}
 body.rows.detail .card:not(.open) .statwrap{display:block;width:var(--rowstat);margin:0;padding:0;overflow:visible}
 body.rows.detail .card:not(.open) .stats{opacity:1;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:var(--sp-16);row-gap:var(--sp-4)}
 body.rows.detail .card:not(.open) .stats::before{display:none}
-body.rows .card:not(.open) .stats div{flex-direction:column;align-items:flex-start;gap:0;padding:0;border-top:0}
+body.rows .card:not(.open) .stats div{flex-direction:column;align-items:stretch;gap:0;padding:0;border-top:0}
 body.rows .card:not(.open) .stats .xs{display:none}
 /* a narrow row: its numbers step aside for the chart, and the status is its dot */
 @container card (max-width:860px){ body.rows.detail .card:not(.open) .statwrap{display:none} body.rows.detail .card:not(.open) .spark{left:calc(var(--rowtop) + var(--sp-8))} }
@@ -380,6 +384,25 @@ body.rows .card.rowback :is(.nm,.now){transition:font-size var(--dur-unpile) var
 /* reset stats, asked right under the pointer */
 .rsask{position:fixed;z-index:151;width:min(300px,calc(100vw - var(--sp-16)));display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-16);
   padding:var(--sp-16);border-radius:var(--r-md);background:var(--elev);border:var(--bw-1) solid var(--line2);box-shadow:var(--lift)}
+/* the bin, while a watch is held: in the board's bottom right corner, over
+   the watch carried onto it, red while letting go would delete */
+.bin{position:fixed;left:0;top:0;z-index:41;display:none;align-items:center;gap:var(--sp-16);height:var(--sp-64);padding:0 var(--sp-24) 0 var(--sp-16);
+  pointer-events:none;color:var(--mute);
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease),box-shadow var(--dur-state) var(--ease)}
+.bin.on{display:flex}
+.binic{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--r-circle);background:var(--ctl);color:var(--txt);
+  transition:transform var(--dur-state) var(--ease),background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
+.binlab{display:grid}
+.binlab b{grid-area:1/1;font-weight:inherit;white-space:nowrap;transition:opacity var(--dur-state) var(--ease)}
+.binlab b + b{opacity:0}
+.bin.hot{color:var(--badInk);background:var(--badBg);border-color:var(--bad)}
+.bin.hot .binic{background:var(--bad);color:var(--invTxt);transform:scale(1.12)}
+.bin.hot .binlab b{opacity:0} .bin.hot .binlab b + b{opacity:1}
+/* deleted, and the way back for a few seconds: in the same corner, its time running out along its foot */
+.undo{position:fixed;left:0;top:0;z-index:150;display:flex;align-items:center;gap:var(--sp-16);height:var(--sp-64);padding:0 var(--sp-16) 0 var(--sp-24);overflow:hidden}
+.undotx{color:var(--mute);white-space:nowrap}
+.undotx b{color:var(--txt);font-weight:inherit}
+.undoclock{position:absolute;left:0;right:0;bottom:0;height:var(--bw-2);background:var(--mute);transform-origin:0 50%}
 /* one zoom for every box: the same box, holding a box's own zoom slider */
 .rsask.zoomask{width:min(380px,calc(100vw - var(--sp-16)));align-items:stretch}
 .zoomask .range{margin:0}
@@ -1920,13 +1943,13 @@ body.rows .card.pilecut :is(.badge,.tag){font-size:calc(var(--t-label-micro-size
   font-weight:var(--t-verdict-weight);line-height:var(--t-verdict-line);letter-spacing:calc(var(--t-verdict-track) + var(--fontTrack))}
 
 /* Body / tagline */
-body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.cty,.mbub,.asknote .aq b,.asearch,.form input,.form select,.selbtn,.mlist.selmenu .mopt,.about p,.hlead,.hptx p{
+body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.cty,.mbub,.asknote .aq b,.asearch,.form input,.form select,.selbtn,.mlist.selmenu .mopt,.about p,.hlead,.hptx p,.undotx{
   font-size:calc(var(--t-body-size) * var(--fontSize));
   font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 
 /* Button */
 .asknote .aqlink,.away,.bxchip,.hslab,.sktile b,.mlist.savemenu .mopt b,.btn,.wskip,.aadd,.gtheme b,.tb,.seg button,.acatb,.lreg,.achip,.setnav button,.cwho b,
-.mbub .asks button,.htabs .tlab{
+.mbub .asks button,.htabs .tlab,.binlab b{
   font-size:calc(var(--t-button-size) * var(--fontSize));
   font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
 
@@ -2035,10 +2058,11 @@ table.t th,.slowtip .stl,.pname,.hth,.nstats span,.planet em,.splab,.badge,.tile
   color:var(--sk-icoink,var(--dim));background:var(--sk-icobg,none);border:var(--sk-icoborder,0);
   border-radius:var(--sk-icorad,var(--r-md));box-shadow:var(--sk-icoshadow,none)}
 /* a popover: anything that floats over the app on its own */
-.mmenu,.typed,.rsask,.notice,.asknote,.slowtip,.drum,.cptip,.chtip{
+.mmenu,.typed,.rsask,.notice,.asknote,.slowtip,.drum,.cptip,.chtip,.bin,.undo{
   background:var(--sk-popbg,var(--sk-winbg,var(--elev)));border:var(--sk-popborder,var(--sk-winborder,var(--bw-1) solid var(--line2)));
   box-shadow:var(--sk-popshadow,var(--sk-winshadow,none));backdrop-filter:var(--sk-popblur,var(--sk-winblur,none))}
 .mmenu,.typed,.rsask,.asknote,.slowtip,.drum,.cptip,.chtip{border-radius:var(--sk-poprad,var(--r-md))}
+.bin,.undo{border-radius:var(--sk-poprad,var(--r-lg))}
 .notice{border-radius:var(--sk-pillrad,var(--r-pill))}
 /* type: a skin's heading face on every heading, its number face on every number */
 :root[data-skin] :is(.mo h2 .ttl,.sechead,.panel h3,.nsec,.thead b,.hptx b,.hnow b,.htabs .tlab,.tempty b,.akind .atx b,.egg b,.abname,.wtitle,.wtitle2,
@@ -2151,11 +2175,14 @@ table.t th,.slowtip .stl,.pname,.hth,.nstats span,.planet em,.splab,.badge,.tile
 [data-skinprev="doodle"] .skcard{border-image-width:12px; border-image-outset:2px}
 :root[data-skin="doodle"] :is(.btn,.pill,.tb,.minibtn,.addbtn,.aadd,.achip,.nadd,.away,.acatb,.lreg,.seg,.bxchip,.hsplit,.wrow,
   .tile,.abcard,.egg,.akind,.atile,.spgrade,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.gtheme,.wframe,
-  .form input,.form select,.selbtn,.asearch,.wsearch input,.mmenu,.typed,.rsask,.notice,.asknote,.slowtip,.drum){
+  .form input,.form select,.selbtn,.asearch,.wsearch input,.mmenu,.typed,.rsask,.notice,.asknote,.slowtip,.drum,.bin,.undo){
   border-style:solid; border-color:transparent; border-image:var(--rough-once) 14 / 14px / 2.5px round}
 :root[data-skin="doodle"] :is(.hicon,.pcol,.mo .x,.dclose,.mo h2 .goback,.dacts .edit){
   border-style:solid; border-color:transparent; border-image:var(--rough-ring) 50% / 50% / 1px stretch}
 :root[data-skin="doodle"] :is(.gtheme.on,.dbox.on){box-shadow:inset 0 0 0 var(--bw-2) var(--line2)}
+/* the bin, about to delete: the one red pencil in the box */
+:root[data-skin="doodle"] .bin.hot{color:#b3261e; background:rgba(179,38,30,.08)}
+:root[data-skin="doodle"] .bin.hot .binic{background:#b3261e; color:#fcfbf7}
 
 /* ==== Slab: flat blocks, fat outlines, hard shadows; a warning floods the card ==== */
 :root[data-skin="slab"],[data-skinprev="slab"]{
@@ -2190,6 +2217,8 @@ table.t th,.slowtip .stl,.pname,.hth,.nstats span,.planet em,.splab,.badge,.tile
 :root[data-skin="slab"] .now,[data-skinprev="slab"] .skp{background:#0a0a0a; color:#fff; padding:0 5px; font-weight:900}
 :root[data-skin="slab"] :is(.btn,.tb,.minibtn,.addbtn,.aadd,.achip,.nadd,.away,.acatb,.lreg):active{transform:translate(2px,2px); box-shadow:1px 1px 0 #000}
 :root[data-skin="slab"] .rail .ri.on{background:#ffd84d}
+:root[data-skin="slab"] .binic{border-radius:0; background:#ffffff; box-shadow:inset 0 0 0 2px #000}
+:root[data-skin="slab"] .bin.hot .binic{background:#000; color:#fff}
 
 /* ==== Neon: lit glass tubes; every edge and every word is lit ==== */
 :root[data-skin="neon"],[data-skinprev="neon"]{
@@ -2266,6 +2295,8 @@ table.t th,.slowtip .stl,.pname,.hth,.nstats span,.planet em,.splab,.badge,.tile
   animation:buzz 7s infinite steps(1)}
 @keyframes buzz{0%,96%{opacity:1} 96.6%{opacity:.72} 97.2%{opacity:1} 97.8%{opacity:.8} 98.4%{opacity:1}}
 @media (prefers-reduced-motion: reduce){ :root[data-skin="neon"] .now,[data-skinprev="neon"] .skp{animation:none} }
+:root[data-skin="neon"] .bin.hot{border-color:#ff5ea8; box-shadow:0 0 2px #fff, 0 0 10px rgba(255,94,168,.9), 0 0 28px rgba(255,94,168,.45), inset 0 0 12px rgba(255,94,168,.25)}
+:root[data-skin="neon"] .bin.hot .binic{background:transparent; color:#ff5ea8; box-shadow:inset 0 0 0 1.5px #ff5ea8, 0 0 10px rgba(255,94,168,.8)}
 :root[data-skin="neon"] .panel.collapsed .tdot{box-shadow:0 0 2px #fff, 0 0 8px currentColor, 0 0 20px currentColor; color:#ff5ea8}
 :root[data-skin="neon"] .mo h2 .ttl{color:#ffe36e; text-shadow:0 0 3px #fff, 0 0 11px rgba(255,227,110,.9), 0 0 28px rgba(255,227,110,.5)}
 :root[data-skin="neon"] .stage{position:relative}
