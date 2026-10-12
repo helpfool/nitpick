@@ -79,16 +79,16 @@ function speedBuild(){
     /* the three numbers, and the control on the same line as them */
     '<div class="sptop"><div class="sphero">' +
       ['down', 'up', 'ping'].map(function(k){
-        return '<div class="spnum" data-k="' + k + '"><span class="splab">' + {down:"DOWNLOAD", up:"UPLOAD", ping:"PING"}[k] + '</span>' +
+        return '<div class="spnum" data-k="' + k + '"><span class="splab">' + {down:"Download", up:"Upload", ping:"Ping"}[k] + '</span>' +
           '<div class="spval"><b id="spv_' + k + '">—</b><i>' + (k === "ping" ? "ms" : "Mbps") + '</i></div>' +
           '<small id="sps_' + k + '">' + {down:"How fast things reach you", up:"How fast you send", ping:"With nothing else going on"}[k] + '</small></div>';
       }).join("") + '</div>' +
-      '<div class="spctl"><div class="spdurrow"><span class="splab">HOW LONG</span><div class="seg spdur" id="spDur">' +
+      '<div class="spctl"><div class="spdurrow"><span class="splab">How Long</span><div class="seg spdur" id="spDur">' +
         [[10, "10 s"], [20, "20 s"], [30, "30 s"], [60, "1 min"]].map(function(d){
           return '<button data-s="' + d[0] + '"' + (SPD.secs === d[0] ? ' class="on"' : '') + '>' + d[1] + '</button>';
         }).join("") + '</div></div>' +
-        '<div class="spbtns"><button class="btn spsave" id="spSave" hidden>' + icon("download", 16) + 'Save picture</button>' +
-        '<button class="btn primary spgo" id="spGo">Start test</button></div></div></div>' +
+        '<div class="spbtns"><button class="btn spsave" id="spSave" hidden>' + icon("download", 16) + 'Save Picture</button>' +
+        '<button class="btn primary spgo" id="spGo">Start Test</button></div></div></div>' +
     /* the test as it runs: the chart, with where it is and what it is doing on it */
     '<div class="spchart"><canvas id="spCanvas"></canvas>' +
       '<div class="spstate" id="spState"><div><b id="spPhase">Ready when you are.</b>' +
@@ -97,19 +97,19 @@ function speedBuild(){
     /* what it means: what the line is good for, then whether it holds up */
     '<div class="splower">' +
       '<div class="spgrades">' + ["gaming", "streaming", "calls"].map(function(k){
-        return '<div class="spgrade" id="spg_' + k + '"><span class="splab">' + {gaming:"GAMING", streaming:"WATCHING STREAMS", calls:"VIDEO CALLS"}[k] + '</span>' +
+        return '<div class="spgrade" id="spg_' + k + '"><span class="splab">' + {gaming:"Gaming", streaming:"Watching Streams", calls:"Video Calls"}[k] + '</span>' +
           '<b>—</b><p>Run the test to see what this line is good for.</p></div>';
       }).join("") + '</div>' +
-      '<div class="spload"><span class="splab">DOES IT HOLD UP WHEN SOMETHING ELSE DOWNLOADS?</span>' +
-        '<div class="sprows">' + [["idle", "Quiet"], ["down", "While downloading"], ["up", "While uploading"]].map(function(r){
+      '<div class="spload"><span class="splab">Does It Hold Up When Something Else Downloads?</span>' +
+        '<div class="sprows">' + [["idle", "Quiet"], ["down", "While Downloading"], ["up", "While Uploading"]].map(function(r){
           return '<div class="sprow" data-r="' + r[0] + '"><span>' + r[1] + '</span><div class="meter"><i></i></div><b>—</b></div>';
         }).join("") + '</div>' +
         '<p class="spsay" id="spSay">Nitpick compares your ping when the line is quiet with your ping while it is full.</p>' +
         '<dl class="spfacts" id="spFacts">' +
-          '<div><dt>Ping varies by</dt><dd id="spf_jit">—</dd></div>' +
-          '<div><dt>Packets lost</dt><dd id="spf_loss">—</dd></div>' +
-          '<div><dt>Sent again while full</dt><dd id="spf_res">—</dd></div>' +
-          '<div><dt>Tested against</dt><dd id="spf_srv">Cloudflare</dd></div></dl>' +
+          '<div><dt>Ping Varies By</dt><dd id="spf_jit">—</dd></div>' +
+          '<div><dt>Packets Lost</dt><dd id="spf_loss">—</dd></div>' +
+          '<div><dt>Sent Again While Full</dt><dd id="spf_res">—</dd></div>' +
+          '<div><dt>Tested Against</dt><dd id="spf_srv">Cloudflare</dd></div></dl>' +
       '</div></div>';
   indicator($("spDur"), "button.on");
   $("spDur").addEventListener("click", function(ev){
@@ -129,16 +129,16 @@ function speedBuild(){
 
   var w = $("spWatch");
   w.innerHTML =
-    '<div class="mhead"><div class="mtx"><b id="monTitle">Keep watching quietly</b><small id="monSub">Measures once a second using about 25 kilobits a second each way, too little for any game to notice. Leave it on for hours.</small></div>' +
-      '<div class="spbtns"><button class="btn spsave" id="monSave" hidden>' + icon("download", 16) + 'Save picture</button>' +
-      '<button class="btn primary" id="monStart">Start watching</button><button class="btn" id="monStop">Stop</button></div></div>' +
-    '<div class="mscore"><div class="mnow"><span class="splab">QUALITY FOR GAMING</span><div class="spval"><b id="monScore">—</b><i>of 100</i></div>' +
+    '<div class="mhead"><div class="mtx"><b id="monTitle">Keep Watching Quietly</b><small id="monSub">Measures once a second using about 25 kilobits a second each way, too little for any game to notice. Leave it on for hours.</small></div>' +
+      '<div class="spbtns"><button class="btn spsave" id="monSave" hidden>' + icon("download", 16) + 'Save Picture</button>' +
+      '<button class="btn primary" id="monStart">Start Watching</button><button class="btn" id="monStop">Stop</button></div></div>' +
+    '<div class="mscore"><div class="mnow"><span class="splab">Quality For Gaming</span><div class="spval"><b id="monScore">—</b><i>of 100</i></div>' +
       '<p id="monSay">Press Start and the line fills in over the next minute.</p></div>' +
       '<div class="mbig"><canvas id="monScoreCv"></canvas><div class="mwait" id="monWait"></div></div></div>' +
-    '<div class="mgrid">' + [["delay", "DELAY", "ms"], ["jitter", "VARIES BY", "ms"], ["down", "LOST ON THE WAY DOWN", "%"], ["up", "LOST ON THE WAY UP", "%"]].map(function(m){
+    '<div class="mgrid">' + [["delay", "Delay", "ms"], ["jitter", "Varies By", "ms"], ["down", "Lost On The Way Down", "%"], ["up", "Lost On The Way Up", "%"]].map(function(m){
       return '<div class="mcell" data-m="' + m[0] + '"><div class="mct"><span class="splab">' + m[1] + '</span><b id="monv_' + m[0] + '">—<i>' + m[2] + '</i></b></div><canvas id="moncv_' + m[0] + '"></canvas></div>';
     }).join("") + '</div>' +
-    '<div class="mzoom"><span class="splab">HOW FAR BACK</span><div class="range" id="monRange"></div></div>';
+    '<div class="mzoom"><span class="splab">How Far Back</span><div class="range" id="monRange"></div></div>';
   /* how far back the charts go: the same slider as on a box, and the wheel over any chart */
   SPD.range = rangeSlider($("monRange"), SPD.span, function(m){
     SPD.span = m; try { localStorage.setItem("nit.monMins", Math.round(m * 100) / 100); } catch(e){}
@@ -327,7 +327,7 @@ function speedReport(){
   var s = SPD.st; if (!s || s.state !== "done") return null;
   var g = speedGrades(s), end = new Date(s.finished * 1000), start = new Date(s.started * 1000), lk = (lastData && lastData.link) || {};
   return {name:"speed test", end:end,
-    title:"Speed test from this PC",
+    title:"Speed Test From This PC",
     period:"Tested against Cloudflare" + (s.city ? ", " + s.city : "") + ", from " + clockS(start) + " to " + clockS(end) + " on " + dayWords(end) + " (" + zoneWords(end) + "), for " + s.seconds + " seconds.",
     verdict:"Download " + fmtMbps(s.downMbps) + " Mbps, upload " + fmtMbps(s.upMbps) + " Mbps, ping " + fmtMs(s.pingIdle) + " ms with nothing else going on. " +
             "Gaming: " + GRADEWORD[g.gaming] + ". " + riseSay(g.rise)[1],
@@ -374,7 +374,7 @@ function paintMonDot(on){
 function paintSpView(){
   var v = $("spView"); if (!v) return;
   var test = SPD.view === "test";
-  v.innerHTML = (test && SPD.live ? monIcon() : '') + (test ? "Keep watching" : "Test now");
+  v.innerHTML = (test && SPD.live ? monIcon() : '') + (test ? "Keep Watching" : "Test Now");
 }
 function scoreWord(v){ return v >= 75 ? "great" : v >= 62.5 ? "good" : v >= 37.5 ? "average" : v >= 12.5 ? "poor" : "bad"; }
 /* the readings in the range showing: one a second for the last ten minutes, then one per ten seconds */
@@ -471,7 +471,7 @@ function monReport(){
   var lost = delay.filter(function(p){ return p[1] < 0; }).length;
   var sc = score.filter(function(p){ return p[1] >= 0; }), avgSc = sc.length ? Math.round(sc.reduce(function(a, p){ return a + p[1]; }, 0) / sc.length) : null;
   return {name:"line watch", end:end,
-    title:"Your line, watched quietly",
+    title:"Your Line, Watched Quietly",
     period:"Measured by Nitpick once a second, from " + clockS(start) + " to " + clockS(end) + " on " + dayWords(end) + " (" + zoneWords(end) + ").",
     verdict:(avgSc == null ? "Not enough was measured in this period to grade it." : "Quality for gaming averaged " + avgSc + " of 100: " + GRADEWORD[scoreWord(avgSc)] + ". " + GRADESAY.gaming[scoreWord(avgSc)]) +
             (lost ? " " + lost + " checks got no answer." : ""),

@@ -18,13 +18,14 @@
     <button class="rchev" id="bPin" title="Keep the sidebar open" aria-label="Keep the sidebar open" data-lead="Keeps the sidebar open." data-tip="Pins the sidebar open. Otherwise it stays as a thin strip and slides out when your mouse gets near it."><i class="icn" data-ic="chevronRight"></i></button>
   </div>
   <hr>
-  <button class="ri" data-a="speed" data-lead="How fast your line is, and what it is good for." data-tip="Download, upload and ping, measured against Cloudflare's free speed test, and whether your line stays usable while something else downloads. Or leave it watching quietly in the background."><i class="icn" data-ic="speed"></i><span class="rt"><b>Speed test</b><small>How fast, and how steady.</small></span></button>
-  <button class="ri" data-a="mtu" data-lead="Finds the biggest packet your line can carry." data-tip="Finds the biggest packet that can reach a server without being chopped up. Too small usually means a VPN or PPPoE is in the way."><i class="icn" data-ic="mtu"></i><span class="rt"><b>Packet size</b><small>Find your packet limit.</small></span></button>
-  <button class="ri" data-a="heat" data-lead="A whole day, hour by hour." data-tip="Every hour of the last day, coloured by how your connection behaved. Great for proving to your ISP that it is always bad at 9pm."><i class="icn" data-ic="heat"></i><span class="rt"><b>Last 24 hours</b><small>Today, hour by hour.</small></span></button>
-  <button class="ri" data-a="world" data-lead="Are the big game services answering?" data-tip="Steam, Epic, Riot, Battle.net, Xbox, PlayStation and more, each asked from your PC right now, and Valve's game relays around the world with your ping to each."><i class="icn" data-ic="globe"></i><span class="rt"><b>Game servers</b><small>Around the world, right now.</small></span></button>
-  <button class="ri" data-a="conns" data-lead="Which programs on this PC are using the internet." data-tip="Every program on your PC that is connected to something on the internet right now, and what it is connected to. You can start watching any of those addresses."><i class="icn" data-ic="conns"></i><span class="rt"><b>What's online</b><small>Programs using your line.</small></span></button>
+  <button class="ri" data-a="speed" data-lead="How fast your line is, and what it is good for." data-tip="Download, upload and ping, measured against Cloudflare's free speed test, and whether your line stays usable while something else downloads. Or leave it watching quietly in the background."><i class="icn" data-ic="speed"></i><span class="rt"><b>Speed Test</b><small>How fast, and how steady.</small></span></button>
+  <button class="ri" data-a="mtu" data-lead="Finds the biggest packet your line can carry." data-tip="Finds the biggest packet that can reach a server without being chopped up. Too small usually means a VPN or PPPoE is in the way."><i class="icn" data-ic="mtu"></i><span class="rt"><b>Packet Size</b><small>Find your packet limit.</small></span></button>
+  <button class="ri" data-a="heat" data-lead="A whole day, hour by hour." data-tip="Every hour of the last day, coloured by how your connection behaved. Great for proving to your ISP that it is always bad at 9pm."><i class="icn" data-ic="heat"></i><span class="rt"><b>Last 24 Hours</b><small>Today, hour by hour.</small></span></button>
+  <button class="ri" data-a="world" data-lead="Are the big game services answering?" data-tip="Steam, Epic, Riot, Battle.net, Xbox, PlayStation and more, each asked from your PC right now, and Valve's game relays around the world with your ping to each."><i class="icn" data-ic="globe"></i><span class="rt"><b>Game Servers</b><small>Around the world, right now.</small></span></button>
+  <button class="ri" data-a="conns" data-lead="Which programs on this PC are using the internet." data-tip="Every program on your PC that is connected to something on the internet right now, and what it is connected to. You can start watching any of those addresses."><i class="icn" data-ic="conns"></i><span class="rt"><b>What's Online</b><small>Programs using your line.</small></span></button>
+  <button class="ri" data-a="hood" data-lead="The parts of your line and your PC the watches cannot see." data-tip="Eight checks on what sits behind the watches: your address book, Steam's routes and answers, the route to a watch, the spikes, your frames, your PC and how it is connected. Open it when the board says something is wrong and you want to know why."><i class="icn" data-ic="hood"></i><span class="rt"><b>Under The Hood</b><small>Why, not just what.</small></span></button>
   <div class="spacer"></div>
-  <button class="ri rinew" data-a="notes" id="riNew" hidden data-lead="What is new in this version." data-tip="Nitpick updated itself. Click to read what changed; this goes away once you have."><i class="icn" data-ic="sparkle"></i><span class="rt"><b>What's new</b><small id="riNewTxt">What this version changed.</small></span><i class="newdot"></i></button>
+  <button class="ri rinew" data-a="notes" id="riNew" hidden data-lead="What is new in this version." data-tip="Nitpick updated itself. Click to read what changed; this goes away once you have."><i class="icn" data-ic="sparkle"></i><span class="rt"><b>What's New</b><small id="riNewTxt">What this version changed.</small></span><i class="newdot"></i></button>
   <button class="ri" data-a="about" data-lead="Which version this is, and what is new." data-tip="Your version and whether a newer one is out, every release's notes, and what Nitpick is built from."><i class="icn" data-ic="info"></i><span class="rt"><b>About</b><small>Version, news, credits.</small></span></button>
   <button class="ri" data-a="settings" data-lead="Settings." data-tip="Alerts and their sounds, how it looks, and the easter eggs you have found."><i class="icn" data-ic="settings"></i><span class="rt"><b>Settings</b><small>Alerts, look, easter eggs.</small></span></button>
   <button class="ri danger" data-a="quit" data-lead="Shuts Nitpick down completely." data-tip="Stops the background engine completely and closes the dashboard. Nothing keeps running after this."><i class="icn" data-ic="power"></i><span class="rt"><b>Quit</b><small>Stop and close.</small></span></button>
@@ -62,34 +63,14 @@
   <div class="dock" id="dockL"></div>
   <section class="grid" id="cards"><div class="waiting" id="waiting">waiting for the first sample...</div></section>
   <div class="dock" id="dockR">
-    <aside class="panel hood" id="panelHood" data-p="hood">
-      <div class="prail">
-        <button class="pcol" id="colHood"></button>
-        <nav class="tabs" id="tabs" aria-label="Under the hood">
-          <button class="on" data-t="dns" data-label="Address book" data-lead="Checks whether your address book is telling the truth." data-tip="Watches which IP addresses your DNS hands out for Steam, and races five different DNS servers against each other. If they disagree, one of them is being tampered with or is out of date."></button>
-          <button data-t="relays" data-label="Steam routes" data-lead="Ranks every Steam route by your ping to it." data-tip="Valve routes game traffic through its own relay network. This measures your ping to every Valve relay location worldwide and ranks them, so you can see which route Steam should be picking for you."></button>
-          <button data-t="steam" data-label="Steam answers" data-lead="Asks Steam directly whether it answers you." data-tip="Asks Steam's own web services for a response and reports what came back: a normal answer, a refusal (403 or a filter page, meaning you are being blocked), or nothing at all (meaning the route is broken)."></button>
-          <button data-t="path" data-label="Route" data-lead="Finds which step along the way is failing." data-tip="Pings every single router between your PC and a chosen address, continuously. The first hop that starts losing packets is where the fault actually lives - your house, your ISP, or further out."></button>
-          <button data-t="spikes" data-label="Spikes" data-lead="The bad moments the averages hide." data-tip="P95 and P99 mean: 95% and 99% of your pings were faster than this. A spike is any reply over twice that target's own average. Averages look fine while spikes are what you actually feel in game."></button>
-          <button data-t="frames" data-label="FPS" data-lead="Measures every frame your game draws." data-tip="How long each one took, how much of it the graphics card was busy for, and how many stutters you had. Windows only - it reads Windows' own frame events through Intel PresentMon."></button>
-          <button data-t="rig" data-label="Your PC" data-lead="Checks your PC for the usual stutter causes." data-tip="Checks your PC itself for the things that cause stutter: memory running below its rated speed, too many game overlays, power plan, shader cache and free space. Each row tells you what is wrong and exactly how to fix it yourself."></button>
-          <button data-t="link" data-label="Connection" data-lead="How your PC is connected." data-tip="What your PC is physically connected with: Wi-Fi or cable, how fast that link is, the signal if it is Wi-Fi, and whether a VPN is in the way. Wi-Fi is the single most common cause of random lag spikes."></button>
-        </nav>
-        <span class="pname" aria-hidden="true">Under the hood</span>
-      </div>
-      <div class="pmain">
-        <div class="phead"><h3 data-lead="The workings behind the verdict." data-tip="Eight checks on the parts of your connection and your PC the watches do not show: your address book, Steam's routes and answers, the route to a watch, the spikes, your frames, your PC and how it is connected. Each icon shows how it is doing without being opened.">UNDER THE HOOD</h3></div>
-        <div class="tabbody" id="tabbody" data-fit></div>
-      </div>
-    </aside>
     <aside class="panel events" id="panelEvents" data-p="events">
+      <button class="pcol" id="colEvents"></button>
       <div class="prail">
-        <button class="pcol" id="colEvents"></button>
         <div class="evstrip" id="evStrip"></div>
-        <span class="pname" aria-hidden="true">Live events</span>
+        <span class="pname" aria-hidden="true">Live Events</span>
       </div>
       <div class="pmain">
-        <div class="phead"><h3 data-lead="Everything that changed, newest first." data-tip="Every moment something changed state: a watch stopped answering, came back, or your DNS gave a different answer. Click any line to see what it means and jump to the watch it came from.">LIVE EVENTS<small id="sessTxt"></small></h3></div>
+        <div class="phead"><h3 data-lead="Everything that changed, newest first." data-tip="Every moment something changed state: a watch stopped answering, came back, or your DNS gave a different answer. Click any line to see what it means and jump to the watch it came from.">Live Events<small id="sessTxt"></small></h3></div>
         <ul class="evts" id="events" data-fit><li class="empty">Nothing yet.</li></ul>
       </div>
     </aside>
@@ -120,11 +101,11 @@
   <div class="note dwhat" id="dWhat"></div>
   <div class="dtools" id="dTools">
     <div class="row">
-      <button class="tb" id="dPath">Watch each step live</button>
-      <button class="tb" id="dTrace">Show the route</button>
-      <button class="tb" id="dMtu">Packet size test</button>
-      <button class="tb" id="dRaw">See every check</button>
-      <button class="tb dsave" id="dSave" aria-haspopup="listbox" data-lead="Saves this chart as a file." data-tip="The chart at the range you picked, as a picture or a PDF that explains itself: what was measured, when, and what the numbers mean. Made for sending to your internet provider when something keeps going wrong."><i class="icn" data-ic="download"></i>Save this chart</button>
+      <button class="tb" id="dPath">Watch Each Step Live</button>
+      <button class="tb" id="dTrace">Show The Route</button>
+      <button class="tb" id="dMtu">Packet Size Test</button>
+      <button class="tb" id="dRaw">See Every Check</button>
+      <button class="tb dsave" id="dSave" aria-haspopup="listbox" data-lead="Saves this chart as a file." data-tip="The chart at the range you picked, as a picture or a PDF that explains itself: what was measured, when, and what the numbers mean. Made for sending to your internet provider when something keeps going wrong."><i class="icn" data-ic="download"></i>Save This Chart</button>
     </div>
     <div class="range" id="dRange">
       <div class="rbody">
@@ -142,14 +123,14 @@
 </div>
 
 <div class="ov" id="ovEdit"><div class="mo novf" style="width:min(620px,93vw)">
-  <h2><span class="ttl" id="eTitle">Edit this watch</span><button class="x" id="eClose" title="Close" aria-label="Close"></button></h2>
+  <h2><span class="ttl" id="eTitle">Edit This Watch</span><button class="x" id="eClose" title="Close" aria-label="Close"></button></h2>
   <div class="form">
-    <label data-lead="What this watch is called." data-tip="Purely for you. Call it the name of the game you play on it if that helps you recognise it at a glance."><span class="lb">NAME</span><input autocomplete="off" id="eName" placeholder="e.g. My game server"><span class="help">Whatever you want the watch to be called.</span></label>
-    <label data-lead="The address this watch keeps an eye on." data-tip="An IP address like 203.0.113.10, or a hostname like api.steampowered.com. This is what gets tested every second."><span class="lb">ADDRESS</span><input autocomplete="off" id="eHost" placeholder="e.g. 203.0.113.10"><span class="help">IP address or hostname to watch.</span></label>
-    <label data-lead="Groups decide the verdict at the top." data-tip="Groups decide the plain-English line at the top of the screen. LOCAL = your own router. INTERNET = the wider internet. STEAM = Steam servers and relays. NEARBY = a server close to you, like your internet provider. ROUTE = an alternative path you want to compare against."><span class="lb">GROUP</span><select id="eGroup"></select><span class="help">Tells the app what it means when this one fails.</span></label>
-    <label data-lead="When this watch should turn gold." data-tip="Above this many milliseconds the watch turns gold and says SLOW. Set it near this target's normal ping plus headroom - a nearby router might be 50, a distant Steam server 350."><span class="lb">SLOW ABOVE (ms)</span><input autocomplete="off" id="eHigh" type="number" min="1" step="10" value="300" data-drum="slow"><span class="help">Ping above this counts as slow for this target.</span></label>
-    <label data-lead="How this address gets tested." data-tip="Ping is the normal choice. Some servers ignore pings or de-prioritise them, which looks like fake packet loss. For those, TCP connect opens a real connection to a port and times it, closer to what games and downloads actually do."><span class="lb">HOW TO TEST</span><select id="eProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">Use TCP connect if the host ignores pings.</span></label>
-    <label id="portLabel" data-lead="Which door to knock on." data-tip="Only used with TCP connect. 443 is HTTPS and almost always open. 27015 is the Steam game port range."><span class="lb">TCP PORT</span><input autocomplete="off" id="ePort" type="number" min="1" max="65535" value="443" data-drum="port"><span class="help">Only used with TCP connect. 443 is a safe default.</span></label>
+    <label data-lead="What this watch is called." data-tip="Purely for you. Call it the name of the game you play on it if that helps you recognise it at a glance."><span class="lb">Name</span><input autocomplete="off" id="eName" placeholder="e.g. My game server"><span class="help">Whatever you want the watch to be called.</span></label>
+    <label data-lead="The address this watch keeps an eye on." data-tip="An IP address like 203.0.113.10, or a hostname like api.steampowered.com. This is what gets tested every second."><span class="lb">Address</span><input autocomplete="off" id="eHost" placeholder="e.g. 203.0.113.10"><span class="help">IP address or hostname to watch.</span></label>
+    <label data-lead="Groups decide the verdict at the top." data-tip="Groups decide the plain-English line at the top of the screen. LOCAL = your own router. INTERNET = the wider internet. STEAM = Steam servers and relays. NEARBY = a server close to you, like your internet provider. ROUTE = an alternative path you want to compare against."><span class="lb">Group</span><select id="eGroup"></select><span class="help">Tells the app what it means when this one fails.</span></label>
+    <label data-lead="When this watch should turn gold." data-tip="Above this many milliseconds the watch turns gold and says SLOW. Set it near this target's normal ping plus headroom - a nearby router might be 50, a distant Steam server 350."><span class="lb">Slow Above (ms)</span><input autocomplete="off" id="eHigh" type="number" min="1" step="10" value="300" data-drum="slow"><span class="help">Ping above this counts as slow for this target.</span></label>
+    <label data-lead="How this address gets tested." data-tip="Ping is the normal choice. Some servers ignore pings or de-prioritise them, which looks like fake packet loss. For those, TCP connect opens a real connection to a port and times it, closer to what games and downloads actually do."><span class="lb">How To Test</span><select id="eProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">Use TCP connect if the host ignores pings.</span></label>
+    <label id="portLabel" data-lead="Which door to knock on." data-tip="Only used with TCP connect. 443 is HTTPS and almost always open. 27015 is the Steam game port range."><span class="lb">TCP Port</span><input autocomplete="off" id="ePort" type="number" min="1" max="65535" value="443" data-drum="port"><span class="help">Only used with TCP connect. 443 is a safe default.</span></label>
   </div>
   <div class="actions">
     <button class="btn primary" id="eSave">Save</button>
@@ -159,11 +140,11 @@
 </div></div>
 
 <div class="ov" id="ovAdd"><div class="mo fixed addmo">
-  <h2><span class="ttl">Add something to watch</span><button class="x" id="aClose" title="Close" aria-label="Close"></button></h2>
+  <h2><span class="ttl">Add Something To Watch</span><button class="x" id="aClose" title="Close" aria-label="Close"></button></h2>
   <div class="seg addseg" id="aTabs">
-    <button class="on" data-p="find">Find something</button>
-    <button data-p="paste">Paste an address</button>
-    <button data-p="history">Added before</button>
+    <button class="on" data-p="find">Find Something</button>
+    <button data-p="paste">Paste An Address</button>
+    <button data-p="history">Added Before</button>
   </div>
 
   <div class="apanes">
@@ -180,13 +161,13 @@
         <label class="pwide"><span class="lb">Address</span><input autocomplete="off" id="aHost" placeholder="e.g. 203.0.113.10 or my-server.example.com"><span class="help">An IP address, or a name like play.example.com.</span></label>
         <label class="pwide"><span class="lb">Name</span><input autocomplete="off" id="aName" placeholder="Whatever you want to call it"><span class="help">Leave it blank and the address is used.</span></label>
         <label><span class="lb">Group</span><select id="aGroup"></select><span class="help">What it means when this one fails.</span></label>
-        <label><span class="lb">How to test</span><select id="aProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">TCP connect, if it ignores pings.</span></label>
-        <label><span class="lb">Slow above (ms)</span><input autocomplete="off" id="aHigh" type="number" min="1" step="10" value="300" data-drum="slow"><span class="help">Slower than this turns it gold.</span></label>
-        <label id="aPortLabel" class="off"><span class="lb">TCP port</span><input autocomplete="off" id="aPort" type="number" min="1" max="65535" value="443" data-drum="port"><span class="help">443 is a safe default.</span></label>
+        <label><span class="lb">How To Test</span><select id="aProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">TCP connect, if it ignores pings.</span></label>
+        <label><span class="lb">Slow Above (ms)</span><input autocomplete="off" id="aHigh" type="number" min="1" step="10" value="300" data-drum="slow"><span class="help">Slower than this turns it gold.</span></label>
+        <label id="aPortLabel" class="off"><span class="lb">TCP Port</span><input autocomplete="off" id="aPort" type="number" min="1" max="65535" value="443" data-drum="port"><span class="help">443 is a safe default.</span></label>
       </div>
-      <div class="pprev"><span class="splab">ON YOUR BOARD IT WILL LOOK LIKE THIS</span><div id="aPrev"></div></div>
+      <div class="pprev"><span class="splab">On Your Board It Will Look Like This</span><div id="aPrev"></div></div>
     </div>
-    <div class="pfoot"><span>Tested every second, like everything else on the board.</span><button class="btn primary" id="aPasteAdd">Add to the board</button></div>
+    <div class="pfoot"><span>Tested every second, like everything else on the board.</span><button class="btn primary" id="aPasteAdd">Add To The Board</button></div>
   </div>
 
   <div class="apane" id="apHistory">
@@ -197,7 +178,7 @@
 </div></div>
 
 <div class="ov" id="ovFrames"><div class="mo" style="width:min(640px,94vw)">
-  <h2><span class="ttl" id="fTitle">Before it starts</span><button class="x" id="fClose" title="Close" aria-label="Close"></button></h2>
+  <h2><span class="ttl" id="fTitle">Before It Starts</span><button class="x" id="fClose" title="Close" aria-label="Close"></button></h2>
   <p class="fnote">To measure frames, Nitpick runs one bundled program:</p>
   <pre class="ftcmd" data-lead="The exact command that gets run." data-tip="Written out in full so you can see there is nothing else in it. Nitpick runs this one program and reads what it prints.">tools\presentmon\PresentMon.exe
     --output_stdout
@@ -213,14 +194,14 @@
   The prompt you see will be Windows' own - Nitpick will never grant itself rights behind your back. Say
   no and nothing happens.</p>
   <div class="actions">
-    <button class="btn primary" id="fGo">I understand, start measuring</button>
+    <button class="btn primary" id="fGo">I Understand, Start Measuring</button>
     <button class="btn" id="fNo">Cancel</button>
     <button class="btn" id="fOk">Close</button>
   </div>
 </div></div>
 
 <div class="ov" id="ovReport"><div class="mo" style="width:min(720px,94vw)">
-  <h2><span class="ttl" id="rpTitle">Session report</span><button class="x" id="rpClose" title="Close" aria-label="Close"></button></h2>
+  <h2><span class="ttl" id="rpTitle">Session Report</span><button class="x" id="rpClose" title="Close" aria-label="Close"></button></h2>
   <div id="rpBody"></div>
 </div></div>
 
@@ -230,33 +211,33 @@
     <nav class="setnav" id="setNav">
       <button data-page="alerts" class="on">Alerts</button>
       <button data-page="look">Appearance</button>
-      <button data-page="eggs">Easter eggs</button>
+      <button data-page="eggs">Easter Eggs</button>
     </nav>
     <div class="setpages" id="setPages" data-fit><div class="setinner" id="setInner">
 
       <section class="setpage on" data-page="alerts">
-        <div class="ahead"><div class="sechead" data-lead="How each change gets your attention." data-tip="Note: a short line slides in at the top of the window and goes by itself a few seconds later. Sound: a short tone. Each kind has both, and either works without the other.">WHAT ALERTS YOU</div>
-          <button class="minibtn" id="sTry" title="Plays the sound too, so you know what it sounds like">Show me one</button></div>
+        <div class="ahead"><div class="sechead" data-lead="How each change gets your attention." data-tip="Note: a short line slides in at the top of the window and goes by itself a few seconds later. Sound: a short tone. Each kind has both, and either works without the other.">What Alerts You</div>
+          <button class="minibtn" id="sTry" title="Plays the sound too, so you know what it sounds like">Show Me One</button></div>
         <p class="fnote dim alead">A note at the top of the window, a sound, both or neither. Things you did yourself, like adding a watch, are always confirmed.</p>
         <div class="akinds" id="alertList"></div>
 
-        <div class="ahead"><div class="sechead" data-lead="Every sound Nitpick makes." data-tip="Mute is the same switch as the speaker at the top of the window: while it is on, Nitpick makes no sound of any kind, and every choice here is kept for when it is off again.">HOW IT SOUNDS</div></div>
+        <div class="ahead"><div class="sechead" data-lead="Every sound Nitpick makes." data-tip="Mute is the same switch as the speaker at the top of the window: while it is on, Nitpick makes no sound of any kind, and every choice here is kept for when it is off again.">How It Sounds</div></div>
         <p class="fnote mutenote" id="muteNote" hidden>Every sound is muted right now. The sounds you picked above are kept for when you turn it back on.</p>
         <div class="asound">
-          <div class="sw2 atile" id="swMuteAll"><div class="tg"></div><div>Mute every sound<small>The same as the speaker at the top of the window.</small></div></div>
-          <div class="sw2 atile" id="swSfx"><div class="tg"></div><div>Sounds when you click<small>A soft sound when you click, switch, hover or move a watch. Off, only the alert sounds you chose play.</small></div></div>
-          <div class="atile sfxrow"><span class="lb">HOW LOUD</span>
+          <div class="sw2 atile" id="swMuteAll"><div class="tg"></div><div>Mute Every Sound<small>The same as the speaker at the top of the window.</small></div></div>
+          <div class="sw2 atile" id="swSfx"><div class="tg"></div><div>Sounds When You Click<small>A soft sound when you click, switch, hover or move a watch. Off, only the alert sounds you chose play.</small></div></div>
+          <div class="atile sfxrow"><span class="lb">How Loud</span>
             <div class="sfxctl"><div class="seg sfxseg" id="sfxSeg"><button data-l="whisper">Whisper</button><button data-l="soft">Soft</button><button data-l="clear">Clear</button></div>
-            <button class="minibtn" id="sfxTry">Hear it</button></div></div>
+            <button class="minibtn" id="sfxTry">Hear It</button></div></div>
         </div>
 
-        <div class="ahead"><div class="sechead" data-lead="Which watches are allowed to alert you." data-tip="A watch kept quiet sends no note and no sound. It still shows what happens on the board, and everything still lands in Live events. The bell on an open watch does the same.">WATCHES THAT CAN ALERT YOU</div></div>
+        <div class="ahead"><div class="sechead" data-lead="Which watches are allowed to alert you." data-tip="A watch kept quiet sends no note and no sound. It still shows what happens on the board, and everything still lands in Live events. The bell on an open watch does the same.">Watches That Can Alert You</div></div>
         <div class="bxsay" id="bxSay"></div>
         <div class="bxchips" id="boxAlertList"></div>
       </section>
 
       <section class="setpage" data-page="look">
-        <div class="sechead" data-lead="Who Nitpick looks like." data-tip="Each character brings a whole look: surfaces, edges, depth, texture and type. What the numbers and the colours mean never changes, whoever you pick.">CHARACTER</div>
+        <div class="sechead" data-lead="Who Nitpick looks like." data-tip="Each character brings a whole look: surfaces, edges, depth, texture and type. What the numbers and the colours mean never changes, whoever you pick.">Character</div>
         <div class="skins" id="skinList" role="radiogroup" aria-label="Character"></div>
         <div class="skask" id="skAsk" hidden role="group" aria-labelledby="skAskName">
           <span class="skfig skaskfig" id="skAskFig"></span>
@@ -264,13 +245,13 @@
             <span class="skprev skaskprev" id="skAskPrev" data-theme="dark" data-font="saira"></span>
             <div class="askb"><button class="btn primary" id="skAskYes"></button><button class="btn" id="skAskNo"></button></div></div>
         </div>
-        <div class="sechead" id="skOptHead" hidden data-lead="A game's poster in place of this character's own background." data-tip="Pick a game and its poster goes behind the board instead of the background this character brings. Pick the first tile to have that background back.">BACKGROUND</div>
+        <div class="sechead" id="skOptHead" hidden data-lead="A game's poster in place of this character's own background." data-tip="Pick a game and its poster goes behind the board instead of the background this character brings. Pick the first tile to have that background back.">Background</div>
         <div class="gthemes" id="gthemeList" hidden></div>
       </section>
 
 
       <section class="setpage" data-page="eggs">
-        <div class="ahead"><div class="sechead" data-lead="Small surprises hidden in Nitpick." data-tip="Each one you find is kept here, with what it is and how to do it again. The ones you have not found stay locked, with a riddle that points at them.">EASTER EGGS</div></div>
+        <div class="ahead"><div class="sechead" data-lead="Small surprises hidden in Nitpick." data-tip="Each one you find is kept here, with what it is and how to do it again. The ones you have not found stay locked, with a riddle that points at them.">Easter Eggs</div></div>
         <div class="eghead"><div class="egcount" id="egCount"></div>
           <p class="fnote dim">A few small surprises are hidden in Nitpick. Each locked one has a riddle; find it and it unlocks here, with what it is and how to do it again.</p></div>
         <div class="egmeter"><i id="egBar"></i></div>
@@ -292,23 +273,23 @@
   <div class="abcols">
     <div class="abstack">
       <div class="abcard" id="verRow" data-lead="Which version you are on." data-tip="Nitpick asks the download site once, when it starts, whether there is a newer version. Never on a timer. You can also ask here whenever you like."></div>
-      <div class="abcard"><span class="splab">WHAT CHANGED</span>
+      <div class="abcard"><span class="splab">What Changed</span>
         <div class="abval"><b id="abRels">&nbsp;</b><em>releases, in plain words</em></div>
         <p>Every one of them, newest first, all the way back.</p>
-        <div class="abact"><button class="btn" id="sNotes">Release notes</button></div></div>
+        <div class="abact"><button class="btn" id="sNotes">Release Notes</button></div></div>
     </div>
     <dl class="abfacts">
       <div><dt>Website</dt><dd class="abweb"><span class="ablink cp" data-copy="https://nitpick.helpfool.dev" title="Click to copy">nitpick.helpfool.dev</span>
         <a class="abcopy" href="https://nitpick.helpfool.dev" target="_blank" rel="noopener" title="Open the website" aria-label="Open the website"><i class="icn" data-ic="open"></i></a></dd></div>
-      <div><dt>Source code</dt><dd class="abweb"><span class="ablink cp" data-copy="https://github.com/helpfool/nitpick" title="Click to copy">github.com/helpfool/nitpick</span>
+      <div><dt>Source Code</dt><dd class="abweb"><span class="ablink cp" data-copy="https://github.com/helpfool/nitpick" title="Click to copy">github.com/helpfool/nitpick</span>
         <a class="abcopy" href="https://github.com/helpfool/nitpick" target="_blank" rel="noopener" title="Open the source code" aria-label="Open the source code"><i class="icn" data-ic="open"></i></a></dd></div>
       <div><dt>Licence</dt><dd>Free and open source, GPL-3.0</dd></div>
-      <div><dt>If something goes wrong</dt><dd>Nitpick writes what happened to the Nitpick folder in your app data</dd></div>
-      <div data-lead="The first-run questions, again." data-tip="Answer the welcome's questions again and add watches for what you play. The watches you already have stay where they are."><dt>The welcome</dt>
-        <dd class="abrow"><span>Answer its questions again and add watches for what you play</span><button class="minibtn" id="sWelcome">See it again</button></dd></div>
+      <div><dt>If Something Goes Wrong</dt><dd>Nitpick writes what happened to the Nitpick folder in your app data</dd></div>
+      <div data-lead="The first-run questions, again." data-tip="Answer the welcome's questions again and add watches for what you play. The watches you already have stay where they are."><dt>The Welcome</dt>
+        <dd class="abrow"><span>Answer its questions again and add watches for what you play</span><button class="minibtn" id="sWelcome">See It Again</button></dd></div>
     </dl>
     <div class="abmade">
-      <div class="sechead" data-lead="What Nitpick is built from." data-tip="Nitpick is free and open source under the GPL-3.0. The typeface it ships with is under the SIL Open Font License 1.1, and the sounds under CC BY 4.0; both ask to be credited. Same list as CREDITS.md at the root of the repository.">MADE WITH</div>
+      <div class="sechead" data-lead="What Nitpick is built from." data-tip="Nitpick is free and open source under the GPL-3.0. The typeface it ships with is under the SIL Open Font License 1.1, and the sounds under CC BY 4.0; both ask to be credited. Same list as CREDITS.md at the root of the repository.">Made With</div>
       <div class="about">
         <p>The typeface is bundled with the app under the <b>SIL Open Font License 1.1</b>. Nothing is fetched from the internet.</p>
         <ul class="credits">
@@ -325,23 +306,39 @@
 
 <div class="ov" id="ovWatches"><div class="mo fixed side watches">
   <h2><span class="ttl">Watches</span><span class="wcount" id="wCount"></span>
-    <button class="btn primary wadd" id="wAdd"><i class="icn" data-ic="add"></i>Add a watch</button>
+    <button class="btn primary wadd" id="wAdd"><i class="icn" data-ic="add"></i>Add A Watch</button>
     <button class="x" id="wClose" title="Close" aria-label="Close"></button></h2>
   <p class="fnote dim wlead">Every address on the board, in the board's order. Drag a row by its handle to move it; the board follows.</p>
-  <div class="wlhead" aria-hidden="true"><span></span><span>Name and address</span><span>Group</span><span>Tested by</span><span>Slow above</span><span>Now</span><span>Alerts</span><span></span><span></span></div>
+  <div class="wlhead" aria-hidden="true"><span></span><span>Name And Address</span><span>Group</span><span>Tested By</span><span>Slow Above</span><span>Now</span><span>Alerts</span><span></span><span></span></div>
   <div class="wlist" id="wList" data-fit></div>
-  <div class="wfoot"><div class="sechead" data-lead="Things that cannot be undone." data-tip="Each one says exactly what it will remove before it does anything, and asks first.">EVERY WATCH AT ONCE</div>
+  <div class="wfoot"><div class="sechead" data-lead="Things that cannot be undone." data-tip="Each one says exactly what it will remove before it does anything, and asks first.">Every Watch At Once</div>
     <div class="danger-list" id="dangerList"></div></div>
 </div></div>
 
 <div class="ov" id="ovNotes"><div class="mo notes side fixedh">
-  <h2><span class="ttl">Release notes</span><button class="x" id="nClose" title="Close" aria-label="Close"></button></h2>
+  <h2><span class="ttl">Release Notes</span><button class="x" id="nClose" title="Close" aria-label="Close"></button></h2>
   <div id="nBody"></div>
 </div></div>
 
+<div class="ov" id="ovHood"><div class="mo fixed side hoodwin">
+  <h2><span class="ttl">Under The Hood</span><button class="x" id="hClose" title="Close" aria-label="Close"></button></h2>
+  <p class="hlead">The watches say whether something is wrong. These eight checks say why: the parts of your line and your PC the watches cannot see. Each tab shows how it is doing before you open it.</p>
+  <nav class="tabs htabs" id="tabs" aria-label="Under The Hood">
+    <button class="on" data-t="dns" data-label="Address Book" data-lead="Checks whether your address book is telling the truth." data-tip="Watches which IP addresses your DNS hands out for Steam, and races five different DNS servers against each other. If they disagree, one of them is being tampered with or is out of date."></button>
+    <button data-t="relays" data-label="Steam Routes" data-lead="Ranks every Steam route by your ping to it." data-tip="Valve routes game traffic through its own relay network. This measures your ping to every Valve relay location worldwide and ranks them, so you can see which route Steam should be picking for you."></button>
+    <button data-t="steam" data-label="Steam Answers" data-lead="Asks Steam directly whether it answers you." data-tip="Asks Steam's own web services for a response and reports what came back: a normal answer, a refusal (403 or a filter page, meaning you are being blocked), or nothing at all (meaning the route is broken)."></button>
+    <button data-t="path" data-label="Route" data-lead="Finds which step along the way is failing." data-tip="Pings every single router between your PC and a chosen address, continuously. The first hop that starts losing packets is where the fault actually lives - your house, your ISP, or further out."></button>
+    <button data-t="spikes" data-label="Spikes" data-lead="The bad moments the averages hide." data-tip="P95 and P99 mean: 95% and 99% of your pings were faster than this. A spike is any reply over twice that target's own average. Averages look fine while spikes are what you actually feel in game."></button>
+    <button data-t="frames" data-label="FPS" data-lead="Measures every frame your game draws." data-tip="How long each one took, how much of it the graphics card was busy for, and how many stutters you had. Windows only - it reads Windows' own frame events through Intel PresentMon."></button>
+    <button data-t="rig" data-label="Your PC" data-lead="Checks your PC for the usual stutter causes." data-tip="Checks your PC itself for the things that cause stutter: memory running below its rated speed, too many game overlays, power plan, shader cache and free space. Each row tells you what is wrong and exactly how to fix it yourself."></button>
+    <button data-t="link" data-label="Connection" data-lead="How your PC is connected." data-tip="What your PC is physically connected with: Wi-Fi or cable, how fast that link is, the signal if it is Wi-Fi, and whether a VPN is in the way. Wi-Fi is the single most common cause of random lag spikes."></button>
+  </nav>
+  <div class="tabbody" id="tabbody" data-fit></div>
+</div></div>
+
 <div class="ov" id="ovSpeed"><div class="mo fixed speed side">
-  <h2><span class="ttl">Speed test</span>
-    <button class="btn spview" id="spView" data-v="watch">Keep watching</button>
+  <h2><span class="ttl">Speed Test</span>
+    <button class="btn spview" id="spView" data-v="watch">Keep Watching</button>
     <button class="x" id="spClose" title="Close" aria-label="Close"></button></h2>
   <div class="spbody" id="spBody">
     <section class="sppane on" id="spTest"></section>

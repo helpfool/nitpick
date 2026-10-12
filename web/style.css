@@ -1,8 +1,6 @@
 /* Colours and shadows come from tokens.css. Only the non-colour knobs live here. */
 :root{
   --railw:54px; --railOpen:232px;
-  --hoodrail:168px;                    /* Under the hood's tab rail, open: an icon and its name on each row */
-  --hoodw:calc(clamp(252px, calc(25vw - 88px), 372px) + var(--hoodrail));   /* Under the hood, open */
   --evw:clamp(260px, 18vw, 340px);     /* Live events, open */
   /* every window the sidebar opens: one size, 1.618 wide to 1 tall, as large
      as the window allows up to 1120 wide */
@@ -461,42 +459,32 @@ body.paused .grid{
   --fastBg:var(--ctl); --slowBg:var(--ctl); --badBg:var(--ctl);
   --slowWash:var(--panel); --badWash:var(--panel)}
 
-/* ---------------- the two panels ----------------
-   Two tall columns, each beside the boxes on the left or the right. Each
-   folds sideways to a strip that keeps saying what is going on inside it,
-   and is carried as a whole column. The strip is a rail at the panel's outer
-   edge: Under the hood's tab icons live on it open or folded, and Live
-   events shows its counts and newest moments there when folded. */
-.panel{position:relative;min-height:0;overflow:hidden;display:flex;flex:none;border-radius:var(--sk-rad,var(--r-lg));background:var(--sk-cardbg,var(--panel));border:var(--sk-cardborder,var(--bw-1) solid var(--line));box-shadow:var(--sk-cardshadow,var(--sk-noshadow));
+/* ---------------- Live events, the one column ----------------
+   A tall column beside the boxes, on the left of them or the right. It folds
+   sideways to a strip that keeps saying what is going on inside, and is
+   carried as a whole column. The strip sits on its left wherever it stands;
+   only the fold button keeps to the outer edge. Folding, the content keeps
+   its open width and travels with the inner edge, sliding out under the
+   outer one as it fades; the strip fades in behind it. Opening, the reverse. */
+.panel{position:relative;min-height:0;overflow:hidden;flex:none;border-radius:var(--sk-rad,var(--r-lg));background:var(--sk-cardbg,var(--panel));border:var(--sk-cardborder,var(--bw-1) solid var(--line));box-shadow:var(--sk-cardshadow,var(--sk-noshadow));
   backdrop-filter:var(--sk-blur,none);
   transition:width var(--dur-expand) var(--ease),border-color var(--dur-state) var(--ease)}
-.panel.hood{width:var(--hoodw)} .panel.events{width:var(--evw)}
+.panel.events{width:var(--evw)}
 .panel.collapsed{width:var(--stripw);background:var(--sk-railbg,var(--sk-cardbg,var(--panel)))}
-/* on the right the rail is the right edge; on the left, the left edge */
-.panel.side-right{flex-direction:row-reverse}
-/* the content keeps its open width while the panel narrows, so it is cut
-   off at the inner edge rather than squeezed */
-.pmain{flex:none;display:flex;flex-direction:column;min-height:0;padding:var(--sp-8) var(--sp-16) var(--sp-16);
-  transition:opacity var(--dur-quick) var(--ease)}
-.hood .pmain{width:calc(var(--hoodw) - var(--hoodrail) - 2 * var(--bw-1))}
-.events .pmain{width:calc(var(--evw) - 2 * var(--bw-1))}
-.panel.collapsed .pmain{opacity:0;pointer-events:none}
-/* the strip is the button and 8 all round it: inside the column's own edge, 8 above, 8 either side */
-.prail{flex:none;width:calc(var(--stripw) - 2 * var(--bw-1));display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);min-height:0;padding:var(--sp-8);
-  transition:width var(--dur-expand) var(--ease)}
-.hood .prail{width:var(--hoodrail);border-inline:var(--bw-1) solid transparent}
-.hood.collapsed .prail{width:calc(var(--stripw) - 2 * var(--bw-1));border-inline-width:0}
-.hood.side-right .prail{border-left-color:var(--line)} .hood.side-left .prail{border-right-color:var(--line)}
-.panel.collapsed .prail{border-color:transparent}
-/* Live events has no rail while open: it lies over the outer edge, and only its button shows */
-.events .prail{position:absolute;top:0;bottom:0;z-index:1;pointer-events:none}
-.events.side-right .prail{right:0} .events.side-left .prail{left:0}
-.events .prail > *{pointer-events:auto}
-.events:not(.collapsed) .evstrip,.events:not(.collapsed) .pname{opacity:0;pointer-events:none}
-.evstrip,.pname{transition:opacity var(--dur-quick) var(--ease)}
-/* the title keeps clear of the button standing in the middle of the strip */
-.events.side-right .phead{padding-inline:0 calc(var(--stripw) - var(--sp-16))}
-.events.side-left .phead{padding-inline:calc(var(--stripw) - var(--sp-16)) 0}
+.pmain{position:absolute;top:0;bottom:0;width:calc(var(--evw) - 2 * var(--bw-1));display:flex;flex-direction:column;min-height:0;padding:var(--sp-8) var(--sp-16) var(--sp-16);
+  transition:opacity var(--dur-expand) var(--ease) var(--dur-quick-exit)}
+.panel.side-right .pmain{left:0} .panel.side-left .pmain{right:0}
+.panel.collapsed .pmain{opacity:0;pointer-events:none;transition:opacity var(--dur-quick-exit) var(--ease-in)}
+/* the strip: under the fold button, inside the column's own edge, 8 either side */
+.prail{position:absolute;left:0;top:0;bottom:0;width:calc(var(--stripw) - 2 * var(--bw-1));display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);min-height:0;
+  padding:calc(var(--sp-8) + var(--pcol) + var(--sp-4)) var(--sp-8) var(--sp-8);opacity:0;pointer-events:none;transition:opacity var(--dur-quick-exit) var(--ease-in)}
+.panel.collapsed .prail{opacity:1;pointer-events:auto;transition:opacity var(--dur-expand) var(--ease) calc(var(--dur-expand) / 3)}
+/* the fold button keeps to the outer edge, open or folded: folded, that is the strip's middle */
+.panel > .pcol{position:absolute;top:var(--sp-8);z-index:1}
+.panel.side-right > .pcol{right:var(--sp-8)} .panel.side-left > .pcol{left:var(--sp-8)}
+/* the title keeps clear of the button */
+.panel.side-right .phead{padding-inline:0 calc(var(--stripw) - var(--sp-16))}
+.panel.side-left .phead{padding-inline:calc(var(--stripw) - var(--sp-16)) 0}
 /* the title row is the button's height, so a title sits level with its button */
 .phead{display:flex;align-items:center;gap:var(--sp-8);flex:none;min-width:0;min-height:var(--pcol);margin-bottom:var(--sp-8)}
 .phead h3{flex:1;min-width:0;margin:0}
@@ -505,34 +493,28 @@ body.paused .grid{
 .pcol:hover{background:var(--sk-icohover,var(--ctl));color:var(--txt)}
 /* the strip's name, set down its length, at the foot */
 .pname{margin-top:auto;writing-mode:sideways-lr;color:var(--dim);white-space:nowrap;padding:var(--sp-8) 0}
-.hood:not(.collapsed) .pname{opacity:0}
-/* the fold button keeps its place at the outer edge, open or folded */
-.hood.side-right .pcol{align-self:flex-end} .hood.side-left .pcol{align-self:flex-start}
 .panel h3{color:var(--dim);display:flex;align-items:center;gap:var(--sp-8)}
 .panel h3 small{margin-left:auto;color:var(--dim)}
 /* carried: lifted as one column, on its shadow */
 .panel.held{z-index:45}
 .panel.lifted{z-index:45;box-shadow:var(--sk-cardshadow,var(--sk-noshadow)),var(--sk-lift,var(--lift));border-color:var(--sk-edgehi,var(--line2));cursor:grabbing}
 .app.carrying{cursor:grabbing}
-/* Under the hood's tabs: a column down the rail. Open, each is its icon with
-   its name beside it and how many things need a look at the end; folded, the
-   icon alone, larger, with that count under it */
-.tabs{position:relative;display:flex;flex-direction:column;gap:var(--sp-4);width:100%;min-height:0}
-.tabs button{position:relative;display:flex;align-items:center;gap:var(--sp-8);width:100%;min-width:0;padding:var(--sp-8);border-radius:var(--r-md);color:var(--dim);
+/* Under The Hood's tabs: one row across the top of its window, each its icon
+   over its name, with how it is doing on the icon and how many things need a
+   look beside the name */
+.htabs{position:relative;flex:none;display:flex;gap:var(--sp-4);margin:0 var(--sp-24);border-bottom:var(--bw-1) solid var(--line)}
+.htabs button{flex:1 1 auto;position:relative;display:grid;grid-template-columns:1fr auto auto 1fr;grid-template-areas:". ic ic ." ". lab cnt .";align-items:center;justify-items:center;
+  column-gap:var(--sp-4);row-gap:var(--sp-4);min-width:0;padding:var(--sp-8) var(--sp-4) var(--sp-16);border-radius:var(--r-md) var(--r-md) 0 0;color:var(--dim);
   transition:color var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
-.tabs button:hover{color:var(--mute)}
-.tabs button.on{color:var(--txt)}
-.tabs .tic{position:relative;flex:none;display:flex;align-items:center;justify-content:center;height:20px}
-.tabs .tic .tdot{position:absolute;right:-4px;top:-2px}
-.tabs .tlab{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tabs .tcount{margin-left:auto}
-/* folded, each tab is its icon alone, centred on the fold button, with its
-   dot for how it is doing: no count, and nothing in it looks picked */
-.panel.collapsed .tabs button{justify-content:center;gap:0;padding:var(--sp-8) 0}
-.panel.collapsed .tabs :is(.tlab,.tcount){display:none}
-.panel.collapsed .tabs > .ind{visibility:hidden}
-.panel.collapsed .tabs button.on{color:var(--dim)}
-.panel.collapsed .tabs button:hover{color:var(--mute)}
+.htabs button:hover{color:var(--mute);background:var(--sk-icohover,var(--ctl))}
+.htabs button.on{color:var(--txt)}
+.htabs .tic{grid-area:ic;position:relative;display:flex;align-items:center;justify-content:center;height:24px}
+.htabs .tic .tdot{position:absolute;right:-6px;top:-1px}
+.htabs .tlab{grid-area:lab;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.htabs .tcount{grid-area:cnt}
+/* the picked tab is underlined; the line travels to the next one */
+.htabs.has-ind > .ind{background:none;border-radius:0}
+.htabs > .ind::after{content:"";position:absolute;left:var(--sp-16);right:var(--sp-16);bottom:calc(var(--bw-1) * -1);height:var(--bw-2);border-radius:var(--r-pill);background:var(--txt)}
 /* folded Live events: each kind lit while there is any, never a number */
 .panel.collapsed :is(.ek b,.etn){display:none}
 /* each tab says how it is doing without being opened */
@@ -566,7 +548,6 @@ body.paused .grid{
 .has-ind{position:relative}
 .has-ind > button{position:relative;z-index:1}
 .has-ind > button.on{background:transparent !important}
-.tabs.has-ind > .ind{border-radius:var(--r-md)}
 .ind{position:absolute;left:0;top:0;z-index:0;border-radius:var(--r-sm);background:var(--ctl);pointer-events:none;
   transition:transform var(--dur-quick) var(--ease),width var(--dur-quick) var(--ease),height var(--dur-quick) var(--ease),opacity var(--dur-state) var(--ease)}
 .setnav > .ind,.seg > .ind{border-radius:var(--r-md)}
@@ -587,13 +568,50 @@ body.ringed :focus-visible{outline:none}
 /* something on its way: what it is doing, in words */
 .tload{display:flex;align-items:center;gap:var(--sp-8);color:var(--mute);margin:0 0 var(--sp-8);flex:none}
 
-/* ---------------- one visual vocabulary for every tab ---------------- */
-.thead{display:flex;flex-direction:column;gap:var(--sp-4);padding-bottom:var(--sp-8);margin-bottom:var(--sp-8);border-bottom:var(--bw-1) solid var(--line);flex:none}
-.th1{display:flex;align-items:center;gap:var(--sp-8);min-width:0;min-height:28px}
-.thead .ti{color:var(--dim);flex:none}
-.th1 b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.thead .tsub{color:var(--dim)}
-.thead .tright{margin-left:auto;display:flex;align-items:center;gap:var(--sp-8);flex:none}
+/* ---------------- Under The Hood: one page per check ----------------
+   What the check is and how it is doing first, then what it sees now, then
+   the rows, two to a line where they are short, and what it all means last. */
+.mo.hoodwin h2{padding-bottom:0}
+.hlead{flex:none;color:var(--mute);max-width:72ch;padding:0 var(--sp-24) var(--sp-16)}
+.hoodwin .tabbody{flex:1;min-height:0;padding:var(--sp-24) var(--sp-16) var(--sp-24) var(--sp-16);margin:0 var(--sp-4)}
+.hph{display:flex;align-items:flex-start;gap:var(--sp-16);flex:none}
+.hpic{flex:none;width:44px;height:44px;border-radius:var(--sk-tilerad,var(--r-md));display:flex;align-items:center;justify-content:center;color:var(--txt);
+  background:var(--sk-tilebg,var(--ctl));border:var(--sk-tileborder,var(--bw-1) solid var(--line))}
+.hptx{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-4)}
+.hptx b{color:var(--txt)}
+.hptx p{color:var(--mute);max-width:78ch}
+.hph .tright{margin-left:auto;display:flex;align-items:center;gap:var(--sp-16);flex:none;min-height:32px}
+.hnow{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--sp-4) var(--sp-16);flex:none;margin:var(--sp-16) 0 var(--sp-8);padding-top:var(--sp-16);border-top:var(--bw-1) solid var(--line)}
+.hnow b{color:var(--txt)}
+.hnow span{color:var(--dim)}
+.hnow:empty{display:none}
+/* two to a line: the rows read across, then down */
+.hoodwin .nlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-48);align-content:start}
+.hoodwin .nlist.fill > .nrow{flex:none}
+.hoodwin .nlist > .nrow:nth-child(2){border-top:0}
+.hoodwin .nlist.one{grid-template-columns:minmax(0,1fr)}
+.hoodwin .nlist.one > .nrow:nth-child(2){border-top:var(--bw-1) solid var(--line)}
+.hoodwin .nrow{min-height:60px;padding:var(--sp-8) 0}
+/* a table where every row has the same few numbers: spikes */
+.htable{display:flex;flex-direction:column;flex:none}
+.hth,.htr{display:grid;grid-template-columns:16px minmax(0,1.5fr) repeat(4,minmax(0,.75fr)) minmax(0,1.3fr);align-items:center;gap:var(--sp-16)}
+.hth{padding:var(--sp-8) 0;color:var(--dim)}
+.htr{min-height:52px;border-top:var(--bw-1) solid var(--line)}
+.htr .hv{color:var(--txt)}
+.hoodwin .nsec{margin:var(--sp-16) 0 var(--sp-8)}
+.hoodwin .tverd{margin-top:auto;padding-top:var(--sp-24)}
+.hoodwin .tverd.top{margin:0 0 var(--sp-16);padding-top:0}
+.hoodwin .tload{margin:0 0 var(--sp-8)}
+.hoodwin .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-16);margin:var(--sp-8) 0 var(--sp-16)}
+.hoodwin .tile{padding:var(--sp-16)}
+/* the address book: what it says now on the left, the five raced on the right */
+.hcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:var(--sp-48);flex:none}
+.hcols > div{display:flex;flex-direction:column;min-width:0}
+.hcols .nsec:first-child{margin-top:0}
+.hoodwin .hcols .nlist{grid-template-columns:minmax(0,1fr)}
+.hoodwin .hcols .nlist > .nrow:nth-child(2){border-top:var(--bw-1) solid var(--line)}
+.hoodwin .tempty{padding:var(--sp-48) var(--sp-24)}
+/* a tab's rows */
 /* a tab's rows, for a tall narrow column */
 .nlist{display:flex;flex-direction:column;flex:none}
 .nlist.fill{flex:1 0 auto}
@@ -622,6 +640,7 @@ body.ringed :focus-visible{outline:none}
 .tempty{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-8);text-align:center;color:var(--dim);padding:var(--sp-24) var(--sp-8)}
 .tempty .ti{color:var(--off)}
 .tempty b{color:var(--txt)}
+.tempty p{max-width:64ch}
 .rows{display:flex;flex-direction:column;flex:none}
 .srow{display:grid;align-items:center;gap:var(--sp-8);padding:var(--sp-4) 0;border-bottom:var(--bw-1) solid var(--line);min-width:0}
 .srow:last-child{border-bottom:0}
@@ -1881,7 +1900,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 body.rows .card.pilecut :is(.badge,.tag){font-size:calc(var(--t-label-micro-size) * var(--fontSize))}
 
 /* Subheading */
-.mtusizes li > b,.mtusizes span,.skasktx b,.spstate b,.wwho b,.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.tempty b,.relhead b,.hname b,.akind .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an{
+.mtusizes li > b,.mtusizes span,.skasktx b,.spstate b,.wwho b,.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.hnow b,.tempty b,.relhead b,.hname b,.akind .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an{
   font-size:calc(var(--t-subheading-size) * var(--fontSize));
   font-weight:var(--t-subheading-weight);line-height:var(--t-subheading-line);letter-spacing:calc(var(--t-subheading-track) + var(--fontTrack))}
 
@@ -1896,18 +1915,18 @@ body.rows .card.pilecut :is(.badge,.tag){font-size:calc(var(--t-label-micro-size
 }
 
 /* Verdict */
-.wtitle2,.wpicked b,.mbub .lead,.spgrade b{
+.wtitle2,.wpicked b,.mbub .lead,.spgrade b,.hptx b{
   font-size:calc(var(--t-verdict-size) * var(--fontSize));
   font-weight:var(--t-verdict-weight);line-height:var(--t-verdict-line);letter-spacing:calc(var(--t-verdict-track) + var(--fontTrack))}
 
 /* Body / tagline */
-body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.cty,.mbub,.asknote .aq b,.asearch,.form input,.form select,.selbtn,.mlist.selmenu .mopt,.about p{
+body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.cty,.mbub,.asknote .aq b,.asearch,.form input,.form select,.selbtn,.mlist.selmenu .mopt,.about p,.hlead,.hptx p{
   font-size:calc(var(--t-body-size) * var(--fontSize));
   font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 
 /* Button */
 .asknote .aqlink,.away,.bxchip,.hslab,.sktile b,.mlist.savemenu .mopt b,.btn,.wskip,.aadd,.gtheme b,.tb,.seg button,.acatb,.lreg,.achip,.setnav button,.cwho b,
-.mbub .asks button{
+.mbub .asks button,.htabs .tlab{
   font-size:calc(var(--t-button-size) * var(--fontSize));
   font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
 
@@ -1922,13 +1941,13 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
 .wsn,.wlive,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spstate span,.mwait span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
 .gtheme small,.sktile small,.skasktx small,.skn,.akind .atx small,.abval em,.ptip span,.pfoot span,.hname small,.setfoot small,.rel ul,.asknote .aq span,.wchead span,.wpickfoot span,.gthumb i,
 .mtuscale,.mtufacts,.heatkey,.cgn,.cwho em,.ckind,.cnotes p,.cav i,.wlogo i,.egg p,.egg small,.egcount span,.abrow span,
-.wcount,.wwho span,.wcell,.wask span,.wlhead,.drnote{
+.wcount,.wwho span,.wcell,.wask span,.wlhead,.drnote,.hnow span{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 
 /* Inline metric */
 .tcount,.unit,.trend,.meta,.wnow,.chtip,.spval i,.sprow b,.mct b i,.evts time,.evts .evn,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
-.wms i,.wcont li b,.nv,.nstats b,.ek b,.etl time,.etl .etn,.hb b,.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn,.slowtip .stv i{
+.wms i,.wcont li b,.nv,.nstats b,.htr .hv,.ek b,.etl time,.etl .etn,.hb b,.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn,.slowtip .stv i{
   font-size:calc(var(--t-metric-size) * var(--fontSize));
   font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
@@ -1983,7 +2002,7 @@ body.rows .card.pilecut .unit{font-size:calc(var(--t-metric-size) * var(--fontSi
   text-transform:uppercase}
 
 /* Micro label (uppercase) */
-table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badge,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
+table.t th,.slowtip .stl,.pname,.hth,.nstats span,.planet em,.splab,.badge,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
 .verrow .vnums span,.heatax .cells,.relhead em{
   font-size:calc(var(--t-label-micro-size) * var(--fontSize));
   font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));
@@ -2022,7 +2041,7 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
 .mmenu,.typed,.rsask,.asknote,.slowtip,.drum,.cptip,.chtip{border-radius:var(--sk-poprad,var(--r-md))}
 .notice{border-radius:var(--sk-pillrad,var(--r-pill))}
 /* type: a skin's heading face on every heading, its number face on every number */
-:root[data-skin] :is(.mo h2 .ttl,.sechead,.panel h3,.nsec,.thead b,.tempty b,.akind .atx b,.egg b,.abname,.wtitle,.wtitle2,
+:root[data-skin] :is(.mo h2 .ttl,.sechead,.panel h3,.nsec,.thead b,.hptx b,.hnow b,.htabs .tlab,.tempty b,.akind .atx b,.egg b,.abname,.wtitle,.wtitle2,
   .spgrade b,.mtx b,.relhead b,.hname b,.cgh b,.dtx b,.askq b,.sktile b,.gtheme b,.rail .rt b,.brandmini span,.notice b,
   .asknote .aq b,.pname,.wsn b,.wchead b,.mtusizes li > b,.spstate b,.ftcardh,.an,.mlist.savemenu .mopt b){font-family:var(--sk-fonthead,inherit)}
 :root[data-skin] :is(.mtunum b,.wms,.ftnow b,.tile b,.ftstat b,.abnow b,.abval b,.egcount b,.spval b,.mct b,.bigstats b.big,
@@ -2218,7 +2237,7 @@ table.t th,.slowtip .stl,.tabs .tlab,.pname,.nstats span,.planet em,.splab,.badg
 }
 /* whatever is picked carries its own light, and so does selected text */
 :root[data-skin="neon"] ::selection{background:rgba(110,243,255,.2); color:#fff; text-shadow:0 0 2px #fff, 0 0 8px #6ef3ff, 0 0 16px #6ef3ff}
-:root[data-skin="neon"] :is(.panel:not(.collapsed) .tabs button.on,.setnav button.on,.seg button.on,.rticks button.on,.rail .ri.on,.gtheme.on b,.sktile.on .skname b,.away.on,.mopt.on,
+:root[data-skin="neon"] :is(.htabs button.on,.setnav button.on,.seg button.on,.rticks button.on,.rail .ri.on,.gtheme.on b,.sktile.on .skname b,.away.on,.mopt.on,
   .drate .sw2:not(.on) .rl:first-child,.drate .sw2.on .rl:last-child){color:#fff; text-shadow:0 0 2px #fff, 0 0 8px #6ef3ff, 0 0 16px rgba(110,243,255,.7)}
 /* every word is lit in its own colour, a white-hot core in a halo */
 :root[data-skin="neon"] body{text-shadow:0 0 1px rgba(255,255,255,.4), 0 0 6px currentColor}
