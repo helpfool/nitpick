@@ -228,6 +228,21 @@ function paintPoster(){
   };
   load(url, game ? posterUrl(t.app, false) : "");
 }
+/* The background drifts: a slow wander a few pixels across and a breath of
+   scale, a few minutes round. It moves in small steps twice a second, each
+   under a third of a pixel, so it is never seen moving and the frosted
+   surfaces over it only redraw twice a second. Nothing moves with Windows'
+   animation effects off, or while the window is hidden. */
+var DRIFTMS = 500;
+(function drift(){
+  var el = $("poster"), t0 = performance.now(), TAU = 2 * Math.PI;
+  setInterval(function(){
+    if (MO.still() || document.hidden || window.NODRIFT || !el.classList.contains("ready")) return;
+    var t = (performance.now() - t0) / 1000, w = el.offsetWidth;
+    var x = Math.sin(t * TAU / 240) * w * 0.012, y = Math.sin(t * TAU / 170) * w * 0.006, k = 1.035 + 0.012 * Math.sin(t * TAU / 310);
+    el.style.setProperty("--drift", "translate3d(" + x.toFixed(2) + "px," + y.toFixed(2) + "px,0) scale(" + k.toFixed(4) + ")");
+  }, DRIFTMS);
+})();
 function charBg(){ return window.SKINS && BGOK[skinNow()] ? skinBg(skinOf(skinNow())) : ""; }
 /* whatever is behind the board, a poster, a character's own background or
    the look's own, can be looked at whole, in every character */
@@ -1734,9 +1749,9 @@ function vcmp(a, b){ var x = vnum(a), y = vnum(b); for (var i = 0; i < 3; i++){ 
    opening one closes whichever was open, so only one is ever open. */
 function showNotes(ver){
   var box = $("nBody");
-  box.innerHTML = loadingLine("Getting every version's notes") + '<div class="sk" style="height:var(--sp-48)"></div>';
-  showPanel("ovNotes");
+  /* the notes are on this PC: fetched first, the window opens with them in place */
   fetch("/notes.json").then(function(r){ return r.json(); }).then(function(d){
+    showPanel("ovNotes");
     var rel = ((d && d.releases) || []).slice().sort(function(a, b){ return vcmp(a.v, b.v); });
     if (!rel.length){ box.innerHTML = '<p class="fnote">No notes here yet. They arrive with the next version.</p>'; return; }
     var want = ver || rel[0].v;
@@ -1761,6 +1776,7 @@ function showNotes(ver){
     if (first && ver) setTimeout(function(){ showRel(first); }, MO.ms("--dur-open"));
   }).catch(function(){
     box.innerHTML = '<p class="fnote">The notes could not be loaded.</p>';
+    showPanel("ovNotes");
   });
 }
 /* About: who and what, over the line of your own connection. The line, the
@@ -2085,13 +2101,19 @@ function nsec(t){ return '<div class="nsec">' + t + '</div>'; }
 function tempty(glyph, title, text){
   return '<div class="tempty">' + ico(glyph, 32) + '<b>' + title + '</b><p>' + text + '</p></div>';
 }
-/* a placeholder in the shape of the list that is coming */
-function skRows(n){
+/* a placeholder in the shape of the list that is coming: the same rows, with
+   a meter where the real ones carry one, and a button where they have one */
+function skRows(n, o){
+  o = o || {};
   var h = '';
-  for (var i = 0; i < n; i++) h += '<div class="nrow"><span class="mark idle"></span><div class="nb"><div class="n1"><span class="nn"><span class="sk skt" style="width:' + (45 + (i * 17) % 35) + '%"></span></span></div>' +
-    '<div class="n2"><span class="sk skt" style="width:' + (25 + (i * 11) % 30) + '%"></span></div></div></div>';
+  for (var i = 0; i < n; i++) h += '<div class="nrow"><span class="mark idle"></span><div class="nb"><div class="n1"><span class="nn"><span class="sk skt" style="width:' + (45 + (i * 17) % 35) + '%"></span></span>' +
+    (o.val ? '<span class="nv"><span class="sk skt" style="width:3em"></span></span>' : '') + '</div>' +
+    '<div class="n2"><span class="sk skt" style="width:' + (25 + (i * 11) % 30) + '%"></span></div>' + (o.meter ? meter(0, "", true) : '') + '</div>' +
+    (o.act ? '<span class="nadd sk-btn"></span>' : '') + '</div>';
   return '<div class="nlist fill">' + h + '</div>';
 }
+/* the verdict's place, at the foot where the real one will stand */
+function skVerdict(top){ return '<div class="tverd' + (top ? " top" : "") + '">' + ico(GLYPH.dots, 16) + '<div><span class="sk skt" style="width:28em"></span>' + (top ? '<br><span class="sk skt" style="width:16em"></span>' : '') + '</div></div>'; }
 
 /* "1 Gbps", "866.7 Mbps", "1000baseT" -> megabits a second, or 0 */
 function linkMbps(t){
@@ -2182,7 +2204,7 @@ function renderTab(d){
       (seen.length ? '<span class="chiplab">Seen before</span><div class="chips">' + seen.map(function(o){ return '<div class="chip copy cp' + (o.monitored ? " mon" : "") + '">' + esc(o.ip) + '</div>'; }).join("") + '</div>' : '') + '</div></div><div>';
     var rows = (d.dnsRace && d.dnsRace.rows) || [];
     html += nsec("Five Address Books, Raced");
-    if (!rows.length) html += loadingLine("Racing five address books against each other") + skRows(5) + '</div></div>';
+    if (!rows.length) html += skRows(5, {val:true, meter:true}) + '</div></div>' + skVerdict();
     else {
       var slow = 8; rows.forEach(function(r){ if (r.ok && r.ms > slow) slow = r.ms; });
       var norm = function(x){ return (x || "").split(/\s*,\s*/).sort().join(","); };
@@ -2207,7 +2229,7 @@ function renderTab(d){
     html = thead(GLYPH.relay, "",
       rl.status === "scanning" ? ("Measuring " + rl.scanned + " of " + rl.total + "...") : rl.updated ? ("Your ping to each of Valve's relays, measured at " + esc(rl.updated) + ".") : "Your ping to each of Valve's relays.",
       '<button class="minibtn" onclick="rescanRelays(this)">Rescan</button>');
-    if (rl.status === "scanning" || !best.length) html += loadingLine("Reaching every Valve relay for the first time") + skRows(8);
+    if (rl.status === "scanning" || !best.length) html += skRows(Math.min(rl.total || 20, best.length || 20), {val:true, meter:true, act:true}) + skVerdict();
     else {
       var worst = 20; best.forEach(function(r){ if (r.ms > worst) worst = r.ms; });
       html += nlist(best.map(function(r, i){
@@ -2224,7 +2246,7 @@ function renderTab(d){
 
   else if (tab === "steam"){
     var bl = d.blocks || {}, rws = bl.rows || [];
-    if (!rws.length) html = thead(GLYPH.lock, "", "Asking Steam whether it answers you.") + loadingLine("Asking Steam") + skRows(4);
+    if (!rws.length) html = thead(GLYPH.lock, "", "Asking Steam whether it answers you.") + skRows(4, {val:true}) + skVerdict();
     else {
       var okN = 0;
       rws.forEach(function(r){ if (r.state === "ok") okN++; });
@@ -2245,7 +2267,7 @@ function renderTab(d){
     if (!pp.host) html = thead(GLYPH.route, "", "Nothing is being followed right now.") +
       tempty(GLYPH.route, "Follow The Route To Any Watch", "Open a watch and press Watch each step live. Every router between you and it shows here, checked once a second. The first one that starts losing checks is where the trouble is.");
     else if (pp.status === "discovering")
-      html = thead(GLYPH.route, esc(cfgName(pp.host)), "Finding the routers on the way... " + (pp.hops ? pp.hops.length : 0) + " found") + loadingLine("Finding each step") + skRows(6);
+      html = thead(GLYPH.route, esc(cfgName(pp.host)), "Finding the routers on the way... " + (pp.hops ? pp.hops.length : 0) + " found") + skVerdict(true) + routeHops(10, true);
     else html = thead(GLYPH.route, esc(cfgName(pp.host)), (pp.hops || []).length + " steps, each checked once a second") + renderPath(pp, true);
   }
 
@@ -2272,7 +2294,8 @@ function renderTab(d){
     ck.forEach(function(k){ if (k.state === "bad") bad++; else if (k.state === "warn") warn++; });
     html = thead(GLYPH.chip, "", rg.updated ? ("The usual causes of stutter, checked at " + esc(rg.updated) + ".") : "The usual causes of stutter.",
       '<button class="minibtn" onclick="rescanRig(this)">Rescan</button>');
-    if (!ck.length) html += loadingLine("Working out what on this PC could cause stutter") + skRows(6);
+    if (!ck.length) html += '<div class="tiles">' + ["Checked", "Problems", "Worth A Look"].map(function(x){ return '<div class="tile"><span>' + x + '</span><b><span class="sk skt" style="width:1em"></span></b></div>'; }).join("") + '</div>' +
+      skRows(2, {val:true}) + skVerdict();
     else {
       html += '<div class="tiles">' +
         '<div class="tile"><span>Checked</span><b>' + ck.length + '</b></div>' +
@@ -2292,7 +2315,7 @@ function renderTab(d){
 
   else if (tab === "link"){
     var l = d.link || {};
-    if (!l.type) html = thead(GLYPH.cable, "", "Reading how this PC is connected.") + loadingLine("Reading how you are connected") + skRows(4);
+    if (!l.type) html = thead(GLYPH.cable, "", "Reading how this PC is connected.") + skRows(4, {val:true}) + skVerdict();
     else {
       var wifi = l.type === "Wi-Fi", sig = l.signal, mb = linkMbps(l.speed), rowsL = [];
       var row = function(lvl, label, value, say){ return nrow({lvl:lvl, name:label, val:value, sub:say}); };
@@ -3247,8 +3270,8 @@ function renderFrames(f){
     ftSpark(st.graph, st.ftMedian) +
     '<div class="ftrow">' +
       '<div class="ftstat"><span>Average</span><b>' + st.fps + '</b><i>fps</i></div>' +
-      '<div class="ftstat"><span>1% LOW</span><b style="color:' + lowCol + '">' + st.low1 + '</b><i>fps</i></div>' +
-      '<div class="ftstat"><span>0.1% LOW</span><b style="color:' + lowCol + '">' + st.low01 + '</b><i>fps</i></div>' +
+      '<div class="ftstat"><span>1% Low</span><b style="color:' + lowCol + '">' + st.low1 + '</b><i>fps</i></div>' +
+      '<div class="ftstat"><span>0.1% Low</span><b style="color:' + lowCol + '">' + st.low01 + '</b><i>fps</i></div>' +
       '<div class="ftstat"><span>Dropped</span><b>' + f.dropped + '</b><i>frames</i></div>' +
       '<div class="ftstat"><span>Stutters</span><b style="color:' + (f.stutters > 20 ? "var(--slowInk)" : "var(--mute)") + '">' + f.stutters + '</b><i>over 2x normal</i></div>' +
     '</div>' +
@@ -3286,17 +3309,17 @@ function startFrames(){
 function stopFrames(){ api("/frames", {action:"stop"}).then(function(){ setTimeout(tick, 600); }); }
 
 function openReport(){
-  openTool("Session Report", loadingLine("Putting the session report together"));
+  /* the engine holds it: fetched first, the window opens with it in place */
   fetch("/report.json").then(function(r){ return r.json(); }).then(function(rp){
-    if (!rp || !rp.stats){ notify("Nothing captured yet.", "info", "Start a session from the SMOOTHNESS tab while a game is running, and the report fills itself in."); return; }
+    if (!rp || !rp.stats){ notify("Nothing captured yet.", "info", "Start measuring from the FPS tab in Under The Hood while a game is running, and the report fills itself in."); return; }
     var st = rp.stats;
     $("rpTitle").textContent = rp.game ? rp.game + " - Session Report" : "Session Report";
     $("rpBody").innerHTML =
       '<div class="ftrow" style="margin-bottom:var(--sp-8)">' +
         '<div class="ftstat"><span>Played</span><b>' + (rp.seconds >= 90 ? Math.round(rp.seconds / 60) : rp.seconds) + '</b><i>' + (rp.seconds >= 90 ? "minutes" : "seconds") + '</i></div>' +
         '<div class="ftstat"><span>Average</span><b>' + st.fps + '</b><i>fps</i></div>' +
-        '<div class="ftstat"><span>1% LOW</span><b>' + st.low1 + '</b><i>fps</i></div>' +
-        '<div class="ftstat"><span>0.1% LOW</span><b>' + st.low01 + '</b><i>fps</i></div>' +
+        '<div class="ftstat"><span>1% Low</span><b>' + st.low1 + '</b><i>fps</i></div>' +
+        '<div class="ftstat"><span>0.1% Low</span><b>' + st.low01 + '</b><i>fps</i></div>' +
         '<div class="ftstat"><span>Stutters</span><b>' + rp.stutters + '</b><i>frames</i></div>' +
         '<div class="ftstat"><span>Dropped</span><b>' + rp.dropped + '</b><i>frames</i></div>' +
       '</div>' +
@@ -3906,7 +3929,7 @@ var ROUTETITLE = "The Route";
 function runTrace(){
   var t = cfg[detailKey]; if (!t) return;
   var host = t.host, dest = t.name;
-  openTool(ROUTETITLE, routeSkeleton("Following the route to " + dest + "..."), 0, "route", "", "box");
+  openTool(ROUTETITLE, routeSkeleton("trace", host), 0, "route", "", "box");
   api("/trace", {host:host}).then(function(){
     if (traceTimer) clearInterval(traceTimer);
     traceTimer = setInterval(function(){
@@ -3915,6 +3938,7 @@ function runTrace(){
         if (toolMode !== ROUTETITLE) return;
         if (x.error){ setBody($("tBody"), '<p class="fnote">' + esc(x.error) + '</p>'); clearInterval(traceTimer); traceTimer = null; return; }
         if (!x.hops || !x.hops.length) return;
+        traceHops[host] = traceHops[""] = x.hops.length;
         var st = routeStory(x.hops, dest, false);
         var head = '<p class="fnote">' + (x.running
           ? "Looked " + x.round + " of " + x.rounds + " times. Each step is checked three times, so a single slow answer does not mislead."
@@ -3927,18 +3951,32 @@ function runTrace(){
     }, 700);
   });
 }
-/* a placeholder shaped like the finished route, so nothing jumps when it lands */
-function routeSkeleton(line){
-  var h = loadingLine(line) + '<ol class="route">';
-  for (var i = 0; i < 6; i++) h += '<li class="hop sk-hop"><span class="node"></span><span class="hname"><span class="sk" style="width:' + (40 + (i * 17) % 35) + '%"></span><span class="sk" style="width:' + (25 + (i * 11) % 20) + '%;height:var(--sp-8)"></span></span><span class="htime"><span class="sk"></span></span><span class="hloss"></span></li>';
+/* steps still to come, each in the shape of a real one */
+function routeHops(n, live){
+  var h = '<ol class="route' + (live ? " live" : "") + '">';
+  for (var i = 0; i < n; i++) h += '<li class="hop sk-hop"><span class="node">' + (i + 1) + '</span><span class="hname"><b><span class="sk skt" style="width:' + (40 + (i * 17) % 35) + '%"></span></b><small><span class="sk skt" style="width:' + (25 + (i * 11) % 20) + '%"></span></small></span>' +
+    '<span class="htime">' + meter(0, "", true) + '<b><span class="sk skt" style="width:2.6em"></span></b></span>' + (live ? '<span class="hopbar"></span>' : '') + '<span class="hloss"></span></li>';
   return h + '</ol>';
+}
+/* the finished route's page, with nothing in it yet: the same parts in the same order */
+var traceHops = {};
+function routeSkeleton(kind, host){
+  var n = traceHops[host] || traceHops[""] || 12;
+  if (kind === "path") return '<p class="fnote">' + PATHSAY + '</p>' + skVerdict(true) + routeHops(n, true);
+  return skVerdict(true) + '<p class="fnote">Looked 1 of 3 times. Each step is checked three times, so a single slow answer does not mislead.</p>' + routeHops(n, false);
 }
 /* replace a body's content only when it changed. The first real content
    after a placeholder hands off from it; later updates replace in place. */
 function setBody(el, html){
   if (el.dataset.k === html) return;
   el.dataset.k = html;
-  if (el.dataset.sk === "1"){ el.dataset.sk = ""; swapContent(el, html, 1, "y", true); return; }
+  if (el.dataset.sk === "1"){
+    /* the placeholder already holds every block in place: the content lands
+       where it stands and only fades up, so nothing moves */
+    el.dataset.sk = ""; el.innerHTML = html;
+    if (!MO.still()) Array.prototype.forEach.call(el.children, function(c){ c.animate([{opacity:.35}, {opacity:1}], {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")}); });
+    return;
+  }
   var live = el.querySelector(":scope > .swap-new");
   (live || el).innerHTML = html;
 }
@@ -3947,12 +3985,18 @@ function setBody(el, html){
    The raw probes the numbers are built from, newest first, so a number that
    looks wrong can be traced back to exactly what was sent and what came back. */
 var RAWTITLE = "Every Check";
-function rawSkeleton(t){ return loadingLine("Getting every check for " + t.name) + skRows(8); }
+/* the checks are kept by the engine, so they are fetched first and the
+   window opens with them in it: there is nothing to wait for, and nothing moves */
 function openRaw(){
   var t = cfg[detailKey]; if (!t) return;
-  rawKey = t.key; rawSeen = "";
-  openTool(RAWTITLE, rawSkeleton(t), 0, "raw", "", "box");
-  rawPoll();
+  var key = t.key;
+  fetch("/raw.json?key=" + encodeURIComponent(key) + "&t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(x){
+    if (detailKey !== key) return;
+    rawKey = key; rawSeen = "";
+    openTool(RAWTITLE, "", 0, "raw", "", "box");
+    $("tBody").dataset.sk = "";
+    rawPaint(x);
+  }).catch(function(){});
 }
 var rawKey = null, rawSeen = "";
 /* A terminal: it follows the newest line at the bottom; scrolled away from
@@ -4016,7 +4060,9 @@ function termLines(t, x, rows){
 function rawPoll(){
   if (toolMode !== RAWTITLE || !rawKey) return;
   fetch("/raw.json?key=" + encodeURIComponent(rawKey) + "&t=" + Date.now(), {cache:"no-store"})
-    .then(function(r){ return r.json(); }).then(function(x){
+    .then(function(r){ return r.json(); }).then(rawPaint).catch(function(){});
+}
+function rawPaint(x){
       if (toolMode !== RAWTITLE) return;
       var t = cfg[rawKey] || {}, rows = (x.rows || []).slice(0, 300);
       var stamp = (rows[0] ? rows[0].t : "") + "|" + x.waiting;
@@ -4040,15 +4086,12 @@ function rawPoll(){
           '<div class="term"><div class="termbar"><span>' + (t.probe === "tcp" ? "tcping" : "Command Prompt") + '</span><i></i><i></i><i></i></div>' +
           '<pre class="termbody copy">' + lines + '</pre></div></div>');
         termFollow();
-        /* the hand-off from the placeholder moves it into place, which loses its scroll */
-        setTimeout(function(){ $("tBody").querySelectorAll(".termbody").forEach(function(e){ e.scrollTop = e._follow ? e.scrollHeight : e._keep || 0; }); },
-                   MO.ms("--dur-enter") + MO.ms("--dur-exit") + 40);
+        $("tBody").querySelectorAll(".termbody").forEach(function(e){ e.scrollTop = e.scrollHeight; });
         return;
       }
       /* updated in place, so the terminal keeps its own scroll */
       host.querySelector(".rawtext").innerHTML = words;
       termWrite(tb, lines);
-    }).catch(function(){});
 }
 
 /* ============ settings pages ============ */
@@ -4552,7 +4595,7 @@ function closeTool(){
 function openPath(){
   var t = cfg[detailKey]; if (!t) return;
   var host = t.host;
-  openTool(PATHTITLE, routeSkeleton("Finding each step between you and " + t.name + "..."), 0, "path", "", "box");
+  openTool(PATHTITLE, routeSkeleton("path", host), 0, "path", "", "box");
   api("/path", {host:host});
 }
 function pathPoll(){
@@ -4560,7 +4603,8 @@ function pathPoll(){
   fetch("/path.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(p){
     if (toolMode !== PATHTITLE) return;
     if (p.status === "discovering") return;
-    setBody($("tBody"), '<p class="fnote">Every step is checked once a second, live. A step that loses checks while the steps after it are fine is only ignoring them.</p>' + renderPath(p, false));
+    if ((p.hops || []).length) traceHops[p.host] = traceHops[""] = p.hops.length;
+    setBody($("tBody"), '<p class="fnote">' + PATHSAY + '</p>' + renderPath(p, false));
   }).catch(function(){});
 }
 /* ---- the packet size test ----
@@ -4674,20 +4718,39 @@ var CONNTITLE = "Programs Using Your Internet";
 /* the filter is the page's tabs: it sits in the title row and stays put */
 function connHead(){
   return '<div class="seg connseg" id="connSeg">' +
-    '<button class="' + (connFilter === "games" ? "on" : "") + '" data-f="games">Games and game services</button>' +
-    '<button class="' + (connFilter === "all" ? "on" : "") + '" data-f="all">Everything on this PC</button></div>';
+    '<button class="' + (connFilter === "games" ? "on" : "") + '" data-f="games">Games And Game Services</button>' +
+    '<button class="' + (connFilter === "all" ? "on" : "") + '" data-f="all">Everything On This PC</button></div>';
 }
-/* a placeholder in the finished page's own shape: a line, then programs and their connections */
+/* the page's groups and notes, from the rows: shared by the page and its placeholder */
+function connShape(c){
+  var rows = (c && c.rows) || [], show = connFilter === "all" ? rows : rows.filter(function(r){ return !r.system; });
+  var groups = {}, list = [];
+  show.forEach(function(r){
+    var g = groups[r.app];
+    if (!g){ g = groups[r.app] = {app:r.app, system:r.system, rows:[]}; list.push(g); }
+    g.rows.push(r);
+  });
+  list.sort(function(a, b){ return (b.rows.length - a.rows.length) || a.app.localeCompare(b.app); });
+  var hidden = rows.length - show.length, notes = [];
+  if (hidden > 0) notes.push(hidden + (hidden === 1 ? " connection" : " connections") + " from Windows and your browser " +
+    (hidden === 1 ? "is" : "are") + " hidden; Everything On This PC shows them.");
+  if (c && c.udp && c.udp.length) notes.push("Your games also use " + c.udp.length + " direct connections Windows does not name. That is normal for multiplayer.");
+  notes.push("Most multiplayer traffic goes through Valve's relays, so other players do not appear here. Steam Routes, Under The Hood, has those.");
+  return {rows:rows, show:show, list:list, notes:notes};
+}
+/* a placeholder in the finished page's own shape: its line, the programs it
+   last found with their connections, and its notes, so nothing moves when they land */
 function connSkeleton(){
+  var sh = connShape(lastData && lastData.conns), list = sh.list.length ? sh.list : [{rows:[1, 2, 3]}, {rows:[1, 2]}, {rows:[1, 2]}];
   var row = function(i){ return '<div class="crow"><div class="cwho"><b><span class="sk skt" style="width:' + (40 + i * 13 % 30) + '%"></span></b>' +
     '<em><span class="sk skt" style="width:' + (55 + i * 7 % 25) + '%"></span></em></div><span class="ckind"><span class="sk skt" style="width:9em"></span></span><span class="addbtn sk-btn"></span></div>'; };
-  var h = loadingLine("Looking at what is connected right now.");
-  [3, 2, 2].forEach(function(n, g){
-    h += '<section class="cgrp"><div class="cgh"><span class="cav"></span><b><span class="sk skt" style="width:' + (6 + g * 2) + 'em"></span></b></div>';
-    for (var i = 0; i < n; i++) h += row(i + g);
+  var h = '<p class="fnote">Looking at what is connected right now.</p>';
+  list.forEach(function(g, gi){
+    h += '<section class="cgrp"><div class="cgh"><span class="cav"></span><b><span class="sk skt" style="width:' + (6 + gi * 2 % 5) + 'em"></span></b><span class="cgn"><span class="sk skt" style="width:6em"></span></span></div>';
+    g.rows.forEach(function(r, i){ h += row(i + gi); });
     h += '</section>';
   });
-  return h;
+  return h + '<div class="cnotes">' + sh.notes.map(function(){ return '<p><span class="sk skt" style="width:60%"></span></p>'; }).join("") + '</div>';
 }
 function openConns(){
   openTool(CONNTITLE, connSkeleton(), 0, "conns", connHead(), "side");
@@ -4713,18 +4776,7 @@ function brandMark(slug, name, size){
 
 function renderConns(c){
   if (toolMode !== CONNTITLE) return;
-  var rows = c.rows || [];
-  var show = connFilter === "all" ? rows : rows.filter(function(r){ return !r.system; });
-  var hidden = rows.length - (connFilter === "all" ? rows.length : show.length);
-
-  /* one block per program, the busiest first, each with what it is talking to */
-  var groups = {}, list = [];
-  show.forEach(function(r){
-    var g = groups[r.app];
-    if (!g){ g = groups[r.app] = {app:r.app, system:r.system, rows:[]}; list.push(g); }
-    g.rows.push(r);
-  });
-  list.sort(function(a, b){ return (b.rows.length - a.rows.length) || a.app.localeCompare(b.app); });
+  var sh = connShape(c), rows = sh.rows, show = sh.show, list = sh.list;
   var html = '<p class="fnote">' + (show.length
     ? list.length + (list.length === 1 ? " program is" : " programs are") + " talking to the internet right now, over " +
       show.length + (show.length === 1 ? " connection." : " connections.") + " <b>Watch</b> puts any of them on the board."
@@ -4743,11 +4795,7 @@ function renderConns(c){
     });
     html += '</section>';
   });
-  var notes = [];
-  if (hidden > 0) notes.push(hidden + (hidden === 1 ? " connection" : " connections") + " from Windows and your browser " +
-    (hidden === 1 ? "is" : "are") + " hidden; Everything on this PC shows them.");
-  if (c.udp && c.udp.length) notes.push("Your games also use " + c.udp.length + " direct connections Windows does not name. That is normal for multiplayer.");
-  notes.push("Most multiplayer traffic goes through Valve's relays, so other players do not appear here. STEAM ROUTES has those.");
+  var notes = sh.notes;
   html += '<div class="cnotes">' + notes.map(function(n){ return '<p>' + esc(n) + '</p>'; }).join("") + '</div>';
 
   setBody($("tBody"), html);
@@ -4766,6 +4814,7 @@ function addConn(ip, port){
    asked again a few seconds after each answer lands. Closed, nothing is
    asked at all. */
 var PATHTITLE = "Each Step, Live", MTUTITLE = "Packet Size Test";
+var PATHSAY = "Every step is checked once a second, live. A step that loses checks while the steps after it are fine is only ignoring them.";
 var WORLDTITLE = "Game Servers Worldwide", worldTimer = 0, WORLDEVERY = 4000;
 var CONTINENT = [
   ["Europe", /England|France|Germany|Netherlands|Spain|Sweden|Poland|Austria|Finland|Italy|Romania|Czech|Denmark|Ireland|Portugal|Norway|Switzerland|Belgium/],
@@ -4775,31 +4824,51 @@ var CONTINENT = [
   ["Asia", /Japan|Korea|Singapore|Hong Kong|India|China|Taiwan|Philippines|Malaysia|Thailand|Indonesia|Vietnam/],
   ["Oceania", /Australia|New Zealand|Guam/]
 ];
-/* the finished page's own shape, with nothing in it yet */
-function worldSkeleton(){
-  var n = (lastData && lastData.world && lastData.world.rows && lastData.world.rows.length) || 20, cells = "";
+/* the finished page's own shape, with nothing in it yet: its two lines at
+   the top, a tile for every service, and Valve's relays as they will stand */
+var WORLDLIVE = "Live while this is open: each one is asked again every few seconds, three times, and the middle time is shown. ";
+function worldSkeleton(w){
+  var n = (w && w.rows && w.rows.length) || 20, cells = "";
   for (var i = 0; i < n; i++)
     cells += '<div class="wsvc"><span class="wlogo"></span><em class="wms"><span class="sk skt" style="width:2.4em"></span></em><div class="wsn"><b><span class="sk skt" style="width:' + (45 + i * 17 % 40) + '%"></span></b>' +
       '<span><span class="sk skt" style="width:' + (30 + i * 11 % 25) + '%"></span></span></div></div>';
-  return '<div class="wohead"><div class="tload"><span>Asking each service from your PC now. This takes a few seconds.</span></div></div>' +
-    '<div class="wgrid">' + cells + '</div>';
+  return '<div class="wohead"><div class="tverd top">' + ico(GLYPH.dots, 16) + '<div>Asking each service from your PC now. This takes a few seconds.</div></div>' +
+    '<p class="wlive">' + WORLDLIVE + 'Asking now.</p></div>' +
+    '<div class="wgrid">' + cells + '</div>' + worldRelays(w && w.relays, true);
+}
+/* Valve's relays, a column per part of the world; sk draws their places only */
+function worldRelays(all, sk){
+  var rl = (all || []).filter(function(r){ return r.ms >= 0; });
+  if (!rl.length) return '<p class="fnote dim">Valve\'s relays are still being measured; they appear here once they have been.</p>';
+  var html = '<div class="sechead">Valve\'s Game Relays Around The World</div><div class="wrelays">';
+  CONTINENT.forEach(function(c){
+    var mine = rl.filter(function(r){ return c[1].test(r.desc); }).sort(function(a, b){ return a.ms - b.ms; });
+    if (!mine.length) return;
+    html += '<div class="wcont"><span class="splab">' + c[0] + '</span><ol>' + mine.slice(0, 5).map(function(r, i){
+      return sk ? '<li><span><span class="sk skt" style="width:' + (40 + i * 13 % 35) + '%"></span></span><b><span class="sk skt" style="width:2.6em"></span></b></li>'
+                : '<li><span>' + esc(r.desc.replace(/\s*\(.*\)$/, "")) + '</span><b style="color:' + msInk(r.ms) + '">' + r.ms + 'ms</b></li>';
+    }).join("") + '</ol></div>';
+  });
+  return html + '</div>';
 }
 function openWorld(){
-  openTool(WORLDTITLE, worldSkeleton(), 0, "world", "", "side");
   clearTimeout(worldTimer);
-  var asked = 0;
-  var poll = function(){
-    if (toolMode !== WORLDTITLE) return;
-    fetch("/world.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(w){
+  /* what the engine already knows sets the page's shape before anything is asked */
+  fetch("/world.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).catch(function(){ return null; }).then(function(w0){
+    openTool(WORLDTITLE, worldSkeleton(w0), 0, "world", "", "side");
+    var asked = "";
+    var poll = function(){
       if (toolMode !== WORLDTITLE) return;
-      if (w.rows && w.rows.length && (!w.busy || asked)) renderWorld(w);
-      /* each answer, once it lands, is asked again a moment later */
-      if (!w.busy && w.updated !== asked){ asked = w.updated; worldTimer = setTimeout(function(){ if (toolMode === WORLDTITLE){ api("/world", {}); poll(); } }, WORLDEVERY); return; }
-      worldTimer = setTimeout(poll, 600);
-    }).catch(function(){ worldTimer = setTimeout(poll, 2000); });
-  };
-  asked = "";
-  api("/world", {}).then(function(){ setTimeout(poll, 400); });
+      fetch("/world.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(w){
+        if (toolMode !== WORLDTITLE) return;
+        if (w.rows && w.rows.length && (!w.busy || asked)) renderWorld(w);
+        /* each answer, once it lands, is asked again a moment later */
+        if (!w.busy && w.updated !== asked){ asked = w.updated; worldTimer = setTimeout(function(){ if (toolMode === WORLDTITLE){ api("/world", {}); poll(); } }, WORLDEVERY); return; }
+        worldTimer = setTimeout(poll, 600);
+      }).catch(function(){ worldTimer = setTimeout(poll, 2000); });
+    };
+    api("/world", {}).then(function(){ setTimeout(poll, 400); });
+  });
 }
 function renderWorld(w){
   var rows = w.rows || [];
@@ -4811,7 +4880,7 @@ function renderWorld(w){
   /* quickest first within each state, so the board reads top to bottom */
   var sorted = rows.slice().sort(function(a, b){ return (a.ms < 0) - (b.ms < 0) || a.ms - b.ms; });
   var html = '<div class="wohead">' + verdict(level, esc(say)).replace('class="tverd', 'class="tverd top') +
-    '<p class="wlive">Live while this is open: each one is asked again every few seconds, three times, and the middle time is shown. Last asked at ' + esc(w.updated) + '.</p></div>' +
+    '<p class="wlive">' + WORLDLIVE + 'Last asked at ' + esc(w.updated) + '.</p></div>' +
     '<div class="wgrid">' + sorted.map(function(r){
       var lvl = r.ms < 0 ? "bad" : r.ms < 120 ? "ok" : r.ms < 260 ? "warn" : "bad";
       return '<div class="wsvc ' + lvl + '"><span class="wlogo">' + brandMark(window.BRANDOF && BRANDOF[r.name], r.name, 34) + '</span>' +
@@ -4819,18 +4888,7 @@ function renderWorld(w){
                   : '<em class="wms" style="color:' + msInk(r.ms) + '">' + r.ms + '<i>ms</i></em>') +
         '<div class="wsn"><b>' + esc(r.name) + '</b><span>' + esc(r.who) + '</span></div></div>';
     }).join("") + '</div>';
-  var rl = (w.relays || []).filter(function(r){ return r.ms >= 0; });
-  if (rl.length){
-    html += '<div class="sechead">Valve\'s Game Relays Around The World</div><div class="wrelays">';
-    CONTINENT.forEach(function(c){
-      var mine = rl.filter(function(r){ return c[1].test(r.desc); }).sort(function(a, b){ return a.ms - b.ms; });
-      if (!mine.length) return;
-      html += '<div class="wcont"><span class="splab">' + c[0] + '</span><ol>' + mine.slice(0, 5).map(function(r){
-        return '<li><span>' + esc(r.desc.replace(/\s*\(.*\)$/, "")) + '</span><b style="color:' + msInk(r.ms) + '">' + r.ms + 'ms</b></li>';
-      }).join("") + '</ol></div>';
-    });
-    html += '</div>';
-  } else html += '<p class="fnote dim">Valve\'s relays are still being measured; they appear here once they have been.</p>';
+  html += worldRelays(w.relays, false);
   setBody($("tBody"), html);
 }
 /* ---- your last 24 hours ----

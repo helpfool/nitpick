@@ -134,7 +134,7 @@ body.raildrag,body.raildrag *{cursor:ew-resize !important}
   transition:opacity var(--dur-enter) var(--ease),left var(--dur-move) var(--ease),outline-color var(--dur-data) var(--ease)}
 .poster::before,.poster::after{content:"";position:absolute;inset:0}
 .poster::before{inset:calc(var(--sp-16) * -1);background:var(--poster,none) center 22% / cover no-repeat;
-  filter:blur(5px);transition:filter var(--dur-data) var(--ease)}  /* raw-ok: the backdrop's blur, not spacing */
+  filter:blur(5px);transition:filter var(--dur-data) var(--ease);transform:var(--drift,none);will-change:transform}  /* raw-ok: the backdrop's blur, not spacing */
 body.posterview .poster::before{filter:none}
 body.posterview .poster{outline-color:color-mix(in srgb,var(--txt) 10%,transparent)}
 body.posterview .poster::after{opacity:0}
@@ -692,6 +692,8 @@ body.ringed :focus-visible{outline:none}
 .tverd .ti,.lnote .ic{flex:none;margin-top:calc((1lh - 16px) / 2)}  /* raw-ok: 16px is the icon, not spacing */
 .tverd.ok{color:var(--fastInk)} .tverd.warn{color:var(--slowInk)} .tverd.bad{color:var(--badInk)}
 .tverd.top{margin:0 0 var(--sp-8);padding-top:0}
+/* a route's story is held two lines from the start, so the steps under it never move */
+#tBody .tverd.top:has(+ .fnote + .route),#tBody .tverd.top:has(+ .route){min-height:2lh}
 /* column shapes, one per tab */
 .c-dns .srow{grid-template-columns:16px minmax(72px,1fr) minmax(34px,.9fr) 44px}
 .c-relay .srow{grid-template-columns:16px minmax(96px,1.3fr) minmax(34px,1fr) 50px auto}
@@ -2184,12 +2186,19 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
   --sk-railbg:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
   --sk-sidebg:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
   --sk-cardborder:var(--bw-1) solid var(--glass-ring); --sk-sideborder:var(--bw-1) solid var(--glass-ring);
-  --sk-cardshadow:inset 0 var(--bw-1) 0 var(--glass-edge-top);
+  /* nothing in this look is flat: every surface stands off what is under it on a soft shadow */
+  --sk-cardshadow:inset 0 var(--bw-1) 0 var(--glass-edge-top),0 3px 8px rgba(1,4,9,.45),0 18px 40px rgba(1,4,9,.55);
   --sk-openshadow:var(--glass-shadow),inset 0 var(--bw-1) 0 var(--glass-edge-top);
+  --gl-raise:inset 0 var(--bw-1) 0 rgba(255,255,255,.07),0 1px 3px rgba(1,4,9,.32),0 6px 16px rgba(1,4,9,.26);
+  --gl-ctl:inset 0 var(--bw-1) 0 rgba(255,255,255,.1),0 1px 2px rgba(1,4,9,.36),0 3px 8px rgba(1,4,9,.26);
+  --gl-lift:inset 0 var(--bw-1) 0 rgba(255,255,255,.16),0 4px 10px rgba(1,4,9,.38),0 14px 30px rgba(1,4,9,.34);
+  --sk-sideshadow:6px 0 24px rgba(1,4,9,.32);
+  --sk-btshadow:var(--gl-ctl); --sk-icoshadow:var(--gl-ctl);
+  --sk-fieldshadow:inset 0 1px 3px rgba(1,4,9,.4);
   --sk-edgehi:rgba(255,255,255,.17);
-  --sk-icobg:rgba(240,246,252,.05); --sk-icoborder:var(--bw-1) solid rgba(240,246,252,.06); --sk-icohover:rgba(240,246,252,.13);
-  --sk-tilebg:rgba(240,246,252,.03); --sk-tileborder:var(--bw-1) solid rgba(240,246,252,.09); --sk-tilerad:var(--r-md); --sk-tileshadow:none;
-  --sk-fieldbg:rgba(1,4,9,.34); --sk-fieldborder:var(--bw-1) solid rgba(240,246,252,.13); --sk-fieldrad:var(--r-md); --sk-fieldshadow:none;
+  --sk-icobg:rgba(240,246,252,.05); --sk-icoborder:var(--bw-1) solid rgba(240,246,252,.06); --sk-icohover:rgba(240,246,252,.05);
+  --sk-tilebg:rgba(240,246,252,.04); --sk-tileborder:var(--bw-1) solid rgba(240,246,252,.09); --sk-tilerad:var(--r-md); --sk-tileshadow:var(--gl-raise);
+  --sk-fieldbg:rgba(1,4,9,.34); --sk-fieldborder:var(--bw-1) solid rgba(240,246,252,.13); --sk-fieldrad:var(--r-md);
   --sk-btaltbg:rgba(240,246,252,.08); --sk-btaltborder:var(--bw-1) solid rgba(240,246,252,.07); --sk-btrad:var(--r-md);
   --sk-popbg:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom)); --sk-popborder:var(--bw-1) solid var(--glass-ring);
   --sk-popshadow:var(--glass-shadow),inset 0 var(--bw-1) 0 var(--glass-edge-top);
@@ -2198,6 +2207,18 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
 }
 /* over a poster the header's words keep their contrast */
 :root:not([data-skin]) header{text-shadow:0 1px 2px rgba(1,4,9,.55)}
+/* rows stand apart as raised strips, never on a hairline */
+:root:not([data-skin]) :is(.nrow,.htr){border-top:0;margin-top:var(--sp-8);padding-inline:var(--sp-16);border-radius:var(--r-md);background:rgba(240,246,252,.035);box-shadow:var(--gl-raise)}
+:root:not([data-skin]) .hoodwin .nlist{row-gap:0}
+:root:not([data-skin]) .evts li{background:rgba(240,246,252,.03);box-shadow:var(--gl-raise)}
+:root:not([data-skin]) :is(.seg,.chip,.tag,.badge,.tile,.mtusz,.wsvc,.hdstat,.sktile.on){box-shadow:var(--gl-raise)}
+:root:not([data-skin]) .seg > .ind,:root:not([data-skin]) .setnav > .ind{box-shadow:var(--gl-ctl)}
+/* a button pointed at comes closer: it rises on a deeper shadow, and keeps its colour */
+:root:not([data-skin]) :is(.btn,.tb,.minibtn,.addbtn,.nadd,.away,.bxchip,.hicon,.pcol,.mo .x,.dclose,.mo h2 .goback,.dacts .edit,.hsplit,.abcopy,.rchev,.mtusz,.wsvc,.wrow,.hc){
+  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease),box-shadow var(--dur-state) var(--ease),transform var(--dur-state) var(--ease)}
+:root:not([data-skin]) :is(.btn,.tb,.minibtn,.addbtn,.nadd,.away,.bxchip,.hicon,.pcol,.mo .x,.dclose,.mo h2 .goback,.dacts .edit,.hsplit,.abcopy,.rchev,.mtusz,.wsvc,.wrow):not([disabled]):hover{
+  box-shadow:var(--gl-lift);transform:translate3d(0,-1px,0);filter:none}
+:root:not([data-skin]) :is(.btn,.tb,.minibtn,.addbtn,.nadd,.hicon,.pcol,.mo .x,.dclose):not([disabled]):active{box-shadow:var(--gl-ctl);transform:none}
 :root:not([data-skin]) .card.open .tag{background:var(--panel)}
 :root:not([data-skin]) .hop .node{background:var(--elev)}
 
