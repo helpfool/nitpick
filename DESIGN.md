@@ -767,10 +767,11 @@ helpers that move things (`handoff`, `swapContent`, `swapText`,
   either side of upright over `--dur-wiggle`, on `--ease-swing`, each a
   little out of step. Put back, each swings home before it stops.
 - **Poster view.** Three clicks on the bare board, in any character. Entering
-  it, any open column folds first, from whatever state the board was in. In
-  the row layout the rows do not pile: each one, in its own place, shrinks
-  from its right edge leftwards over `--dur-pile` until only its name and
-  its ping are left, small, and comes back out on the same snap as the pile.
+  it, Live events folds first, from whatever state the board was in. In
+  the row layout the rows do not pile: they gather into one column at the
+  bottom left of the board, one under another in the board's order, each
+  down to its name and its ping, all one size and an even `--sp-8` apart,
+  over `--dur-pile`, and go back out on the same snap as the pile.
   The pile opens and closes under the pointer on
   `--ease` over `--dur-pile`. Brought back, the whole stack goes home at
   once in one movement over `--dur-unpile` on `--ease-snap`: every watch
@@ -905,8 +906,10 @@ line of its own just under it, with its answers, and stays until answered.
 ## Watches
 
 The things on the board are **watches**: what they watch today is an address,
-and the word holds when they watch a program too. The two columns beside them,
-Live events and Under the hood, are the only things called panels. The
+and the word holds when they watch a program too. The column beside them,
+Live Events, is the only thing called a panel; Under The Hood is a window
+the sidebar opens, like the speed test, with its eight checks as a row of
+tabs, each page saying first what that check is and when to look at it. The
 header's main button is one surface in two halves split by a hairline:
 **Watches** opens the Watches window, and its **plus** adds one at once. In
 poster view only the plus is left, as one of the icons. The Watches window
@@ -929,9 +932,30 @@ row's right edge and runs left, fading out just under the last of the words.
 The choice is kept. Both carry the skin and everything a watch does:
 dragging, opening, slow and down, and poster view.
 
-**A folded column shows no selection and no counts**: each Under the hood
-tab is its icon and its dot, and Live events each kind's icon, lit while
-there is any.
+**A folded column shows no selection and no counts**: Live Events folded is
+each kind's icon, lit while there is any. Its strip is always on its left,
+wherever it stands; only the fold button keeps to the outer edge. Folding
+and opening, its content keeps its open width and travels with the inner
+edge, sliding out under the outer one, so nothing is cut off.
+
+**Watches stand apart.** Between two watches is the skin's gap and a step
+more (`--board-gap`), so each box is a little smaller in the same board and
+its shadow has room. **Held, a watch can be thrown away**: a bin waits in
+the board's bottom right corner while one is held and turns red under it;
+let go there and the watch goes at once, and a note in the same corner
+offers it back for six seconds, history and all (the engine keeps a removed
+watch for a minute).
+
+**Every title has a capital on every word**, short words included: window
+titles, the sidebar, tabs, section headings, column heads, field names and
+buttons. Sentences, notes, values and the options in a list do not.
+
+**A window that loads is laid out in full from its first frame.** Its
+placeholder holds every block of the finished page in the same place at the
+same size, its lines of description included, and what arrives is put in
+place with only a fade; nothing moves. A window whose data is already on
+this PC (every check, the session report, the release notes) is fetched
+first and opens with it.
 
 **A watch is checked once a second**, everywhere. An open watch alone has a
 1s / 200 ms switch right above its chart, off every time it opens and back
@@ -999,9 +1023,12 @@ is a colour from outside this system, on a surface the system chose.
 Disabled state is expressed with real colours, never with `opacity` — opacity
 compounds when elements nest and drags the background through.
 
-**Shadows.** One. A card that is picked up sits on `--lift`, a very soft
-shadow, while it is held, as MOTION.md asks; nothing else in the interface has
-a drop shadow, an inset highlight or a glow. Elevation is carried by the Gray surface
+**Shadows.** One, outside the skins. A card that is picked up sits on `--lift`, a very soft
+shadow, while it is held, as MOTION.md asks; nothing else in the product's own
+interface has a drop shadow, an inset highlight or a glow. The skins set their
+own depth: in Glass nothing is flat, so every watch, row, tile and control
+stands off what is under it on a soft shadow, and a control pointed at rises
+on a deeper one rather than changing colour. Elevation is carried by the Gray surface
 ladder — the inset black behind 9 behind 8 — plus a 1px Gray 7 border. A surface that lifts
 moves **up a step**, it does not grow a shadow: a card picked up goes Gray 9 →
 Gray 8.
@@ -1132,12 +1159,19 @@ the skin writes in. Switching cross-fades the whole window, unless Windows'
 animation effects are off.
 
 Appearance in Settings is built around them: the five characters first, each
-standing whole, head to foot, with nothing behind. The one worn now is in
-full colour with a bar under its name; the others wait greyed until pointed
-at; one clicked stands in colour with its bar dashed while a confirmation
-shows it beside its look, two watches drawn in it, and only confirming puts
-it on. Under them, what the chosen character can change: for Nyx Arai the
-game posters, for the others nothing yet, and nothing is shown.
+standing whole, head to foot, every one at full strength. The one worn now
+stands on a lit ground on a tile of its own and says so; one clicked stands
+on dashed ground. Pointed at, a character grows a little from its feet; it
+never rises. Under them, the chosen look drawn in itself over its own
+background: two watches and the controls it restyles. The character is never
+drawn twice. One button at the bottom right names what it will do, Switch To
+and the name, and only it puts the look on. For Nyx Arai the game posters
+follow.
+
+Every character's background drifts: a few pixels across and a breath of
+scale over a few minutes, in steps under a third of a pixel twice a second,
+so it is never seen moving and costs under one percent of a core. It cannot
+be changed; Nyx Arai alone can show a game's poster in its place.
 
 ## Licensing
 

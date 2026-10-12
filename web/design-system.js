@@ -559,8 +559,8 @@ var COMPONENTS = [
     ["default",  '<div class="seg"><button>One</button><button class="on">Two</button><button>Three</button></div>'],
     ["selected", '<div class="seg"><button class="on">Selected</button><button>Other</button></div>']
   ]],
-  ["Tabs", ["tabs"], [
-    ["default",  '<div class="prail" style="height:auto"><div class="tabs"><button class="on"><span class="tic"><i class="tdot ok"></i></span><span class="tlab">Address book</span><em class="tcount"></em></button><button><span class="tic"><i class="tdot warn"></i></span><span class="tlab">Spikes</span><em class="tcount warn">2</em></button></div></div>']
+  ["Tabs", ["htabs"], [
+    ["default",  '<nav class="tabs htabs" style="margin:0;width:100%"><button class="on"><span class="tic"><i class="tdot ok"></i></span><span class="tlab">Address Book</span><em class="tcount ok"></em></button><button><span class="tic"><i class="tdot warn"></i></span><span class="tlab">Spikes</span><em class="tcount warn">2</em></button><button><span class="tic"><i class="tdot idle"></i></span><span class="tlab">FPS</span><em class="tcount idle"></em></button></nav>']
   ]],
   ["Pill", ["pill"], [
     ["all clear", '<div class="pill ok"><span class="dot"></span>Online</div>'],
