@@ -442,6 +442,7 @@ RAW_KEEP = 900          # probes kept behind each card for the raw view: 15 minu
 RESOLVE_EVERY = 60      # seconds between fresh name lookups
 FINE_KEEP = 300         # 200 ms probes kept for the open watch's chart: one minute
 FAST_HOLD = 4.0         # seconds the 200 ms lane runs on without the window asking again
+GONE_KEEP = 60          # seconds a removed watch is kept, history and all, so it can be put back
 
 
 class Target:
@@ -678,6 +679,7 @@ class State:
         self.netinfo = {"gateway": "", "resolvers": [], "isp": "", "ready": False}
         self.seen_ips = {}
         self.meta = {}                    # skipped version, last version run
+        self.gone = {}                    # key -> (Target, when): a watch just removed, kept for an undo
         self.load()
 
     def load(self):
@@ -3643,6 +3645,10 @@ class Handler(BaseHTTPRequestHandler):
                         if t.cfg.get("host") != cfg.get("host"):
                             t.ip = ""
                         t.cfg = dict(cfg)
+                    elif t.key in S.gone:
+                        # put back moments after it went: the same watch, its history with it
+                        t = S.gone.pop(t.key)[0]
+                        t.cfg = dict(cfg)
                     fresh.append(t)
                 # past the limit, the newest additions are the ones left out; an edit is never one
                 cap = max(MAX_BOXES, len(before))
@@ -3652,6 +3658,10 @@ class Handler(BaseHTTPRequestHandler):
                         break
                     fresh.remove(extra[-1])
                 S.targets = fresh
+                now = time.monotonic()
+                for k, t in old.items():
+                    S.gone[k] = (t, now)
+                S.gone = {k: v for k, v in S.gone.items() if now - v[1] < GONE_KEEP}
                 S.fresh = False
                 S.save()
             fill_dyn()
