@@ -7,6 +7,41 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.6.0 — The header is the window, real glass, and a speed dial
+
+- Nitpick's window has no Windows title bar any more: the header is the
+  title bar. Drag it to move the window, double-click it to maximise, and
+  right-click it for the window menu. Minimise, maximise and close sit at
+  its far right, and pointing at maximise opens Windows' snap layouts.
+- In Iris Valmont the window is real glass over your desktop, with a soft
+  shadow around it. Where Windows can't do glass, it is solid instead.
+- Every Windows icon is now Nit's body on a clear background, with the same
+  room around it at every size.
+- The status tag in the header and the alerts that slide in wear each
+  character's look. Every alert has a symbol for its kind, a title, and a
+  second line under it.
+- Titles are capitalised everywhere, Live Events opens with everything
+  shown, and pressing a scrollbar never picks up a watch or a panel.
+- The sidebar is a panel of its own, with the same surface, edge, corners
+  and shadow as the panels on the board, in every character.
+- The board is lined up: watches share one gap and one edge, and in rows the
+  tags stack, the long ones fade out, and switching between grid and rows
+  ripples across the board.
+- A watch you pick up lifts on one smooth curve while the others tremble,
+  and the background behind the watches is blurred to colour and light.
+- The speed test has a live dial, a loaded latency reading, four ratings
+  (browsing, gaming, streaming and calls) with the sources they come from,
+  your best results, a history kept for good, and a summary you can share.
+- About gives its live line a strip of its own, so nothing sits on it.
+- Appearance previews a character while you point at it. Alerts now reads at
+  a glance: what alerts you and how, in one line, then a row for each kind.
+- Easter Eggs holds twenty, numbered, with a riddle for each locked one and
+  a button to start the hunt again.
+- Iris Valmont's corners and buttons are rounder and quieter, Nyx Arai's
+  neon glows and buzzes like the real thing, the heavy dim keeps shapes
+  only, and loading placeholders shimmer.
+- Code and styles nothing used any more are gone.
+
 ## 2.5.0 — Under The Hood in the sidebar, a bin, and pages redone
 
 - Under The Hood is now an ordinary item in the sidebar. It opens a window
