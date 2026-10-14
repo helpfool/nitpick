@@ -529,7 +529,6 @@ function finishWelcome(){
   var reg = W.country ? regionOf(W.country) : "";
   try {
     localStorage.setItem("nit.welcomed", "done");
-    if (W.country) localStorage.setItem("nit.country", W.country);
   } catch(e){}
   if (reg && typeof saveLoc === "function"){
     var r = regionById(reg); if (r) saveLoc({region:r.id, name:r.name, how:"welcome"});
@@ -544,14 +543,6 @@ function finishWelcome(){
     notifyConfirm(n ? "Added " + n + (n === 1 ? " watch" : " watches") + " to your board." : left ? "The board is full." : "Your board already had all of these.",
                   left ? "The board holds " + MAXBOXES + " watches at most, so " + left + (left === 1 ? " was" : " were") + " left out. Nothing you had was removed." : "Nothing you had was removed.");
   });
-}
-/* once Valve's relays are measured, the closest one joins the board, once */
-function placeWantedRelay(d){
-  var want = false; try { want = localStorage.getItem("nit.wantRelay") === "1"; } catch(e){}
-  if (!want || !d.relays || d.relays.status !== "done" || !(d.relays.best || []).length) return;
-  try { localStorage.removeItem("nit.wantRelay"); } catch(e){}
-  var r = d.relays.best[0]; if (r.ms < 0) return;
-  addTarget("Valve relay - " + (r.desc || r.code), r.ip, "GAME", 120, "icmp", 0);
 }
 /* the board arrives once there is something to show, and never behind the welcome */
 function revealBoard(){

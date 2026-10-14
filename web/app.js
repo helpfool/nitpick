@@ -2083,7 +2083,6 @@ function render(d){
   if ($("ovWatches").classList.contains("show")) paintWatches();
   if (detailKey) refreshDetailStats();
   if (toolMode === CONNTITLE && d.conns && d.conns.updated) renderConns(d.conns);
-  placeWantedRelay(d);
 }
 
 /* "01:05:09" from the engine, as a person would say it */
