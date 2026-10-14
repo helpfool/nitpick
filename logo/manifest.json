@@ -115,8 +115,8 @@
     },
     {
       "file": "favicon.svg",
-      "width": 476,
-      "height": 476,
+      "width": 256,
+      "height": 256,
       "use": "both",
       "background": false,
       "also": "assets/icon.svg"
@@ -125,35 +125,37 @@
       "file": "favicon-16.png",
       "width": 16,
       "height": 16,
-      "use": "dark",
-      "background": true
+      "use": "both",
+      "background": false
     },
     {
       "file": "favicon-32.png",
       "width": 32,
       "height": 32,
-      "use": "dark",
-      "background": true
+      "use": "both",
+      "background": false
     },
     {
       "file": "apple-touch-icon-180.png",
       "width": 180,
       "height": 180,
-      "use": "dark",
-      "background": true
+      "use": "both",
+      "background": false
     },
     {
       "file": "nitpick.ico",
       "width": 256,
       "height": 256,
-      "use": "dark",
-      "background": true,
+      "use": "both",
+      "background": false,
       "sizes": [
         16,
+        20,
+        24,
         32,
+        40,
         48,
         64,
-        128,
         256
       ],
       "also": "assets/nitpick.ico"

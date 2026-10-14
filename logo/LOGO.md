@@ -19,12 +19,12 @@ The shape lives in two files in `logo/source`:
 | File | What it holds |
 | --- | --- |
 | `source/eye.js` | How an eye is drawn: its corners, how far a corner may reach, its edges and how one eye is mirrored into the other. |
-| `source/shape.json` | The nine values below: the logo's sizes and its two colours. |
+| `source/shape.json` | The values below: the logo's sizes, Nit's body and the colours. |
 
 These are the only two files a person edits. Everything else is made from them.
 If this page and those files ever disagree, the files are right.
 
-## The nine values
+## The values
 
 All sizes are in the same units, the drawing units of the logo files.
 
@@ -39,6 +39,12 @@ All sizes are in the same units, the drawing units of the logo files.
 | `boxHeight` | The height of that frame: 208, exactly one eye's height. |
 | `lightColor` | The eye colour for white or light backgrounds: black. |
 | `darkColor` | The eye colour for black or dark backgrounds: white. |
+| `bodyRoundness` | How far each corner of Nit's body runs along its edge: 0.4, 40%. |
+| `bodyEyeSpan` | How wide the eye pair is on his body: 0.62, 62% of the body's width. |
+| `bodyEyeY` | Where the pair's centre sits: 0.435, 43.5% of the way down his body. |
+| `iconMargin` | The clear margin round the body in every icon: 0.0625 of the icon's side on each side, in whole pixels (1 at 16, 2 at 32, 3 at 48, 16 at 256). |
+| `bodyColor` | His body: charcoal, `#111113`, the app's `--robot`. |
+| `bodyEdgeColor` | The hairline round his body, so it shows on a dark taskbar: `#2E2F31`. |
 
 The dark background in the icons and the social preview is not one of these
 values. It is read from the darkest Gray in `DESIGN.md`.
@@ -52,7 +58,7 @@ tenth of every edge always stays straight and two corners never merge.
 On the mark the corners take that full 45%: about 97 units along the top and
 bottom, about 94 down the sides.
 
-The corner reach is not one of the nine values. It lives in `source/eye.js`,
+The corner reach is not one of these values. It lives in `source/eye.js`,
 the shared code that draws every shape: the logo files, both of Nit's eyes in
 every face, his body, the About window's eyes and the gallery. Change it and
 all of them change together.
@@ -67,16 +73,29 @@ moment. When the shape changes, Nit changes with it.
 His body follows these rules:
 
 - **Body roundness: 40% of each edge.** Each corner of his body runs 40% of the
-  way along each edge. It is set in `web/robot.js` and drawn by the same shared
+  way along each edge (`bodyRoundness`). It is drawn by the same shared
   corner code as the eyes, so it obeys the same 45% corner reach, and a change to
   that reach reshapes his body too.
 - **Body size: 88% of his drawing area.** The rest is room to bounce and nod
   without being cut off at the top or bottom.
-- **Eye width: 62% of his body.** The pair on his body is exactly the logo's
+- **Eye width: 62% of his body** (`bodyEyeSpan`). The pair on his body is exactly the logo's
   pair, scaled until it spans 62% of the body's width. The eyes keep the logo's
   width, height and gap in proportion.
-- **Eye height: centred 43.5% of the way down his body**, slightly above the
-  middle.
+- **Eye height: centred 43.5% of the way down his body** (`bodyEyeY`),
+  slightly above the middle.
+
+## The icon is Nit's body; beside the name, the bare eyes
+
+Wherever Windows or a browser shows Nitpick as an icon, the icon is **Nit's
+body**: the rounded charcoal square with the logo's pair on it, exactly where it
+sits on him. That covers the program file and its shortcut, the taskbar, the
+window, the browser tab and a phone's home screen. Every icon has a clear
+background, so his rounded corners show, and the same margin on every side.
+
+Beside the product name, as in the app's sidebar and the download page's
+header, the **bare eyes** are used, with no body round them.
+
+Until 2.6.0 the icon was the bare eyes on a filled dark square. That is gone.
 
 ## The resting face carries no expression
 
@@ -138,14 +157,14 @@ These are cropped tight to the eyes. Leave your own space around them.
 
 | File | Use it for |
 | --- | --- |
-| `favicon.svg` | The browser tab icon. It switches to black eyes when the browser uses a light theme and white eyes when it uses a dark one. |
-| `favicon-16.png`, `favicon-32.png` | Tab icons for older browsers that can't use the SVG one. White eyes on a dark square, so they show on light and dark tabs alike. |
-| `apple-touch-icon-180.png` | The icon an iPhone or iPad shows when someone adds the site to their home screen. White eyes on the darkest background colour from `DESIGN.md`. |
-| `nitpick.ico` | The Windows app icon. One file that holds every size Windows asks for, each white eyes on a dark square, so it shows on light and dark taskbars alike. |
+| `favicon.svg` | The browser tab icon: Nit's body. |
+| `favicon-16.png`, `favicon-32.png` | Tab icons for older browsers that can't use the SVG one: Nit's body. |
+| `apple-touch-icon-180.png` | The icon an iPhone or iPad shows when someone adds the site to their home screen: Nit's body. |
+| `nitpick.ico` | The Windows app icon, for the program file, its shortcut, the taskbar and the window. One file that holds every size Windows asks for, 16, 20, 24, 32, 40, 48, 64 and 256, each Nit's body on a clear background. |
 | `social-preview-1280x640.png` | The picture shown when the site or repo link is shared (for example the GitHub social preview). White eyes on the darkest background colour from `DESIGN.md`. |
 
-The icons and the social preview fill their whole square or rectangle with the
-darkest Gray from `DESIGN.md`. All other files have a see-through background.
+The social preview fills its whole rectangle with the darkest Gray from
+`DESIGN.md`. Every other file, the icons included, has a see-through background.
 
 Three of these are also copied into the app's `assets` folder by the command
 below: `nit-eyes-on-light.svg` as `assets/logo.svg` (the mark in the app's

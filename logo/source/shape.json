@@ -6,6 +6,12 @@
   "scowlDrop": 0,
   "boxWidth": 476,
   "boxHeight": 208,
+  "bodyRoundness": 0.4,
+  "bodyEyeSpan": 0.62,
+  "bodyEyeY": 0.435,
+  "iconMargin": 0.0625,
   "lightColor": "#000000",
-  "darkColor": "#FFFFFF"
+  "darkColor": "#FFFFFF",
+  "bodyColor": "#111113",
+  "bodyEdgeColor": "#2E2F31"
 }
