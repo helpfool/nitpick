@@ -7,6 +7,19 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.6.1 — Only Nitpick in its window, and watch corners that fit
+
+- Nothing of Windows' own window shows any more: its minimise, maximise and
+  close buttons no longer show faintly through Iris Valmont's glass, there
+  is no strip of frame round the app and no light border on it, in any
+  character. The app fills the window edge to edge, with Windows' own round
+  corners, shadow and glass.
+- Every edge and corner of the window resizes it.
+- Iris Valmont's watches have their character's own corner again, the same
+  at any window size, so a name never pokes out past it.
+- Restored from the taskbar, the window keeps its size, and it always shows
+  the app instead of, now and then, an empty window.
+
 ## 2.6.0 — The header is the window, real glass, and a speed dial
 
 - Nitpick's window has no Windows title bar any more: the header is the
