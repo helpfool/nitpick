@@ -92,6 +92,22 @@ var ICONPATH = {
   chevronDown: '<path d="M6 9l6 6 6-6"/>',
   chevronUp:   '<path d="M6 15l6-6 6 6"/>',
   close:    '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  winMin:   '<path d="M6 12.5h12"/>',
+  nDown:    '<path d="M5 9.5a10 10 0 0 1 14 0M8 13a5.6 5.6 0 0 1 8 0"/><circle cx="12" cy="16.5" r=".9"/><path d="M4 4l16 16"/>',
+  nBack:    '<path d="M5 9.5a10 10 0 0 1 14 0M8 13a5.6 5.6 0 0 1 8 0"/><circle cx="12" cy="16.5" r=".9"/><path d="M15.5 19l1.8 1.8L21 17"/>',
+  nMiss:    '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 1.5M9.5 3.5h5"/>',
+  nDns:     '<path d="M5.5 4.5h10a3 3 0 0 1 3 3v12h-10a3 3 0 0 1-3-3z"/><path d="M5.5 16.5a3 3 0 0 1 3-3h10M9.5 8h5"/>',
+  nStorm:   '<path d="M7.5 18.5h9a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6.6 9.6 4.5 4.5 0 0 0 7.5 18.5z"/><path d="M4 4l16 16"/>',
+  nEngine:  '<path d="M9 3.5v4M15 3.5v4M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0zM12 16v4.5"/>',
+  nDone:    '<circle cx="12" cy="12" r="8.5"/><path d="M8.3 12.3l2.6 2.6 4.9-5.2"/>',
+  nFull:    '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 10h16M4 15h16M10 4v16M15 4v16"/>',
+  nTwice:   '<rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8"/>',
+  nWarn:    '<path d="M10.3 4.7L3.6 16.4A2 2 0 0 0 5.3 19.4h13.4a2 2 0 0 0 1.7-3L13.7 4.7a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 16.4v.1"/>',
+  nOrder:   '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  nLost:    '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4M8.8 8.8l4.4 4.4M13.2 8.8l-4.4 4.4"/>',
+  winMax:   '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  winRestore:'<rect x="5.5" y="8.5" width="10" height="10" rx="2"/><path d="M8.5 5.5H16a2.5 2.5 0 0 1 2.5 2.5v7.5"/>',
+  winClose: '<path d="M7 7l10 10M17 7L7 17"/>',
   speed:    '<path d="M4.2 16.5a8 8 0 1 1 15.6 0"/><path d="M12 15l4-5"/><circle cx="12" cy="15.5" r="1"/>',
   mtu:      '<rect x="3.5" y="7" width="17" height="10" rx="2"/><path d="M8 7v10M12 7v10"/>',
   heat:     '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
@@ -1171,11 +1187,11 @@ function undoOffer(item, at, name){
     me.close();
     var list = boardList();
     if (boxThere(item)) return;
-    if (list.length >= MAXBOXES){ notify("The board is full.", "info", BOARDFULL); return; }
+    if (list.length >= MAXBOXES){ notify("The board is full.", "info", BOARDFULL, null, "nFull"); return; }
     list.splice(Math.min(at, list.length), 0, item);
     sfx("expand");
     api("/targets", {targets:list}).then(function(){
-      notifyConfirm(name + " is back.", "Its history came back with it.");
+      notifyConfirm(name + " is back.", "Its history came back with it.", "reset");
       tick();
     });
   });
@@ -1689,7 +1705,7 @@ function startDownload(){
   updOffered = true;
   updApi("download");
   notifyConfirm("Getting version " + (UPD ? UPD.latest : "") + ".",
-                "It downloads in the background. Carry on - nothing restarts until you say so.");
+                "It downloads in the background. Carry on - nothing restarts until you say so.", "download");
 }
 
 /* asked once, at the top of the window. No banner, no modal. */
@@ -1704,7 +1720,7 @@ function offerUpdate(u){
       if (v === "go") startDownload();
       else if (v === "skip") updApi("skip").then(function(){
         notifyConfirm("Skipped version " + u.latest + ".",
-                      "It will not come up again. The next one after it will.");
+                      "It will not come up again. The next one after it will.", "download");
       });
       /* dismissed rather than answered: leave it, and ask again next launch */
     });
@@ -1855,7 +1871,7 @@ function eggFound(id){
   eggsGot[id] = Date.now();
   try { localStorage.setItem("nit.eggs", JSON.stringify(eggsGot)); } catch(e){}
   var g = EGGS.filter(function(x){ return x.id === id; })[0];
-  notify("You found an easter egg: " + g.name + ".", "good", eggCount() + " of " + EGGS.length + " found. They are all in Settings, under Easter eggs.", "egg");
+  notify("You found an easter egg: " + g.name + ".", "good", eggCount() + " of " + EGGS.length + " found. They are all in Settings, under Easter eggs.", "egg", "sparkle");
   if (topPanel() === "ovSet" && setPageId === "eggs") paintEggs(id);
 }
 /* every slot; one just found opens out of its lock */
@@ -1956,8 +1972,7 @@ function render(d){
   if (showPaused) return;
 
   var hk = d.health === "ALL CLEAR" ? "ok" : d.health === "OUTAGE" ? "bad" : "warn";
-  $("health").className = "pill " + hk;
-  $("healthTxt").textContent = {"ALL CLEAR":"ALL CLEAR", "DEGRADED":"SOMETHING SLOW", "OUTAGE":"SOMETHING DOWN"}[d.health] || d.health;
+  setHealth(hk, {"ALL CLEAR":"All Clear", "DEGRADED":"Something Slow", "OUTAGE":"Something Down"}[d.health] || titleCase(String(d.health).toLowerCase()));
   $("diagTxt").textContent = d.diag.text; $("diag").className = "diag " + d.diag.level;
 
   watchFrameState(d.frames);
@@ -2009,6 +2024,17 @@ function render(d){
 }
 
 /* "01:05:09" from the engine, as a person would say it */
+/* the verdict's tag: its colour, and a mark that says the same without it */
+var HEALTHMARK = {ok:'<path d="M6.5 12.5l3.6 3.6L17.5 8.5"/>', warn:'<path d="M12 7v6.2M12 16.8v.1"/>',
+  bad:'<path d="M8 8l8 8M16 8l-8 8"/>', info:'<path d="M9.8 8v8M14.2 8v8"/>'};
+function setHealth(k, text){
+  var h = $("health");
+  if (h.dataset.k !== k){
+    h.dataset.k = k; h.className = "pill " + k;
+    h.querySelector(".pmk").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + HEALTHMARK[k] + '</svg>';
+  }
+  if ($("healthTxt").textContent !== text) $("healthTxt").textContent = text;
+}
 function runFor(hms){
   var p = String(hms || "").split(":").map(Number);
   if (p.length !== 3 || p.some(isNaN)) return hms || "-";
@@ -2025,7 +2051,7 @@ function paintPause(p){
   btn.className = "hicon" + (p ? " warn" : "");
   iconLabel(btn, waitingResume ? "Resuming..." : p ? "Resume testing" : "Pause testing");
   document.body.classList.toggle("paused", !!p);
-  if (p && !waitingResume){ $("health").className = "pill info"; $("healthTxt").textContent = "PAUSED"; $("diagTxt").textContent = "Frozen - nothing is being tested right now."; $("diag").className = "diag"; }
+  if (p && !waitingResume){ setHealth("info", "Paused"); $("diagTxt").textContent = "Frozen - nothing is being tested right now."; $("diag").className = "diag"; }
 }
 function clickPause(){
   if (waitingResume) return;
@@ -2461,7 +2487,7 @@ function openRig(idx){
 function rescanRelays(btn){ btn.innerHTML = 'scanning'; api("/relayscan", {}); }
 function addRelay(code, ip){
   addBoxes([{name:"Relay " + code, host:ip, group:"STEAM", highMs:250, probe:"icmp", port:0}]).then(function(got){
-    if (got.length) notifyConfirm("Watching relay " + code + " now.", "It is on the main screen, tested once a second like the rest.");
+    if (got.length) notifyConfirm("Watching relay " + code + " now.", "It is on the main screen, tested once a second like the rest.", "add");
   });
 }
 
@@ -2511,7 +2537,7 @@ function addEventRow(item){
   if (ob) ob.addEventListener("click", function(e){
     e.stopPropagation();
     var k = ob.dataset.open, c = els[k];
-    if (!cfg[k] || !c){ notify("That watch is not on the board any more.", "info", "It was removed after this happened."); return; }
+    if (!cfg[k] || !c){ notify("That watch is not on the board any more.", "info", "It was removed after this happened.", null, "nLost"); return; }
     openDetail(k);
   });
   ul.insertBefore(li, ul.firstChild);
@@ -2636,28 +2662,30 @@ function announce(ev, key){
   if (!pref.on) return;
   var where = "";
   /* the note at the top is the alert; the board itself does not flash */
-  if (e) where = "see " + cfg[key].name;
-  else if (/dns|steam ip/i.test(ev.m)) where = "see the DNS panel";
-  else where = "see live events";
+  if (e) where = cfg[key].name + ", on your board.";
+  else if (/dns|steam ip/i.test(ev.m)) where = "In Under The Hood, under Address Book.";
+  else where = "In Live Events.";
   if (!alerty) return;
   var msg = ev.m;
   if (gate === "storm"){
     msg = stormN + " connections stopped answering at once";
-    where = "your internet dropped, not the games";
+    where = "Your internet dropped, not the games.";
     who = "storm";
   }
-  showNotice(msg, ev.k, where, who);
+  showNotice(msg, ev.k, where, who, gate === "storm" ? "nStorm" : ALERTMARK[kind] || (ev.k === "good" ? "nBack" : "nDown"));
   try{ if (window.Notification && Notification.permission === "granted") new Notification("Nitpick", {body:msg, silent:true}); }catch(e2){}
 }
 
 /* ============ messages ============
    Anything the app has to say is the one line at the top of the window: an
    alert, or the confirmation of something you did. notify() is the only door. */
-function notify(msg, kind, sub, group){
-  showNotice(msg, kind === "good" || kind === "bad" ? kind : "info", sub, group || null);
+function notify(msg, kind, sub, group, ic){
+  showNotice(msg, kind === "good" || kind === "bad" ? kind : "info", sub, group || null, ic);
 }
+/* each kind of alert has its own mark, so it is known before it is read */
+var ALERTMARK = {down:"nDown", back:"nBack", timeout:"nMiss", dns:"nDns"};
 /* Confirmations of things you did yourself. Never an alert, so never gated. */
-function notifyConfirm(msg, sub){ notify(msg, "good", sub); }
+function notifyConfirm(msg, sub, ic){ notify(msg, "good", sub, null, ic); }
 /* A question: the same place at the top, with its answers, until one is
    picked or it is dismissed (null). One at a time. */
 var asking = null;
@@ -2762,7 +2790,7 @@ function setMute(on, quiet){
   b.setAttribute("aria-pressed", on ? "true" : "false");
   iconLabel(b, on ? "Sound is off. Click to turn it back on" : "Mute every sound");
   if (!quiet) notifyConfirm(on ? "Muted." : "Sound is back on.",
-                            on ? "Nitpick makes no sound until you press it again." : "Alerts that have a sound will play it.");
+                            on ? "Nitpick makes no sound until you press it again." : "Alerts that have a sound will play it.", on ? "soundOff" : "sound");
   if (!on && !quiet) sfx("toggle-on");
   if ($("swMuteAll")) $("swMuteAll").classList.toggle("on", on);
 }
@@ -2774,7 +2802,7 @@ function saveOrder(){
   var keys = Array.prototype.map.call($("cards").querySelectorAll(":scope > .card[data-key]"), function(c){ return c.dataset.key; });
   order = keys; orderSavedAt = Infinity;
   return api("/targets", {targets: keys.map(function(k){ return cfg[k]; }).filter(Boolean).map(slim)})
-    .then(function(){ orderSavedAt = Date.now(); notifyConfirm("Order saved.", "The watches come back in this order next time."); },
+    .then(function(){ orderSavedAt = Date.now(); notifyConfirm("Order saved.", "The watches come back in this order next time.", "nOrder"); },
           function(){ orderSavedAt = Date.now(); });
 }
 
@@ -2809,7 +2837,7 @@ function askRemove(c, key){
     sfx("delete");
     var list = boardList().filter(function(x){ return tkey(x.host, x.probe, x.port, x.dyn) !== key; });
     api("/targets", {targets:list}).then(function(){
-      notifyConfirm("Removed " + t.name + ".", "Its history went with it. Nothing else was touched.");
+      notifyConfirm("Removed " + t.name + ".", "Its history went with it. Nothing else was touched.", "trash");
       tick();
     });
   });
@@ -2850,12 +2878,12 @@ function saveEdit(){
   var was = editingKey, list = boardList(), item = {name:name, host:host, group:group, highMs:hi, probe:probe, port:(probe === "tcp" ? port : 0)};
   /* an address another box already watches is not taken a second time */
   var there = was && cfg[was] && boxAddr(cfg[was]) === boxAddr(item) ? null : boxThere(item, was);
-  if (there){ notify(host + " is already on the board.", "info", "It is the watch called " + there.name + "."); $("eHost").focus(); return; }
-  if (!was && list.length >= MAXBOXES){ notify("The board is full.", "info", BOARDFULL); return; }
+  if (there){ notify(host + " is already on the board.", "info", "It is the watch called " + there.name + ".", null, "nTwice"); $("eHost").focus(); return; }
+  if (!was && list.length >= MAXBOXES){ notify("The board is full.", "info", BOARDFULL, null, "nFull"); return; }
   if (was){ var i = list.findIndex(function(t){ return tkey(t.host, t.probe, t.port, t.dyn) === was; }); if (i >= 0) list[i] = item; else list.push(item); }
   else list.push(item);
   editBusy = true;
-  api("/targets", {targets:list}).then(function(){ closeEdit(); notifyConfirm(was ? "Watch updated." : "Watch added.", "Testing starts within a second."); setTimeout(tick, 1100); })
+  api("/targets", {targets:list}).then(function(){ closeEdit(); notifyConfirm(was ? "Watch updated." : "Watch added.", "Testing starts within a second.", was ? "edit" : "add"); setTimeout(tick, 1100); })
     .finally(function(){ editBusy = false; });
 }
 function deleteEdit(){
@@ -2864,7 +2892,7 @@ function deleteEdit(){
   var list = boardList().filter(function(t){ return tkey(t.host, t.probe, t.port, t.dyn) !== was; });
   editBusy = true;
   api("/targets", {targets:list}).then(function(){
-    closeEdit(); notifyConfirm("Watch removed.", "Its history goes with it. Nothing else is touched.");
+    closeEdit(); notifyConfirm("Watch removed.", "Its history goes with it. Nothing else is touched.", "trash");
     setTimeout(tick, 1100);
   }).finally(function(){ editBusy = false; });
 }
@@ -2921,7 +2949,7 @@ function boxRoom(){ return Math.max(0, MAXBOXES - boardList().length); }
 function addBoxes(items){
   var fresh = newBoxes(items), list = boardList(), room = boxRoom();
   if (fresh.length > room){
-    notify(room ? "Only " + room + (room === 1 ? " more watch fits" : " more watches fit") + " on the board." : "The board is full.", "info", BOARDFULL);
+    notify(room ? "Only " + room + (room === 1 ? " more watch fits" : " more watches fit") + " on the board." : "The board is full.", "info", BOARDFULL, null, "nFull");
     fresh = fresh.slice(0, room);
     if (!fresh.length) return Promise.resolve([]);
   }
@@ -2930,7 +2958,7 @@ function addBoxes(items){
     var there = dup[0] && boxThere(dup[0]);
     if (dup.length === 1) notify((dup[0].name || dup[0].host) + " is already on the board.", "info",
                                 there && there.name !== dup[0].name ? "It is the watch called " + there.name + "." : "It is one of the watches on the main screen.");
-    else notify(dup.length + " of these are already on the board.", "info", "Nothing was added twice.");
+    else notify(dup.length + " of these are already on the board.", "info", "Nothing was added twice.", null, "nTwice");
   }
   if (!fresh.length) return Promise.resolve([]);
   pendingAdds = pendingAdds.concat(fresh);
@@ -2968,7 +2996,7 @@ function itemWhyNot(item){
 function addTarget(name, host, group, highMs, probe, port){
   if (!host) return Promise.resolve(false);
   return addBoxes([{name:name, host:host, group:group, highMs:highMs, probe:probe, port:port}]).then(function(got){
-    if (got.length) notifyConfirm("Added " + name + ".", "It is on the main screen now.");
+    if (got.length) notifyConfirm("Added " + name + ".", "It is on the main screen now.", "add");
     return got.length > 0;
   });
 }
@@ -3107,7 +3135,7 @@ function renderHistory(){
       var a = list[+b.dataset.i];
       /* a router or provider is found on this PC again, not at the address it had */
       addBoxes([{name:a.name, host:a.dyn ? "" : a.host, dyn:a.dyn || "", group:a.group, highMs:a.highMs, probe:a.probe, port:a.port}]).then(function(got){
-        if (got.length){ notifyConfirm("Added " + a.name + ".", "It is on the main screen now."); renderHistory(); }
+        if (got.length){ notifyConfirm("Added " + a.name + ".", "It is on the main screen now.", "add"); renderHistory(); }
       });
     });
   });
@@ -3311,7 +3339,7 @@ function stopFrames(){ api("/frames", {action:"stop"}).then(function(){ setTimeo
 function openReport(){
   /* the engine holds it: fetched first, the window opens with it in place */
   fetch("/report.json").then(function(r){ return r.json(); }).then(function(rp){
-    if (!rp || !rp.stats){ notify("Nothing captured yet.", "info", "Start measuring from the FPS tab in Under The Hood while a game is running, and the report fills itself in."); return; }
+    if (!rp || !rp.stats){ notify("Nothing captured yet.", "info", "Start measuring from the FPS tab in Under The Hood while a game is running, and the report fills itself in.", null, "info"); return; }
     var st = rp.stats;
     $("rpTitle").textContent = rp.game ? rp.game + " - Session Report" : "Session Report";
     $("rpBody").innerHTML =
@@ -3615,7 +3643,7 @@ function saveSlow(key, v){
   list[i].highMs = v;
   slowHold = {key:key, v:v, until:Date.now() + 6000};
   api("/targets", {targets:list}).then(function(){
-    notifyConfirm("Slow above is now " + v + "ms.", "The same as changing it in Edit. Testing carries on as before.");
+    notifyConfirm("Slow above is now " + v + "ms.", "The same as changing it in Edit. Testing carries on as before.", "edit");
     setTimeout(tick, 300);
   });
 }
@@ -4155,12 +4183,14 @@ function buildAlerts(){
    leaves on its own; it never waits to be closed. The same thing again
    while it is up adds a count instead of a second line. */
 var NOTICE_MS = 4600, noticeTimer = null, noticeWho = null, noticeN = 1;
-function showNotice(msg, kind, sub, who){
+function showNotice(msg, kind, sub, who, ic){
   var n = $("notice");
   if (noticeTimer) clearTimeout(noticeTimer);
   noticeWho = who || null; noticeN = 1;
   n.className = "notice k-" + (kind === "good" ? "ok" : kind === "bad" ? "bad" : "info");
-  n.innerHTML = '<i class="dot"></i><b>' + esc(msg) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '<em class="xn"></em>';
+  n.style.setProperty("--life", NOTICE_MS + "ms");
+  n.innerHTML = '<span class="nmark" aria-hidden="true">' + icon(ic || (kind === "good" ? "nDone" : kind === "bad" ? "nDown" : "info"), 20) + '</span>' +
+    '<span class="ntx"><b>' + esc(msg) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span><em class="xn"></em><i class="nlife" aria-hidden="true"></i>';
   placeNotice();
   void n.offsetWidth;
   n.classList.add("on");
@@ -4805,7 +4835,7 @@ function renderConns(c){
 }
 function addConn(ip, port){
   addBoxes([{name:ip, host:ip, group:"STEAM", highMs:300, probe:"tcp", port:port}]).then(function(got){
-    if (got.length){ closeTool(); notifyConfirm("Watching " + ip + " now.", "It is on the main screen, tested once a second alongside everything else."); }
+    if (got.length){ closeTool(); notifyConfirm("Watching " + ip + " now.", "It is on the main screen, tested once a second alongside everything else.", "add"); }
   });
 }
 /* ============ game servers worldwide ============
@@ -5086,7 +5116,7 @@ function burnReset(){
 function resetStats(){
   return api("/control", {action:"reset"}).then(function(){
     Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
-    notifyConfirm("Stats reset.", "The averages start meaning something again after a minute or two."); setTimeout(tick, 1100);
+    notifyConfirm("Stats reset.", "The averages start meaning something again after a minute or two.", "reset"); setTimeout(tick, 1100);
   });
 }
 
@@ -5110,7 +5140,7 @@ var DANGER = [
        : nameList(sel) + (sel.length === 1 ? " stops" : " stop") + " being tested, and " + (sel.length === 1 ? "its" : "their") + " history goes too. Every other watch stays."; },
    act:function(sel){ var keys = sel.map(function(t){ return t.key; });
      return api("/targets", {targets:boardList().filter(function(t){ return keys.indexOf(tkey(t.host, t.probe, t.port, t.dyn)) < 0; })})
-       .then(function(){ notifyConfirm("Removed " + nameList(sel) + ".", "Their history went with them."); setTimeout(tick, 400); }); }},
+       .then(function(){ notifyConfirm("Removed " + nameList(sel) + ".", "Their history went with them.", "trash"); setTimeout(tick, 400); }); }},
 ];
 function buildDanger(){
   var box = $("dangerList");
@@ -5255,7 +5285,7 @@ function askRemoveRow(r, key){
     q.querySelectorAll("button").forEach(function(b){ b.disabled = true; });
     sfx("delete");
     api("/targets", {targets:boardList().filter(function(x){ return tkey(x.host, x.probe, x.port, x.dyn) !== key; })}).then(function(){
-      notifyConfirm("Removed " + t.name + ".", "Its history went with it. Nothing else was touched.");
+      notifyConfirm("Removed " + t.name + ".", "Its history went with it. Nothing else was touched.", "trash");
       tick();
     });
   });
@@ -5295,7 +5325,7 @@ $("wList").addEventListener("pointerdown", function(ev){
     if (keys.join("|") === order.join("|")) return;
     wOrder = keys; orderSavedAt = Infinity;
     api("/targets", {targets:keys.map(function(k){ return cfg[k]; }).filter(Boolean).map(slim)})
-      .then(function(){ orderSavedAt = Date.now(); notifyConfirm("Order saved.", "The board shows them in this order now."); tick(); },
+      .then(function(){ orderSavedAt = Date.now(); notifyConfirm("Order saved.", "The board shows them in this order now.", "nOrder"); tick(); },
             function(){ orderSavedAt = Date.now(); });
   };
   h.addEventListener("pointermove", move); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
@@ -5523,13 +5553,13 @@ function engineOffline(off){
   wasOffline = off;
   notify(off ? "The engine stopped answering." : "The engine is back.", "sys",
          off ? "Nothing is being measured until it comes back. Nothing you have set up is lost."
-             : "Measuring again from here. The gap in the graphs is the outage, not your connection.");
+             : "Measuring again from here. The gap in the graphs is the outage, not your connection.", null, "nEngine");
 }
 $("bPause").addEventListener("click", clickPause);
 $("bZoom").addEventListener("click", askZoomHere);
 $("bReset").addEventListener("click", askResetHere);
 $("bMute").addEventListener("click", function(){ setMute(!muted); if ($("ovSet").classList.contains("show")) buildAlerts(); });
-$("bAdd").addEventListener("click", function(){ if (boxRoom()) openAdd(); else notify("The board is full.", "info", BOARDFULL); });
+$("bAdd").addEventListener("click", function(){ if (boxRoom()) openAdd(); else notify("The board is full.", "info", BOARDFULL, null, "nFull"); });
 function paintPin(){
   /* the chevron points the way the sidebar will go when you click it */
   $("bPin").innerHTML = icon(pinned ? "chevronLeft" : "chevronRight");
@@ -5675,7 +5705,7 @@ $("setNav").addEventListener("click", function(ev){
   if (b) setPage(b.dataset.page);
 });
 $("sTry").addEventListener("click", function(){
-  showNotice("Example: Steam is down (3 in a row)", "bad", "this is what a note looks like", "example");
+  showNotice("Example: Steam is down (3 in a row)", "bad", "This is what an alert looks like.", "example", "nDown");
   beep("bad");
 });
 $("ovSet").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovSet"); });
@@ -5843,6 +5873,99 @@ document.addEventListener("contextmenu", function(e){
   e.preventDefault();
 });
 
+/* ---- the window's own bar ----
+   Windows draws no bar (nitpick.py, "the frame"); the header is it. Pressed on
+   a bare part it hands the mouse to Windows' own move loop, so the window
+   drags and snaps as ever; twice maximises, and a right click opens the
+   system menu. The top edge resizes the same way. The three buttons sit in
+   the header's row but above anything that opens, so the window can always be
+   closed, whatever is in front. */
+var WIN = {framed:false, max:false, glass:false};
+function winPaint(s){
+  if (!s) return;
+  var was = WIN.max;
+  WIN = s;
+  document.body.classList.toggle("framed", !!s.framed);
+  document.body.classList.toggle("winmax", !!s.max);
+  if (s.glass) document.documentElement.dataset.winglass = ""; else delete document.documentElement.dataset.winglass;
+  $("wctl").hidden = !s.framed;
+  if (was !== !!s.max || !$("wcMax").dataset.set){
+    $("wcMax").dataset.set = "1";
+    $("wcMax").innerHTML = icon(s.max ? "winRestore" : "winMax");
+    iconLabel($("wcMax"), s.max ? "Restore" : "Maximise");
+  }
+  winPlace();
+}
+function winApi(action, extra){
+  return api("/win", Object.assign({action:action}, extra || {})).then(winPaint).catch(function(){});
+}
+/* in the header's row, measured, and the header keeps their room */
+function winPlace(){
+  var h = document.querySelector(".app header"), w = $("wctl");
+  if (w.hidden) return;
+  h.style.paddingRight = (w.offsetWidth + MO.px("--sp-4")) + "px";
+  document.documentElement.style.setProperty("--barh", (h.offsetTop + h.offsetHeight) + "px");
+  document.documentElement.style.setProperty("--wctlw", w.offsetWidth + "px");
+  w.style.top = Math.round(h.offsetTop + (h.offsetHeight - w.offsetHeight) / 2) + "px";
+  var r = $("wcMax").getBoundingClientRect(), k = devicePixelRatio;
+  api("/win", {action:"hole", rect:[r.left * k, r.top * k, r.width * k, r.height * k]}).catch(function(){});
+}
+/* Windows answers for the maximise button (its snap layouts), so the page is
+   told when the pointer is on it */
+window.maxHover = function(on){ $("wcMax").classList.toggle("hov", !!on); };
+function winGlass(){ return winApi("glass", {on:skinNow() === "glass"}); }
+$("wcMin").addEventListener("click", function(){ winApi("min"); });
+$("wcMax").addEventListener("click", function(){ winApi("max"); });
+$("wcClose").addEventListener("click", function(){ winApi("close"); });
+document.querySelectorAll("#wedge [data-edge]").forEach(function(el){
+  el.addEventListener("pointerdown", function(ev){
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    api("/win", {action:"size", edge:el.dataset.edge}).catch(function(){});
+  });
+});
+document.addEventListener("pointermove", function(){ if ($("wcMax").classList.contains("hov")) maxHover(false); }, {passive:true});
+/* the bar's bare parts: the header and the padding round it, the top of the
+   sidebar, and the welcome's own top row */
+var BARE = "header,.app,.rail,.brandmini,.brandmini > .logo,.brandmini > span,.wtop,.wbrand,.wbrand *,body,.poster,.scrim,.ov";
+function onBar(ev){
+  if (!WIN.framed || ev.clientY >= barBottom()) return false;
+  var t = ev.target;
+  return !!t.matches && t.matches(BARE) && !(document.body.classList.contains("welcoming") && !t.closest(".wtop"));
+}
+function barBottom(){ var h = document.querySelector(".app header"); return document.body.classList.contains("welcoming") ? MO.px("--sp-64") : h.offsetTop + h.offsetHeight + MO.px("--sp-8"); }
+/* the window moves once the pointer does, so a click, and a double click,
+   stay the page's own */
+var barDown = null;
+document.addEventListener("pointerdown", function(ev){
+  if (ev.button !== 0 || !onBar(ev)) return;
+  ev.preventDefault();
+  barDown = {x:ev.clientX, y:ev.clientY};
+}, true);
+document.addEventListener("pointermove", function(ev){
+  if (!barDown || !(ev.buttons & 1)) { barDown = null; return; }
+  if (Math.abs(ev.clientX - barDown.x) + Math.abs(ev.clientY - barDown.y) < 3) return;
+  var k = devicePixelRatio, at = [Math.round(barDown.x * k), Math.round(barDown.y * k)];
+  barDown = null;
+  api("/win", {action:"size", edge:"caption", at:at}).catch(function(){});
+}, true);
+document.addEventListener("pointerup", function(){ barDown = null; }, true);
+document.addEventListener("dblclick", function(ev){
+  if (!onBar(ev)) return;
+  ev.preventDefault(); ev.stopPropagation();
+  winApi("max");
+}, true);
+document.addEventListener("contextmenu", function(ev){
+  if (!onBar(ev)) return;
+  ev.preventDefault(); ev.stopPropagation();
+  api("/win", {action:"menu"}).catch(function(){});
+}, true);
+var winT = 0;
+window.addEventListener("resize", function(){ clearTimeout(winT); winT = setTimeout(function(){ winApi("state"); }, 60); });
+/* a window not in front dims its bar, as Windows' own does */
+window.addEventListener("blur", function(){ document.body.classList.add("winidle"); });
+window.addEventListener("focus", function(){ document.body.classList.remove("winidle"); });
+
 /* ---- heartbeat ----
    The engine stays up for as long as this page keeps asking for data, and
    is told directly when the window goes away. */
@@ -5856,7 +5979,7 @@ function tick(){
   var at = Date.now();
   fetch("/data.json?id=" + PAGEID + "&t=" + at, {cache:"no-store"}).then(function(r){ return r.json(); })
     .then(function(d){ d._at = at; document.body.classList.remove("offline"); engineOffline(false); render(d); })
-    .catch(function(){ revealBoard(); document.body.classList.add("offline"); engineOffline(true); $("healthTxt").textContent = "ENGINE NOT RESPONDING"; });
+    .catch(function(){ revealBoard(); document.body.classList.add("offline"); engineOffline(true); setHealth("bad", "Engine Not Responding"); });
 }
 window.addEventListener("pagehide", function(){ beacon("/bye"); });
 document.addEventListener("visibilitychange", function(){

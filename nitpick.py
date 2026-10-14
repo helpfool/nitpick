@@ -3660,6 +3660,17 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/away":
             LIFE.away(body.get("id", ""), body.get("hidden"))
             return self.send('{"ok":true}')
+        if p == "/win":
+            a = body.get("action", "")
+            if not IS_WIN:
+                return self.send(json.dumps({"framed": False}))
+            if a == "glass":
+                frame_glass(body.get("on"))
+            elif a == "hole":
+                frame_hole(body.get("rect"))
+            elif a != "state":
+                frame_cmd(a, body.get("edge", ""), body.get("at"))
+            return self.send(json.dumps(frame_state()))
         LIFE.touch(body.get("id", ""))
         if p == "/targets":
             items = body.get("targets") or []
@@ -3965,6 +3976,464 @@ def no_autofill():
     edgechromium.EdgeChrome.on_webview_ready = on_ready
 
 
+# ---------------------------------------------------------------------------
+# the frame
+#
+# Windows draws no title bar: the board's header is the bar. The window keeps
+# every system style a framed window has, so dragging to an edge, Win+arrows,
+# the system menu, the shadow, the minimise and maximise animations and the
+# resize borders down the sides and along the bottom stay Windows' own. Only
+# the caption's height is taken back (WM_NCCALCSIZE). The page says where its
+# bar was pressed, and Windows' own move or size loop takes the mouse from
+# there, so dragging to an edge snaps and the top edge resizes as ever.
+# ---------------------------------------------------------------------------
+FRAME = {"hwnd": 0, "form": None, "proc": None, "old": None, "glass": False, "hole": 0, "hover": False, "away": 0}
+GLASS_BUILD = 22621        # Desktop Acrylic as a system backdrop
+
+
+def can_glass():
+    try:
+        return IS_WIN and sys.getwindowsversion().build >= GLASS_BUILD
+    except Exception:
+        return False
+
+
+if IS_WIN:
+    import ctypes as _c
+    from ctypes import wintypes as _w
+    _u32 = _c.WinDLL("user32", use_last_error=True)
+    _LRESULT = _c.c_ssize_t
+    _WNDPROC = _c.WINFUNCTYPE(_LRESULT, _w.HWND, _w.UINT, _w.WPARAM, _w.LPARAM)
+    _u32.CallWindowProcW.argtypes = [_c.c_void_p, _w.HWND, _w.UINT, _w.WPARAM, _w.LPARAM]
+    _u32.CallWindowProcW.restype = _LRESULT
+    _u32.DefWindowProcW.argtypes = [_w.HWND, _w.UINT, _w.WPARAM, _w.LPARAM]
+    _u32.DefWindowProcW.restype = _LRESULT
+    _u32.SetWindowLongPtrW.argtypes = [_w.HWND, _c.c_int, _c.c_void_p]
+    _u32.SetWindowLongPtrW.restype = _c.c_void_p
+    _u32.PostMessageW.argtypes = [_w.HWND, _w.UINT, _w.WPARAM, _w.LPARAM]
+    _u32.SendMessageW.argtypes = [_w.HWND, _w.UINT, _w.WPARAM, _w.LPARAM]
+    _u32.SendMessageW.restype = _LRESULT
+    _u32.SetWindowPos.argtypes = [_w.HWND, _w.HWND, _c.c_int, _c.c_int, _c.c_int, _c.c_int, _w.UINT]
+    _u32.IsZoomed.argtypes = [_w.HWND]
+    _u32.GetDpiForWindow.argtypes = [_w.HWND]
+    _u32.GetWindowRect.argtypes = [_w.HWND, _c.POINTER(_w.RECT)]
+
+    class _TME(_c.Structure):
+        _fields_ = [("size", _w.DWORD), ("flags", _w.DWORD), ("hwnd", _w.HWND), ("hover", _w.DWORD)]
+
+    class _MARGINS(_c.Structure):
+        _fields_ = [("l", _c.c_int), ("r", _c.c_int), ("t", _c.c_int), ("b", _c.c_int)]
+
+
+def _dwm_set(hwnd, attr, value):
+    v = _c.c_int(value)
+    return _c.windll.dwmapi.DwmSetWindowAttribute(_w.HWND(hwnd), attr, _c.byref(v), 4)
+
+
+def _frame_px(hwnd):
+    """The resize border Windows keeps round a maximised window, off the screen."""
+    dpi = _u32.GetDpiForWindow(hwnd) or 96
+    m = _u32.GetSystemMetricsForDpi
+    return m(33, dpi) + m(92, dpi)          # SM_CYFRAME + SM_CXPADDEDBORDER
+
+
+def _frame_proc(hwnd, msg, wp, lp):
+    old = FRAME["old"]
+    if msg == 0x0083 and wp:                                  # WM_NCCALCSIZE
+        r = _c.cast(lp, _c.POINTER(_w.RECT)).contents
+        top = r.top
+        _u32.CallWindowProcW(old, hwnd, msg, wp, lp)
+        # the caption goes; maximised, the top sits on the screen's edge
+        r.top = top + (_frame_px(hwnd) if _u32.IsZoomed(hwnd) else 0)
+        return 0
+    if msg == WM_GRAB:
+        # on the window's own thread: the page lets go of the mouse, and
+        # Windows' own move or size loop takes it from here
+        _u32.ReleaseCapture()
+        pt = _w.POINT()
+        _u32.GetCursorPos(_c.byref(pt))
+        if lp and wp == 2 and not _u32.IsZoomed(hwnd):
+            # the pointer has gone a few pixels while the page made sure it
+            # was a drag: the window catches up, so the spot pressed stays under it
+            at = _w.POINT(_c.c_short(lp & 0xFFFF).value, _c.c_short((lp >> 16) & 0xFFFF).value)
+            _u32.ClientToScreen(hwnd, _c.byref(at))
+            r = _w.RECT()
+            _u32.GetWindowRect(hwnd, _c.byref(r))
+            _u32.SetWindowPos(hwnd, None, r.left + pt.x - at.x, r.top + pt.y - at.y, 0, 0, 0x0001 | 0x0004 | 0x0010)
+        _u32.SendMessageW(hwnd, 0x00A1, wp, (pt.y & 0xFFFF) << 16 | (pt.x & 0xFFFF))   # WM_NCLBUTTONDOWN
+        return 0
+    if msg == 0x0005:                                          # WM_SIZE
+        if wp == 2:                                            # maximised: what it comes back to
+            r = _normal_rect(hwnd)
+            FRAME["normal"] = (r.right - r.left, r.bottom - r.top)
+        elif wp == 0 and FRAME.get("normal"):
+            _u32.PostMessageW(hwnd, WM_FIXSIZE, 0, 0)
+    if msg == WM_FIXSIZE:
+        # WinForms puts the size back as if a caption were still on top: the
+        # window would come back a caption taller each time
+        want, FRAME["normal"] = FRAME.get("normal"), None
+        r = _w.RECT()
+        _u32.GetWindowRect(hwnd, _c.byref(r))
+        if want and not _u32.IsZoomed(hwnd) and r.right - r.left == want[0] and 0 < (r.bottom - r.top) - want[1] <= 64:
+            _u32.SetWindowPos(hwnd, None, 0, 0, want[0], want[1], 0x0002 | 0x0004 | 0x0010)
+        return 0
+    if msg == WM_MENU:
+        _sys_menu(hwnd)
+        return 0
+    if msg == WM_NUDGE:
+        try:
+            _nudge()
+        except Exception:
+            pass
+        return 0
+    if msg == WM_ASIDE:
+        try:
+            _step_aside()             # on this thread, so none of them is called halfway
+        except Exception as e:
+            log("snap layouts: %s" % e)
+        return 0
+    if msg == 0x0086:                                          # WM_NCACTIVATE
+        return _u32.CallWindowProcW(old, hwnd, msg, wp, -1)    # no caption to repaint
+    if msg == 0x0084 and FRAME["hole"]:                        # WM_NCHITTEST
+        x, y = _c.c_short(lp & 0xFFFF).value, _c.c_short((lp >> 16) & 0xFFFF).value
+        if _in_hole(x, y):
+            return 9                                           # HTMAXBUTTON: Windows 11's snap layouts
+    if FRAME["hole"] and msg in (0x00A1, 0x00A2) and wp == 9:  # WM_NCLBUTTONDOWN/UP on it
+        if msg == 0x00A2:
+            frame_cmd("max")
+        return 0
+    return _u32.CallWindowProcW(old, hwnd, msg, wp, lp)
+
+
+def frame_attach(form):
+    """On the window's own thread, before it is first shown."""
+    if not IS_WIN or FRAME["hwnd"]:
+        return
+    try:
+        hwnd = form.Handle.ToInt64()
+        FRAME["hwnd"], FRAME["form"] = hwnd, form
+        FRAME["proc"] = _WNDPROC(_frame_proc)
+        FRAME["old"] = _u32.SetWindowLongPtrW(hwnd, -4, _c.cast(FRAME["proc"], _c.c_void_p))   # GWLP_WNDPROC
+        _dwm_set(hwnd, 33, 2)                          # DWMWCP_ROUND, the same in every look
+        _u32.SetWindowPos(hwnd, None, 0, 0, 0, 0, 0x0020 | 0x0002 | 0x0001 | 0x0004 | 0x0010)   # FRAMECHANGED
+        _hole_make(hwnd)
+    except Exception as e:
+        log("could not take the title bar over: %s" % e)
+
+
+def frame_backdrop():
+    """Desktop Acrylic behind a see-through page, or nothing behind an opaque one."""
+    hwnd = FRAME["hwnd"]
+    if not hwnd:
+        return
+    on = FRAME["glass"]
+    m = _MARGINS(-1, -1, -1, -1) if on else _MARGINS(0, 0, 0, 0)
+    _c.windll.dwmapi.DwmExtendFrameIntoClientArea(_w.HWND(hwnd), _c.byref(m))
+    _dwm_set(hwnd, 38, 3 if on else 1)                 # DWMSBT_TRANSIENTWINDOW, or none
+    _dwm_set(hwnd, 20, 1)                              # dark: the backdrop's own tint
+
+
+def frame_glass(on):
+    """Iris Valmont's window is real glass where Windows can make it."""
+    on = bool(on) and can_glass()
+    form = FRAME["form"]
+    if form is None or on == FRAME["glass"]:
+        return on
+    FRAME["glass"] = on
+    try:
+        from System import Func, Type
+        from System.Drawing import Color, ColorTranslator
+
+        def apply():
+            wv = form.browser.webview
+            bg = ColorTranslator.FromHtml(APPBG)
+            wv.DefaultBackgroundColor = Color.FromArgb(0, 0, 0, 0) if on else bg
+            form.BackColor = Color.Black if on else bg
+            frame_backdrop()
+            _nudge()
+            return None
+        form.Invoke(Func[Type](apply))
+        for t in (0.2, 0.6):
+            threading.Timer(t, lambda: _u32.PostMessageW(FRAME["hwnd"], WM_NUDGE, 0, 0)).start()
+    except Exception as e:
+        log("could not change the window's glass: %s" % e)
+    return on
+
+
+def _nudge():
+    """The web view draws nothing over a new backdrop until its size changes,
+    so it changes, by a pixel and back. On the window's own thread."""
+    wv = FRAME["form"].browser.webview
+    wv.Width -= 1
+    wv.Width += 1
+
+
+SC = {"min": 0xF020, "max": 0xF030, "restore": 0xF120, "close": 0xF060}
+EDGES = {"top": 12, "topleft": 13, "topright": 14, "caption": 2}
+WM_GRAB = 0x8001                                            # WM_APP + 1
+WM_MENU = 0x8002
+WM_ASIDE = 0x8003
+WM_NUDGE = 0x8004
+WM_FIXSIZE = 0x8005
+
+
+def _normal_rect(hwnd):
+    class WP(_c.Structure):
+        _fields_ = [("len", _w.UINT), ("flags", _w.UINT), ("show", _w.UINT), ("mn", _w.POINT), ("mx", _w.POINT),
+                    ("rc", _w.RECT), ("dev", _w.RECT)]
+    p = WP()
+    p.len = _c.sizeof(WP)
+    _u32.GetWindowPlacement(hwnd, _c.byref(p))
+    return p.rc
+
+
+def _sys_menu(hwnd):
+    """Windows' own system menu, where the bar was right-clicked."""
+    _u32.GetSystemMenu.restype = _w.HMENU
+    m = _u32.GetSystemMenu(hwnd, False)
+    if not m:
+        return
+    zoomed, on = _u32.IsZoomed(hwnd), 0
+    for sc, ok in ((0xF120, zoomed), (0xF010, not zoomed), (0xF000, not zoomed), (0xF020, True), (0xF030, not zoomed), (0xF060, True)):
+        _u32.EnableMenuItem(m, sc, 0 if ok else 1 | 2)                     # MF_GRAYED | MF_DISABLED
+    _u32.SetMenuDefaultItem(m, 0xF060, 0)
+    pt = _w.POINT()
+    _u32.GetCursorPos(_c.byref(pt))
+    _u32.TrackPopupMenu.argtypes = [_w.HMENU, _w.UINT, _c.c_int, _c.c_int, _c.c_int, _w.HWND, _c.c_void_p]
+    cmd = _u32.TrackPopupMenu(m, 0x0100 | 0x0002, pt.x, pt.y, 0, hwnd, None)   # RETURNCMD | RIGHTBUTTON
+    if cmd:
+        _u32.PostMessageW(hwnd, 0x0112, cmd, 0)
+
+
+def frame_cmd(action, edge="", at=None):
+    hwnd = FRAME["hwnd"]
+    if not hwnd:
+        return {"ok": False}
+    if action == "max":
+        action = "restore" if _u32.IsZoomed(hwnd) else "max"
+    if action in SC:
+        _u32.PostMessageW(hwnd, 0x0112, SC[action], 0)            # WM_SYSCOMMAND
+    elif action == "menu":
+        _u32.PostMessageW(hwnd, WM_MENU, 0, 0)
+    elif action == "size" and edge in EDGES and (edge == "caption" or not _u32.IsZoomed(hwnd)):
+        lp = ((int(at[1]) & 0xFFFF) << 16 | (int(at[0]) & 0xFFFF)) if at and len(at) == 2 else 0
+        _u32.PostMessageW(hwnd, WM_GRAB, EDGES[edge], lp)
+    return {"ok": True}
+
+
+def frame_state():
+    hwnd = FRAME["hwnd"]
+    return {"framed": bool(hwnd), "max": bool(hwnd and _u32.IsZoomed(hwnd)),
+            "glass": FRAME["glass"], "canGlass": can_glass()}
+
+
+# The maximise button is drawn by the page, but Windows 11 only offers its snap
+# layouts to a window that says the pointer is on its maximise button. A small
+# window of our own, invisible, lies over the page's button and says so.
+HOLE = {"rect": None, "cls": None, "proc": None, "aside": {}}
+
+
+def _in_hole(x, y):
+    r = HOLE["rect"]
+    if not r or not FRAME["hole"]:
+        return False
+    wr = _w.RECT()
+    _u32.GetWindowRect(FRAME["hole"], _c.byref(wr))
+    return wr.left <= x < wr.right and wr.top <= y < wr.bottom
+
+
+def _hole_proc(hwnd, msg, wp, lp):
+    if msg == 0x0084:                                          # WM_NCHITTEST
+        return 9                                               # HTMAXBUTTON
+    if msg in (0x00A1, 0x00A2) and wp == 9:                    # pressed, let go
+        if msg == 0x00A2:
+            _u32.KillTimer(hwnd, 1)
+            frame_cmd("max")
+        return 0
+    if msg == 0x00A3 and wp == 9:                              # a double click is two
+        return 0
+    if msg == 0x00A0:                                          # WM_NCMOUSEMOVE
+        if not FRAME["hover"]:
+            _hole_hover(True)
+            _u32.TrackMouseEvent(_c.byref(_TME(_c.sizeof(_TME), 0x02 | 0x10, hwnd, 0)))
+            _u32.SetTimer(hwnd, 1, SNAP_DWELL, None)
+        return 0
+    if msg == 0x02A2:                                          # WM_NCMOUSELEAVE
+        _u32.KillTimer(hwnd, 1)
+        _hole_hover(False)
+        return 0
+    if msg == 0x0113 and wp == 1:                              # WM_TIMER: still resting on it
+        _u32.KillTimer(hwnd, 1)
+        if _snap_layouts():
+            FRAME["away"] = 0
+            _u32.SetTimer(hwnd, 2, 150, None)
+        return 0
+    if msg == 0x0113 and wp == 2:                              # the layouts are open
+        _snap_watch(hwnd)
+        return 0
+    if msg == 0x0020:                                          # WM_SETCURSOR
+        _u32.SetCursor(_u32.LoadCursorW(None, 32512))
+        return 1
+    return _u32.DefWindowProcW(hwnd, msg, wp, lp)
+
+
+# Windows 11 only offers its snap layouts to a maximise button it drew itself,
+# and the page's is not one. Resting on ours asks Windows for the same layouts
+# with its own shortcut, Win+Z, for the window in front.
+SNAP_DWELL = 500
+
+
+def _snap_layouts():
+    hwnd = FRAME["hwnd"]
+    if not hwnd or _u32.GetForegroundWindow() != hwnd or _u32.IsIconic(hwnd):
+        return False
+    if any(_u32.GetAsyncKeyState(k) & 0x8000 for k in (0x01, 0x02, 0x10, 0x11, 0x12, 0x5B, 0x5C)):
+        return False                                            # a button or a modifier is held
+    if sys.getwindowsversion().build < 22000:
+        return False
+    _keys([(0x5B, 0), (0x5A, 0), (0x5A, 2), (0x5B, 2)])          # LWin down, Z down, Z up, LWin up
+    return True
+
+
+def _keys(seq):
+    class KI(_c.Structure):
+        _fields_ = [("vk", _w.WORD), ("scan", _w.WORD), ("flags", _w.DWORD), ("time", _w.DWORD), ("extra", _c.c_void_p)]
+
+    class INPUT(_c.Structure):
+        _fields_ = [("type", _w.DWORD), ("ki", KI), ("pad", _c.c_ubyte * 8)]
+    arr = (INPUT * len(seq))(*[INPUT(1, KI(vk, 0, fl, 0, None)) for vk, fl in seq])
+    _u32.SendInput(len(seq), arr, _c.sizeof(INPUT))
+
+
+def _cls(h):
+    b = _c.create_unicode_buffer(64)
+    _u32.GetClassNameW(h, b, 64)
+    return b.value
+
+
+def _snap_watch(hole):
+    """Shown by hover, Windows' layouts go when the pointer leaves the button
+    and them; opened by the shortcut they stay, so they are closed for it."""
+    fg = _u32.GetForegroundWindow()
+    if _cls(fg) != "XamlExplorerHostIslandWindow":
+        _u32.KillTimer(hole, 2)                                # picked, or closed
+        return
+    pt = _w.POINT()
+    _u32.GetCursorPos(_c.byref(pt))
+    _u32.WindowFromPoint.argtypes = [_w.POINT]
+    under = _u32.WindowFromPoint(pt)
+    if under == FRAME["hole"] or _cls(_u32.GetAncestor(under, 2)) == "Xaml_WindowedPopupClass":
+        FRAME["away"] = 0
+        return
+    FRAME["away"] += 1
+    if FRAME["away"] >= 3:
+        _u32.KillTimer(hole, 2)
+        _keys([(0x1B, 0), (0x1B, 2)])                            # Escape, to the layouts
+
+
+def _hole_make(parent):
+    try:
+        class WNDCLASS(_c.Structure):
+            _fields_ = [("style", _w.UINT), ("proc", _WNDPROC), ("cbc", _c.c_int), ("cbw", _c.c_int),
+                        ("inst", _w.HINSTANCE), ("icon", _w.HICON), ("cur", _w.HANDLE), ("bg", _w.HBRUSH),
+                        ("menu", _w.LPCWSTR), ("name", _w.LPCWSTR)]
+        HOLE["proc"] = _WNDPROC(_hole_proc)
+        wc = WNDCLASS(0, HOLE["proc"], 0, 0, _c.windll.kernel32.GetModuleHandleW(None), None,
+                      _u32.LoadCursorW(None, 32512), _c.windll.gdi32.GetStockObject(4), None, "NitpickMaxButton")
+        _u32.RegisterClassW(_c.byref(wc))
+        HOLE["cls"] = wc
+        _u32.CreateWindowExW.restype = _w.HWND
+        _u32.CreateWindowExW.argtypes = [_w.DWORD, _w.LPCWSTR, _w.LPCWSTR, _w.DWORD, _c.c_int, _c.c_int,
+                                         _c.c_int, _c.c_int, _w.HWND, _w.HMENU, _w.HINSTANCE, _w.LPVOID]
+        h = _u32.CreateWindowExW(0x00080000, "NitpickMaxButton", None,     # WS_EX_LAYERED
+                                 0x40000000 | 0x04000000, 0, 0, 0, 0,       # WS_CHILD | WS_CLIPSIBLINGS
+                                 parent, None, wc.inst, None)
+        if h:
+            # painted, so it is there to the mouse, and drawn at 1/255, so not to the eye
+            _u32.SetLayeredWindowAttributes(h, 0, 1, 2)                     # LWA_ALPHA
+            FRAME["hole"] = h
+    except Exception as e:
+        log("no snap layouts on the maximise button: %s" % e)
+
+
+def _step_aside():
+    """Our own windows between the hole and the frame (the web view's host
+    windows) pass the question on too, so it reaches the frame."""
+    me = os.getpid()
+    found = []
+
+    @_c.WINFUNCTYPE(_c.c_bool, _w.HWND, _w.LPARAM)
+    def each(h, _):
+        pid = _w.DWORD()
+        _u32.GetWindowThreadProcessId(h, _c.byref(pid))
+        if pid.value == me and h != FRAME["hole"]:
+            found.append(h)
+        return True
+    _u32.EnumChildWindows(FRAME["hwnd"], each, 0)
+    for h in found:
+        if h in HOLE["aside"]:
+            continue
+
+        def make(h):
+            def proc(hh, m, wp, lp):
+                if m == 0x0084 and _in_hole(_c.c_short(lp & 0xFFFF).value, _c.c_short((lp >> 16) & 0xFFFF).value):
+                    return -1                                      # HTTRANSPARENT
+                return _u32.CallWindowProcW(HOLE["aside"][h][1], hh, m, wp, lp)
+            return _WNDPROC(proc)
+        cb = make(h)
+        HOLE["aside"][h] = [cb, None]
+        HOLE["aside"][h][1] = _u32.SetWindowLongPtrW(h, -4, _c.cast(cb, _c.c_void_p))
+
+
+def frame_hole(rect):
+    """The page's maximise button, in the window's own pixels."""
+    h = FRAME["hole"]
+    if not h:
+        return
+    _u32.PostMessageW(FRAME["hwnd"], WM_ASIDE, 0, 0)
+    if rect:
+        x, y, w, hh = [int(round(v)) for v in rect]
+        HOLE["rect"] = rect
+        _u32.SetWindowPos(h, _w.HWND(0), x, y, w, hh, 0x0040 | 0x0010)     # SHOWWINDOW | NOACTIVATE, on top
+    else:
+        HOLE["rect"] = None
+        _u32.ShowWindow(h, 0)
+
+
+def _hole_hover(on):
+    """Called on the window's own thread: the page is told without waiting."""
+    if on == FRAME["hover"]:
+        return
+    FRAME["hover"] = on
+    try:
+        FRAME["form"].browser.webview.CoreWebView2.ExecuteScriptAsync(
+            "window.maxHover && maxHover(%s)" % ("true" if on else "false"))
+    except Exception as e:
+        log("max hover: %s" % e)
+
+
+def frame_hook():
+    """Takes the bar over as the window is made, before it is ever drawn with one."""
+    if not IS_WIN:
+        return
+    try:
+        from webview.platforms import winforms
+    except Exception as e:
+        log("could not reach the window: %s" % e)
+        return
+    F = winforms.BrowserView.BrowserForm
+    first = F.update_title_bar_theme
+    if getattr(first, "_nit", False):
+        return
+
+    def theme(self):
+        first(self)
+        frame_attach(self)
+        frame_backdrop()
+    theme._nit = True
+    F.update_title_bar_theme = theme
+
+
 def run_window(url):
     """Opens the window and does not return until it is closed. The engine owns
        the main thread, so ours runs behind it."""
@@ -3980,6 +4449,7 @@ def run_window(url):
             pass
 
     no_autofill()
+    frame_hook()
     win = webview.create_window(
         "Nitpick", url,
         width=1500, height=940, min_size=(1000, 640),
