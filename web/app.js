@@ -694,9 +694,48 @@ function setRows(on){
   document.body.classList.toggle("rows", on);
   paintLayout();
   if (!built) return;
+  var ghosts = MO.still() ? [] : layoutGhosts(before, !on);
   layout(order.length);
-  morphCards(before, cardRects(), [], 0);
   Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
+  if (ghosts.length) layoutSwap(ghosts, cardRects());
+}
+/* The layout being left stays as copies of its watches, each with its chart */
+function layoutGhosts(before, wasRows){
+  var out = [];
+  order.forEach(function(k){
+    var e = els[k], a = before[k];
+    if (!e || !a) return;
+    var g = e.card.cloneNode(true);
+    g.classList.add(wasRows ? "gr" : "gg"); g.removeAttribute("data-key"); g.setAttribute("aria-hidden", "true");
+    g.style.left = a.l + "px"; g.style.top = a.t + "px"; g.style.width = a.w + "px"; g.style.height = a.h + "px";
+    var from = e.card.querySelectorAll("canvas"), to = g.querySelectorAll("canvas");
+    to.forEach(function(cv, i){ try { cv.getContext("2d").drawImage(from[i], 0, 0); } catch(err){} });
+    $("cards").appendChild(g);
+    out.push({el:g, r:a});
+  });
+  return out;
+}
+/* The old layout clears from the top, one watch after another in a quick
+   ripple, each shrinking a touch as it fades. Each watch of the new one
+   arrives the moment the room it needs is clear, so the board fills at the
+   top while it is still clearing below. */
+function layoutSwap(ghosts, after){
+  var step = MO.ms("--stagger") * 1.5, out = MO.ms("--dur-exit"), inn = MO.ms("--dur-enter");
+  var meet = function(a, b){ return a.l < b.l + b.w && b.l < a.l + a.w && a.t < b.t + b.h && b.t < a.t + a.h; };
+  ghosts.forEach(function(g, i){
+    g.end = i * step + out;
+    g.el.animate([{opacity:1, transform:"none"}, {opacity:0, transform:"scale(.96)"}],
+                 {duration:out, delay:i * step, easing:MO.tok("--ease-in"), fill:"forwards"})
+      .onfinish = function(){ g.el.remove(); };
+  });
+  order.forEach(function(k, i){
+    var e = els[k], b = after[k];
+    if (!e || !b) return;
+    var t = i * step;
+    ghosts.forEach(function(g){ if (meet(g.r, b)) t = Math.max(t, g.end - out / 3); });
+    e.card.animate([{opacity:0, transform:"scale(.97)"}, {opacity:1, transform:"none"}],
+                   {duration:inn, delay:t, easing:MO.tok("--ease-out"), fill:"backwards"});
+  });
 }
 paintLayout();
 $("bLayout").addEventListener("click", function(){ setRows(!rowsOn); sfx("select"); });
@@ -922,6 +961,15 @@ function morphCards(before, after, fresh, delay){
   }
   enterCards(news, after, delay + (moved.length ? MO.ms("--dur-exit") : 0));
 }
+/* a press that starts on a scrollbar scrolls, and never picks anything up */
+function onScrollbar(e){
+  for (var el = e.target; el && el.nodeType === 1 && el !== document.body; el = el.parentElement){
+    if (el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth) continue;
+    var r = el.getBoundingClientRect(), x = e.clientX - r.left - el.clientLeft, y = e.clientY - r.top - el.clientTop;
+    if (x >= el.clientWidth || y >= el.clientHeight) return true;
+  }
+  return false;
+}
 /* ---- picking a card up ----
    Click and it opens. Press and move at once, within a short grace, and it is
    a pull: the card comes a few pixels with you and springs back. Hold past
@@ -934,7 +982,7 @@ var carrying = null, HOLDSLOP = 16, PULLSLOP = 5;
 function scaleOf(el){ var m = new DOMMatrixReadOnly(getComputedStyle(el).transform); return m.a || 1; }
 function cardPointer(card, key){
   card.addEventListener("pointerdown", function(e){
-    if (e.button !== 0 || (e.target.closest && e.target.closest(".edit,.ask"))) return;
+    if (e.button !== 0 || onScrollbar(e) || (e.target.closest && e.target.closest(".edit,.ask"))) return;
     if (card.classList.contains("open") || card.classList.contains("growing") || card.classList.contains("asking") || carrying) return;
     var sx = e.clientX, sy = e.clientY, pulled = false, held = false, t0 = performance.now(), last = e, grow = null, hold = 0;
     var rest = MO.ms("--hold") - MO.ms("--hold-grace"), give = function(){ return !MO.still(); };
@@ -1048,10 +1096,9 @@ function carry(card, e, lifted, grow, at){
     var from = "scale(" + k0.toFixed(4) + ")";
     if (grow) grow.cancel();
     sfx("drag-start");
-    var to = target(at || e), peak = target(at || e, parseFloat(MO.tok("--lift-peak")) || s);
+    var to = target(at || e);
     card.style.transform = to;
-    if (!MO.still()) card._spring = card.animate([{transform:from, easing:MO.tok("--ease-out")}, {transform:peak, offset:.35, easing:MO.tok("--ease")}, {transform:to}],
-                                                 {duration:MO.ms("--dur-pop")});
+    if (!MO.still()) card._spring = card.animate([{transform:from}, {transform:to}], {duration:MO.ms("--dur-pop"), easing:MO.tok("--ease-lift")});
     wiggleOthers(card);
     binShow();
   }
@@ -2528,11 +2575,12 @@ function addEventRow(item){
   var li = document.createElement("li");
   var nm = key && cfg[key] ? cfg[key].name : "";
   li.dataset.same = same; li.dataset.k = ev.k; li.dataset.id = ++evSeq;
-  li.innerHTML = '<div class="head"><time>' + esc(ev.t) + '</time><span class="msg ' + ev.k + '">' + addrs(ev.m) + '</span><em class="evn"></em>' +
-    (key ? '<button class="evopen" data-open="' + esc(key) + '" title="Open ' + esc(nm) + '" aria-label="Open ' + esc(nm) + '">' + icon("open", 16) + '</button>' : '') +
-    '<span class="chev">' + icon("chevronRight", 16) + '</span></div>' +
-    '<div class="body"><div class="inner">' + esc(explainEvent(ev.m)) + '</div></div>';
-  li.querySelector(".head").addEventListener("click", function(){ li.classList.toggle("open"); });
+  /* every event open: its kind's mark, the line, what it means, and when */
+  li.innerHTML = '<span class="evk" aria-hidden="true">' + icon(ALERTMARK[eventKind(ev.m)] || (ev.k === "good" ? "nBack" : ev.k === "bad" ? "nDown" : "info"), 16) + '</span>' +
+    '<div class="evb"><span class="msg ' + ev.k + '">' + addrs(ev.m) + '</span>' +
+    '<p class="evx">' + esc(explainEvent(ev.m)) + '</p>' +
+    '<div class="evm"><time>' + esc(ev.t) + '</time><em class="evn"></em></div></div>' +
+    (key ? '<button class="evopen" data-open="' + esc(key) + '" title="Open ' + esc(nm) + '" aria-label="Open ' + esc(nm) + '">' + icon("open", 16) + '</button>' : '');
   var ob = li.querySelector(".evopen");
   if (ob) ob.addEventListener("click", function(e){
     e.stopPropagation();
@@ -5471,7 +5519,7 @@ function panelPointer(key){
   var p = PANES[key];
   p.addEventListener("pointerdown", function(e){
     if (e.button !== 0 || pcarry || carrying || piled) return;
-    if (e.target.closest && e.target.closest("button,a,input,select,textarea,.copy,.evts li .head")) return;
+    if (onScrollbar(e) || (e.target.closest && e.target.closest("button,a,input,select,textarea,.copy"))) return;
     var sx = e.clientX, sy = e.clientY, last = e;
     var grow = MO.still() ? null : p.animate([{transform:"none"}, {transform:"scale(" + MO.tok("--pane-hold-grow") + ")"}],
                                              {duration:MO.ms("--pane-hold"), easing:MO.tok("--ease-hold"), fill:"forwards"});

@@ -762,10 +762,12 @@ helpers that move things (`handoff`, `swapContent`, `swapText`,
   one surface that moves between them; the keyboard focus ring moves too.
 - **Opening to fit** uses `--ease-open` over `--dur-open`; closing uses
   `--ease` over `--dur-expand`.
-- **Held out of the board.** While one card is lifted, every other card
-  wiggles the way icons do on a phone held down: a slow swing of `--wiggle`
-  either side of upright over `--dur-wiggle`, on `--ease-swing`, each a
-  little out of step. Put back, each swings home before it stops.
+- **Held out of the board.** A card held grows a touch (`--hold-grow`), then
+  lifts to `--lifted` in one movement over `--dur-pop` on `--ease-lift`: quick,
+  a breath past, and settled. While it is out, every other card trembles the
+  way icons do on a phone held down: a tight, quick `--wiggle` either side of
+  upright over `--dur-wiggle`, on `--ease-swing`, each a little out of step.
+  Put back, each swings home before it stops.
 - **Poster view.** Three clicks on the bare board, in any character. Entering
   it, Live events folds first, from whatever state the board was in. In
   the row layout the rows do not pile: they gather into one column at the
