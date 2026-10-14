@@ -569,10 +569,14 @@ function monPoll(){
 /* Keep watching is on: a small signal that keeps sending out its waves, on
    Speed test in the sidebar and in front of Keep watching in the panel,
    which opens on the other tab */
+/* each wave is an element of its own, so its fade runs on the compositor and
+   never repaints what it sits on */
 function monIcon(){
-  return '<svg class="mon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" role="img" aria-label="Keep watching is on">' +
-    '<title>Keep watching is on: your line is being watched right now</title><circle class="m0" cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>' +
-    '<path class="m1" d="M8.6 8.6a4.8 4.8 0 0 0 0 6.8M15.4 8.6a4.8 4.8 0 0 1 0 6.8"/><path class="m2" d="M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13"/></svg>';
+  var svg = function(cls, body){ return '<svg class="' + cls + '" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' + body + '</svg>'; };
+  return '<span class="mon" role="img" aria-label="Keep watching is on" title="Keep watching is on: your line is being watched right now">' +
+    svg("m0", '<circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>') +
+    svg("m1", '<path d="M8.6 8.6a4.8 4.8 0 0 0 0 6.8M15.4 8.6a4.8 4.8 0 0 1 0 6.8"/>') +
+    svg("m2", '<path d="M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13"/>') + '</span>';
 }
 function paintMonDot(on){
   SPD.live = !!on;
