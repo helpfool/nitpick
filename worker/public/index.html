@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<script>/* open at zoom 1 even if the browser remembered a zoom; pinch stays allowed after */
+(()=>{const m=document.querySelector('meta[name=viewport]'),v='width=device-width, initial-scale=1, viewport-fit=cover',r=()=>{m.content=v+', maximum-scale=1';setTimeout(()=>m.content=v,500)};r();addEventListener('pageshow',r)})();</script>
 <title>Nitpick — Download</title>
 <meta name="description" content="Something is ruining your game. Nit finds out what." />
 <link rel="icon" href="icon.svg" />
@@ -16,11 +18,11 @@
   caret-color:transparent;-webkit-touch-callout:none;
 }
 /* dvh so the usable height follows the mobile address bar; % is the fallback */
-html,body{height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:none}
+html,body{height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
 body{
   background:#000000;color:var(--txt);   /* raw-ok: every Helpfool page sits on pure black */
   font-family:var(--font);            /* the token, never a family name */
-  -webkit-font-smoothing:antialiased;cursor:none;touch-action:none;
+  -webkit-font-smoothing:antialiased;cursor:none;
 }
 /* the top keeps its own face; the app's --font is for the journey */
 .scene,#fallen,.foot,.toast{--font:"Figtree",system-ui,sans-serif;font-family:var(--font)}
@@ -1202,7 +1204,8 @@ if (!TOUCH) addEventListener("wheel", e=>{
   const d = clamp(e.deltaY * unit, -220, 220);
   if (d) W.pt = clamp(W.pt + d/1150, 0, 1);
 }, {passive:false});
-addEventListener("touchmove", e=>e.preventDefault(), {passive:false});
+// one finger at normal size is ours; pinches and pans of a zoomed page are the browser's
+addEventListener("touchmove", e=>{ if (e.touches.length === 1 && !(window.visualViewport && visualViewport.scale > 1.01)) e.preventDefault(); }, {passive:false});
 
 /* ======================================================================
    WHAT NIT IS CHECKING
@@ -1746,10 +1749,6 @@ if (window.visualViewport){
   visualViewport.addEventListener("resize", reflow);
   visualViewport.addEventListener("scroll", reflow);
 }
-/* WebKit ignores user-scalable=no, so the gesture itself is refused */
-for (const ev of ["gesturestart","gesturechange","gestureend"])
-  addEventListener(ev, e => e.preventDefault(), { passive:false });
-addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, { passive:false });
 measure();
 addEventListener("load", measure);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
