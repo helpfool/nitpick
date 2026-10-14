@@ -16,7 +16,6 @@
   --sk-noshadow:0 0 transparent;       /* a shadow that is none, but can stand in a list */
   --ov-blur:4px;
   --sk-shine:color-mix(in srgb,var(--txt) 7%,transparent);   /* a loading placeholder's travelling light: all but invisible */                       /* behind anything open, softened past reading */
-  --iris-radk:.18;                     /* Iris Valmont's corners: a share of a box's shorter side, the board's and Appearance's alike */
   --poster-blur:36px;                  /* behind the watches the picture is colour and light, not a scene */
   --winglass:.82; --winglass-under:45%; /* Iris Valmont's window over the desktop: the picture, and the dark beside it */
 }
@@ -2312,7 +2311,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
 /* Glass's tile: the product's own boxes, frosted, over a poster */
 [data-skinprev="glass"]{--sk-bg:radial-gradient(130% 110% at 16% -10%,#2b1248,transparent 62%),linear-gradient(168deg,#3a1550,#8e2a52 54%,#f6b24a)}
 [data-skinprev="glass"] .skcards{container-type:size}
-[data-skinprev="glass"] .skcard{border-radius:calc(var(--iris-radk) * 100cqb);background:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));border-color:var(--glass-ring);
+[data-skinprev="glass"] .skcard{background:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));border-color:var(--glass-ring);
   backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) contrast(var(--glass-contrast))}
 
 /* ==== Glass: every surface frosted glass, over the game's poster ==== */
@@ -2345,8 +2344,6 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
 }
 /* over a poster the header's words keep their contrast */
 :root:not([data-skin]) header{text-shadow:0 1px 2px rgba(1,4,9,.55)}
-/* a watch's corner is the same share of its size as the sample's in Appearance */
-:root:not([data-skin]) #cards > .card:not(.open){border-radius:var(--wrad,var(--r-lg))}
 /* rows stand apart as raised strips, never on a hairline */
 :root:not([data-skin]) :is(.nrow,.htr){border-top:0;margin-top:var(--sp-8);padding-inline:var(--sp-16);border-radius:var(--r-md);background:rgba(240,246,252,.035);box-shadow:var(--gl-raise)}
 :root:not([data-skin]) .hoodwin .nlist{row-gap:0}
