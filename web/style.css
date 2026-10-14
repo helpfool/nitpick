@@ -75,14 +75,21 @@ a:focus-visible,[tabindex]:focus-visible{
 input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number]:focus-visible{outline:none}
 
 /* ---------------- sidebar ---------------- */
-.rail{position:fixed;left:0;top:0;bottom:0;width:var(--railw);z-index:60;background:var(--sk-sidebg,var(--rail));border-right:var(--sk-sideborder,var(--bw-1) solid var(--line));
-  box-shadow:var(--sk-sideshadow,none);backdrop-filter:var(--sk-blur,none);
+/* a panel standing on the screen like the board's own: their surface, edge,
+   corners and shadow, the board's margin round it, and the folded surface
+   while folded */
+.rail{position:fixed;left:var(--sk-pad,var(--sp-16));top:var(--sk-pad,var(--sp-16));bottom:var(--sk-pad,var(--sp-16));width:var(--railw);z-index:60;
+  background:var(--sk-railbg,var(--sk-cardbg,var(--panel)));border:var(--sk-cardborder,var(--bw-1) solid var(--line));border-radius:var(--sk-rad,var(--r-lg));
+  box-shadow:var(--sk-cardshadow,var(--sk-noshadow));backdrop-filter:var(--sk-blur,none);
   display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) var(--sp-4) var(--sp-8) var(--sp-8);overflow:hidden;transition:width var(--dur-move) var(--ease);
   /* an item's icon is as tall as its name and the line under it together, at
      the product's own type size: a skin's face may run larger, the icon never
      does, so it always fits the folded sidebar */
   --ri-ic:calc((var(--t-body-size) * 1.07 + var(--t-body-sm-size) * .84) * 1.25 - var(--sp-4) / 2)}
 .rail:not(.nohover):hover,body.pinned .rail{width:var(--railOpen)}
+body.pinned .rail{background:var(--sk-cardbg,var(--panel))}
+/* opened over the board it lifts, as a panel picked up does, on a surface of its own */
+body:not(.pinned) .rail:not(.nohover):hover{background:var(--sk-liftbg,var(--sk-cardopen,var(--elev)));box-shadow:var(--sk-cardshadow,var(--sk-noshadow)),var(--sk-lift,var(--lift))}
 /* each item: its icon, then a name and, open, one line on what it is. The
    icon and its words are a tight pair; the words never run past the item */
 .rail .ri{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-4);border-radius:var(--r-md);color:var(--mute);white-space:nowrap;transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease);width:100%;flex:none}
@@ -100,8 +107,7 @@ input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number
 .redge{position:absolute;top:0;bottom:0;right:0;width:var(--sp-8);cursor:ew-resize;z-index:2;display:none}
 body.pinned .redge{display:block}
 body.raildrag #rail{width:var(--railLive);transition:none}
-body.raildrag div.app{margin-left:var(--railLive);transition:none}
-body.raildrag div.poster{left:var(--railLive);transition:none}
+body.raildrag div.app{margin-left:calc(var(--railLive) + var(--board-gap));transition:none}
 body.raildrag,body.raildrag *{cursor:ew-resize !important}
 .rail .ri.on{color:var(--txt)}
 .rail .ri.on::before{content:"";position:absolute;left:0;top:calc(50% - 10px);width:3px;height:20px;border-radius:0 var(--r-xs) var(--r-xs) 0;background:var(--txt)}
@@ -131,10 +137,10 @@ body.raildrag,body.raildrag *{cursor:ew-resize !important}
    picture is softly blurred, a backdrop. With the boxes gathered it is the
    whole screen: sharp, with nothing over it, and only a hairline of light
    round its edge to finish it. */
-.poster{position:fixed;top:0;right:0;bottom:0;left:var(--railw);z-index:0;pointer-events:none;opacity:0;overflow:hidden;
+.poster{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;overflow:hidden;
   --fade:color-mix(in srgb,var(--gt) 6%,var(--bg));
   outline:var(--bw-1) solid transparent;outline-offset:calc(var(--bw-1) * -1);
-  transition:opacity var(--dur-enter) var(--ease),left var(--dur-move) var(--ease),outline-color var(--dur-data) var(--ease)}
+  transition:opacity var(--dur-enter) var(--ease),outline-color var(--dur-data) var(--ease)}
 .poster::before,.poster::after{content:"";position:absolute;inset:0}
 .poster::before{inset:calc(var(--sp-64) * -1);background:var(--poster,none) center 22% / cover no-repeat;
   filter:blur(var(--poster-blur));transition:filter var(--dur-data) var(--ease);transform:var(--drift,none);will-change:transform}
@@ -152,16 +158,15 @@ body.posterview .poster::after{opacity:0}
   background-size:128px 128px,100% 100%,100% 100%,100% 100%;transition:opacity var(--dur-data) var(--ease)}
 /* a game's poster keeps the fade alone */
 :root[data-gtheme] .poster::after{--veil:0%}
-body.pinned .poster{left:var(--railOpen)}
 :root[data-gtheme] .poster.ready,:root[data-charbg] .poster.ready{opacity:1}
-.app{position:relative;z-index:1;height:100vh;margin-left:var(--railw);display:flex;flex-direction:column;gap:var(--sk-gap,var(--sp-16));
+.app{position:relative;z-index:1;height:100vh;margin-left:calc(var(--railw) + var(--board-gap));display:flex;flex-direction:column;gap:var(--sk-gap,var(--sp-16));
   padding:var(--sk-pad,var(--sp-16));transition:margin-left var(--dur-move) var(--ease)}
 /* the boxes, with the two panel columns beside them, left or right */
 .stage{flex:1;min-height:0;display:flex;gap:var(--board-gap)}
 .stage > .grid{flex:1;min-width:0}
 .dock{display:flex;gap:var(--sk-gap,var(--sp-16));flex:none;min-height:0}
 .dock:not(:has(> .panel)){display:none}
-body.pinned .app{margin-left:var(--railOpen)}
+body.pinned .app{margin-left:calc(var(--railOpen) + var(--board-gap))}
 header{flex:none;display:flex;align-items:center;gap:var(--sp-16);min-height:0;min-width:0;container:hdr / inline-size}
 /* the verdict outranks the small print: the small print gives way first */
 @container hdr (max-width:1180px){ .meta .m-run{display:none} }
@@ -2279,7 +2284,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
    every one. These are each skin's own approved values. */
 /* raw-ok:start the skins' own values, approved as they are (SET-16 to SET-21) */
 [data-skinprev]{
-  --sk-bg:initial; --sk-tex:initial; --sk-sidebg:initial; --sk-cardbg:initial; --sk-cardopen:initial; --sk-cardborder:initial;
+  --sk-bg:initial; --sk-tex:initial; --sk-cardbg:initial; --sk-cardopen:initial; --sk-cardborder:initial;
   --sk-cardshadow:initial; --sk-rad:initial; --sk-railbg:initial; --sk-okbg:initial; --sk-okink:initial; --sk-okborder:initial;
   --sk-pillrad:initial; --sk-icobg:initial; --sk-icoborder:initial; --sk-icorad:initial; --sk-icoink:initial; --sk-icoshadow:initial;
   --sk-winbg:initial; --sk-winborder:initial; --sk-winrad:initial; --sk-winshadow:initial; --sk-winblur:initial;
@@ -2288,8 +2293,8 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --sk-lnw:initial; --sk-lnj:initial; --sk-lnc:initial; --sk-under:initial; --sk-underw:initial; --sk-underdy:initial;
   --sk-fill:initial; --sk-warnfill:initial; --sk-badfill:initial; --sk-thc:initial; --sk-thd:initial; --sk-glow:initial;
   --sk-lnshadow:initial; --sk-rough:initial; --sk-brush:initial; --sk-core:initial;
-  --sk-blur:initial; --sk-edgehi:initial; --sk-lift:initial; --sk-pile:initial; --sk-openshadow:initial; --sk-sideborder:initial;
-  --sk-sideshadow:initial; --sk-icohover:initial; --sk-tilebg:initial; --sk-tileborder:initial; --sk-tilerad:initial; --sk-tileshadow:initial;
+  --sk-blur:initial; --sk-edgehi:initial; --sk-lift:initial; --sk-pile:initial; --sk-openshadow:initial;
+  --sk-icohover:initial; --sk-tilebg:initial; --sk-tileborder:initial; --sk-tilerad:initial; --sk-tileshadow:initial;
   --sk-fieldbg:initial; --sk-fieldborder:initial; --sk-fieldrad:initial; --sk-fieldshadow:initial; --sk-btshadow:initial;
   --sk-popbg:initial; --sk-popborder:initial; --sk-popshadow:initial; --sk-popblur:initial; --sk-poprad:initial;
   --sk-swrad:initial; --sk-swbg:initial; --sk-swborder:initial; --sk-swimg:initial; --sk-swshadow:initial; --sk-swin:initial;
@@ -2308,8 +2313,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --sk-cardbg:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
   --sk-cardopen:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
   --sk-railbg:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
-  --sk-sidebg:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
-  --sk-cardborder:var(--bw-1) solid var(--glass-ring); --sk-sideborder:var(--bw-1) solid var(--glass-ring);
+  --sk-cardborder:var(--bw-1) solid var(--glass-ring);
   /* nothing in this look is flat: every surface stands off what is under it on a soft shadow */
   /* present but quiet, and the light along the top edge kept low */
   --sk-cardshadow:inset 0 var(--bw-1) 0 rgba(255,255,255,.05),0 2px 6px rgba(1,4,9,.22),0 10px 22px rgba(1,4,9,.2);
@@ -2317,7 +2321,6 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --gl-raise:inset 0 var(--bw-1) 0 rgba(255,255,255,.07),0 1px 3px rgba(1,4,9,.32),0 6px 16px rgba(1,4,9,.26);
   --gl-ctl:inset 0 var(--bw-1) 0 rgba(255,255,255,.1),0 1px 2px rgba(1,4,9,.36),0 3px 8px rgba(1,4,9,.26);
   --gl-lift:inset 0 var(--bw-1) 0 rgba(255,255,255,.16),0 4px 10px rgba(1,4,9,.38),0 14px 30px rgba(1,4,9,.34);
-  --sk-sideshadow:6px 0 24px rgba(1,4,9,.32);
   --sk-btshadow:none; --sk-icoshadow:none;
   --sk-fieldshadow:inset 0 1px 3px rgba(1,4,9,.4);
   --sk-edgehi:rgba(255,255,255,.11);
@@ -2370,7 +2373,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --sk-fontnum:Caveat,cursive;
   --sk-cardbg:transparent; --sk-cardopen:#fffdf6; --sk-cardborder:1px solid transparent; --sk-rad:0; --sk-cardshadow:0 0 transparent;
   --sk-edgehi:transparent; --sk-lift:3px 6px 0 rgba(26,22,18,.16); --sk-pile:0 -2px 0 rgba(26,22,18,.1);
-  --sk-railbg:transparent; --sk-sidebg:#fcfbf7; --sk-sideborder:1px solid transparent;
+  --sk-railbg:transparent;
   --sk-okbg:transparent; --sk-okink:#1a1612; --sk-pillrad:0; --sk-icobg:transparent;
   --sk-winbg:#fffdf6; --sk-winrad:0; --sk-winshadow:none;
   --sk-btbg:transparent; --sk-btink:#1a1612; --sk-btaltbg:transparent; --sk-btaltborder:1px solid transparent; --sk-btrad:0;
@@ -2414,7 +2417,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --sk-bg:#f4eee0; --sk-fonthead:"Bebas Neue",Saira,sans-serif;
   --sk-cardbg:#ffffff; --sk-cardopen:#ffffff; --sk-cardborder:3px solid #000; --sk-rad:0; --sk-cardshadow:6px 6px 0 #000;
   --sk-edgehi:#000; --sk-lift:12px 12px 0 #000; --sk-pile:3px 3px 0 #000;
-  --sk-railbg:#86e3ff; --sk-sidebg:#f4eee0; --sk-sideborder:3px solid #000;
+  --sk-railbg:#86e3ff;
   --sk-okbg:#39e08b; --sk-okink:#06240f; --sk-okborder:3px solid #000; --sk-pillrad:0;
   --sk-icobg:#ff4f8b; --sk-icorad:0; --sk-icoborder:3px solid #000; --sk-icoink:#000; --sk-icohover:#ffd84d;
   --sk-winbg:#ffffff; --sk-winborder:3px solid #000; --sk-winrad:0; --sk-winshadow:10px 10px 0 #000;
@@ -2455,8 +2458,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --sk-cardborder:2px solid #dffdff;
   --sk-cardshadow:0 0 1px 0 rgba(255,255,255,.95), 0 0 4px 0 rgba(110,243,255,1), 0 0 10px 1px rgba(110,243,255,.7), 0 0 22px 2px rgba(110,243,255,.28);
   --sk-edgehi:#e6feff; --sk-lift:0 26px 54px rgba(0,0,0,.75); --sk-pile:0 -4px 24px rgba(0,0,0,.6);
-  --sk-railbg:transparent; --sk-sidebg:#08050f;
-  --sk-sideborder:1.5px solid rgba(190,250,255,.8); --sk-sideshadow:0 0 1px rgba(255,255,255,.8), 0 0 8px rgba(110,243,255,.6), 0 0 20px rgba(110,243,255,.25);
+  --sk-railbg:transparent;
   --sk-okbg:transparent; --sk-okink:#7dffd0; --sk-okborder:1.5px solid rgba(125,255,208,.55); --sk-pillrad:99px;
   /* a button glows from what is on it, its icon or its word; its edge only frames it */
   --sk-icobg:transparent; --sk-icoborder:1.5px solid rgba(255,158,198,.45); --sk-icorad:50%; --sk-icoink:#ff9ec6;
@@ -2553,7 +2555,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --sk-fonthead:"Cormorant Garamond",Georgia,serif;
   --sk-cardbg:transparent; --sk-cardopen:#faf8f2; --sk-cardborder:0 solid transparent; --sk-rad:0; --sk-cardshadow:0 0 transparent;
   --sk-edgehi:rgba(28,28,26,.3); --sk-lift:0 16px 34px rgba(40,38,32,.14); --sk-pile:0 -4px 18px rgba(40,38,32,.1);
-  --sk-railbg:transparent; --sk-sidebg:#f4f1e9; --sk-sideborder:1px solid rgba(28,28,26,.12);
+  --sk-railbg:transparent;
   --sk-okbg:transparent; --sk-okink:#1c1c1a; --sk-okborder:0; --sk-pillrad:0;
   --sk-icobg:transparent; --sk-icoborder:0; --sk-icoink:#4a4a46;
   --sk-winbg:rgba(250,248,242,.97); --sk-winborder:0; --sk-winrad:0;
@@ -2569,7 +2571,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --sk-swrad:0; --sk-swbg:transparent; --sk-swborder:1px solid rgba(28,28,26,.25); --sk-swin:2px;
   --sk-swknob:#b0aea5; --sk-swonbg:rgba(168,31,22,.08); --sk-swonknob:#a81f16; --sk-liftbg:#faf8f2;
 }
-:root[data-skin="ink"] #cards > .card,:root[data-skin="ink"] .panel,[data-skinprev="ink"] .skcard{border-left:1px solid rgba(28,28,26,.14)}
+:root[data-skin="ink"] #cards > .card,:root[data-skin="ink"] .panel,:root[data-skin="ink"] .rail,[data-skinprev="ink"] .skcard{border-left:1px solid rgba(28,28,26,.14)}
 :root[data-skin="ink"] .card .top{padding-left:14px; position:relative}
 :root[data-skin="ink"] .nm,[data-skinprev="ink"] .skn{letter-spacing:.04em; font-weight:600}
 :root[data-skin="ink"] .now,[data-skinprev="ink"] .skp{font-family:"Cormorant Garamond",Georgia,serif; font-weight:300}
