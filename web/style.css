@@ -659,7 +659,6 @@ body.paused .grid{
 body.ringed :focus-visible{outline:none}
 
 /* something on its way: what it is doing, in words */
-.tload{display:flex;align-items:center;gap:var(--sp-8);color:var(--mute);margin:0 0 var(--sp-8);flex:none}
 
 /* ---------------- Under The Hood: one page per check ----------------
    What the check is and how it is doing first, then what it sees now, then
@@ -694,7 +693,6 @@ body.ringed :focus-visible{outline:none}
 .hoodwin .nsec{margin:var(--sp-16) 0 var(--sp-8)}
 .hoodwin .tverd{margin-top:auto;padding-top:var(--sp-24)}
 .hoodwin .tverd.top{margin:0 0 var(--sp-16);padding-top:0}
-.hoodwin .tload{margin:0 0 var(--sp-8)}
 .hoodwin .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-16);margin:var(--sp-8) 0 var(--sp-16)}
 .hoodwin .tile{padding:var(--sp-16)}
 /* the address book: what it says now on the left, the five raced on the right */
@@ -722,11 +720,6 @@ body.ringed :focus-visible{outline:none}
 .nadd{flex:none;width:32px;height:32px;border-radius:var(--r-md);background:var(--ctl);color:var(--txt);display:flex;align-items:center;justify-content:center;
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .nadd:hover{background:var(--btnFill);color:var(--btnTxt)}
-.nstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-4) var(--sp-8)}
-.nstats div{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
-.nstats span{color:var(--dim)}
-.nstats.two{grid-template-columns:repeat(2,minmax(0,1fr))}
-.nstats b{color:var(--txt)}
 .nsec{color:var(--dim);margin:var(--sp-8) 0 var(--sp-4);flex:none}
 .chipset{display:flex;flex-direction:column;gap:var(--sp-8);flex:none;margin-bottom:var(--sp-8)}
 .chiplab{color:var(--dim)}
@@ -759,7 +752,7 @@ body.ringed :focus-visible{outline:none}
 .tile i{font-style:normal;color:var(--dim)}
 .tverd{margin-top:auto;padding-top:var(--sp-8);display:flex;align-items:flex-start;gap:var(--sp-8);color:var(--mute);flex:none}
 /* an icon beside text sits on the centre of the first line, however many lines follow */
-.tverd .ti,.lnote .ic{flex:none;margin-top:calc((1lh - 16px) / 2)}  /* raw-ok: 16px is the icon, not spacing */
+.tverd .ti{flex:none;margin-top:calc((1lh - 16px) / 2)}  /* raw-ok: 16px is the icon, not spacing */
 .tverd.ok{color:var(--fastInk)} .tverd.warn{color:var(--slowInk)} .tverd.bad{color:var(--badInk)}
 .tverd.top{margin:0 0 var(--sp-8);padding-top:0}
 /* a route's story is held two lines from the start, so the steps under it never move */
@@ -777,9 +770,6 @@ body.ringed :focus-visible{outline:none}
 .c-rig .srow{grid-template-columns:16px minmax(88px,1.1fr) minmax(52px,1fr) 98px}
 .c-rig .sval{display:flex;align-items:center;justify-content:flex-end;gap:var(--sp-4)}
 .c-hop .srow{grid-template-columns:22px minmax(80px,1fr) 46px 48px 42px minmax(58px,1.2fr)}
-.c-link .srow{grid-template-columns:16px 88px minmax(56px,auto) minmax(0,1fr)}
-.c-link .sval{text-align:left}
-.c-link .smute{white-space:normal}
 .hopbar{display:flex;align-items:flex-end;gap:1.5px;height:20px;min-width:56px}  /* raw-ok: graph bar gap */
 .kv{display:flex;gap:var(--sp-8);align-items:baseline;margin-bottom:var(--sp-4)}
 .kv span{color:var(--dim);min-width:70px;flex:none}
@@ -855,8 +845,6 @@ body.offline .app{
   --slowWash:var(--panel); --badWash:var(--panel);
   --txt:var(--mute); --mute:var(--dim)}
 
-/* alert flash */
-.card::after,.panel::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:linear-gradient(180deg,var(--fc,transparent) 0%,transparent 78%)}
 
 
 /* data-tip stays in the DOM: it is what Nit reads out. Nothing renders it. */
@@ -1119,8 +1107,6 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .setpage{display:none}
 .setpage.on{display:block}
 .setpage > .sechead:first-child{margin-top:var(--sp-8)}
-.setfoot{display:flex;align-items:center;gap:var(--sp-16);margin-top:var(--sp-16)}
-.setfoot small{color:var(--dim)}
 /* Alerts: three bands, each across the whole page, in the order an alert
    reaches you. What alerts you, each kind a tile with its two ways (a note, a
    sound); how it sounds, three tiles side by side; then which watches may
@@ -1451,9 +1437,6 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
   animation:skshine 2.8s linear infinite}   /* raw-ok: a sweep goes at one speed */
 @keyframes skshine{from{background-position:100vw 0} to{background-position:-100vw 0}}
 @media (prefers-reduced-motion: reduce){ .sk{animation:none;background-image:none} }
-.skrow{display:grid;grid-template-columns:1.6fr .7fr .8fr 1fr;gap:var(--sp-8);margin-bottom:var(--sp-8);align-items:center}
-.skline{display:flex;gap:var(--sp-8);margin-bottom:var(--sp-8)}
-.sk.big-sk{width:160px;height:30px;margin-top:var(--sp-4)}
 /* ---------------- the speed test ----------------
    One height from the moment it opens: every number, grade and bar has its
    place before there is anything to put in it. */
@@ -1861,12 +1844,6 @@ body.booting .app,body.booting .rail,body.welcoming .app,body.welcoming .rail{vi
 /* the version row in Settings, and the release notes */
 .verrow{display:flex;align-items:center;gap:var(--sp-16);padding:var(--sp-16) var(--sp-16);border-radius:var(--r-md);
   border:var(--bw-1) solid var(--line)}
-.verrow .vnums{display:flex;gap:var(--sp-16);flex:1;min-width:0;flex-wrap:wrap}
-.verrow .vnums div{display:flex;flex-direction:column;gap:var(--sp-4)}
-.verrow .vnums span{color:var(--dim)}
-.verrow .vnums b{color:var(--txt)}
-.verrow .vnums b.up{color:var(--new)}
-.verrow .vsay{color:var(--mute)}
 .verrow .btn.new{background:var(--new);color:var(--btnTxt);border-color:transparent}
 .verrow .btn.new:hover{filter:brightness(1.1)}
 .verbar{height:5px;border-radius:var(--r-pill);background:var(--line2);overflow:hidden;margin-top:var(--sp-8);width:150px}
@@ -2023,8 +2000,6 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .acatb em{font-style:normal;color:var(--dim)}
 
 /* ---------------- notes beside an icon ---------------- */
-.lnote{color:var(--mute);margin:var(--sp-8) 0 0;display:flex;align-items:flex-start;gap:var(--sp-8)}
-.lnote.dim{color:var(--dim)}
 .lregions{display:flex;flex-wrap:wrap;gap:var(--sp-8);margin-top:var(--sp-16)}
 .lreg{padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);color:var(--mute);
   border:var(--bw-1) solid var(--line);transition:color var(--dur-state) var(--ease),background var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease)}
@@ -2117,10 +2092,10 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 @supports (corner-shape: squircle){
   *,*::before,*::after{ corner-shape:squircle }
   /* circles, not rounded corners */
-  .pill .dot,.badge i,.tdot,.mark,.ri .monwatch,.planet .pimg,.gtick,.gchip button,.hop .node,.rthumb,.sw2 .tg::after,.ri .newdot{ corner-shape:round }
+  .pill .dot,.badge i,.tdot,.mark,.ri .monwatch,.planet .pimg,.gtick,.hop .node,.rthumb,.sw2 .tg::after,.ri .newdot{ corner-shape:round }
   /* pills keep their flat sides */
   .pill,.chip,.meter,.notice .xn,.meter i,.sw2 .tg,#health .pmk,
-  .verbar,.verbar i,.spbar,.spbar i,.wsteps li,.gchip,.mbub .xn,.relhead em,
+  .verbar,.verbar i,.spbar,.spbar i,.mbub .xn,.relhead em,
   ::-webkit-scrollbar-thumb{ corner-shape:round }
 }
 
@@ -2142,7 +2117,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 :is(body.rows .card:not(.gg),.card.gr).pilecut :is(.badge,.tag){font-size:calc(var(--t-label-micro-size) * var(--fontSize))}
 
 /* Subheading */
-.mtuszname,.heattip b,.hdall .hdlab b,.spstate b,.wwho b,.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.ptip b,.thead b,.hnow b,.tempty b,.relhead b,.hname b,.akind .atx b,.cgh b,.askq b,.dtx b,.loctitle,.ftcardh,.an{
+.mtuszname,.heattip b,.hdall .hdlab b,.spstate b,.wwho b,.rail .brandmini,.wbrand,.mtx b,.wboxes b,.wchead b,.thead b,.hnow b,.tempty b,.relhead b,.hname b,.akind .atx b,.cgh b,.askq b,.dtx b,.ftcardh,.an{
   font-size:calc(var(--t-subheading-size) * var(--fontSize));
   font-weight:var(--t-subheading-weight);line-height:var(--t-subheading-line);letter-spacing:calc(var(--t-subheading-track) + var(--fontTrack))}
 
@@ -2162,7 +2137,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
   font-weight:var(--t-verdict-weight);line-height:var(--t-verdict-line);letter-spacing:calc(var(--t-verdict-track) + var(--fontTrack))}
 
 /* Body / tagline */
-body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.cty,.mbub,.asknote .aq b,.asearch,.form input,.form select,.selbtn,.mlist.selmenu .mopt,.about p,.hlead,.hptx p,.undotx{
+body,.drum .dv b,.diag,.blame,.fnote,.wlead,.dbox span,.wsearch input,.cty,.mbub,.asknote .aq b,.asearch,.form input,.form select,.selbtn,.mlist.selmenu .mopt,.about p,.hlead,.hptx p,.undotx{
   font-size:calc(var(--t-body-size) * var(--fontSize));
   font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
 
@@ -2173,23 +2148,23 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
   font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
 
 /* Secondary body */
-.termbar span,.ftmeta,.ftavg,.hdstat small,.hdkey,.hdlab,.hdall .hdlab small,.htw,.heattip p,.heattip dt,.mtuszp,.mtuszres,.mtutrysay,.mtuwhy,.mtuside .mtufacts,.rail .rt small,.sub,.addr,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,.nn,.n2,.tempty p,.tload span,.chiplab,
+.termbar span,.ftmeta,.ftavg,.hdstat small,.hdkey,.hdlab,.hdall .hdlab small,.htw,.heattip p,.heattip dt,.mtuszp,.mtuszres,.mtutrysay,.mtuwhy,.mtuside .mtufacts,.rail .rt small,.sub,.addr,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,.nn,.n2,.tempty p,.chiplab,
 .thead .tsub,.panel h3 small,.tile i,.ftstat i,.ftnow span,.acatb em,
 .sw2,.sw2 small,.mlist:not(.selmenu) .mopt,.askq small,.dtx small,.dgone,.dbox,.clearrow div,.clearrow small,.form .help,
-.drum .dv span,.pline span,.ahint,.aempty,.empty,.waiting,.note,.anote,.locsub,.locrow,.loccta,.lnote.dim,
-.fnote.dim,.evts .evx,.evmini,.rel h4 i,.rel ul,.edit,
-.whylink,.tverd,.verdict,.verrow,.verrow .vsay,.kv b,.bigstats b,
+.drum .dv span,.pline span,.ahint,.aempty,.empty,.waiting,.note,.anote,
+.fnote.dim,.evts .evx,.rel h4 i,.rel ul,.edit,
+.whylink,.tverd,.verdict,.verrow,.kv b,.bigstats b,
 .ftverd,.ftcmd,table.t td,.about .credits li,.about .fine,
-.wsn,.wlive,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wsay,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spstate span,.mwait span,.mtx small,.mnote,.mnow p,.sprow span,.planet i,.gr span,.gr em,.gchip,.wnone,.gname,.gnoimg,
-.gtheme small,.sktile small,.skn,.akind .atx small,.abval em,.ptip span,.pfoot span,.hname small,.setfoot small,.rel ul,.asknote .aq span,.wchead span,.wpickfoot span,.gthumb i,
+.wsn,.wlive,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spstate span,.mwait span,.mtx small,.mnow p,.sprow span,.planet i,.gr span,.gr em,.wnone,.gname,
+.gtheme small,.sktile small,.skn,.akind .atx small,.abval em,.pfoot span,.hname small,.rel ul,.asknote .aq span,.wchead span,.gthumb i,
 .mtuticks,.cgn,.cwho em,.ckind,.cnotes p,.cav i,.wlogo i,.egg p,.egg small,.egcount span,.abrow span,
 .wcount,.wwho span,.wcell,.wask span,.wlhead,.drnote,.hnow span{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 
 /* Inline metric */
-.tcount,.unit,.trend,.meta,.wnow,.chtip,.spval i,.sprow b,.mct b i,.evts time,.evts .evn,.sval,.stats dd,.verrow .vnums b,.ah,.achip em,.locrow em,
-.wms i,.wcont li b,.nv,.nstats b,.htr .hv,.ek b,.etl time,.etl .etn,.hc,.hdh,.heattip dd,.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn,.slowtip .stv i{
+.tcount,.unit,.trend,.meta,.wnow,.chtip,.spval i,.sprow b,.mct b i,.evts time,.evts .evn,.sval,.stats dd,.ah,.achip em,
+.wms i,.wcont li b,.nv,.htr .hv,.ek b,.etl time,.etl .etn,.hc,.hdh,.heattip dd,.ftbar b,.ftgraph em,.ftnow em,.mbub .xn,.notice,.htime b,.hloss,.rticks button,.hop .node,.relhead span,.notice .xn,.slowtip .stv i{
   font-size:calc(var(--t-metric-size) * var(--fontSize));
   font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
@@ -2237,7 +2212,7 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
   font-variant-numeric:tabular-nums}
 
 /* Label (uppercase) */
-.panel h3,.sechead,.nsec,.acat,.kv span,.form label,.pill,.ptips .lb,
+.panel h3,.sechead,.nsec,.acat,.kv span,.form label,.pill,
 .mbub .roast,.mbub .qcap{
   font-size:calc(var(--t-label-size) * var(--fontSize));
   font-weight:var(--t-label-weight);line-height:var(--t-label-line);letter-spacing:calc(var(--t-label-track) + var(--fontTrack));
@@ -2250,8 +2225,7 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
   text-transform:uppercase}
 
 /* Micro label (uppercase) */
-table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.badge,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,
-.verrow .vnums span,.hdday,.skstate,.relhead em{
+table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,.hdday,.skstate,.relhead em{
   font-size:calc(var(--t-label-micro-size) * var(--fontSize));
   font-weight:var(--t-label-micro-weight);line-height:var(--t-label-micro-line);letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));
   text-transform:uppercase}
@@ -2294,7 +2268,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
   .spgrade b,.mtx b,.relhead b,.hname b,.cgh b,.dtx b,.askq b,.sktile b,.gtheme b,.rail .rt b,.brandmini span,.notice b,
   .asknote .aq b,.pname,.wsn b,.wchead b,.mtuszname,.spstate b,.ftcardh,.an,.mlist.savemenu .mopt b){font-family:var(--sk-fonthead,inherit)}
 :root[data-skin] :is(.mtunum b,.mtuszn,.hdstat b,.wms,.ftnow b,.tile b,.ftstat b,.abnow b,.abval b,.egcount b,.spval b,.mct b,.bigstats b.big,
-  .slowtip b,.card.open .stats dd,.nstats b,.abval b){font-family:var(--sk-fontnum,var(--sk-fonthead,inherit))}
+  .slowtip b,.card.open .stats dd,.abval b){font-family:var(--sk-fontnum,var(--sk-fonthead,inherit))}
 
 /* ---------------- skins ----------------
    A skin is a whole look: a set of properties on the root (or on a preview

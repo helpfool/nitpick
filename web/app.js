@@ -158,7 +158,7 @@ function msNum(v){ return v === 0 ? "<1" : v; }
 function msTxt(v){ return v == null || v < 0 ? "--" : msNum(v) + "ms"; }
 /* The once-a-second repaint rewrites card classes. Anything the drag owns has
    to survive it, or a held card drops back under its neighbours mid-drag. */
-var CARDKEEP = ["lifted", "carried", "moving", "leaving", "fl", "open", "growing", "skinless", "asking", "piled", "pilecut", "tagsout", "rowcut", "rowcutdone", "rowback", "rowstill", "binned"];
+var CARDKEEP = ["lifted", "carried", "moving", "leaving", "open", "growing", "skinless", "asking", "piled", "pilecut", "tagsout", "rowcut", "rowcutdone", "rowback", "rowstill", "binned"];
 function setCardClass(c, base){
   var keep = "";
   CARDKEEP.forEach(function(k){ if (c.classList.contains(k)) keep += " " + k; });
@@ -170,31 +170,11 @@ var STATUSWORD = {ONLINE:"ONLINE", HIGH:"SLOW", UNSTABLE:"UNSTABLE", TIMEOUT:"MI
 /* ink reads as text, fill paints dots, bars, stripes and backgrounds */
 function kindColor(k){ return k==="bad" ? "var(--badInk)" : k==="warn" ? "var(--slowInk)" : "var(--fastInk)"; }
 function kindFill(k){ return k==="bad" ? "var(--bad)" : k==="warn" ? "var(--slow)" : "var(--fast)"; }
-function kindBg(k){ return k==="bad" ? "var(--badBg)" : k==="warn" ? "var(--slowBg)" : "var(--fastBg)"; }
 function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 /* a duration token, in milliseconds */
 function msVar(n){ var v = cssVar(n); return v.indexOf("ms") > 0 ? parseFloat(v) : parseFloat(v) * 1000; }
 /* Windows' "animation effects" switched off, or every animation off in Settings */
 function reduced(){ return MO.still(); }
-function colorFor(v, t){
-  if (v < 0) return "var(--bad)";
-  var base = (t && t.min != null && t.min > 0) ? t.min : Math.max(1, (t ? t.highMs : 300) * 0.3);
-  var hi = t ? t.highMs : 300;
-  if (v >= hi * 1.35) return "var(--hot)";
-  if (v >= hi) return "var(--slow)";
-  if (v <= base * 1.4) return "var(--fast)";
-  if (v <= base * 2.2) return "var(--slow)";
-  return "var(--slow)";
-}
-function skTable(rows, cols){
-  var h = "";
-  for (var r = 0; r < rows; r++){
-    h += '<div class="skrow">';
-    for (var c = 0; c < cols; c++) h += '<div class="sk" style="width:' + (55 + ((r*7+c*13) % 40)) + '%"></div>';
-    h += '</div>';
-  }
-  return h;
-}
 /* ============ the face ============ */
 /* Saira is the only face. A choice left by an older version is cleared. */
 function setFont(){
@@ -2204,7 +2184,6 @@ function nrow(o){
     (o.extra || '') + (o.meter || '') + '</div>' + (o.act || '') + '</div>';
 }
 /* something on its way: what it is doing, in words */
-function loadingLine(text){ return '<div class="tload"><span>' + esc(text) + '</span></div>'; }
 function nlist(rows, fill, cls){ return '<div class="nlist' + (fill === false ? "" : " fill") + (cls ? " " + cls : "") + '">' + rows.join("") + '</div>'; }
 function nsec(t){ return '<div class="nsec">' + t + '</div>'; }
 function tempty(glyph, title, text){
@@ -2635,14 +2614,6 @@ function findCardFor(msg){
   return hit;
 }
 /* kept for later; nothing on the board flashes now (MOTION.md) */
-function flashEl(el, kind){
-  if (!el) return;
-  var col = kind === "good" ? "var(--fast)" : kind === "bad" ? "var(--bad)" : "var(--mute)";
-  el.style.setProperty("--fc", "color-mix(in srgb," + col + " 45%,transparent)");
-  el.classList.remove("fl"); void el.offsetWidth; el.classList.add("fl");
-  setTimeout(function(){ el.classList.remove("fl"); }, 900);
-}
-function popEl(el){ if (!el) return; el.classList.remove("fl"); void el.offsetWidth; el.classList.add("fl"); setTimeout(function(){ el.classList.remove("fl"); }, 900); }
 /* ---- how many alerts are too many ----
    A bad line produces an event every second or two. Showing all of them is how
    a useful app turns into one you close. The rules, in order:
@@ -3272,15 +3243,6 @@ var loc = null;
 try { loc = JSON.parse(localStorage.getItem("nit.loc") || "null"); } catch(e){ loc = null; }
 
 function regionById(id){ var r = null; REGIONS.forEach(function(x){ if (x.id === id) r = x; }); return r; }
-function nearestRegion(lat, lon){
-  var best = REGIONS[0], bd = 1e9;
-  REGIONS.forEach(function(r){
-    var dy = (r.lat - lat), dx = (r.lon - lon) * Math.cos(lat * Math.PI / 180);
-    var d = dy*dy + dx*dx;
-    if (d < bd){ bd = d; best = r; }
-  });
-  return best;
-}
 function saveLoc(v){ loc = v; try { localStorage.setItem("nit.loc", JSON.stringify(v)); } catch(e){} }
 
 /* What to offer for a region: measured relays first, then verified regional hosts. */
@@ -4825,7 +4787,6 @@ function mtuFetch(){
   }).catch(function(){});
 }
 /* which shape the tool window has right now */
-function toolSize(){ var mo = $("ovTool").querySelector(".mo"); return mo.classList.contains("side") ? "side" : mo.classList.contains("boxsize") ? "box" : ""; }
 function openMtu(fromSide){
   var t = (!fromSide && cfg[detailKey]) || (lastData && lastData.targets.length ? lastData.targets[0] : null);
   if (!t) return;
