@@ -246,7 +246,6 @@
 :root,[data-theme]{
   /* surfaces, darkest to lightest */
   --bg:var(--canvas);         /* the window */
-  --rail:var(--canvas);       /* the sidebar, set apart by its edge */
   --panel:var(--surface);     /* cards and panels */
   --elev:var(--raised);       /* raised: dialogs, Nit's bubble */
   --ctl:var(--secondary);     /* controls, chips, wells */

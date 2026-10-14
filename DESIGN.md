@@ -183,7 +183,7 @@ the window's first frame reads `--bg` out of `tokens.css` too.
 
 | Step | Job | Dark |
 | --- | --- | --- |
-| inset | `--black`: the window behind everything, and the sidebar. | `#010409` |
+| inset | `--black`: the window behind everything. | `#010409` |
 | 0 | Full-strength text. Headings, numbers, primary copy, and the fill of primary buttons. | `#f0f6fc` |
 | 1 | Secondary text. Values beside a label, body copy in panels. | `#c9d1d9` |
 | 2 | Not used yet. Kept as the step between the two text steps. | `#b1bac4` |
@@ -275,8 +275,7 @@ gradient this shallow takes the grain too.
 A game theme is that game's own poster from Steam, its key art, at the
 largest size Steam has it (3840 by 1240), set by
 `data-gtheme` on the root and painted by `.poster`
-behind the main area only: it starts where the sidebar ends and never sits
-under it. A dark fade lies over it, heaviest at the top, the bottom and both
+behind the whole window: the sidebar stands on it like the board's panels. A dark fade lies over it, heaviest at the top, the bottom and both
 sides, the way a streaming service darkens its hero art, so everything on
 top keeps its contrast; the theme's one hue, `--gt`, tints that fade by 6%.
 A game theme changes the background and nothing else: no token is swapped,
@@ -291,7 +290,7 @@ a hairline of light all the way round its edge.
 ### Colour roles
 
 Between the scales and the product names sits a small set of roles, named
-for what they do: `--canvas` (the window and the sidebar), `--surface`
+for what they do: `--canvas` (the window), `--surface`
 (cards and panels), `--raised` (dialogs and popovers), `--primary` and
 `--primaryInk` (the main action and the text on it), `--secondary` (quiet
 controls, chips and wells) and `--accent` (the mark beside what is
