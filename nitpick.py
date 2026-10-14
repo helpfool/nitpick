@@ -379,10 +379,6 @@ def tcp_detail(host, port, timeout_ms=LOST_MS, ip=None):
         s.close()
 
 
-def tcp_once(host, port, timeout_ms=LOST_MS):
-    return tcp_detail(host, port, timeout_ms)[0]
-
-
 # ---------------------------------------------------------------------------
 # a tiny DNS client, so we can race resolvers against each other
 # ---------------------------------------------------------------------------
@@ -3680,8 +3676,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(json.dumps(UP.notes))
         if p == "/report.json":
             return self.send(json.dumps(FC.report() or {}))
-        if p == "/assets.json":
-            return self.send(json.dumps({"folder": DATA, "files": [], "rivs": [], "hasRive": False}))
         return self.send("not found", "text/plain", 404)
 
     def do_POST(self):
