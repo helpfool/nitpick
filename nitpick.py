@@ -3064,6 +3064,42 @@ def jitter_of(v):
     return sum(abs(v[i] - v[i - 1]) for i in range(1, len(v))) / (len(v) - 1) if len(v) > 1 else 0
 
 
+# Every finished test is kept, in the app's own folder, one line each, and
+# never trimmed: a record is tiny, and a line getting slower over a year is
+# what the history is for. Only the measurements: no address, no names.
+SPEED_HIST = os.path.join(DATA, "speed-history.jsonl")
+SPEED_KEEP = ("finished", "seconds", "downMbps", "upMbps", "pingIdle", "pingDownMs", "pingUpMs",
+              "jitterIdle", "jitterLoaded", "loss", "city", "colo", "downloadSecs", "uploadSecs",
+              "down", "up", "idle", "pingDown", "pingUp")
+
+
+def speed_keep(s):
+    rec = {k: s.get(k) for k in SPEED_KEEP}
+    if not rec.get("downMbps") and not rec.get("upMbps"):
+        return
+    try:
+        with open(SPEED_HIST, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec) + "\n")
+    except Exception as e:
+        log("could not keep the speed test: %s" % e)
+
+
+def speed_history():
+    out = []
+    try:
+        with open(SPEED_HIST, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    out.append(json.loads(line))
+                except ValueError:
+                    pass
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        log("could not read the speed history: %s" % e)
+    return out
+
+
 class SpeedTest:
     """One test, start to finish, in the background. The page reads state().
     Each run keeps its own state and its own stop switch, so Stop takes
@@ -3124,6 +3160,7 @@ class SpeedTest:
                       jitterLoaded=round(jitter_of(s["pingDown"] + s["pingUp"]), 1),
                       lossSent=sent, lossGot=got,
                       loss=round((sent - got) * 100.0 / sent, 2) if sent else -1)
+            speed_keep(self._copy(st))
         except Exception as e:
             stun.finish()
             log("speed test: %s" % e)
@@ -3633,6 +3670,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(json.dumps(S.world))
         if p == "/speed.json":
             return self.send(json.dumps(SPEED.state()))
+        if p == "/speedhist.json":
+            return self.send(json.dumps({"tests": speed_history()}))
         if p == "/monitor.json":
             return self.send(json.dumps(MON.payload()))
         if p == "/gamesearch":

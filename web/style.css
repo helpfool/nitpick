@@ -1431,12 +1431,14 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
    place before there is anything to put in it. */
 
 .mo.speed h2 .ttl{flex:none}
-.spview{margin-left:var(--sp-16);flex:none;display:inline-flex;align-items:center;gap:var(--sp-8)}
+.spviews{margin-left:var(--sp-16);flex:none}
+.spviews button{display:inline-flex;align-items:center;gap:var(--sp-8)}
 .spbody{flex:1;min-height:0;position:relative;padding:var(--sp-8) var(--sp-24) var(--sp-24)}
-.sppane{display:none;position:absolute;inset:var(--sp-8) var(--sp-24) var(--sp-24);flex-direction:column;gap:var(--sp-16)}
+.sppane{display:none;position:absolute;inset:var(--sp-8) var(--sp-24) var(--sp-24);flex-direction:column;gap:var(--sp-16);overflow-x:hidden;overflow-y:auto}
 /* a skin whose face runs large (Doodle) never has its last rows cut off: the pane scrolls instead */
 .sppane > *{flex-shrink:0}
-.sppane > .spchart,.sppane > .mgrid{flex-shrink:1}
+.sppane > .spchart,.sppane > .mgrid,.sppane > .spmid,.sppane > .hchart{flex-shrink:1}
+.sppane > .spmid{min-height:196px}
 .sppane.on{overflow-y:auto;overflow-x:hidden}
 .sppane.on{display:flex}
 .splab{color:var(--dim)}
@@ -1455,9 +1457,11 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .spdurrow{display:flex;align-items:center;gap:var(--sp-16)}
 .spdur.locked button{color:var(--off);cursor:default}
 .spbtns{display:flex;align-items:center;gap:var(--sp-8)}
-.spgo{min-width:160px}
+.spgo{width:100%;max-width:220px}
 .spsave{display:inline-flex;align-items:center;gap:var(--sp-8)}
 .spsave[hidden]{display:none}
+.spmid{flex:1;min-height:0;display:flex;gap:var(--sp-24)}
+.spmid > .spchart{flex:1}
 .spchart{flex:1;min-height:150px;border-radius:var(--r-md);border:var(--bw-1) solid var(--line);background:var(--panel);position:relative;overflow:hidden}
 .spchart canvas,.mbig canvas,.mcell canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 /* what the test is doing, written on its chart */
@@ -1470,9 +1474,51 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .spstate span{color:var(--dim)}
 .spbar{position:absolute;left:0;right:0;bottom:0;height:var(--sp-4);background:transparent}
 .spbar i{display:block;height:100%;width:0;background:var(--txt)}
-.splower{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--sp-24);flex:none}
-.spgrades{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-16)}
-.spgrade{display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line);min-width:0}
+.splower{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:var(--sp-24);flex:none}
+.spgrades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-8)}
+.spgrade{display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-16) var(--sp-16) var(--sp-16);border-radius:var(--sk-tilerad,var(--r-md));border:var(--sk-tileborder,var(--bw-1) solid var(--line));background:var(--sk-tilebg,none);box-shadow:var(--sk-tileshadow,none);min-width:0}
+/* the grade's word and its five steps on one line */
+.spgr{display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-8)}
+.spgrade .splab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp5{display:flex;gap:calc(var(--sp-4) / 2);flex:none}
+.sp5 i{width:10px;height:var(--sp-8);border-radius:var(--r-xs);background:var(--sk-sp5off,var(--line2))}
+.spgrade.k-ok .sp5 i.on{background:var(--fast)} .spgrade.k-warn .sp5 i.on{background:var(--slow)} .spgrade.k-bad .sp5 i.on{background:var(--bad)}
+/* the dial: its scale, its needle, the live figure in its middle and the one control under it */
+.spgauge{flex:none;width:clamp(220px,24%,280px);display:flex;flex-direction:column;align-items:center;gap:var(--sp-8);min-height:0;
+  --dial-track:var(--line2);--dial-down:var(--fast);--dial-up:var(--txt);--dial-needle:var(--txt)}
+.spdial{position:relative;flex:1;min-height:0;width:100%}
+.spdial canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.spdc{position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;align-items:center;gap:calc(var(--sp-4) / 2);text-align:center;pointer-events:none}
+.spdc .spval b{color:var(--txt)}
+.spdc small{color:var(--dim);min-height:1lh}
+/* a personal best, under the number it belongs to */
+.spbest{display:inline-flex;align-items:center;gap:var(--sp-4);font-style:normal;color:var(--dim);
+  font-size:calc(var(--t-body-sm-size) * var(--fontSize));line-height:var(--t-body-sm-line);font-weight:var(--t-body-sm-weight)}
+.spbest[hidden]{display:none}
+.spnum:has(.spbest:not([hidden])) small{display:none}
+.spbest.new{color:var(--fastInk)}
+/* every test, kept: what the tests say together, the tests across time, then each one */
+.hsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-8);flex:none}
+.htile{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-16);border-radius:var(--sk-tilerad,var(--r-md));border:var(--sk-tileborder,var(--bw-1) solid var(--line));background:var(--sk-tilebg,none);box-shadow:var(--sk-tileshadow,none);min-width:0}
+.htile b{color:var(--txt);display:flex;align-items:baseline;gap:var(--sp-4);font-family:var(--sk-fontnum,var(--sk-fonthead,inherit));
+  font-size:calc(var(--t-metric-lg-size) * var(--fontSize));font-weight:var(--t-metric-lg-weight);line-height:var(--t-metric-lg-line);font-variant-numeric:tabular-nums}
+.htile b i{font-style:normal;color:var(--dim)}
+.htile small{color:var(--dim)}
+.htrend{grid-column:1 / -1;color:var(--mute)}
+.htrend.ok{color:var(--fastInk)} .htrend.bad{color:var(--badInk)}
+.hchart{flex:1;min-height:140px;position:relative;border-radius:var(--r-md);border:var(--bw-1) solid var(--line);background:var(--panel);overflow:hidden}
+.hchart canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hempty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-4);text-align:center;padding:var(--sp-24)}
+.hempty[hidden]{display:none}
+.hempty b{color:var(--txt)} .hempty span{color:var(--dim)}
+.hlist{flex:1;min-height:0;display:flex;flex-direction:column}
+.hrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,.7fr) minmax(0,1fr) auto;gap:var(--sp-16);align-items:center;padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line);color:var(--mute);flex:none}
+.hrow b{color:var(--txt);font-weight:inherit}
+.hrow.hhead{color:var(--dim);border-top:0;padding-top:0}
+.hrow .minibtn{display:inline-flex;align-items:center;gap:var(--sp-4)}
+.hbest{font-style:normal;color:var(--fastInk);margin-left:var(--sp-4)}
+.hgr.k-ok{color:var(--fastInk)} .hgr.k-warn{color:var(--slowInk)} .hgr.k-bad{color:var(--badInk)}
+.hsrv{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spgrade b{color:var(--off)}
 .spgrade p{color:var(--mute)}
 .spgrade.k-ok b{color:var(--fastInk)} .spgrade.k-warn b{color:var(--slowInk)} .spgrade.k-bad b{color:var(--badInk)}
@@ -2553,6 +2599,18 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
 :root[data-skin="ink"] #health.warn{--k:#9a6a12; --ki:#9a6a12}
 :root[data-skin="ink"] #health.bad .pmk{border-radius:2px; box-shadow:0 1px 3px rgba(120,20,12,.3)}
 :root[data-skin="ink"] #health .pmk{filter:url(#brush)}
+/* the speed dial in each look */
+:root[data-skin="doodle"] .spgauge{--dial-down:#1a1612; --dial-up:#6e6054; --dial-needle:#1a1612; --dial-track:rgba(26,22,18,.14)}
+:root[data-skin="doodle"] .spgrade.k-warn .sp5 i.on{background:rgba(26,22,18,.45)} :root[data-skin="doodle"] .spgrade.k-bad .sp5 i.on{background:#b3261e}
+:root[data-skin="doodle"] .spgrade.k-ok .sp5 i.on{background:#1a1612}
+:root[data-skin="slab"] .spgauge{--dial-down:#86e3ff; --dial-up:#ff4f8b; --dial-needle:#0a0a0a; --dial-track:#0a0a0a}
+:root[data-skin="slab"] .spgrade.k-ok .sp5 i.on{background:#39e08b} :root[data-skin="slab"] .spgrade.k-warn .sp5 i.on{background:#ffd84d} :root[data-skin="slab"] .spgrade.k-bad .sp5 i.on{background:#ff7aa2}
+:root[data-skin="slab"] .sp5 i{border-radius:0; box-shadow:inset 0 0 0 1.5px #000; --sk-sp5off:#fff}
+:root[data-skin="neon"] .spgauge{--dial-down:#6ef3ff; --dial-up:#ff5ea8; --dial-needle:#f3e9ff; --dial-track:rgba(190,250,255,.16)}
+:root[data-skin="neon"] .sp5 i.on{box-shadow:0 0 6px currentColor}
+:root[data-skin="neon"] .spgrade.k-ok .sp5 i.on{color:#6ef3ff} :root[data-skin="neon"] .spgrade.k-warn .sp5 i.on{color:#ffe36e} :root[data-skin="neon"] .spgrade.k-bad .sp5 i.on{color:#ff5ea8}
+:root[data-skin="ink"] .spgauge{--dial-down:#1c1c1a; --dial-up:#7b7a74; --dial-needle:#a81f16; --dial-track:rgba(28,28,26,.1)}
+:root[data-skin="ink"] .spgrade.k-ok .sp5 i.on{background:#1c1c1a} :root[data-skin="ink"] .spgrade.k-warn .sp5 i.on{background:#9a6a12} :root[data-skin="ink"] .spgrade.k-bad .sp5 i.on{background:#a81f16}
 /* the alert's mark in each look */
 :root:not([data-skin]) .notice .nmark{--sk-nmarkbg:linear-gradient(180deg,color-mix(in srgb,var(--k) 24%,transparent),color-mix(in srgb,var(--k) 12%,transparent));
   --sk-nmarkshadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 16px color-mix(in srgb,var(--k) 30%,transparent)}
