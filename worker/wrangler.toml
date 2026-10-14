@@ -1,11 +1,27 @@
-# The site lives at nitpick.helpfool.dev. Don't rename the Worker.
+# The site lives at helpfool.dev/nitpick. Don't rename the Worker.
 name = "nitpick"
 main = "src/index.js"
 compatibility_date = "2025-09-15"
 workers_dev = false
 preview_urls = false
 
+# Runs in front of helpfool-website for /nitpick only. www and the old
+# nitpick.helpfool.dev stay attached so they can 301 here.
+[[routes]]
+pattern = "helpfool.dev/nitpick*"
+zone_name = "helpfool.dev"
+
+[[routes]]
+pattern = "www.helpfool.dev/nitpick*"
+zone_name = "helpfool.dev"
+
+[[routes]]
+pattern = "nitpick.helpfool.dev"
+custom_domain = true
+
 # Nitpick.exe is copied in here by the release workflow, not committed.
 [assets]
 directory = "./public"
 binding = "ASSETS"
+# the Worker sees every request first, so the old address always redirects
+run_worker_first = true
