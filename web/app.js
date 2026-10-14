@@ -1921,22 +1921,46 @@ function eggFound(id){
   notify("You found an easter egg: " + g.name + ".", "good", eggCount() + " of " + EGGS.length + " found. They are all in Settings, under Easter eggs.", "egg", "sparkle");
   if (topPanel() === "ovSet" && setPageId === "eggs") paintEggs(id);
 }
-/* every slot; one just found opens out of its lock */
+/* every slot, numbered, found or locked, as a grid that holds twenty as well
+   as three; the one picked says what it is, or gives its riddle */
+var egPick = null;
 function paintEggs(fresh){
   var n = eggCount();
   $("egCount").innerHTML = '<b>' + n + '</b><span>of ' + EGGS.length + ' found</span>';
-  $("egBar").style.width = (n / EGGS.length * 100).toFixed(1) + "%";
+  $("egSteps").innerHTML = EGGS.map(function(g){ return '<i' + (eggsGot[g.id] ? ' class="on"' : '') + '></i>'; }).join("");
+  if (fresh) egPick = fresh;
+  if (!egPick || !EGGS.some(function(g){ return g.id === egPick; }))
+    egPick = (EGGS.filter(function(g){ return !eggsGot[g.id]; })[0] || EGGS[0]).id;
   $("egList").innerHTML = EGGS.map(function(g, i){
-    var at = eggsGot[g.id];
-    if (!at) return '<li class="egg locked"><span class="egic">' + icon("lock", 18) + '</span><div><b>Locked</b><p class="eghint">' + esc(g.hint) + '</p><small>Not found yet.</small></div></li>';
-    return '<li class="egg" data-id="' + g.id + '"><span class="egic">' + icon(g.glyph, 18) + '</span><div><b>' + esc(g.name) + '</b>' +
-      '<p>' + esc(g.what) + '</p><p class="eghow"><span>How to do it again</span>' + esc(g.how) + '</p>' +
-      '<small>Found ' + new Date(at).toLocaleDateString(undefined, {day:"numeric", month:"long", year:"numeric"}) + '</small></div></li>';
+    var at = eggsGot[g.id], num = (i < 9 ? "0" : "") + (i + 1);
+    return '<li><button class="egg' + (at ? "" : " locked") + (g.id === egPick ? " on" : "") + '" data-id="' + g.id + '" aria-pressed="' + (g.id === egPick) + '">' +
+      '<span class="egno">' + num + '</span><span class="egic">' + icon(at ? g.glyph : "lock", 20) + '</span>' +
+      '<b>' + (at ? esc(g.name) : "Locked") + '</b></button></li>';
   }).join("");
+  $("egList").querySelectorAll(".egg").forEach(function(b){
+    b.addEventListener("click", function(){ egPick = b.dataset.id; paintEggs(); sfx("select"); });
+  });
+  var g = EGGS.filter(function(x){ return x.id === egPick; })[0], at = eggsGot[g.id], i = EGGS.indexOf(g);
+  $("egSel").className = "egsel" + (at ? "" : " locked");
+  $("egSel").innerHTML = '<span class="egic">' + icon(at ? g.glyph : "lock", 24) + '</span>' +
+    '<span class="splab">Number ' + (i + 1) + (at ? ", found " + new Date(at).toLocaleDateString(undefined, {day:"numeric", month:"long", year:"numeric"}) : ", not found yet") + '</span>' +
+    (at ? '<b>' + esc(g.name) + '</b><p>' + esc(g.what) + '</p><p class="eghow"><span>How to do it again</span>' + esc(g.how) + '</p>'
+        : '<b>A Riddle</b><p class="eghint">' + esc(g.hint) + '</p>');
+  $("egReset").hidden = !n;
   var li = fresh && $("egList").querySelector('[data-id="' + fresh + '"]');
   if (li && !MO.still()) li.animate([{opacity:0, transform:"scale(" + MO.tok("--press") + ")"}, {opacity:1, transform:"none"}],
                                     {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
 }
+/* every egg back to unfound, as a new user has them, and nothing else */
+$("egReset").addEventListener("click", function(){
+  ask("Start the hunt again?", [{label:"Lock Every Egg", value:true, go:true}, {label:"Keep Them", value:false}],
+      "Every easter egg goes back to locked, with its riddle. Nothing else in Nitpick changes.").then(function(yes){
+    if (!yes) return;
+    eggsGot = {}; egPick = null;
+    try { localStorage.setItem("nit.eggs", "{}"); } catch(e){}
+    paintEggs(); sfx("toggle-off");
+  });
+});
 /* the two of them that are Nit's own, watched for while About is in front */
 (function(){
   var last = 0, quick = 0, lx = 0, ly = 0;
@@ -1952,7 +1976,11 @@ function paintEggs(fresh){
   }, 1000);
 })();
 function aboutLine(vals, t, k){
-  var cv = $("abLine"), box = cv.parentNode, W = box.clientWidth, H = box.clientHeight;
+  var cv = $("abLine"), box = cv.parentNode, hero = document.querySelector(".abhero");
+  /* the band ends at the hero's foot, and the line keeps to the strip left for it there */
+  var foot = Math.round(hero.getBoundingClientRect().bottom - box.parentNode.getBoundingClientRect().top);
+  if (foot > 0 && Math.abs(box.offsetHeight - foot) > 1) box.style.height = foot + "px";
+  var W = box.clientWidth, H = box.clientHeight, strip = MO.px("--sp-64") + MO.px("--sp-8");
   if (!W || !H) return;
   var dpr = window.devicePixelRatio || 1;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + "px"; cv.style.height = H + "px"; }
@@ -1960,7 +1988,7 @@ function aboutLine(vals, t, k){
   if (!t || vals.length < 3) return;
   var S = chartScale(vals, t.highMs), n = 59, step = W / (n - 1);
   /* drawn one step wider than the window and slid left as the second passes */
-  var xs = function(i){ return (i - (vals.length - 1 - n)) * step - k * step; }, ys = function(v){ return H * 0.92 - scaleY(S, v) * (H * 0.6); };
+  var xs = function(i){ return (i - (vals.length - 1 - n)) * step - k * step; }, ys = function(v){ return H - MO.px("--sp-8") - scaleY(S, v) * (strip - MO.px("--sp-16")); };
   g.beginPath(); var on = false, first = -1;
   vals.forEach(function(v, i){ if (v < 0){ on = false; return; } if (on) g.lineTo(xs(i), ys(v)); else { g.moveTo(xs(i), ys(v)); on = true; if (first < 0) first = i; } });
   var SK = skinChart();
@@ -4203,28 +4231,50 @@ function openSettings(){
   showPanel("ovSet");
   setNavInd(true);
 }
+/* The Alerts page, read at a glance: what alerts you and how, in one line;
+   then a row for each kind with its two switches in aligned columns; then
+   which watches may; then sound, whose finer settings show only while sound
+   is on */
 function buildAlerts(){
   var al = $("alertList");
   al.innerHTML = ALERTKINDS.map(function(k){
     var p = alertPrefs[k.id];
-    return '<div class="akind" data-k="' + k.id + '"><div class="atx"><b>' + esc(k.name) + '</b><small>' + esc(k.desc) + '</small></div>' +
-      '<div class="aways">' +
-        '<button class="away' + (p.on ? " on" : "") + '" data-f="on" aria-pressed="' + p.on + '" aria-label="A note at the top: ' + esc(k.name.toLowerCase()) + '">' + icon("info", 16) + 'Note</button>' +
-        '<button class="away' + (p.snd ? " on" : "") + (muted ? " muted" : "") + '" data-f="snd" aria-pressed="' + p.snd + '" aria-label="A sound: ' + esc(k.name.toLowerCase()) + '">' + icon(p.snd && !muted ? "sound" : "soundOff", 16) + 'Sound</button>' +
-      '</div></div>';
+    return '<div class="akind alrow" data-k="' + k.id + '"><span class="akic" aria-hidden="true">' + icon(ALERTMARK[k.id] || "info", 16) + '</span>' +
+      '<div class="atx"><b>' + esc(k.name) + '</b><small>' + esc(k.desc) + '</small></div>' +
+      '<div class="sw2 asw' + (p.on ? " on" : "") + '" data-f="on" role="switch" tabindex="0" aria-checked="' + p.on + '" aria-label="A note: ' + esc(k.name.toLowerCase()) + '"><div class="tg"></div></div>' +
+      '<div class="sw2 asw' + (p.snd ? " on" : "") + (muted ? " muted" : "") + '" data-f="snd" role="switch" tabindex="0" aria-checked="' + p.snd + '" aria-label="A sound: ' + esc(k.name.toLowerCase()) + '"><div class="tg"></div></div></div>';
   }).join("");
   al.querySelectorAll(".akind").forEach(function(row){
     var id = row.dataset.k;
-    row.querySelectorAll(".away").forEach(function(b){
-      b.addEventListener("click", function(){
+    row.querySelectorAll(".asw").forEach(function(b){
+      var flip = function(){
         var f = b.dataset.f;
         alertPrefs[id][f] = !alertPrefs[id][f]; saveAlertPrefs(); buildAlerts(); sfx(alertPrefs[id][f] ? "toggle-on" : "toggle-off");
         if (f === "snd" && alertPrefs[id].snd) beep(ALERTTONE[id]);
-      });
+      };
+      b.addEventListener("click", flip);
+      b.addEventListener("keydown", function(ev){ if (ev.key === " " || ev.key === "Enter"){ ev.preventDefault(); flip(); } });
     });
   });
-  $("muteNote").hidden = !muted;
+  paintAlertSum();
 }
+function paintAlertSum(){
+  var on = ALERTKINDS.filter(function(k){ return alertPrefs[k.id].on || alertPrefs[k.id].snd; });
+  var notes = on.filter(function(k){ return alertPrefs[k.id].on; }).length, snds = on.filter(function(k){ return alertPrefs[k.id].snd; }).length;
+  var list = on.map(function(k){ return k.name.replace(/^A /, "a ").replace(/^Steam/, "Steam"); });
+  var words = list.length > 1 ? list.slice(0, -1).join(", ") + " or " + list[list.length - 1] : list[0];
+  var how = notes && snds && !muted ? "with a note" + (snds < notes ? ", and a sound for " + snds : " and a sound") : notes ? "with a note" + (snds && muted ? "; every sound is muted" : "") : muted ? "but every sound is muted" : "with a sound";
+  $("aSumTx").innerHTML = list.length ? "Nitpick tells you when " + esc(words.toLowerCase().replace(/steam/g, "Steam")) + ", " + esc(how) + "." : "Nothing alerts you. Every change still shows on the board and in Live Events.";
+  $("aSumIc").innerHTML = icon(list.length ? "bell" : "bellOff", 20);
+  $("aSum").classList.toggle("off", !list.length);
+  $("aAllOff").textContent = list.length ? "Turn Every Alert Off" : "Turn The Usual Ones On";
+  $("sTry").hidden = !list.length;
+}
+$("aAllOff").addEventListener("click", function(){
+  var any = ALERTKINDS.some(function(k){ return alertPrefs[k.id].on || alertPrefs[k.id].snd; });
+  ALERTKINDS.forEach(function(k){ alertPrefs[k.id] = any ? {on:false, snd:false} : {on:!!k.on, snd:!!k.snd}; });
+  saveAlertPrefs(); buildAlerts(); sfx(any ? "toggle-off" : "toggle-on");
+});
 
 /* ============ the alert notice ============
    One line at the top of the window. It slides in, stays a few seconds and
@@ -5403,6 +5453,8 @@ function buildSettings(){
 
 function paintSound(){
   $("swMuteAll").classList.toggle("on", muted);
+  $("aSubs").classList.toggle("shut", muted);
+  if ($("aSum")) paintAlertSum();
   $("swSfx").classList.toggle("on", sfxOn);
   $("sfxSeg").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.l === sfxLevel); });
 }

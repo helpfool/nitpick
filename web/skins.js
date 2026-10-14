@@ -206,7 +206,7 @@ try {
    watches over its background, and the controls it restyles. Picking only
    chooses; the one button at the bottom right puts it on. */
 var SKLINE = "M0 30 L8 26 L16 29 L24 20 L32 24 L40 14 L48 22 L56 18 L64 25 L72 12 L80 19 L88 16 L96 22";
-var skPending = "";
+var skPending = "", skHover = "";
 function skCard(cls, name, ms, word){
   return '<span class="skcard' + cls + '"><span class="skct"><b class="skn">' + name + '</b><i class="skp">' + ms + '<em>ms</em></i></span>' +
     '<span class="skcs"><span class="badge"><i></i><span>' + word + '</span></span><span class="tag">Ping</span></span>' +
@@ -238,9 +238,14 @@ function paintSkins(){
   var list = $("skinList"); if (!list) return;
   if (!list.firstChild){
     list.innerHTML = SKINS.map(skinTile).join("");
-    list.querySelectorAll(".sktile").forEach(function(b){ b.addEventListener("click", function(){ askSkin(b.dataset.skin); }); });
+    list.querySelectorAll(".sktile").forEach(function(b){
+      b.addEventListener("click", function(){ askSkin(b.dataset.skin); });
+      /* the look under them follows the pointer, so looks can be compared before one is picked */
+      b.addEventListener("pointerenter", function(){ skHover = b.dataset.skin; paintSkins(); });
+    });
+    list.addEventListener("pointerleave", function(){ skHover = ""; paintSkins(); });
   }
-  var now = skinNow(), me = skinOf(now), show = skPending || now;
+  var now = skinNow(), me = skinOf(now), show = skHover || skPending || now;
   list.querySelectorAll(".sktile").forEach(function(b){
     var on = b.dataset.skin === now, pick = b.dataset.skin === skPending;
     b.classList.toggle("on", on); b.classList.toggle("pick", pick);
