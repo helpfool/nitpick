@@ -14,6 +14,9 @@
   --rsize:48px; --rfree:84px; --rpad:64px;   /* rpad: canvas overhang, so the glow never meets an edge */
   --logo:url("logo.svg");
   --sk-noshadow:0 0 transparent;       /* a shadow that is none, but can stand in a list */
+  --ov-blur:4px;
+  --sk-shine:color-mix(in srgb,var(--txt) 7%,transparent);   /* a loading placeholder's travelling light: all but invisible */                       /* behind anything open, softened past reading */
+  --iris-radk:.18;                     /* Iris Valmont's corners: a share of a box's shorter side, the board's and Appearance's alike */
   --poster-blur:36px;                  /* behind the watches the picture is colour and light, not a scene */
   --winglass:.82; --winglass-under:45%; /* Iris Valmont's window over the desktop: the picture, and the dark beside it */
 }
@@ -860,9 +863,11 @@ body.offline .app{
 
 /* ---------------- modals ---------------- */
 /* one scrim for every dialog; the board recedes a touch behind it */
+/* behind anything open: dark and softened, so the shapes of the board stay
+   and nothing on it can be read */
 .scrim{position:fixed;inset:0;z-index:69;background:var(--ovBg);opacity:0;pointer-events:none;
   transition:opacity var(--dur-exit) var(--ease-in)}
-body.modal .scrim{opacity:1;transition:opacity var(--dur-enter) var(--ease-out)}
+body.modal .scrim{opacity:1;backdrop-filter:blur(var(--ov-blur));transition:opacity var(--dur-enter) var(--ease-out)}
 .app,.rail{transform-origin:50% 40%}
 .app{transition:margin-left var(--dur-move) var(--ease),transform var(--dur-exit) var(--ease-in)}
 body.modal .app{transform:scale(var(--recede));transition:margin-left var(--dur-move) var(--ease),transform var(--dur-enter) var(--ease-out)}
@@ -1421,7 +1426,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .hc{position:relative;display:flex;align-items:center;justify-content:center;border-radius:var(--r-xs);font-style:normal;color:var(--invTxt);background:var(--line);cursor:default}
 .hk.fast,.hc.fast{background:var(--fast)} .hk.slow,.hc.slow{background:var(--slow)} .hk.bad,.hc.bad{background:var(--bad)}
 .hk.none,.hc.none{background:var(--line2)}
-.hc.sk{background:var(--line)}
+.hc.sk{background-color:var(--line)}
 /* this hour, ringed; midnight, a line between yesterday and today */
 .hc.cur{box-shadow:0 0 0 var(--bw-1) var(--bg),0 0 0 var(--bw-2) var(--mute)}
 .hc.mid::before{content:"";position:absolute;left:calc(var(--sp-4) / -2 - var(--bw-1) / 2);top:calc(var(--sp-4) * -1);bottom:calc(var(--sp-4) * -1);width:var(--bw-1);background:var(--line2)}
@@ -1438,8 +1443,14 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .heattip dd.fast{color:var(--fastInk)} .heattip dd.slow{color:var(--slowInk)} .heattip dd.bad{color:var(--badInk)}
 .heattip p{color:var(--mute)}
 #tBody > .tverd:not(.top),.swap-new > .tverd:not(.top){margin-top:var(--sp-24)}
-/* a placeholder shaped like what is coming; it waits still, it does not shimmer */
-.sk{background:var(--line);border-radius:var(--r-sm);height:13px}
+/* a placeholder shaped like what is coming. One soft band of light sweeps
+   slowly across the whole window through every placeholder at once, just
+   enough to say it is working */
+.sk{background-color:var(--line);border-radius:var(--r-sm);height:13px;
+  background-image:linear-gradient(100deg,transparent 42%,var(--sk-shine) 50%,transparent 58%);background-size:200vw 100%;background-attachment:fixed;background-repeat:no-repeat;
+  animation:skshine 2.8s linear infinite}   /* raw-ok: a sweep goes at one speed */
+@keyframes skshine{from{background-position:100vw 0} to{background-position:-100vw 0}}
+@media (prefers-reduced-motion: reduce){ .sk{animation:none;background-image:none} }
 .skrow{display:grid;grid-template-columns:1.6fr .7fr .8fr 1fr;gap:var(--sp-8);margin-bottom:var(--sp-8);align-items:center}
 .skline{display:flex;gap:var(--sp-8);margin-bottom:var(--sp-8)}
 .sk.big-sk{width:160px;height:30px;margin-top:var(--sp-4)}
@@ -2310,7 +2321,8 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
   --sk-swknob:initial; --sk-swknobrad:initial; --sk-swonbg:initial; --sk-swonknob:initial; --sk-liftbg:initial}
 /* Glass's tile: the product's own boxes, frosted, over a poster */
 [data-skinprev="glass"]{--sk-bg:radial-gradient(130% 110% at 16% -10%,#2b1248,transparent 62%),linear-gradient(168deg,#3a1550,#8e2a52 54%,#f6b24a)}
-[data-skinprev="glass"] .skcard{background:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));border-color:var(--glass-ring);
+[data-skinprev="glass"] .skcards{container-type:size}
+[data-skinprev="glass"] .skcard{border-radius:calc(var(--iris-radk) * 100cqb);background:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));border-color:var(--glass-ring);
   backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) contrast(var(--glass-contrast))}
 
 /* ==== Glass: every surface frosted glass, over the game's poster ==== */
@@ -2324,15 +2336,16 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
   --sk-sidebg:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
   --sk-cardborder:var(--bw-1) solid var(--glass-ring); --sk-sideborder:var(--bw-1) solid var(--glass-ring);
   /* nothing in this look is flat: every surface stands off what is under it on a soft shadow */
-  --sk-cardshadow:inset 0 var(--bw-1) 0 var(--glass-edge-top),0 3px 8px rgba(1,4,9,.45),0 18px 40px rgba(1,4,9,.55);
+  /* present but quiet, and the light along the top edge kept low */
+  --sk-cardshadow:inset 0 var(--bw-1) 0 rgba(255,255,255,.05),0 2px 6px rgba(1,4,9,.22),0 10px 22px rgba(1,4,9,.2);
   --sk-openshadow:var(--glass-shadow),inset 0 var(--bw-1) 0 var(--glass-edge-top);
   --gl-raise:inset 0 var(--bw-1) 0 rgba(255,255,255,.07),0 1px 3px rgba(1,4,9,.32),0 6px 16px rgba(1,4,9,.26);
   --gl-ctl:inset 0 var(--bw-1) 0 rgba(255,255,255,.1),0 1px 2px rgba(1,4,9,.36),0 3px 8px rgba(1,4,9,.26);
   --gl-lift:inset 0 var(--bw-1) 0 rgba(255,255,255,.16),0 4px 10px rgba(1,4,9,.38),0 14px 30px rgba(1,4,9,.34);
   --sk-sideshadow:6px 0 24px rgba(1,4,9,.32);
-  --sk-btshadow:var(--gl-ctl); --sk-icoshadow:var(--gl-ctl);
+  --sk-btshadow:none; --sk-icoshadow:none;
   --sk-fieldshadow:inset 0 1px 3px rgba(1,4,9,.4);
-  --sk-edgehi:rgba(255,255,255,.17);
+  --sk-edgehi:rgba(255,255,255,.11);
   --sk-icobg:rgba(240,246,252,.05); --sk-icoborder:var(--bw-1) solid rgba(240,246,252,.06); --sk-icohover:rgba(240,246,252,.05);
   --sk-tilebg:rgba(240,246,252,.04); --sk-tileborder:var(--bw-1) solid rgba(240,246,252,.09); --sk-tilerad:var(--r-md); --sk-tileshadow:var(--gl-raise);
   --sk-fieldbg:rgba(1,4,9,.34); --sk-fieldborder:var(--bw-1) solid rgba(240,246,252,.13); --sk-fieldrad:var(--r-md);
@@ -2344,18 +2357,15 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
 }
 /* over a poster the header's words keep their contrast */
 :root:not([data-skin]) header{text-shadow:0 1px 2px rgba(1,4,9,.55)}
+/* a watch's corner is the same share of its size as the sample's in Appearance */
+:root:not([data-skin]) #cards > .card:not(.open){border-radius:var(--wrad,var(--r-lg))}
 /* rows stand apart as raised strips, never on a hairline */
 :root:not([data-skin]) :is(.nrow,.htr){border-top:0;margin-top:var(--sp-8);padding-inline:var(--sp-16);border-radius:var(--r-md);background:rgba(240,246,252,.035);box-shadow:var(--gl-raise)}
 :root:not([data-skin]) .hoodwin .nlist{row-gap:0}
 :root:not([data-skin]) .evts > li:not(.empty){background:rgba(240,246,252,.03);box-shadow:var(--gl-raise)}
 :root:not([data-skin]) :is(.seg,.chip,.tag,.badge,.tile,.mtusz,.wsvc,.hdstat,.sktile.on){box-shadow:var(--gl-raise)}
 :root:not([data-skin]) .seg > .ind,:root:not([data-skin]) .setnav > .ind{box-shadow:var(--gl-ctl)}
-/* a button pointed at comes closer: it rises on a deeper shadow, and keeps its colour */
-:root:not([data-skin]) :is(.btn,.tb,.minibtn,.addbtn,.nadd,.away,.bxchip,.hicon,.pcol,.mo .x,.dclose,.mo h2 .goback,.dacts .edit,.hsplit,.abcopy,.rchev,.mtusz,.wsvc,.wrow,.hc){
-  transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease),box-shadow var(--dur-state) var(--ease),transform var(--dur-state) var(--ease)}
-:root:not([data-skin]) :is(.btn,.tb,.minibtn,.addbtn,.nadd,.away,.bxchip,.hicon,.pcol,.mo .x,.dclose,.mo h2 .goback,.dacts .edit,.hsplit,.abcopy,.rchev,.mtusz,.wsvc,.wrow):not([disabled]):hover{
-  box-shadow:var(--gl-lift);transform:translate3d(0,-1px,0);filter:none}
-:root:not([data-skin]) :is(.btn,.tb,.minibtn,.addbtn,.nadd,.hicon,.pcol,.mo .x,.dclose):not([disabled]):active{box-shadow:var(--gl-ctl);transform:none}
+/* buttons stay flat: pointed at, they change colour a little, nothing else */
 :root:not([data-skin]) .card.open .tag{background:var(--panel)}
 :root:not([data-skin]) .hop .node{background:var(--elev)}
 
@@ -2466,36 +2476,39 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
   --sk-tex:repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px);
   /* a watch is a tube and nothing else: no fill, no light inside it, and its
      glow the same width all round, narrower than the gap between two */
-  --sk-cardbg:transparent; --sk-cardopen:rgba(5,3,10,.94); --sk-rad:16px; --sk-gap:20px;
+  --sk-cardbg:transparent; --sk-cardopen:#07040d; --sk-rad:16px; --sk-gap:20px;
   --sk-cardborder:2px solid #dffdff;
-  --sk-cardshadow:0 0 1px 0 rgba(255,255,255,.9), 0 0 4px 0 rgba(110,243,255,.95), 0 0 9px 1px rgba(110,243,255,.55);
+  --sk-cardshadow:0 0 1px 0 rgba(255,255,255,.95), 0 0 4px 0 rgba(110,243,255,1), 0 0 10px 1px rgba(110,243,255,.7), 0 0 22px 2px rgba(110,243,255,.28);
   --sk-edgehi:#e6feff; --sk-lift:0 26px 54px rgba(0,0,0,.75); --sk-pile:0 -4px 24px rgba(0,0,0,.6);
   --sk-railbg:transparent; --sk-sidebg:#08050f;
-  --sk-sideborder:1.5px solid rgba(190,250,255,.55); --sk-sideshadow:0 0 10px rgba(110,243,255,.35), inset -1px 0 9px rgba(110,243,255,.12);
+  --sk-sideborder:1.5px solid rgba(190,250,255,.8); --sk-sideshadow:0 0 1px rgba(255,255,255,.8), 0 0 8px rgba(110,243,255,.6), 0 0 20px rgba(110,243,255,.25);
   --sk-okbg:transparent; --sk-okink:#7dffd0; --sk-okborder:1.5px solid rgba(125,255,208,.55); --sk-pillrad:99px;
-  --sk-icobg:transparent; --sk-icoborder:1.5px solid rgba(255,220,235,.9); --sk-icorad:50%; --sk-icoink:#ff9ec6;
-  --sk-icoshadow:0 0 2px rgba(255,255,255,.8), 0 0 7px rgba(255,94,168,.8), 0 0 18px rgba(255,94,168,.4);
+  /* a button glows from what is on it, its icon or its word; its edge only frames it */
+  --sk-icobg:transparent; --sk-icoborder:1.5px solid rgba(255,158,198,.45); --sk-icorad:50%; --sk-icoink:#ff9ec6;
+  --sk-icoshadow:none;
   --sk-icohover:rgba(255,94,168,.16);
-  --sk-winbg:transparent; --sk-winblur:none;
-  --sk-winborder:1.5px solid rgba(255,227,110,.55); --sk-winrad:18px;
-  --sk-winshadow:0 0 9px rgba(255,227,110,.4), 0 0 30px rgba(255,227,110,.16),
-    inset 0 0 16px rgba(255,227,110,.1), 0 30px 60px rgba(0,0,0,.7);
-  --sk-btbg:transparent; --sk-btink:#6ef3ff; --sk-btborder:1.5px solid rgba(110,243,255,.6); --sk-btrad:99px;
+  /* a window is a lit tube round a dark of its own: nothing behind shows
+     through, and its glow is the same on every side */
+  --sk-winbg:#07040d; --sk-winblur:none;
+  --sk-winborder:1.5px solid rgba(255,236,170,.95); --sk-winrad:18px;
+  --sk-winshadow:0 0 1px rgba(255,255,255,.9), 0 0 6px rgba(255,227,110,.9), 0 0 16px rgba(255,227,110,.5), 0 0 40px rgba(255,227,110,.22),
+    inset 0 0 6px rgba(255,227,110,.35), 0 0 80px rgba(0,0,0,.8);
+  --sk-btbg:transparent; --sk-btink:#6ef3ff; --sk-btborder:1.5px solid rgba(110,243,255,.45); --sk-btrad:99px;
   --sk-btaltbg:transparent; --sk-btaltborder:1.5px solid rgba(160,140,186,.4);
-  --sk-btshadow:0 0 7px rgba(110,243,255,.35), inset 0 0 6px rgba(110,243,255,.14);
+  --sk-btshadow:none;
   --sk-tilebg:transparent; --sk-tileborder:1px solid rgba(190,250,255,.4); --sk-tilerad:12px;
   --sk-tileshadow:0 0 6px rgba(110,243,255,.25), inset 0 0 6px rgba(110,243,255,.1);
   --sk-fieldbg:transparent; --sk-fieldborder:1.5px solid rgba(110,243,255,.55); --sk-fieldrad:10px;
   --sk-fieldshadow:0 0 7px rgba(110,243,255,.3), inset 0 0 5px rgba(110,243,255,.12);
-  --sk-popbg:rgba(5,3,10,.92); --sk-popshadow:0 0 9px rgba(255,227,110,.4), 0 0 26px rgba(255,227,110,.14), 0 20px 44px rgba(0,0,0,.7); --sk-poprad:14px;
+  --sk-popbg:#07040d; --sk-popshadow:0 0 1px rgba(255,255,255,.85), 0 0 6px rgba(255,227,110,.8), 0 0 18px rgba(255,227,110,.35), 0 0 50px rgba(0,0,0,.75); --sk-poprad:14px;
   /* the chart is the same tube, drawn a little thinner than an edge */
   --sk-lnw:1.2; --sk-glow:4; --sk-core:rgba(255,255,255,.85);
   --sk-fill:none; --sk-warnfill:none; --sk-badfill:none;
   --sk-thc:rgba(255,94,168,.45); --sk-thd:5 4;
   --sk-swbg:transparent; --sk-swborder:1.5px solid rgba(190,250,255,.55); --sk-swin:1.5px;
-  --sk-swknob:#6b5a84; --sk-swonbg:transparent; --sk-swonknob:#e6feff; --sk-liftbg:rgba(5,3,10,.92);
+  --sk-swknob:#6b5a84; --sk-swonbg:transparent; --sk-swonknob:#e6feff; --sk-liftbg:#07040d;
   /* a window open: the wall behind it all but goes dark */
-  --ovBg:rgba(3,2,8,.86); --veil:55%;
+  --ovBg:rgba(3,2,8,.82); --veil:55%;
 }
 /* whatever is picked carries its own light, and so does selected text */
 :root[data-skin="neon"] ::selection{background:rgba(110,243,255,.2); color:#fff; text-shadow:0 0 2px #fff, 0 0 8px #6ef3ff, 0 0 16px #6ef3ff}
@@ -2526,14 +2539,21 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
 [data-skinprev="neon"] .skcard.warn .skn,[data-skinprev="neon"] .skcard.bad .skn{color:rgb(var(--_g)); text-shadow:0 0 7px rgba(var(--_g),.8)}
 /* the tube: a white-hot core inside a coloured halo, and now and then a buzz */
 :root[data-skin="neon"] .now,[data-skinprev="neon"] .skp{
-  text-shadow:0 0 3px #fff, 0 0 9px currentColor, 0 0 22px currentColor, 0 0 46px currentColor;
-  animation:buzz 7s infinite steps(1)}
-@keyframes buzz{0%,96%{opacity:1} 96.6%{opacity:.72} 97.2%{opacity:1} 97.8%{opacity:.8} 98.4%{opacity:1}}
+  text-shadow:0 0 3px #fff, 0 0 10px currentColor, 0 0 24px currentColor, 0 0 50px currentColor;
+  animation:buzz 4.6s infinite steps(1)}
+:root[data-skin="neon"] :is(.mo h2 .ttl,.panel h3,.nm,.sechead,.abname,.spval b){animation:buzz 6.2s infinite steps(1)}
+:root[data-skin="neon"] #cards > .card:nth-child(3n+2) :is(.now,.nm){animation-delay:-1.7s}
+:root[data-skin="neon"] #cards > .card:nth-child(3n) :is(.now,.nm){animation-delay:-3.1s}
+:root[data-skin="neon"] #cards > .card:nth-child(2n) .nm{animation-duration:5.3s}
+@keyframes buzz{0%,88%{opacity:1} 88.8%{opacity:.4} 89.6%{opacity:1} 90.6%{opacity:.6} 91.2%{opacity:1} 95%{opacity:1} 95.5%{opacity:.5} 96.2%{opacity:1}}
 @media (prefers-reduced-motion: reduce){ :root[data-skin="neon"] .now,[data-skinprev="neon"] .skp{animation:none} }
 :root[data-skin="neon"] .bin.hot{border-color:#ff5ea8; box-shadow:0 0 2px #fff, 0 0 10px rgba(255,94,168,.9), 0 0 28px rgba(255,94,168,.45), inset 0 0 12px rgba(255,94,168,.25)}
 :root[data-skin="neon"] .bin.hot .binic{background:transparent; color:#ff5ea8; box-shadow:inset 0 0 0 1.5px #ff5ea8, 0 0 10px rgba(255,94,168,.8)}
 :root[data-skin="neon"] .panel.collapsed .tdot{box-shadow:0 0 2px #fff, 0 0 8px currentColor, 0 0 20px currentColor; color:#ff5ea8}
-:root[data-skin="neon"] .mo h2 .ttl{color:#ffe36e; text-shadow:0 0 3px #fff, 0 0 11px rgba(255,227,110,.9), 0 0 28px rgba(255,227,110,.5)}
+:root[data-skin="neon"] .mo h2 .ttl{color:#ffe36e; text-shadow:0 0 3px #fff, 0 0 12px rgba(255,227,110,1), 0 0 30px rgba(255,227,110,.6)}
+/* a button's light is its word or its icon */
+:root[data-skin="neon"] :is(.btn,.tb,.minibtn,.hslab,.seg button){text-shadow:0 0 2px #fff, 0 0 8px currentColor, 0 0 16px currentColor}
+:root[data-skin="neon"] :is(.hicon,.btn,.hsplit,.pcol,.mo .x,.dclose,.minibtn,.tb) svg.ic{filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px currentColor) drop-shadow(0 0 12px currentColor)}
 :root[data-skin="neon"] .stage{position:relative}
 /* the wet floor under the board */
 :root[data-skin="neon"] .stage::after{content:""; position:absolute; left:0; right:0; bottom:0; height:34%; z-index:-1;
@@ -2648,7 +2668,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
 :root[data-skin="slab"] .mtusz.near{background:#86e3ff}
 :root[data-skin="neon"] .mtusz.near{background:transparent; border-radius:12px; box-shadow:0 0 6px rgba(110,243,255,.25), inset 0 0 0 1px rgba(190,250,255,.45)}
 :root[data-skin="doodle"] .mtusz.near{background:rgba(26,22,18,.05)}
-:root[data-skin="neon"] :is(.hc.none,.hc.sk,.hk.none){background:transparent; box-shadow:inset 0 0 0 1px rgba(190,250,255,.16)}
+:root[data-skin="neon"] :is(.hc.none,.hc.sk,.hk.none){background-color:transparent; box-shadow:inset 0 0 0 1px rgba(190,250,255,.16)}
 :root[data-skin] :is(.hc,.hk){border-radius:0}
 /* an hour's colour where a look draws its statuses all in one ink: its own fills, light to heavy */
 :root[data-skin="slab"] :is(.hc,.hk).fast{background:#39e08b} :root[data-skin="slab"] :is(.hc,.hk).slow{background:#ffd84d} :root[data-skin="slab"] :is(.hc,.hk).bad{background:#ff7aa2}
@@ -2659,5 +2679,5 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
 :root[data-skin="ink"] :is(.hc,.hk).none{background:rgba(28,28,26,.05)}
 :root[data-skin="neon"] .hc.cur{box-shadow:inset 0 0 0 1px rgba(190,250,255,.6), 0 0 6px rgba(110,243,255,.4)}
 :root[data-skin] .sk{border-radius:0}
-:root[data-skin="neon"] .sk{background:transparent; border-radius:99px; box-shadow:inset 0 0 0 1px rgba(190,250,255,.22)}
+:root[data-skin="neon"] .sk{background-color:transparent; border-radius:99px; box-shadow:inset 0 0 0 1px rgba(190,250,255,.22); --sk-shine:rgba(110,243,255,.1)}
 /* raw-ok:end */
