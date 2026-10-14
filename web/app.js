@@ -638,7 +638,7 @@ function explainEvent(m){
 /* ============ layout / cards ============ */
 function layout(n){
   var g = $("cards"), W = g.clientWidth, Hh = g.clientHeight, rows = Math.max(1, Math.round(Math.sqrt(n / 1.35)));
-  if (rowsOn){ g.style.gridTemplateColumns = "minmax(0,1fr)"; g.style.gridTemplateRows = "repeat(" + Math.max(1, n) + ",minmax(0,1fr))"; watchRad(W, Hh, 1, Math.max(1, n)); return; }
+  if (rowsOn){ g.style.gridTemplateColumns = "minmax(0,1fr)"; g.style.gridTemplateRows = "repeat(" + Math.max(1, n) + ",minmax(0,1fr))"; return; }
   /* the rows that give cards closest to their natural shape, a little wider
      than tall, at any number of cards */
   if (W && Hh){
@@ -652,14 +652,6 @@ function layout(n){
   var cols = Math.ceil(n / rows);
   g.style.gridTemplateColumns = "repeat(" + cols + ",minmax(0,1fr))";
   g.style.gridTemplateRows = "repeat(" + rows + ",minmax(0,1fr))";
-  watchRad(W, Hh, cols, rows);
-}
-/* Iris Valmont rounds a watch by a share of its shorter side (--iris-radk),
-   the same share the sample in Appearance is drawn with, so the two agree at
-   any size */
-function watchRad(W, H, cols, rows){
-  var gap = parseFloat(getComputedStyle($("cards")).rowGap) || 0, w = (W - gap * (cols - 1)) / cols, h = (H - gap * (rows - 1)) / rows;
-  if (w > 0 && h > 0) $("cards").style.setProperty("--wrad", Math.round(parseFloat(cssVar("--iris-radk")) * Math.min(w, h)) + "px");
 }
 /* ---- the board's two layouts ----
    A grid, or one watch to a row at full width. The icon shows the one it
