@@ -4012,13 +4012,13 @@ def no_autofill():
 # ---------------------------------------------------------------------------
 # the frame
 #
-# Windows draws no title bar: the board's header is the bar. The window keeps
-# every system style a framed window has, so dragging to an edge, Win+arrows,
-# the system menu, the shadow, the minimise and maximise animations and the
-# resize borders down the sides and along the bottom stay Windows' own. Only
-# the caption's height is taken back (WM_NCCALCSIZE). The page says where its
-# bar was pressed, and Windows' own move or size loop takes the mouse from
-# there, so dragging to an edge snaps and the top edge resizes as ever.
+# Windows draws no title bar and no frame: the page fills the window edge to
+# edge and the board's header is the bar. The window keeps every system style
+# a framed window has, so dragging to an edge, Win+arrows, the system menu, the
+# shadow, the round corners and the minimise and maximise animations stay
+# Windows' own; only the frame's area is taken back (WM_NCCALCSIZE). The page
+# says where its bar or an edge was pressed, and Windows' own move or size loop
+# takes the mouse from there, so dragging to an edge snaps and every edge resizes.
 # ---------------------------------------------------------------------------
 FRAME = {"hwnd": 0, "form": None, "proc": None, "old": None, "glass": False, "hole": 0, "hover": False, "away": 0}
 GLASS_BUILD = 22621        # Desktop Acrylic as a system backdrop
@@ -4074,10 +4074,12 @@ def _frame_proc(hwnd, msg, wp, lp):
     old = FRAME["old"]
     if msg == 0x0083 and wp:                                  # WM_NCCALCSIZE
         r = _c.cast(lp, _c.POINTER(_w.RECT)).contents
-        top = r.top
-        _u32.CallWindowProcW(old, hwnd, msg, wp, lp)
-        # the caption goes; maximised, the top sits on the screen's edge
-        r.top = top + (_frame_px(hwnd) if _u32.IsZoomed(hwnd) else 0)
+        # no frame: the page is the whole window. Maximised, the window hangs
+        # past the screen by its border, so the page keeps to the screen
+        if _u32.IsZoomed(hwnd):
+            top = r.top
+            _u32.CallWindowProcW(old, hwnd, msg, wp, lp)
+            r.top = top + _frame_px(hwnd)
         return 0
     if msg == WM_GRAB:
         # on the window's own thread: the page lets go of the mouse, and
@@ -4102,12 +4104,13 @@ def _frame_proc(hwnd, msg, wp, lp):
         elif wp == 0 and FRAME.get("normal"):
             _u32.PostMessageW(hwnd, WM_FIXSIZE, 0, 0)
     if msg == WM_FIXSIZE:
-        # WinForms puts the size back as if a caption were still on top: the
-        # window would come back a caption taller each time
+        # WinForms puts the size back as if a frame were still round it: the
+        # window would come back a frame larger each time
         want, FRAME["normal"] = FRAME.get("normal"), None
         r = _w.RECT()
         _u32.GetWindowRect(hwnd, _c.byref(r))
-        if want and not _u32.IsZoomed(hwnd) and r.right - r.left == want[0] and 0 < (r.bottom - r.top) - want[1] <= 64:
+        dw, dh = (r.right - r.left - want[0], r.bottom - r.top - want[1]) if want else (0, 0)
+        if want and not _u32.IsZoomed(hwnd) and 0 <= dw <= 64 and 0 <= dh <= 64 and (dw or dh):
             _u32.SetWindowPos(hwnd, None, 0, 0, want[0], want[1], 0x0002 | 0x0004 | 0x0010)
         return 0
     if msg == WM_MENU:
@@ -4134,6 +4137,7 @@ def frame_attach(form):
         FRAME["proc"] = _WNDPROC(_frame_proc)
         FRAME["old"] = _u32.SetWindowLongPtrW(hwnd, -4, _c.cast(FRAME["proc"], _c.c_void_p))   # GWLP_WNDPROC
         _dwm_set(hwnd, 33, 2)                          # DWMWCP_ROUND, the same in every look
+        _dwm_set(hwnd, 34, -2)                         # DWMWA_BORDER_COLOR: none
         _u32.SetWindowPos(hwnd, None, 0, 0, 0, 0, 0x0020 | 0x0002 | 0x0001 | 0x0004 | 0x0010)   # FRAMECHANGED
         _hole_make(hwnd)
     except Exception as e:
@@ -4146,7 +4150,9 @@ def frame_backdrop():
     if not hwnd:
         return
     on = FRAME["glass"]
-    m = _MARGINS(-1, -1, -1, -1) if on else _MARGINS(0, 0, 0, 0)
+    # extended up from the bottom, not as a whole sheet: a sheet has Windows
+    # draw its own caption buttons under the page
+    m = _MARGINS(0, 0, 0, 32767) if on else _MARGINS(0, 0, 0, 0)
     _c.windll.dwmapi.DwmExtendFrameIntoClientArea(_w.HWND(hwnd), _c.byref(m))
     _dwm_set(hwnd, 38, 3 if on else 1)                 # DWMSBT_TRANSIENTWINDOW, or none
     _dwm_set(hwnd, 20, 1)                              # dark: the backdrop's own tint
@@ -4188,7 +4194,8 @@ def _nudge():
 
 
 SC = {"min": 0xF020, "max": 0xF030, "restore": 0xF120, "close": 0xF060}
-EDGES = {"top": 12, "topleft": 13, "topright": 14, "caption": 2}
+EDGES = {"left": 10, "right": 11, "top": 12, "topleft": 13, "topright": 14,
+         "bottom": 15, "bottomleft": 16, "bottomright": 17, "caption": 2}
 WM_GRAB = 0x8001                                            # WM_APP + 1
 WM_MENU = 0x8002
 WM_NUDGE = 0x8004
