@@ -1583,7 +1583,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .rail .ri.watching .rt b{display:flex;align-items:center;gap:var(--sp-4)}
 .rt b .monwatch{display:flex;flex:none;margin-left:calc(var(--sp-4) * -1)}
 .ri.watching::after{content:"";position:absolute;left:calc(var(--sp-4) + var(--ri-ic) - var(--sp-4));top:var(--sp-8);width:var(--sp-8);height:var(--sp-8);border-radius:var(--r-circle);
-  background:var(--fast);box-shadow:0 0 0 var(--bw-2) var(--rail);display:none;animation:monwave var(--dur-live) var(--ease-swing) infinite}
+  background:var(--fast);box-shadow:0 0 0 var(--bw-2) var(--panel);display:none;animation:monwave var(--dur-live) var(--ease-swing) infinite}
 body:not(.pinned) .rail:not(:hover) .ri.watching::after{display:block}
 @media (prefers-reduced-motion: reduce){ .ri.watching::after{animation:none} }
 
@@ -2361,7 +2361,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
 /* ==== Doodle: hand-drawn; skins.js draws the outlines once, CSS lays them round everything ==== */
 :root[data-skin="doodle"],[data-skinprev="doodle"]{
   --font:Caveat,"Comic Sans MS",cursive; --fontSize:1.3; --fontTrack:0em;
-  --bg:#fcfbf7; --rail:#fcfbf7; --panel:#fcfbf7; --elev:#fffdf6; --ctl:rgba(26,22,18,.07);
+  --bg:#fcfbf7; --panel:#fcfbf7; --elev:#fffdf6; --ctl:rgba(26,22,18,.07);
   --line:rgba(26,22,18,.16); --line2:rgba(26,22,18,.3); --lineHover:rgba(26,22,18,.5);
   --txt:#1a1612; --mute:#43392f; --dim:#6e6054; --off:#a89a8c; --logoInk:#1a1612; --muteInk:#fcfbf7;
   --fast:#1a1612; --fastInk:#1a1612; --fastBg:transparent; --slow:#1a1612; --slowInk:#1a1612; --slowBg:rgba(26,22,18,.07);
@@ -2407,7 +2407,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
 
 /* ==== Slab: flat blocks, fat outlines, hard shadows; a warning floods the card ==== */
 :root[data-skin="slab"],[data-skinprev="slab"]{
-  --bg:#f4eee0; --rail:#f4eee0; --panel:#ffffff; --elev:#ffffff; --ctl:rgba(0,0,0,.08);
+  --bg:#f4eee0; --panel:#ffffff; --elev:#ffffff; --ctl:rgba(0,0,0,.08);
   --line:rgba(0,0,0,.2); --line2:rgba(0,0,0,.45); --lineHover:#000;
   --txt:#0a0a0a; --mute:#2b2b2b; --dim:#53504a; --off:#9a958a; --logoInk:#0a0a0a; --muteInk:#ffffff;
   --fast:#0a0a0a; --fastInk:#0a0a0a; --fastBg:#39e08b; --slow:#0a0a0a; --slowInk:#0a0a0a; --slowBg:#ffd84d;
@@ -2443,7 +2443,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
 
 /* ==== Neon: lit glass tubes; every edge and every word is lit ==== */
 :root[data-skin="neon"],[data-skinprev="neon"]{
-  --bg:#05030a; --rail:#08050f; --panel:#0a0614; --elev:#0c0818; --ctl:#1d1530;
+  --bg:#05030a; --panel:#0a0614; --elev:#0c0818; --ctl:#1d1530;
   --line:rgba(190,250,255,.16); --line2:rgba(190,250,255,.32); --lineHover:rgba(190,250,255,.6);
   --txt:#f3e9ff; --mute:#a08cba; --dim:#6b5a84; --off:#3d3150; --logoInk:#9ff7ff;
   --fast:#6ef3ff; --fastInk:#6ef3ff; --fastBg:transparent; --slow:#ffe36e; --slowInk:#ffe36e; --slowBg:rgba(255,227,110,.12);
@@ -2540,7 +2540,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
 /* ==== Ink: sumi-e, brush and empty space ==== */
 :root[data-skin="ink"],[data-skinprev="ink"]{
   --font:"Cormorant Garamond",Georgia,serif; --fontSize:1.14; --fontTrack:.01em;
-  --bg:#f4f1e9; --rail:#f4f1e9; --panel:#f4f1e9; --elev:#faf8f2; --ctl:rgba(28,28,26,.06);
+  --bg:#f4f1e9; --panel:#f4f1e9; --elev:#faf8f2; --ctl:rgba(28,28,26,.06);
   --line:rgba(28,28,26,.14); --line2:rgba(28,28,26,.25); --lineHover:rgba(28,28,26,.45);
   --txt:#1c1c1a; --mute:#4a4a46; --dim:#7b7a74; --off:#b0aea5; --logoInk:#1c1c1a; --muteInk:#f4f1e9;
   --fast:#1c1c1a; --fastInk:#1c1c1a; --fastBg:transparent; --slow:#1c1c1a; --slowInk:#1c1c1a; --slowBg:rgba(28,28,26,.07);

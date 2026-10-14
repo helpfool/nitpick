@@ -161,7 +161,7 @@ var SCALES = [
 ];
 var PRODUCT = [
   ["Roles: the colours that carry the most weight, by name", ["--canvas","--surface","--raised","--primary","--primaryInk","--secondary","--accent"]],
-  ["Surfaces, darkest to lightest", ["--bg","--rail","--panel","--elev","--ctl"]],
+  ["Surfaces, darkest to lightest", ["--bg","--panel","--elev","--ctl"]],
   ["Hairlines",             ["--line","--line2"]],
   ["Text",                  ["--txt","--mute","--dim","--off","--fg","--fg-dim","--fg-faint",
                              "--muteInk"]],

@@ -4119,22 +4119,8 @@ def _frame_proc(hwnd, msg, wp, lp):
         except Exception:
             pass
         return 0
-    if msg == WM_ASIDE:
-        try:
-            _step_aside()             # on this thread, so none of them is called halfway
-        except Exception as e:
-            log("snap layouts: %s" % e)
-        return 0
     if msg == 0x0086:                                          # WM_NCACTIVATE
         return _u32.CallWindowProcW(old, hwnd, msg, wp, -1)    # no caption to repaint
-    if msg == 0x0084 and FRAME["hole"]:                        # WM_NCHITTEST
-        x, y = _c.c_short(lp & 0xFFFF).value, _c.c_short((lp >> 16) & 0xFFFF).value
-        if _in_hole(x, y):
-            return 9                                           # HTMAXBUTTON: Windows 11's snap layouts
-    if FRAME["hole"] and msg in (0x00A1, 0x00A2) and wp == 9:  # WM_NCLBUTTONDOWN/UP on it
-        if msg == 0x00A2:
-            frame_cmd("max")
-        return 0
     return _u32.CallWindowProcW(old, hwnd, msg, wp, lp)
 
 
@@ -4205,7 +4191,6 @@ SC = {"min": 0xF020, "max": 0xF030, "restore": 0xF120, "close": 0xF060}
 EDGES = {"top": 12, "topleft": 13, "topright": 14, "caption": 2}
 WM_GRAB = 0x8001                                            # WM_APP + 1
 WM_MENU = 0x8002
-WM_ASIDE = 0x8003
 WM_NUDGE = 0x8004
 WM_FIXSIZE = 0x8005
 
@@ -4263,16 +4248,7 @@ def frame_state():
 # The maximise button is drawn by the page, but Windows 11 only offers its snap
 # layouts to a window that says the pointer is on its maximise button. A small
 # window of our own, invisible, lies over the page's button and says so.
-HOLE = {"rect": None, "cls": None, "proc": None, "aside": {}}
-
-
-def _in_hole(x, y):
-    r = HOLE["rect"]
-    if not r or not FRAME["hole"]:
-        return False
-    wr = _w.RECT()
-    _u32.GetWindowRect(FRAME["hole"], _c.byref(wr))
-    return wr.left <= x < wr.right and wr.top <= y < wr.bottom
+HOLE = {"cls": None, "proc": None}
 
 
 def _hole_proc(hwnd, msg, wp, lp):
@@ -4389,47 +4365,15 @@ def _hole_make(parent):
         log("no snap layouts on the maximise button: %s" % e)
 
 
-def _step_aside():
-    """Our own windows between the hole and the frame (the web view's host
-    windows) pass the question on too, so it reaches the frame."""
-    me = os.getpid()
-    found = []
-
-    @_c.WINFUNCTYPE(_c.c_bool, _w.HWND, _w.LPARAM)
-    def each(h, _):
-        pid = _w.DWORD()
-        _u32.GetWindowThreadProcessId(h, _c.byref(pid))
-        if pid.value == me and h != FRAME["hole"]:
-            found.append(h)
-        return True
-    _u32.EnumChildWindows(FRAME["hwnd"], each, 0)
-    for h in found:
-        if h in HOLE["aside"]:
-            continue
-
-        def make(h):
-            def proc(hh, m, wp, lp):
-                if m == 0x0084 and _in_hole(_c.c_short(lp & 0xFFFF).value, _c.c_short((lp >> 16) & 0xFFFF).value):
-                    return -1                                      # HTTRANSPARENT
-                return _u32.CallWindowProcW(HOLE["aside"][h][1], hh, m, wp, lp)
-            return _WNDPROC(proc)
-        cb = make(h)
-        HOLE["aside"][h] = [cb, None]
-        HOLE["aside"][h][1] = _u32.SetWindowLongPtrW(h, -4, _c.cast(cb, _c.c_void_p))
-
-
 def frame_hole(rect):
     """The page's maximise button, in the window's own pixels."""
     h = FRAME["hole"]
     if not h:
         return
-    _u32.PostMessageW(FRAME["hwnd"], WM_ASIDE, 0, 0)
     if rect:
         x, y, w, hh = [int(round(v)) for v in rect]
-        HOLE["rect"] = rect
         _u32.SetWindowPos(h, _w.HWND(0), x, y, w, hh, 0x0040 | 0x0010)     # SHOWWINDOW | NOACTIVATE, on top
     else:
-        HOLE["rect"] = None
         _u32.ShowWindow(h, 0)
 
 
