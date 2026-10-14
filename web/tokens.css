@@ -310,7 +310,7 @@
   --exp-bad:color-mix(in srgb,var(--crimson-3) 80%,var(--black));
 
   /* scrim */
-  --ovBg:color-mix(in srgb,var(--black) 40%,transparent);
+  --ovBg:color-mix(in srgb,var(--black) 70%,transparent);   /* behind anything open: shapes, never anything readable */
 
 }
 

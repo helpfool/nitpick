@@ -160,7 +160,7 @@ function neonFire(){
 }
 function neonLoop(){
   clearTimeout(neonTimer);
-  neonTimer = setTimeout(function(){ neonFire(); neonLoop(); }, 500 + Math.random() * Math.random() * 2400);
+  neonTimer = setTimeout(function(){ neonFire(); neonLoop(); }, 300 + Math.random() * Math.random() * 1500);
 }
 /* left Neon: whatever is acting up stops at once */
 function neonStop(){
