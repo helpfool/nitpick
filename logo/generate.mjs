@@ -132,6 +132,43 @@ function png(rgba, w, h) {
 }
 const pngOf = (ps, vb, w, h, fill, bg) => png(render(ps, vb, w, h, fill, bg), w, h);
 
+// ---- the icon: Nit's body, the pair on it where it sits on him ----
+// The body is a square whose corners run bodyRoundness of each edge, drawn by
+// the eye code; the pair spans bodyEyeSpan of it, centred bodyEyeY down. A
+// clear margin of iconMargin on every side, in whole pixels at each size.
+function iconLayers(size) {
+  const m = Math.max(1, Math.round(size * cfg.iconMargin)), B = size - 2 * m;
+  const edge = Math.max(1, Math.round(size / 64)), round = cfg.bodyRoundness * 2;
+  const sq = (side, o) => polys(rig.rEyeSvg(eyeOf({ r0: round, r1: round, r2: round, r3: round }), side, side, o + side / 2, o + side / 2));
+  const k = B * cfg.bodyEyeSpan / BW, ey = m + B * cfg.bodyEyeY, off = (gap / 2 + W / 2) * k;
+  const eye = (p, x) => polys(rig.rEyeSvg(eyeOf(p), W * k, H * k, x, ey));
+  return [[sq(B, m), cfg.bodyEdgeColor], [sq(B - 2 * edge, m + edge), cfg.bodyColor],
+          [[...eye(left, size / 2 - off), ...eye(rig.rmirror(left), size / 2 + off)], cfg.darkColor]];
+}
+// the layers over a clear square: each edge blended, nothing filled behind
+function iconPng(size) {
+  const acc = new Float32Array(size * size * 4), out = Buffer.alloc(size * size * 4);
+  for (const [ps, col] of iconLayers(size)) {
+    const cov = render(ps, [0, 0, size, size], size, size, "#000000", null), rgb = hexRGB(col);
+    for (let i = 0; i < size * size; i++) {
+      const a = cov[i * 4 + 3] / 255;
+      if (!a) continue;
+      for (let c = 0; c < 3; c++) acc[i * 4 + c] = rgb[c] * a + acc[i * 4 + c] * (1 - a);
+      acc[i * 4 + 3] = a + acc[i * 4 + 3] * (1 - a);
+    }
+  }
+  for (let i = 0; i < size * size; i++) {
+    const a = acc[i * 4 + 3];
+    for (let c = 0; c < 3; c++) out[i * 4 + c] = a ? Math.round(acc[i * 4 + c] / a) : 0;
+    out[i * 4 + 3] = Math.round(a * 255);
+  }
+  return png(out, size, size);
+}
+function iconSvg(size) {
+  const d = ps => ps.map(p => "M" + p.map(q => n(q[0]) + " " + n(q[1])).join("L") + "Z").join("");
+  return svg([0, 0, size, size], iconLayers(size).map(([ps, col]) => pathEl(d(ps), col)).join("\n"));
+}
+
 // PNG-compressed ICO (Windows Vista and later)
 function ico(images) {
   const head = Buffer.alloc(6 + 16 * images.length);
@@ -173,14 +210,12 @@ for (const [v, fill] of Object.entries(versions)) {
       () => pngOf(PL, VB_EYE, w, heightFor(VB_EYE, w), fill));
 }
 
-put("favicon.svg", VB_SQUARE.slice(2), "both", () => svg(VB_SQUARE, pathEl(dL) + "\n" + pathEl(dR),
-  `path{fill:${cfg.lightColor}}@media (prefers-color-scheme:dark){path{fill:${cfg.darkColor}}}`));
-// the small icons sit on a full-bleed dark square, so they show on light taskbars and tabs too
-for (const s of [16, 32]) put(`favicon-${s}.png`, [s, s], "dark", () => pngOf(PAIR, VB_SQUARE, s, s, cfg.darkColor, BG), { background: true });
-put("apple-touch-icon-180.png", [180, 180], "dark", () => pngOf(PAIR, VB_SQUARE, 180, 180, cfg.darkColor, BG), { background: true });
-const ICO = [16, 32, 48, 64, 128, 256];
-put("nitpick.ico", [256, 256], "dark", () => ico(ICO.map(s => [s, pngOf(PAIR, VB_SQUARE, s, s, cfg.darkColor, BG)])),
-  { sizes: ICO, background: true });
+// every icon is Nit's body on a clear background, so his rounded corners show
+put("favicon.svg", [256, 256], "both", () => iconSvg(256));
+for (const s of [16, 32]) put(`favicon-${s}.png`, [s, s], "both", () => iconPng(s));
+put("apple-touch-icon-180.png", [180, 180], "both", () => iconPng(180));
+const ICO = [16, 20, 24, 32, 40, 48, 64, 256];
+put("nitpick.ico", [256, 256], "both", () => ico(ICO.map(s => [s, iconPng(s)])), { sizes: ICO });
 
 // social preview: the eye pair spans half the width, centred
 const SW = 1280, SH = 640, k = SW / 2 / BW;

@@ -2,7 +2,7 @@
 
 ## Opening the gallery
 
-The gallery is a page in two parts. The first is the logo: the eyes, their nine
+The gallery is a page in two parts. The first is the logo: the eyes, their
 values, the rules and every logo file. The second is Nit the character: every
 state he can be in, drawn from the logo. It runs on your own computer and works
 with no internet.
@@ -28,14 +28,14 @@ To stop, close the window from step 4. Next time, do steps 1 to 5 again.
 
 ## About the logo
 
-The logo's rules, its nine values and which file to use where are in
+The logo's rules, its values and which file to use where are in
 [`LOGO.md`](LOGO.md). Read that first.
 
 ## What is in this folder
 
 | Path | What it is |
 | --- | --- |
-| `source/` | The eye shape (`eye.js`) and its nine values (`shape.json`). The only files to edit. |
+| `source/` | The eye shape (`eye.js`) and its values, and Nit's body (`shape.json`). The only files to edit. |
 | `exports/` | Every logo file, made by `generate.mjs`. Never edit these by hand. |
 | `gallery/` | The gallery page, in two parts: the logo, and Nit the character. Also the small script that serves it (see the top of this file). |
 | `generate.mjs` | Makes every file in `exports/`, the app's copy of the shape (`web/nit-shape.js`) and `assets/logo.svg`, `icon.svg` and `nitpick.ico`. |

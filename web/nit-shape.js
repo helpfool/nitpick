@@ -66,4 +66,4 @@ function rEyeSvg(e, w, h, ox, oy){
   }, e, w, h);
   return d.join("");
 }
-var NITSHAPE = {"eyeWidth":216,"eyeHeight":208,"gap":44,"cornerRadius":118,"scowlDrop":0,"boxWidth":476,"boxHeight":208};
+var NITSHAPE = {"eyeWidth":216,"eyeHeight":208,"gap":44,"cornerRadius":118,"scowlDrop":0,"boxWidth":476,"boxHeight":208,"bodyRoundness":0.4,"bodyEyeSpan":0.62,"bodyEyeY":0.435,"iconMargin":0.0625};
