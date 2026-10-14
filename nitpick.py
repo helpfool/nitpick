@@ -4074,12 +4074,16 @@ def _frame_proc(hwnd, msg, wp, lp):
     old = FRAME["old"]
     if msg == 0x0083 and wp:                                  # WM_NCCALCSIZE
         r = _c.cast(lp, _c.POINTER(_w.RECT)).contents
-        # no frame: the page is the whole window. Maximised, the window hangs
-        # past the screen by its border, so the page keeps to the screen
+        whole = (r.left, r.top, r.right, r.bottom)
+        # Windows' own pass first: it also says where the old client was, so
+        # the page is not moved by the distance the window travelled
+        _u32.CallWindowProcW(old, hwnd, msg, wp, lp)
         if _u32.IsZoomed(hwnd):
-            top = r.top
-            _u32.CallWindowProcW(old, hwnd, msg, wp, lp)
-            r.top = top + _frame_px(hwnd)
+            # maximised, the window hangs past the screen by its border
+            r.top = whole[1] + _frame_px(hwnd)
+        else:
+            # no frame: the page is the whole window
+            r.left, r.top, r.right, r.bottom = whole
         return 0
     if msg == WM_GRAB:
         # on the window's own thread: the page lets go of the mouse, and
@@ -4098,19 +4102,21 @@ def _frame_proc(hwnd, msg, wp, lp):
         _u32.SendMessageW(hwnd, 0x00A1, wp, (pt.y & 0xFFFF) << 16 | (pt.x & 0xFFFF))   # WM_NCLBUTTONDOWN
         return 0
     if msg == 0x0005:                                          # WM_SIZE
-        if wp == 2:                                            # maximised: what it comes back to
+        if wp in (1, 2):                                       # minimised or maximised: what it comes back to
             r = _normal_rect(hwnd)
             FRAME["normal"] = (r.right - r.left, r.bottom - r.top)
-        elif wp == 0 and FRAME.get("normal"):
+        elif wp == 0:
             _u32.PostMessageW(hwnd, WM_FIXSIZE, 0, 0)
     if msg == WM_FIXSIZE:
+        _redock(hwnd)
         # WinForms puts the size back as if a frame were still round it: the
         # window would come back a frame larger each time
         want, FRAME["normal"] = FRAME.get("normal"), None
         r = _w.RECT()
         _u32.GetWindowRect(hwnd, _c.byref(r))
         dw, dh = (r.right - r.left - want[0], r.bottom - r.top - want[1]) if want else (0, 0)
-        if want and not _u32.IsZoomed(hwnd) and 0 <= dw <= 64 and 0 <= dh <= 64 and (dw or dh):
+        most = 64 * (_u32.GetDpiForWindow(hwnd) or 96) // 96
+        if want and not _u32.IsZoomed(hwnd) and 0 <= dw <= most and 0 <= dh <= most and (dw or dh):
             _u32.SetWindowPos(hwnd, None, 0, 0, want[0], want[1], 0x0002 | 0x0004 | 0x0010)
         return 0
     if msg == WM_MENU:
@@ -4125,6 +4131,21 @@ def _frame_proc(hwnd, msg, wp, lp):
     if msg == 0x0086:                                          # WM_NCACTIVATE
         return _u32.CallWindowProcW(old, hwnd, msg, wp, -1)    # no caption to repaint
     return _u32.CallWindowProcW(old, hwnd, msg, wp, lp)
+
+
+def _redock(hwnd):
+    """Restored by ShowWindow, WinForms can leave the page where the minimised
+    window was, off in the distance: it goes back to the window's corner."""
+    try:
+        page = FRAME["form"].browser.webview.Handle.ToInt64()
+    except Exception:
+        return
+    r = _w.RECT()
+    _u32.GetWindowRect(page, _c.byref(r))
+    at = _w.POINT(r.left, r.top)
+    _u32.ScreenToClient(hwnd, _c.byref(at))
+    if at.x or at.y:
+        _u32.SetWindowPos(page, None, 0, 0, 0, 0, 0x0001 | 0x0004 | 0x0010)   # NOSIZE | NOZORDER | NOACTIVATE
 
 
 def frame_attach(form):
