@@ -1354,9 +1354,6 @@ Two things that were open here are closed:
   11, and the step 2 and 3 washes to the matching Slate steps. One rule, both
   themes, no `filter` — verified by cutting the engine off in each theme and
   reading the computed tokens.
-- **The status badge follows.** `kindBg` in `web/app.js` was the last status
-  background built by mixing; it returns step 3 of the scale now, which is
-  that step's stated job.
 - **Not drift:** three `color-mix` calls that are not status backgrounds. Two
   in `web/style.css` tint `--txt` for a toggle track and Nit's parking slot;
   one in `web/app.js` builds the alert flash overlay, which is a fading

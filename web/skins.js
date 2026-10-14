@@ -21,7 +21,6 @@ var SKINS = [
 ];
 function skinNow(){ return document.documentElement.dataset.skin || "glass"; }
 function skinOf(id){ return SKINS.filter(function(x){ return x.id === id; })[0] || SKINS[0]; }
-function skinName(id){ return skinOf(id).name; }
 /* the single-file build carries them inline, as SKINURI */
 function skinPic(s){ return (window.SKINURI && SKINURI[s.pic]) || "skins/" + s.pic + ".webp"; }
 function skinBg(s){ return (window.SKINURI && SKINURI["backgrounds/" + s.pic]) || "skins/backgrounds/" + s.pic + ".webp"; }
