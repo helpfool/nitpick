@@ -224,24 +224,30 @@
     <div class="setpages" id="setPages" data-fit><div class="setinner" id="setInner">
 
       <section class="setpage on" data-page="alerts">
-        <div class="ahead"><div class="sechead" data-lead="How each change gets your attention." data-tip="Note: a short line slides in at the top of the window and goes by itself a few seconds later. Sound: a short tone. Each kind has both, and either works without the other.">What Alerts You</div>
-          <button class="minibtn" id="sTry" title="Plays the sound too, so you know what it sounds like">Show Me One</button></div>
-        <p class="fnote dim alead">A note at the top of the window, a sound, both or neither. Things you did yourself, like adding a watch, are always confirmed.</p>
+        <!-- at a glance: what alerts you, how, and the way to stop it all -->
+        <div class="asum" id="aSum"><span class="asumic" id="aSumIc" aria-hidden="true"></span><p id="aSumTx"></p>
+          <div class="asumact"><button class="minibtn" id="sTry" title="Plays the sound too, so you know what it sounds like">Show Me One</button>
+          <button class="minibtn" id="aAllOff"></button></div></div>
+
+        <div class="ahead"><div class="sechead" data-lead="What can alert you, and how." data-tip="Note: a short card slides in at the top of the window and goes by itself a few seconds later. Sound: a short tone. Each kind has both, and either works without the other.">What Alerts You</div>
+          <div class="acols" aria-hidden="true"><span>Note</span><span>Sound</span></div></div>
         <div class="akinds" id="alertList"></div>
+        <p class="fnote dim alead">Things you do yourself, like adding a watch, are always confirmed with a note.</p>
 
-        <div class="ahead"><div class="sechead" data-lead="Every sound Nitpick makes." data-tip="Mute is the same switch as the speaker at the top of the window: while it is on, Nitpick makes no sound of any kind, and every choice here is kept for when it is off again.">How It Sounds</div></div>
-        <p class="fnote mutenote" id="muteNote" hidden>Every sound is muted right now. The sounds you picked above are kept for when you turn it back on.</p>
-        <div class="asound">
-          <div class="sw2 atile" id="swMuteAll"><div class="tg"></div><div>Mute Every Sound<small>The same as the speaker at the top of the window.</small></div></div>
-          <div class="sw2 atile" id="swSfx"><div class="tg"></div><div>Sounds When You Click<small>A soft sound when you click, switch, hover or move a watch. Off, only the alert sounds you chose play.</small></div></div>
-          <div class="atile sfxrow"><span class="lb">How Loud</span>
-            <div class="sfxctl"><div class="seg sfxseg" id="sfxSeg"><button data-l="whisper">Whisper</button><button data-l="soft">Soft</button><button data-l="clear">Clear</button></div>
-            <button class="minibtn" id="sfxTry">Hear It</button></div></div>
-        </div>
-
-        <div class="ahead"><div class="sechead" data-lead="Which watches are allowed to alert you." data-tip="A watch kept quiet sends no note and no sound. It still shows what happens on the board, and everything still lands in Live events. The bell on an open watch does the same.">Watches That Can Alert You</div></div>
+        <div class="ahead"><div class="sechead" data-lead="Which watches are allowed to alert you." data-tip="A watch kept quiet sends no note and no sound. It still shows what happens on the board, and everything still lands in Live Events. The bell on an open watch does the same.">Which Watches Can Alert You</div></div>
         <div class="bxsay" id="bxSay"></div>
         <div class="bxchips" id="boxAlertList"></div>
+
+        <div class="ahead"><div class="sechead" data-lead="Every sound Nitpick makes." data-tip="Mute is the same switch as the speaker at the top of the window: while it is on, Nitpick makes no sound of any kind, and every choice here is kept for when it is off again.">Sound</div></div>
+        <div class="asound">
+          <div class="sw2 alrow" id="swMuteAll"><div class="atx"><b>Mute Every Sound</b><small>The same as the speaker at the top of the window. What you chose above is kept for when it is off.</small></div><div class="tg"></div></div>
+          <div class="asubs" id="aSubs">
+            <div class="alrow sfxrow"><div class="atx"><b>How Loud</b><small>Alerts and clicks alike.</small></div>
+              <div class="sfxctl"><div class="seg sfxseg" id="sfxSeg"><button data-l="whisper">Whisper</button><button data-l="soft">Soft</button><button data-l="clear">Clear</button></div>
+              <button class="minibtn" id="sfxTry">Hear It</button></div></div>
+            <div class="sw2 alrow" id="swSfx"><div class="atx"><b>Sounds When You Click</b><small>A soft sound when you click, switch, hover or move a watch. Off, only the alert sounds play.</small></div><div class="tg"></div></div>
+          </div>
+        </div>
       </section>
 
       <section class="setpage" data-page="look">
@@ -258,11 +264,12 @@
 
 
       <section class="setpage" data-page="eggs">
-        <div class="ahead"><div class="sechead" data-lead="Small surprises hidden in Nitpick." data-tip="Each one you find is kept here, with what it is and how to do it again. The ones you have not found stay locked, with a riddle that points at them.">Easter Eggs</div></div>
+        <div class="ahead"><div class="sechead" data-lead="Small surprises hidden in Nitpick." data-tip="Each one you find is kept here, with what it is and how to do it again. The ones you have not found stay locked, with a riddle that points at them.">Easter Eggs</div>
+          <button class="minibtn" id="egReset">Start The Hunt Again</button></div>
         <div class="eghead"><div class="egcount" id="egCount"></div>
-          <p class="fnote dim">A few small surprises are hidden in Nitpick. Each locked one has a riddle; find it and it unlocks here, with what it is and how to do it again.</p></div>
-        <div class="egmeter"><i id="egBar"></i></div>
-        <ol class="eglist" id="egList"></ol>
+          <p class="fnote dim">Small surprises are hidden in Nitpick. Pick a locked one for its riddle; find it and it opens here, with what it is and how to do it again.</p></div>
+        <div class="egsteps" id="egSteps" aria-hidden="true"></div>
+        <div class="egbody"><ol class="eglist" id="egList"></ol><div class="egsel" id="egSel" aria-live="polite"></div></div>
       </section>
 
     </div></div>

@@ -1062,20 +1062,22 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .skfig::after{content:"";position:absolute;left:12%;right:12%;bottom:calc(var(--sp-4) * -1);height:var(--sp-16);border-radius:var(--r-circle);
   background:radial-gradient(closest-side,color-mix(in srgb,var(--txt) 24%,transparent),transparent);opacity:0;transition:opacity var(--dur-move) var(--ease)}
 .sktile.on .skfig::after,.sktile.pick .skfig::after{opacity:1}
-.skpic{position:relative;z-index:1;display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%;pointer-events:none;user-select:none;
+.skins{--skgrow:1.05}
+/* drawn short of its frame by exactly what it grows, so pointed at it still fits inside */
+.skpic{position:absolute;z-index:1;left:0;bottom:0;display:block;width:100%;height:calc(100% / var(--skgrow));object-fit:contain;object-position:50% 100%;pointer-events:none;user-select:none;
   transform-origin:50% 100%;transition:transform var(--dur-move) var(--ease)}
-.sktile:hover .skpic{transform:scale(1.05)}
+.sktile:hover .skpic{transform:scale(var(--skgrow))}
 .skname{display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);max-width:100%}
 .skname b{color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .skstate{font-style:normal;color:var(--txt);min-height:1lh}
 .sktile.pick .skstate{color:var(--mute)}
 .sktile small{color:var(--dim);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 /* the chosen look, drawn in itself over its own background */
-.skshow{display:flex;flex-direction:column;min-height:0}
+.skshow{display:flex;flex-direction:column;min-height:0;--skstageh:176px}   /* one size, whoever is shown */
 .skstage{display:block}
 .skprev{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4);height:84px;padding:var(--sp-8);overflow:hidden;
   border-radius:var(--r-sm);background:var(--sk-tex,none),var(--sk-bg,var(--bg));font-family:var(--font)}
-.skprev.skstageprev{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:var(--sp-24);height:auto;min-height:0;padding:var(--sp-16) var(--sp-24);border-radius:var(--r-md);color:var(--txt);
+.skprev.skstageprev{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:var(--sp-24);height:var(--skstageh);min-height:0;align-items:stretch;padding:var(--sp-16) var(--sp-24);border-radius:var(--r-md);color:var(--txt);
   background:linear-gradient(color-mix(in srgb,var(--bg) var(--skveil,55%),transparent),color-mix(in srgb,var(--bg) var(--skveil,55%),transparent)),var(--skbg,none) center 22% / cover no-repeat,var(--sk-tex,none),var(--sk-bg,var(--bg))}
 .skcards{display:grid;grid-template-columns:1fr 1fr;gap:var(--sk-gap,var(--sp-16));min-width:0}
 .skctl{display:flex;flex-direction:column;justify-content:center;gap:var(--sp-16);min-width:0;pointer-events:none}
@@ -1085,7 +1087,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .skcard{position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;padding:var(--sp-4) 0 0;
   background:var(--sk-cardbg,var(--panel));border:var(--sk-cardborder,var(--bw-1) solid var(--line));border-radius:var(--sk-rad,var(--r-sm));box-shadow:var(--sk-cardshadow,none);
   --k:var(--fast);--ki:var(--fastInk)}
-.skstageprev .skcard{padding:var(--sp-8) 0 0;min-height:104px;border-radius:var(--sk-rad,var(--r-lg))}
+.skstageprev .skcard{padding:var(--sp-8) 0 0;min-height:0;border-radius:var(--sk-rad,var(--r-lg))}
 .skcard.warn{--k:var(--slow);--ki:var(--slowInk)} .skcard.bad{--k:var(--bad);--ki:var(--badInk)}
 .skct{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-8);padding:0 var(--sp-8)}
 .skstageprev .skct,.skstageprev .skcs{padding:0 var(--sp-16)}
@@ -1100,7 +1102,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .skl .sku{fill:none;stroke:var(--sk-under,transparent);stroke-width:var(--sk-underw,var(--sk-lnw,1.6));transform:translateY(calc(var(--sk-underdy,0) * 1px));vector-effect:non-scaling-stroke}
 .skl .skw{fill:none;stroke:var(--k);stroke-width:var(--sk-lnw,1.6);stroke-linejoin:var(--sk-lnj,round);stroke-linecap:var(--sk-lnc,round);vector-effect:non-scaling-stroke}
 /* the one button: bottom right, naming what it will do; with nothing picked it waits, unseen */
-.skfoot{display:flex;justify-content:flex-end;margin-top:auto;padding-top:var(--sp-16)}
+.skfoot{display:flex;justify-content:flex-end;margin-top:auto;padding:var(--sp-16) 0 var(--sp-24)}
 .skfoot .btn.off{visibility:hidden}
 .gthemes[hidden],.sechead[hidden]{display:none}
 .setnav{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) var(--sp-16) var(--sp-16) var(--sp-16);border-right:var(--bw-1) solid var(--line)}
@@ -1119,29 +1121,36 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
    sound); how it sounds, three tiles side by side; then which watches may
    alert you, one chip each, in even columns. Nothing folds away, so nothing
    makes the page scroll, and no part of the page sits empty. */
-.ahead{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-16);margin:var(--sp-24) 0 var(--sp-8)}
-.ahead:first-child{margin-top:var(--sp-8)}
+/* Alerts: one line that says it all, a matrix of what against how, the
+   watches, then sound. Rows share one height and their switches one column */
+.asum{display:flex;align-items:center;gap:var(--sp-16);padding:var(--sp-16);margin-top:var(--sp-8);border-radius:var(--sk-tilerad,var(--r-md));
+  background:var(--sk-tilebg,var(--ctl));border:var(--sk-tileborder,var(--bw-1) solid var(--line));box-shadow:var(--sk-tileshadow,none)}
+.asumic{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:var(--r-md);color:var(--fastInk);background:color-mix(in srgb,var(--fast) 14%,transparent)}
+.asum.off .asumic{color:var(--dim);background:var(--ctl)}
+.asum p{flex:1;min-width:0;color:var(--txt)}
+.asumact{display:flex;gap:var(--sp-8);flex:none}
+.asumact [hidden]{display:none}
+.ahead{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--sp-16);margin:var(--sp-24) 0 var(--sp-8)}
 .ahead .sechead{margin:0}
-.alead{margin:0 0 var(--sp-8)}
-.mutenote{margin:0 0 var(--sp-8);color:var(--txt)}
-.akinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-8)}
-.akind{display:flex;align-items:center;gap:var(--sp-16);padding:var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16);min-width:0}
-.akind .atx{flex:1;min-width:0}
-.akind .atx b{display:block;color:var(--txt)}
-.akind .atx small{display:block;color:var(--dim);margin-top:var(--sp-4)}
-.aways{display:flex;gap:var(--sp-4);flex:none}
-/* a way an alert reaches you: its icon and its word, filled while on */
-.away{display:inline-flex;align-items:center;gap:var(--sp-4);height:32px;padding:0 var(--sp-8) 0 var(--sp-4);border-radius:var(--r-md);
-  border:var(--bw-1) solid var(--line);color:var(--dim);transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease)}
-.away:hover{border-color:var(--lineHover);color:var(--mute)}
-.away.on{background:var(--ctl);border-color:var(--line2);color:var(--txt)}
-.away.muted.on{color:var(--mute)}
-.setfoot .btn{flex:none;white-space:nowrap}
-.asound{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-8)}
-.asound > .atile{display:flex;align-items:flex-start;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);min-width:0}
-.asound > .sfxrow{flex-direction:column;align-items:stretch;justify-content:center}
+.acols{display:grid;grid-template-columns:repeat(2,var(--acol));gap:var(--sp-16);padding-right:var(--sp-16);color:var(--dim);text-align:center}
+.alead{margin:var(--sp-8) 0 0}
+.akinds,.asound{--acol:56px;display:flex;flex-direction:column;border-radius:var(--sk-tilerad,var(--r-md));border:var(--sk-tileborder,var(--bw-1) solid var(--line));
+  background:var(--sk-tilebg,none);box-shadow:var(--sk-tileshadow,none);overflow:hidden}
+.ahead{--acol:56px}
+.alrow{display:grid;grid-template-columns:auto minmax(0,1fr) var(--acol) var(--acol);align-items:center;column-gap:var(--sp-16);min-height:64px;padding:var(--sp-8) var(--sp-16)}
+.alrow + .alrow,.asubs > .alrow{border-top:var(--bw-1) solid var(--line)}
+.akic{width:32px;height:32px;display:grid;place-items:center;border-radius:var(--r-md);color:var(--mute);background:var(--ctl)}
+.atx{min-width:0}
+.atx b{display:block;color:var(--txt);font-weight:inherit}
+.atx small{display:block;color:var(--dim);margin-top:calc(var(--sp-4) / 2)}
+.alrow .sw2{padding:0;justify-content:center;cursor:pointer}
+.asw.muted.on .tg{opacity:.45}
+/* sound: mute, and only while sound is on, how loud and the click sounds */
+.asound > .sw2.alrow,.asubs > .alrow{grid-template-columns:minmax(0,1fr) auto}
+.asound > .sw2.alrow{gap:var(--sp-16)}
+.asubs.shut{display:none}
+.asubs > .alrow.sfxrow{display:grid}
 .sfxctl{display:flex;align-items:center;gap:var(--sp-8)}
-/* which watches may alert you: every watch a chip, in even columns, quiet ones drawn as such */
 .bxchips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-8)}
 .bxchip{display:inline-flex;align-items:center;gap:var(--sp-8);max-width:100%;height:32px;padding:0 var(--sp-16) 0 var(--sp-8);border-radius:var(--r-pill);
   border:var(--bw-1) solid var(--line2);background:var(--ctl);color:var(--txt);transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease)}
@@ -1152,8 +1161,6 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .bxsay{display:flex;align-items:center;gap:var(--sp-16);margin:0 0 var(--sp-8)}
 .bxsay p{flex:1;margin:0}
 .bxsay .minibtn{flex:none}
-.sfxrow{display:flex;align-items:center;gap:var(--sp-8)}
-.sfxrow .lb{color:var(--dim)}
 
 .sechead{color:var(--dim);margin:var(--sp-16) 0 var(--sp-8);display:flex;align-items:center}
 .sw2{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) 0}
@@ -1299,7 +1306,8 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
   -webkit-mask-image:linear-gradient(to bottom,black 40%,transparent);mask-image:linear-gradient(to bottom,black 40%,transparent)}
 .abline{position:absolute;left:0;top:0}
 .mo.about > h2,.mo.about > .mb{position:relative;z-index:1}
-.abhero{position:relative;flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:var(--sp-24);min-height:124px;padding:var(--sp-8) var(--sp-16) var(--sp-32)}
+/* the hero keeps a strip of its own at its foot for the live line, so nothing above or below it ever sits on the chart */
+.abhero{position:relative;flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:var(--sp-24);min-height:124px;padding:var(--sp-8) var(--sp-16) calc(var(--sp-64) + var(--sp-8))}
 .abid{position:relative;display:flex;align-items:center;gap:var(--sp-24)}
 /* the canvas overhangs the eyes on every side, so they are never cut off as they look about */
 .abeyes{width:calc(160px + 2 * var(--sp-16));height:calc(68px + 2 * (var(--sp-8) + var(--sp-4)));margin:calc((var(--sp-8) + var(--sp-4)) * -1) calc(var(--sp-16) * -1);display:block}
@@ -1346,20 +1354,29 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .eghead{display:flex;align-items:center;gap:var(--sp-24)}
 .egcount{display:flex;align-items:baseline;gap:var(--sp-8);flex:none;color:var(--dim)}
 .egcount b{color:var(--txt)}
-.egmeter{height:var(--sp-4);margin:var(--sp-16) 0 0;border-radius:var(--r-pill);background:var(--ctl);overflow:hidden}
-.egmeter i{display:block;height:100%;border-radius:inherit;background:var(--txt);transition:width var(--dur-data) var(--ease)}
-.eglist{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--sp-8);padding:var(--sp-16) 0 0}
-.egg .eghint{color:var(--mute);font-style:italic}
-.egg{display:flex;align-items:flex-start;gap:var(--sp-16);padding:var(--sp-16);border-radius:var(--r-md);border:var(--bw-1) solid var(--line2)}
-.egg.locked{border-style:dashed;border-color:var(--line);color:var(--dim)}
+/* one step for each egg, lit as it is found */
+.egsteps{display:flex;gap:var(--sp-4);margin:var(--sp-16) 0 0}
+.egsteps i{flex:1;height:var(--sp-4);border-radius:var(--r-pill);background:var(--ctl)}
+.egsteps i.on{background:var(--txt)}
+/* the slots, as many as there are, beside the one picked */
+.egbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,32%);gap:var(--sp-24);padding-top:var(--sp-16);align-items:start}
+.eglist{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:var(--sp-8)}
+.egg{position:relative;width:100%;height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-8);padding:var(--sp-8);text-align:center;
+  transition:border-color var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
+.egg:hover{border-color:var(--lineHover)}
+.egg.on{border-color:var(--txt)}
+.egg.locked{border-style:dashed;color:var(--dim)}
+.egno{position:absolute;left:var(--sp-8);top:var(--sp-4);color:var(--dim)}
 .egic{flex:none;width:32px;height:32px;border-radius:var(--r-md);display:flex;align-items:center;justify-content:center;background:var(--ctl);color:var(--txt)}
-.egg.locked .egic{background:transparent;color:var(--off);box-shadow:inset 0 0 0 var(--bw-1) var(--line)}
-.egg div{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
-.egg b{color:var(--txt)}
+.egg.locked .egic,.egsel.locked .egic{background:transparent;color:var(--off);box-shadow:inset 0 0 0 var(--bw-1) var(--line)}
+.egg b{color:var(--txt);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .egg.locked b{color:var(--dim)}
-.egg p{color:var(--mute)}
-.egg .eghow span{display:block;color:var(--dim)}
-.egg small{color:var(--dim)}
+.egsel{display:flex;flex-direction:column;gap:var(--sp-8);padding:var(--sp-24);border-radius:var(--sk-tilerad,var(--r-md));border:var(--sk-tileborder,var(--bw-1) solid var(--line2));
+  background:var(--sk-tilebg,none);box-shadow:var(--sk-tileshadow,none)}
+.egsel b{color:var(--txt)}
+.egsel p{color:var(--mute)}
+.egsel .eghint{color:var(--txt);font-style:italic}
+.egsel .eghow span{display:block;color:var(--dim)}
 .rinew{color:var(--txt)}
 .rinew[hidden]{display:none}
 .about p{margin-bottom:var(--sp-8)}
@@ -2209,7 +2226,7 @@ body,.drum .dv b,.diag,.blame,.lnote,.fnote,.wlead,.dbox span,.wsearch input,.ct
   font-variant-numeric:tabular-nums}
 
 /* Label (uppercase) */
-.panel h3,.sechead,.nsec,.acat,.kv span,.form label,.pill,.sfxrow .lb,.ptips .lb,
+.panel h3,.sechead,.nsec,.acat,.kv span,.form label,.pill,.ptips .lb,
 .mbub .roast,.mbub .qcap{
   font-size:calc(var(--t-label-size) * var(--fontSize));
   font-weight:var(--t-label-weight);line-height:var(--t-label-line);letter-spacing:calc(var(--t-label-track) + var(--fontTrack));
@@ -2237,7 +2254,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
    inside a window or a column would be cut off from what is behind it while
    the window fades. */
 /* a tile: a block of its own inside a window or a column */
-.tile,.abcard,.egg,.spgrade,.mcell,.mbig,.spchart,.wsvc,.mtusz,.hdstat,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.gtheme,.wframe,.akind,.atile{
+.tile,.abcard,.egg,.spgrade,.mcell,.mbig,.spchart,.wsvc,.mtusz,.hdstat,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.gtheme,.wframe{
   background:var(--sk-tilebg,none);border:var(--sk-tileborder,var(--bw-1) solid var(--line));
   border-radius:var(--sk-tilerad,var(--r-md));box-shadow:var(--sk-tileshadow,none)}
 .mcell,.mbig,.spchart,.wframe{background:var(--sk-tilebg,var(--panel))}
@@ -2390,7 +2407,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
   border-style:solid; border-color:transparent; border-image:var(--rough-twice) 24 / 24px / 4.5px round}
 [data-skinprev="doodle"] .skcard{border-image-width:12px; border-image-outset:2px}
 :root[data-skin="doodle"] :is(.btn,.pill,.tb,.minibtn,.addbtn,.aadd,.achip,.nadd,.away,.acatb,.lreg,.seg,.bxchip,.hsplit,.wrow,
-  .tile,.abcard,.egg,.akind,.atile,.spgrade,.mtusz,.hdstat,.heattip,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.gtheme,.wframe,
+  .tile,.abcard,.egg,.spgrade,.mtusz,.hdstat,.heattip,.mcell,.mbig,.spchart,.wsvc,.cgrp,.verrow,.ftstat,.ftbound,.arow,.dbox,.gtheme,.wframe,
   .form input,.form select,.selbtn,.asearch,.wsearch input,.mmenu,.typed,.rsask,.notice,.asknote,.slowtip,.drum,.bin,.undo,.evts > li:not(.empty)){
   border-style:solid; border-color:transparent; border-image:var(--rough-once) 14 / 14px / 2.5px round}
 :root[data-skin="doodle"] :is(.hicon,.pcol,.mo .x,.dclose,.mo h2 .goback,.dacts .edit){
@@ -2489,7 +2506,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.nstats span,.planet em,.splab,.ba
 :root[data-skin="neon"] :is(svg.ic,svg.ti,.logo){filter:drop-shadow(0 0 1.5px currentColor) drop-shadow(0 0 5px currentColor)}
 :root[data-skin="neon"] :is(.tag,.chip,.badge,.pill,.bxchip){background:transparent; box-shadow:0 0 6px rgba(110,243,255,.28), inset 0 0 4px rgba(110,243,255,.12)}
 :root[data-skin="neon"] :is(.termbar,.cgh,.card.open .tag,.hop .node){background:transparent}
-:root[data-skin="neon"] :is(.meter i,.mtufill,.egmeter i,.verbar i,.rfill,.spbar i,.ftgraph i,.hc:not(.none):not(.sk),.hopbar i){
+:root[data-skin="neon"] :is(.meter i,.mtufill,.egsteps i.on,.verbar i,.rfill,.spbar i,.ftgraph i,.hc:not(.none):not(.sk),.hopbar i){
   filter:drop-shadow(0 0 3px rgba(255,255,255,.45))}
 :root[data-skin="neon"] :is(.sw2.on .tg,.rthumb,.rail .ri.on::before,.ind){box-shadow:0 0 4px #fff, 0 0 12px rgba(110,243,255,.7)}
 :root[data-skin="neon"] .htabs.has-ind > i.ind{box-shadow:none}
