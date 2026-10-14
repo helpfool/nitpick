@@ -471,9 +471,8 @@ var MOTIONWORDS = [
   ["--recede", "the board behind a dialog"],
   ["--press", "something pulled"],
   ["--hold-grow", "a card being held: a slow creep, by the time it pops"],
-  ["--lift-peak", "the pop: a burst to just past where it lands"],
   ["--lifted", "a card lifted out of the board, ready to move"],
-  ["--wiggle", "while one card is held out, how far each of the others swings either side of upright"],
+  ["--wiggle", "while one card is held out, how far each of the others trembles either side of upright"],
   ["--pane-hold-grow", "a panel column being held, by the time it lifts"],
   ["--pane-lifted", "a panel column lifted, ready to carry"],
   ["--pile-w", "a box in the pile a game theme gathers, drawn this wide"],
@@ -493,7 +492,7 @@ function drawMotionWords(host){
 }
 function drawEasing(){
   var host = $("easing"); host.innerHTML = "";
-  ["--ease", "--ease-out", "--ease-in", "--ease-open", "--ease-hold", "--ease-swing", "--ease-snap"].forEach(function(t){ drawCurve(host, t); });
+  ["--ease", "--ease-out", "--ease-in", "--ease-open", "--ease-hold", "--ease-swing", "--ease-snap", "--ease-lift"].forEach(function(t){ drawCurve(host, t); });
   drawMotionWords(host);
 }
 function drawCurve(host, tok){
@@ -597,7 +596,7 @@ var COMPONENTS = [
     ["critical",  '<div class="card s-down" style="padding:var(--sp-8) var(--sp-16);width:240px"><div class="top"><div class="nm">Cloudflare</div></div><div class="sub">1.1.1.1</div></div>']
   ]],
   ["Panel", ["panel"], [
-    ["default", '<div class="panel events" style="height:200px"><div class="pmain"><div class="phead"><h3>Live events</h3></div><div class="note">Nothing yet.</div></div></div>'],
+    ["default", '<div class="panel events" style="height:200px"><div class="pmain"><div class="phead"><h3>Live Events</h3></div><div class="note">Nothing yet.</div></div></div>'],
     ["folded",  '<div class="panel events collapsed side-right" style="height:200px"><div class="prail" style="position:static"><div class="evstrip" style="opacity:1"><div class="esum"><span class="ek bad"><b>3</b></span><span class="ek good"><b>2</b></span></div></div></div></div>']
   ]],
   ["Tile", ["tile"], [

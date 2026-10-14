@@ -78,6 +78,7 @@
   --ease-hold:cubic-bezier(0.4, 0, 0.8, 0.8); /* a held card growing: a soft start, still moving at the end */
   --ease-swing:cubic-bezier(0.37, 0, 0.63, 1); /* a swing back and forth: as slow at either end as a pendulum */
   --ease-snap:cubic-bezier(0.05, 0.9, 0.1, 1); /* snaps away, then settles: most of the way in the first few frames */
+  --ease-lift:cubic-bezier(0.3, 1.3, 0.5, 1); /* a lift: quick, then a breath past and back */
   /* How often it happens decides how long it takes (MOTION.md). Once a
      session: 250-350ms. Several times a minute: 120-180ms. Driven by the
      measurement: never animated. */
@@ -99,17 +100,16 @@
   --stagger:30ms;      /* between the items of one group, top to bottom */
   --recede:0.985;      /* the board behind a dialog */
   --press:1.015;       /* something pulled: barely larger */
-  --hold-grow:1.05;    /* a card being held: a slow creep, most of the way to the lift */
-  --lift-peak:1.12;    /* then the pop: a burst to just past where it lands */
-  --lifted:1.10;       /* and where it settles, lifted out of the board */
-  --wiggle:0.6deg;     /* while one is held out, how far each other card swings either side of upright */
+  --hold-grow:1.02;    /* a card being held: a slow creep, most of the way to the lift */
+  --lifted:1.035;      /* and where it settles, lifted out of the board */
+  --wiggle:0.28deg;    /* while one is held out, how far each other card trembles either side of upright */
   --pane-hold-grow:1.01; /* a panel column being held: a tall thing grows less */
   --pile-w:240px;      /* a box in the pile, drawn this wide */
   --pile-step:12px;    /* under the pointer, each box in the pile shows this much more of itself */
   --pile-shade:0 -4px 24px color-mix(in srgb,var(--black) 24%,transparent);   /* a box in the pile, on the one in front: barely there */
   --pane-lifted:1.025;   /* and lifted, ready to carry */
-  --dur-wiggle:780ms;  /* one whole swing, there and back */
-  --dur-pop:320ms;     /* the burst and its settle */
+  --dur-wiggle:240ms;  /* one whole tremble, there and back: quick, like an icon waiting to be moved */
+  --dur-pop:260ms;     /* the lift and its settle */
   --dur-unpile:160ms;  /* the whole pile going home, every box at once */
   --dur-pile:320ms;    /* a pile opening out under the pointer, and closing up again */
   --dur-live:1800ms;   /* one ring of the live dot: something is being watched right now */
@@ -122,7 +122,7 @@
 /* Windows' animation effects off: nothing travels, things fade, quickly */
 @media (prefers-reduced-motion: reduce){
   :root{
-    --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1; --hold-grow:1; --lift-peak:1; --lifted:1; --planet-hover:1; --wiggle:0deg; --pane-hold-grow:1; --pane-lifted:1;
+    --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1; --hold-grow:1; --lifted:1; --planet-hover:1; --wiggle:0deg; --pane-hold-grow:1; --pane-lifted:1;
     --dur-move:120ms; --dur-exit:100ms; --dur-enter:120ms; --dur-expand:120ms; --dur-open:120ms; --dur-data:120ms;
     --dur-grow:120ms; --dur-shrink:120ms; --dur-quick:100ms; --dur-quick-exit:80ms; --dur-pile:120ms;
   }
