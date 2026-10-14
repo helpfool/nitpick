@@ -45,6 +45,7 @@ function setSkin(id, quiet){
     Object.keys(els).forEach(function(k){ els[k].lastSample = -1; paintLine(els[k], 0); });
     if (detailKey) drawDetail(detailKey);
     paintSkins();
+    winGlass();
   };
   /* one look turns into the other as a cross-fade, unless nothing may move */
   if (!quiet && document.startViewTransition && !MO.still()) document.startViewTransition(apply);

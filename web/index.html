@@ -32,10 +32,18 @@
   <div class="redge" id="railEdge" title="Drag left to fold the sidebar" aria-hidden="true"></div>
 </aside>
 
+<!-- the window's own bar: Windows draws none, so the header is it (nitpick.py, "the frame") -->
+<div class="wedge" id="wedge" aria-hidden="true"><i data-edge="top"></i><i data-edge="topleft"></i><i data-edge="topright"></i></div>
+<div class="wctl" id="wctl" hidden>
+  <button class="hicon wbtn" id="wcMin" title="Minimise" aria-label="Minimise"><i class="icn" data-ic="winMin"></i></button>
+  <button class="hicon wbtn" id="wcMax" title="Maximise" aria-label="Maximise"><i class="icn" data-ic="winMax"></i></button>
+  <button class="hicon wbtn wclose" id="wcClose" title="Close Nitpick" aria-label="Close Nitpick"><i class="icn" data-ic="winClose"></i></button>
+</div>
+
 <div class="poster" id="poster" aria-hidden="true"></div>
 <div class="app">
   <header>
-    <div class="pill ok" id="health" data-lead="The verdict for everything, in two words." data-tip="The overall verdict across every watch. ALL CLEAR: everything is answering normally. SOMETHING SLOW: a watch is slow or missing checks. SOMETHING DOWN: a watch has missed three checks in a row."><span class="dot"></span><span id="healthTxt">STARTING</span></div>
+    <div class="pill info" id="health" role="status" data-lead="The verdict for everything, in two words." data-tip="The overall verdict across every watch. All Clear: everything is answering normally. Something Slow: a watch is slow or missing checks. Something Down: a watch has missed three checks in a row."><span class="pmk" aria-hidden="true"></span><span id="healthTxt">Starting</span></div>
     <div class="diag" id="diag" data-lead="Which part of the chain is at fault." data-tip="Plain-English reading of which part of the chain is at fault, worked out by comparing your router, your internet provider, the wider internet and Steam against each other."><span id="diagTxt">connecting to engine...</span></div>
     <div class="meta">
       <div class="m-run" data-lead="How long this has been running." data-tip="The averages only start meaning anything after a few minutes. If this stops climbing, the engine died.">running for <b id="runtime">-</b></div>
