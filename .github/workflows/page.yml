@@ -54,16 +54,19 @@ jobs:
       # like any other, so it has to come along or the download breaks.
       - name: Carry the published build across
         env:
-          SITE: https://nitpick.helpfool.dev
+          SITE: https://helpfool.dev/nitpick
+          # only needed by the first deploy after the move, before the new route exists
+          OLD: https://nitpick.helpfool.dev
         run: |
-          if curl -fsSL --retry 3 --retry-delay 2 -o worker/public/Nitpick.exe "$SITE/Nitpick.exe"; then
+          get() { curl -fsSL --retry 3 --retry-delay 2 -o "$2" "$SITE/$1" || curl -fsSL --retry 3 --retry-delay 2 -o "$2" "$OLD/$1"; }
+          if get Nitpick.exe worker/public/Nitpick.exe; then
             echo "kept Nitpick.exe, $(stat -c%s worker/public/Nitpick.exe) bytes"
           else
             rm -f worker/public/Nitpick.exe
             echo "::warning::no Nitpick.exe published yet - deploying the page without it"
           fi
           # and the version it advertises, so a page deploy cannot move it
-          if curl -fsSL --retry 3 --retry-delay 2 -o worker/public/version.js "$SITE/version.js"; then
+          if get version.js worker/public/version.js; then
             cat worker/public/version.js
           else
             echo "::warning::no version.js published yet"
