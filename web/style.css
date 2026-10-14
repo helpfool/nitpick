@@ -255,13 +255,23 @@ body.framed .welcome .wtop{padding-right:calc(var(--sp-48) + var(--wctlw,0))}
 body.posterview .wctl::after{opacity:1}
 body.posterview .wctl{color:var(--txt)}
 .wclose:hover{background:var(--red-9);color:var(--gray-0)}
-/* the top edge resizes; the sides and the foot are Windows' own border */
+/* every edge and corner resizes: the window has no frame of its own */
 .wedge{display:none}
 body.framed:not(.winmax) .wedge{display:block}
-.wedge i{position:fixed;top:0;z-index:901;height:var(--sp-8)}
-.wedge [data-edge=top]{left:var(--sp-16);right:var(--sp-16);cursor:ns-resize}
-.wedge [data-edge=topleft]{left:0;width:var(--sp-16);height:var(--sp-16);cursor:nwse-resize}
-.wedge [data-edge=topright]{right:0;width:var(--sp-16);height:var(--sp-16);cursor:nesw-resize}
+.wedge i{position:fixed;z-index:901;--e:var(--sp-8);--k:var(--sp-16)}
+.wedge :is([data-edge=top],[data-edge=bottom]){left:var(--k);right:var(--k);height:var(--e);cursor:ns-resize}
+.wedge :is([data-edge=left],[data-edge=right]){top:var(--k);bottom:var(--k);width:var(--e);cursor:ew-resize}
+.wedge [data-edge=top]{top:0}
+.wedge [data-edge=bottom]{bottom:0}
+.wedge [data-edge=left]{left:0}
+.wedge [data-edge=right]{right:0}
+.wedge [data-edge*=top]:not([data-edge=top]){top:0}
+.wedge [data-edge*=bottom]:not([data-edge=bottom]){bottom:0}
+.wedge :is([data-edge=topleft],[data-edge=bottomleft]){left:0}
+.wedge :is([data-edge=topright],[data-edge=bottomright]){right:0}
+.wedge :is([data-edge=topleft],[data-edge=topright],[data-edge=bottomleft],[data-edge=bottomright]){width:var(--k);height:var(--k)}
+.wedge :is([data-edge=topleft],[data-edge=bottomright]){cursor:nwse-resize}
+.wedge :is([data-edge=topright],[data-edge=bottomleft]){cursor:nesw-resize}
 /* not the window in front: its bar dims, as Windows' own does */
 header :is(.diag,.meta,.hacts),.wctl,.rail .brandmini{transition:opacity var(--dur-state) var(--ease)}
 body.winidle :is(header :is(.diag,.meta,.hacts),.wctl,.rail .brandmini){opacity:var(--sk-idle,.55)}
