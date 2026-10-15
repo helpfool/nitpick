@@ -7,6 +7,13 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.6.3 — Quick again after switching windows
+
+- After switching to another window and back, Nitpick could stay in its
+  low-memory mode while it was in front, so every click had to wait for
+  its memory to come back first. It now uses that mode only while its
+  window is minimised, and leaves it the moment the window is back.
+
 ## 2.6.2 — Everything in its place, and less memory in the background
 
 - Under The Hood, Address Book: each address your PC is pointed at is on a
