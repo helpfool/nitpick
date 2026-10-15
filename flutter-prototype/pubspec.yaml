@@ -1,0 +1,36 @@
+name: nitpick_flutter_prototype
+description: "Nitpick, Flutter prototype: a throwaway 4K comparison build. Not the product."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  ffi: ^2.2.0
+  flutter:
+    sdk: flutter
+  window_manager: ^0.5.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: false
+
+  assets:
+    - assets/images/
+
+  fonts:
+    - family: Saira
+      fonts:
+        - asset: assets/fonts/Saira-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Saira-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Saira-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Saira-Bold.ttf
+          weight: 700

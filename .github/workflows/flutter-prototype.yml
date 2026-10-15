@@ -1,0 +1,52 @@
+# The throwaway Flutter prototype (flutter-prototype/), built for Windows on
+# its own branch only. It releases nothing, deploys nothing and touches
+# nothing else: the zip is left as this run's artifact.
+name: Flutter prototype
+
+on:
+  push:
+    branches: [flutter-prototype]
+    paths: ["flutter-prototype/**", ".github/workflows/flutter-prototype.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.ref == 'refs/heads/flutter-prototype'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Flutter 3.47.7
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch 3.47.7 https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
+          "$env:RUNNER_TEMP\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build
+        shell: pwsh
+        working-directory: flutter-prototype
+        run: |
+          flutter config --no-analytics
+          flutter --version
+          flutter pub get
+          flutter build windows --release
+
+      - name: Zip
+        shell: pwsh
+        working-directory: flutter-prototype
+        run: |
+          $app = "dist\NitpickFlutterPrototype"
+          New-Item -ItemType Directory -Force -Path $app | Out-Null
+          Copy-Item -Recurse -Path "build\windows\x64\runner\Release\*" -Destination $app
+          Compress-Archive -Path $app -DestinationPath "dist\nitpick-flutter-prototype.zip" -Force
+          Get-ChildItem dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nitpick-flutter-prototype
+          path: flutter-prototype/dist/nitpick-flutter-prototype.zip
+          retention-days: 14
