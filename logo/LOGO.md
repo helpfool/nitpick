@@ -171,6 +171,16 @@ below: `nit-eyes-on-light.svg` as `assets/logo.svg` (the mark in the app's
 sidebar), `favicon.svg` as `assets/icon.svg` (the app's and the download page's
 tab icon) and `nitpick.ico` as `assets/nitpick.ico` (the Windows program icon).
 
+## One icon, one source
+
+The icon on the program file and the icon in the taskbar are always the same
+drawing, made from the same source. The icon built into `nitpick.exe` and the
+one Windows shows in the taskbar and on the window while Nitpick runs are both
+`assets/nitpick.ico`, and that file is made from `logo/source` by
+`logo/generate.mjs`. It is never edited by hand. To change the icon, change
+the source and run the command below, and both change together. The brand book
+carries the same rule.
+
 ## Never edit a made file by hand
 
 Every file in `logo/exports` is made by the command below and must never be
