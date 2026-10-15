@@ -59,7 +59,7 @@ curve.
 | --- | --- | --- |
 | Colour | `--slate-*`, `--jade-*`, `--amber-*`, `--red-*`, and the product layer | [Colour](#colour) |
 | Type | `--t-<role>-size`, `-weight`, `-line`, `-track`, one row per role | [Typography](#typography) |
-| Face correction | `--font`, `--fontSize`, `--fontTrack` | [Typography](#typography) |
+| Face correction | `--font`, `--fontSize`, `--fontTrack`, `--fontLine`, `--fontCh` | [Typography](#typography) |
 | Spacing | `--sp-4` … `--sp-64`, one per rung of the grid | [Spacing](#spacing) |
 | Border width | `--bw-1`, `--bw-2` | [Spacing](#spacing) |
 | Radius | `--r-xs` … `--r-lg`, `--r-pill`, `--r-circle`, and the `-sq` set | [Shape](#shape) |
@@ -392,11 +392,22 @@ scale never changes:
   tracking. It is a quarter of the residual width difference after the size
   correction, capped at ±0.02em, because letter-spacing beyond that changes
   the face rather than correcting it.
+- `--fontLine` — a multiplier on every role's line height. It is `1`, except
+  inside a window in Doodle and Ink, where it is `1 / --fontSize`: the face is
+  drawn larger to look the same size, but its lines stay as tall as the
+  scale's, so a page fits there as it does in every other skin. The board is
+  left as it is.
+- `--fontCh` — a multiplier on a measure written in `ch`. A `ch` is the width
+  of the face's zero, which is narrower in some faces than their letters are,
+  so 64ch would hold fewer words. It is Saira's zero (at its own correction)
+  divided by the face's, measured in the engine.
 
-| Face | `--fontSize` | `--fontTrack` | Why |
-| --- | --- | --- | --- |
-| Figtree | `1` | `0em` | the reference the sizes were drawn against |
-| Saira | `0.980` | `-0.007em` | the app's face |
+| Face | `--fontSize` | `--fontTrack` | `--fontCh` | Why |
+| --- | --- | --- | --- | --- |
+| Figtree | `1` | `0em` | `1` | the reference the sizes were drawn against |
+| Saira | `0.980` | `-0.007em` | `1` | the app's face |
+| Caveat | `1.3` | `0em` | `1.124` | Doodle |
+| Cormorant Garamond | `1.14` | `0.01em` | `1.209` | Ink |
 
 ### Tabular figures
 
@@ -918,8 +929,18 @@ holds everything about the watches as a set: one row each, in the board's
 order, with its name and address, group, how it is tested, where slow starts,
 its ping now and its alert bell, edit and remove; a handle drags a row into a
 new order and the board follows; an add button; and, at its foot, what acts
-on every watch at once (reset stats, remove several). Settings has three
-pages, Alerts, Appearance and Easter eggs, and always opens on the first.
+on every watch at once (reset stats, remove several). The window's header
+and its rows share one column grid (a subgrid), and the header is set in
+exactly as far as a row is, so every heading sits over its column at any
+size and in every skin. Settings has three pages, Alerts, Appearance and
+Easter eggs, and always opens on the first.
+
+**The header gives way in order.** As the window narrows, the small print
+goes first (how long it has run, then the connection, then the last
+update). Then the status tag gives up its words and keeps its mark, before
+the line beside it would be cut to less than they take. That line is cut
+with an ellipsis and shows its whole text on hover. The icons, Watches and
+mute at the end are never pushed out.
 
 The easter eggs have that page of their own. Every egg is a slot; a locked
 slot shows only a riddle that points at it in a riddling voice, never the
@@ -1078,10 +1099,15 @@ shows only while the pointer is over the box** and fades as it leaves, and
 it can always be dragged. **A list that runs on fades at that end**, 24px,
 rather than stopping at an edge; the scrollbar's own column never fades.
 
-**Windows with content that arrives later keep one height.** Settings is as
+**The sidebar's windows share one size**, `--sidew` by `--sideh`, and the
+packet size test keeps it when it is opened from a watch. **Windows with
+content that arrives later keep one height.** Settings is as
 tall as its tallest group; the speed test, the packet size test, the last
 24 hours and the connections each open at the height of their finished
 state, so nothing resizes when a test starts or its results land.
+Until its first hour has finished, the last 24 hours is an empty state that
+says it is collecting and to check back in an hour. Release notes are Body
+text, a step apart.
 
 **One scrollbar.** A transparent track `--sb` wide, which is also the gap
 between the content and the thumb, so a hovered row never touches it. The
@@ -1130,6 +1156,10 @@ is coming back. Nothing in it dims by a filter: a filter over a glow makes
 every frame of a moving window redraw the wall. **Ink** is sumi-e: hairlines instead of
 cards, washes instead of fills, a brushed chart and a red seal on a watch
 that is down, all of it in Cormorant Garamond.
+
+Doodle and Ink draw the speed test's dial smaller, in their own faces, so
+they leave its top mark unnumbered (`--sk-dialsparse`): that number would
+sit against the dial's caption. Every mark is still drawn.
 
 A skin reaches everything on screen. Every surface is one of a few roles,
 and every skin, Glass included, sets every role: boxes and the two columns,

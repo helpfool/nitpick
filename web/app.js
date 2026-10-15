@@ -1311,7 +1311,8 @@ function skinChart(){
            under:v("--sk-under"), underW:num("--sk-underw", 0), underDy:num("--sk-underdy", 0),
            fill:{fast:v("--sk-fill"), slow:v("--sk-warnfill"), bad:v("--sk-badfill")},
            thc:v("--sk-thc"), thd:dash ? dash.split(/[\s,]+/).map(Number).filter(function(n){ return n > 0; }) : null,
-           glow:num("--sk-glow", 0), shadow:v("--sk-lnshadow"), rough:v("--sk-rough") === "1", brush:v("--sk-brush") === "1", core:v("--sk-core")};
+           glow:num("--sk-glow", 0), shadow:v("--sk-lnshadow"), rough:v("--sk-rough") === "1", brush:v("--sk-brush") === "1", core:v("--sk-core"),
+           sparse:v("--sk-dialsparse") === "1"};
   return SKINC;
 }
 /* ---- reading a chart under the pointer ----
@@ -2028,7 +2029,7 @@ function render(d){
 
   var hk = d.health === "ALL CLEAR" ? "ok" : d.health === "OUTAGE" ? "bad" : "warn";
   setHealth(hk, {"ALL CLEAR":"All Clear", "DEGRADED":"Something Slow", "OUTAGE":"Something Down"}[d.health] || titleCase(String(d.health).toLowerCase()));
-  $("diagTxt").textContent = d.diag.text; $("diag").className = "diag " + d.diag.level;
+  setDiag(d.diag.text, d.diag.level);
 
   watchFrameState(d.frames);
   if (d.update) paintUpdate(d.update);
@@ -2087,8 +2088,20 @@ function setHealth(k, text){
     h.dataset.k = k; h.className = "pill " + k;
     h.querySelector(".pmk").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + HEALTHMARK[k] + '</svg>';
   }
-  if ($("healthTxt").textContent !== text) $("healthTxt").textContent = text;
+  if ($("healthTxt").textContent !== text){ $("healthTxt").textContent = text; hdrFit(); }
 }
+/* the line beside it: cut short when the bar is narrow, and whole on hover */
+function setDiag(text, level){
+  if ($("diagTxt").textContent !== text){ $("diagTxt").textContent = text; $("diag").title = text; hdrFit(); }
+  $("diag").className = "diag " + (level || "");
+}
+/* narrow, the tag gives up its words before the line beside it is cut to less than they take */
+function hdrFit(){
+  var h = document.querySelector(".app header"), d = $("diagTxt");
+  h.classList.remove("tight");
+  if (d.scrollWidth > d.clientWidth && d.clientWidth < $("healthTxt").offsetWidth) h.classList.add("tight");
+}
+try { new ResizeObserver(function(){ hdrFit(); }).observe(document.querySelector(".app header")); } catch(e){}
 function runFor(hms){
   var p = String(hms || "").split(":").map(Number);
   if (p.length !== 3 || p.some(isNaN)) return hms || "-";
@@ -2105,7 +2118,7 @@ function paintPause(p){
   btn.className = "hicon" + (p ? " warn" : "");
   iconLabel(btn, waitingResume ? "Resuming..." : p ? "Resume testing" : "Pause testing");
   document.body.classList.toggle("paused", !!p);
-  if (p && !waitingResume){ setHealth("info", "Paused"); $("diagTxt").textContent = "Frozen - nothing is being tested right now."; $("diag").className = "diag"; }
+  if (p && !waitingResume){ setHealth("info", "Paused"); setDiag("Frozen - nothing is being tested right now.", ""); }
 }
 function clickPause(){
   if (waitingResume) return;
@@ -2278,9 +2291,9 @@ function renderTab(d){
     var cur = d.dns.current || [], seen = (d.dns.seen || []).filter(function(o){ return cur.indexOf(o.ip) < 0; });
     html = thead(GLYPH.globe, esc(d.dns.host), cur.length ? "Your address book points it at " + cur.length + " address" + (cur.length > 1 ? "es" : "") + " right now." : "Your address book did not answer for it.");
     html += '<div class="hcols"><div>' + nsec("What Your Address Book Says") +
-      '<div class="chipset">' + (cur.length ? '<div class="chips">' + cur.map(function(ip){ return '<div class="chip mon copy cp">' + esc(ip) + '</div>'; }).join("") + '</div>'
+      '<div class="chipset">' + (cur.length ? '<div class="chips">' + cur.map(function(ip){ return '<div class="chip copy cp">' + esc(ip) + '</div>'; }).join("") + '</div>'
                                                    : '<div class="chips"><div class="chip bad">no answer</div></div>') +
-      (seen.length ? '<span class="chiplab">Seen before</span><div class="chips">' + seen.map(function(o){ return '<div class="chip copy cp' + (o.monitored ? " mon" : "") + '">' + esc(o.ip) + '</div>'; }).join("") + '</div>' : '') + '</div></div><div>';
+      (seen.length ? '<span class="chiplab">Seen before</span><div class="chips">' + seen.map(function(o){ return '<div class="chip copy cp">' + esc(o.ip) + '</div>'; }).join("") + '</div>' : '') + '</div></div><div>';
     var rows = (d.dnsRace && d.dnsRace.rows) || [];
     html += nsec("Five Address Books, Raced");
     if (!rows.length) html += skRows(5, {val:true, meter:true}) + '</div></div>' + skVerdict();
@@ -3066,18 +3079,31 @@ function itemRow(item, catName){
       '<div class="ah">' + addrs(sub) + '</div>' +
       (item.note ? '<div class="anote">' + esc(item.note) + '</div>' : '') + '</div>';
   if (opts.length){
-    h += '<div class="aopts">';
-    opts.forEach(function(o, i){
+    var chip = function(o){
       var got = watching(o.host, item.probe, item.port);
-      h += '<button class="achip' + (got ? " got" : "") + '" data-opt="' + i + '">' + esc(o.name) +
-           (o.ms != null && o.ms >= 0 ? '<em>' + o.ms + 'ms</em>' : '') + '</button>';
-    });
-    h += '</div>';
+      return '<button class="achip' + (got ? " got" : "") + '" data-opt="' + opts.indexOf(o) + '">' + esc(o.name) +
+             (o.ms != null && o.ms >= 0 ? '<em>' + o.ms + 'ms</em>' : '') + '</button>';
+    };
+    h += item.dyn === "sdr"
+      ? '<div class="aopts grouped">' + optGroups(opts).map(function(g){
+          return '<div class="agrp"><span class="splab">' + g[0] + '</span><div class="agchips">' + g[1].map(chip).join("") + '</div></div>'; }).join("") + '</div>'
+      : '<div class="aopts">' + opts.map(chip).join("") + '</div>';
   } else {
     h += '<button class="aadd' + (on ? " got" : "") + '"' + (ready ? "" : " disabled") + '>' +
          (on ? "On the board" : "Add") + '</button>';
   }
   return h + '</div>';
+}
+/* Valve's relays by part of the world, as Game Servers groups them; the part
+   with the fastest relay first, each still fastest first */
+function optGroups(opts){
+  var groups = [];
+  opts.forEach(function(o){
+    var c = CONTINENT.filter(function(c){ return c[1].test(o.name); })[0], name = c ? c[0] : "Elsewhere";
+    var g = groups.filter(function(g){ return g[0] === name; })[0];
+    if (g) g[1].push(o); else groups.push([name, [o]]);
+  });
+  return groups;
 }
 function wireRows(box, pairs){
   Array.prototype.forEach.call(box.querySelectorAll(".arow"), function(row, i){
@@ -4777,12 +4803,12 @@ function mtuFetch(){
     if (toolMode === MTUTITLE && m.host === mtuHost) mtuPaint(m);
   }).catch(function(){});
 }
-/* which shape the tool window has right now */
+/* the sidebar's shared window size, whether opened there or from a watch */
 function openMtu(fromSide){
   var t = (!fromSide && cfg[detailKey]) || (lastData && lastData.targets.length ? lastData.targets[0] : null);
   if (!t) return;
   mtuHost = t.host;
-  openTool(MTUTITLE, mtuView(mtuHost), 0, "mtu", "", fromSide === true ? "side" : "box");
+  openTool(MTUTITLE, mtuView(mtuHost), 0, "mtu", "", "side");
   mtuStart();
   if (!$("tBody")._mtu){ $("tBody")._mtu = true; $("tBody").addEventListener("click", mtuClick); }
 }
@@ -5004,6 +5030,9 @@ function heatView(h){
   cols.forEach(function(c){ bad[c] = 0; seen[c] = 0; });
   if (h) rows.forEach(function(r){ cols.forEach(function(c){ var k = hourKind(r.hours[c], r.high); if (k) seen[c]++; if (k === "bad") bad[c]++; }); });
   var measured = cols.filter(function(c){ return seen[c]; }).length;
+  /* only the hour still running: nothing finished to show yet */
+  if (h && !cols.slice(0, 23).some(function(c){ return seen[c]; }))
+    return tempty(GLYPH.clock, "Still Collecting", "Nitpick fills in your day hour by hour while it runs. Check back in an hour and the first one will be here.");
   var lineBad = cols.filter(function(c){ return seen[c] && bad[c] * 2 >= n; }).length;
   var worst = -1; cols.forEach(function(c){ if (bad[c] && (worst < 0 || bad[c] > bad[worst])) worst = c; });
   var stat = function(lab, val, sub, k){ return '<div class="hdstat"><span class="splab">' + lab + '</span><b class="' + (k || "") + '">' + val + '</b><small>' + sub + '</small></div>'; };
