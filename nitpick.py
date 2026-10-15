@@ -4107,10 +4107,7 @@ def _frame_proc(hwnd, msg, wp, lp):
             FRAME["normal"] = (r.right - r.left, r.bottom - r.top)
         elif wp == 0:
             _u32.PostMessageW(hwnd, WM_FIXSIZE, 0, 0)
-        if wp == 1:
-            _memory_low(True)
-    if msg == 0x001C:                                          # WM_ACTIVATEAPP
-        _memory_low(not wp)
+        _memory_low(bool(_u32.IsIconic(hwnd)))
     if msg == WM_FIXSIZE:
         _redock(hwnd)
         # WinForms puts the size back as if a frame were still round it: the
@@ -4138,7 +4135,8 @@ def _frame_proc(hwnd, msg, wp, lp):
 
 
 def _memory_low(low):
-    """WebView2's memory target: Low behind other windows or minimised, Normal in front."""
+    """WebView2's memory target: Low only while minimised. Not by activation: with the
+    page in another process, those messages do not reliably match what is in front."""
     if FRAME.get("low") == low:
         return
     try:
