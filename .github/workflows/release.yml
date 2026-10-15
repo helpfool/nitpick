@@ -22,9 +22,9 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -107,7 +107,7 @@ jobs:
       # The one file the user downloads. Kept whatever happens below, so a build
       # is never lost to a publishing problem.
       - name: Keep the built app
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Nitpick-${{ steps.v.outputs.num }}
           path: out/Nitpick.exe
@@ -131,11 +131,11 @@ jobs:
         run: python worker/build.py --release
 
       - name: Deploy to Cloudflare
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # the action's default 3.90.0 is out of date and warns on every run
+          # keep Wrangler on the 4 line
           wranglerVersion: "4"
           workingDirectory: worker
           command: deploy
