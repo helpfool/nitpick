@@ -4107,6 +4107,10 @@ def _frame_proc(hwnd, msg, wp, lp):
             FRAME["normal"] = (r.right - r.left, r.bottom - r.top)
         elif wp == 0:
             _u32.PostMessageW(hwnd, WM_FIXSIZE, 0, 0)
+        if wp == 1:
+            _memory_low(True)
+    if msg == 0x001C:                                          # WM_ACTIVATEAPP
+        _memory_low(not wp)
     if msg == WM_FIXSIZE:
         _redock(hwnd)
         # WinForms puts the size back as if a frame were still round it: the
@@ -4131,6 +4135,21 @@ def _frame_proc(hwnd, msg, wp, lp):
     if msg == 0x0086:                                          # WM_NCACTIVATE
         return _u32.CallWindowProcW(old, hwnd, msg, wp, -1)    # no caption to repaint
     return _u32.CallWindowProcW(old, hwnd, msg, wp, lp)
+
+
+def _memory_low(low):
+    """WebView2's memory target: Low behind other windows or minimised, Normal in front."""
+    if FRAME.get("low") == low:
+        return
+    try:
+        wv = FRAME["form"].browser.webview.CoreWebView2
+        if wv is None:
+            return
+        from Microsoft.Web.WebView2.Core import CoreWebView2MemoryUsageTargetLevel as level
+        wv.MemoryUsageTargetLevel = level.Low if low else level.Normal
+        FRAME["low"] = low
+    except Exception as e:
+        log("memory target: %s" % e)
 
 
 def _redock(hwnd):
