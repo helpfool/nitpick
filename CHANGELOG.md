@@ -7,6 +7,30 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.6.2 — Everything in its place, and less memory in the background
+
+- Under The Hood, Address Book: each address your PC is pointed at is on a
+  line of its own, instead of drawn on top of the others.
+- In a narrow window the status at the top keeps its symbol and gives up its
+  words first, so the mute button and the window buttons always stay in
+  view. The line beside it ends in an ellipsis when it is cut short, and
+  pointing at it shows all of it.
+- Packet Size opens at the same size as the sidebar's other windows, from a
+  watch too, and its Closest To Yours tag sits inside the size it marks.
+- Your Last 24 Hours says it is still collecting, and to check back in an
+  hour, until its first hour is done.
+- In the Watches window every heading sits exactly over its column.
+- Add Something To Watch: Valve's relays for CS2 and Dota 2 are grouped by
+  part of the world, the nearest first, with more room between the rows.
+- Release notes are in larger type, with space between them.
+- Lucien Charbonneau's and Theodore Blackwell's windows space their lines
+  like every other character's, so a page that fits elsewhere fits there
+  too, and their speed dials show fewer numbers so they never crowd.
+- While its window is minimised or behind other windows, Nitpick asks
+  Windows' web engine to use less memory, and the normal amount again when
+  you come back. Nothing on screen changes.
+- With sound muted, Nitpick no longer starts the engine's audio service.
+
 ## 2.6.1 — Only Nitpick in its window, and watch corners that fit
 
 - Nothing of Windows' own window shows any more: its minimise, maximise and
