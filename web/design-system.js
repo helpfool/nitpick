@@ -263,7 +263,7 @@ var ROLES = [
 function roleStyle(slug){
   return "font-size:calc(var(--t-" + slug + "-size) * var(--fontSize));" +
          "font-weight:var(--t-" + slug + "-weight);" +
-         "line-height:var(--t-" + slug + "-line);" +
+         "line-height:calc(var(--t-" + slug + "-line) * var(--fontLine));" +
          "letter-spacing:calc(var(--t-" + slug + "-track) + var(--fontTrack))";
 }
 function probeFigures(sel){
@@ -288,7 +288,9 @@ function drawFaceTokens(){
   tbl.appendChild(head);
   [["--font", "The active face."],
    ["--fontSize", "x-height correction against Figtree."],
-   ["--fontTrack", "Tracking correction for the same face."]].forEach(function(r){
+   ["--fontTrack", "Tracking correction for the same face."],
+   ["--fontLine", "Line height correction: in a window in Doodle and Ink, lines as tall as the scale's."],
+   ["--fontCh", "Makes a measure in ch hold what it does in Saira."]].forEach(function(r){
     claim(r[0]);
     var tr = el("tr");
     var td = el("td"); td.appendChild(tokName(r[0])); tr.appendChild(td);
