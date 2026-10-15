@@ -42,6 +42,8 @@ jobs:
           $app = "dist\NitpickFlutterPrototype"
           New-Item -ItemType Directory -Force -Path $app | Out-Null
           Copy-Item -Recurse -Path "build\windows\x64\runner\Release\*" -Destination $app
+          # the C++ runtime the exe needs, so it opens on a PC without it (Flutter's Windows deployment notes)
+          foreach ($dll in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") { Copy-Item "$env:WINDIR\System32\$dll" -Destination $app }
           Compress-Archive -Path $app -DestinationPath "dist\nitpick-flutter-prototype.zip" -Force
           Get-ChildItem dist
 
