@@ -55,10 +55,22 @@ class NeonFx {
   /// .now (4.6s) and .nm (6.2s, 5.3s on even cards); delays by nth-child, none open
   void buzzCard(int i, bool open) {
     final n = i + 1;
-    final delay = open ? 0.0 : n % 3 == 2 ? -1.7 : n % 3 == 0 ? -3.1 : 0.0;
+    final delay = open
+        ? 0.0
+        : n % 3 == 2
+        ? -1.7
+        : n % 3 == 0
+        ? -3.1
+        : 0.0;
     final t = _now;
     _buzz['now:$i'] = _Buzz(reg('now:$i', 'text'), 4.6, delay, t);
     _buzz['nm:$i'] = _Buzz(flicks['nm:$i'] ?? reg('nm:$i', 'letter'), open || n % 2 != 0 ? 6.2 : 5.3, delay, t);
+    _scheduleBuzz();
+  }
+
+  /// any other element's buzz (.panel h3: 6.2s)
+  void buzzEl(String id, String kind, double period, {int letters = 0}) {
+    _buzz[id] = _Buzz(reg(id, kind, letters: letters), period, 0, _now);
     _scheduleBuzz();
   }
 
@@ -94,7 +106,10 @@ class NeonFx {
       final p = (local / b.period) - (local / b.period).floorToDouble();
       b.f.buzz.value = buzzAt(p);
       // the next edge after p
-      final edges = [for (final d in _buzzDark) ...[d.$1, d.$2], 1.0];
+      final edges = [
+        for (final d in _buzzDark) ...[d.$1, d.$2],
+        1.0,
+      ];
       final e = edges.firstWhere((x) => x > p + 1e-6, orElse: () => 1.0 + _buzzDark.first.$1);
       next = math.min(next, (e - p) * b.period);
     }
@@ -181,8 +196,12 @@ class NeonFx {
   void _text(String id, double lo) {
     final f = flicks[id]!;
     final t = _offsets(3 + _r.nextInt(5), .05, .85);
-    _run(id, [for (var i = 0; i < t.length; i++) (t[i], () => f.opacity.value = i.isOdd ? 1 : lo + _r.nextDouble() * .35)], .42 + _r.nextDouble() * .7,
-        () => f.opacity.value = 1);
+    _run(
+      id,
+      [for (var i = 0; i < t.length; i++) (t[i], () => f.opacity.value = i.isOdd ? 1 : lo + _r.nextDouble() * .35)],
+      .42 + _r.nextDouble() * .7,
+      () => f.opacity.value = 1,
+    );
   }
 
   void _letter(String id) {
@@ -190,8 +209,12 @@ class NeonFx {
     if (f.letters < 1) return _text(id, .12);
     final at = _r.nextInt(f.letters);
     final t = _offsets(4 + _r.nextInt(4), .05, .85);
-    _run(id, [for (var i = 0; i < t.length; i++) (t[i], () => f.letter.value = (at, i.isOdd ? 1 : _r.nextDouble() * .15))], .9 + _r.nextDouble() * 1.4,
-        () => f.letter.value = null);
+    _run(
+      id,
+      [for (var i = 0; i < t.length; i++) (t[i], () => f.letter.value = (at, i.isOdd ? 1 : _r.nextDouble() * .15))],
+      .9 + _r.nextDouble() * 1.4,
+      () => f.letter.value = null,
+    );
   }
 
   void _cancelFault() {

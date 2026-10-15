@@ -26,11 +26,13 @@ Future<void> main(List<String> args) async {
     await windowManager.focus();
     Startup.shownMs = Win.sinceStart();
   });
-  runApp(WidgetsApp(
-    title: title,
-    color: const Color(0xFF010409),
-    debugShowCheckedModeBanner: false,
-    textStyle: const TextStyle(fontFamily: 'Saira'),
-    builder: (context, _) => Nit(autoBench: args.contains('--bench')),
-  ));
+  runApp(
+    WidgetsApp(
+      title: title,
+      color: const Color(0xFF010409),
+      debugShowCheckedModeBanner: false,
+      textStyle: const TextStyle(fontFamily: 'Saira'),
+      builder: (context, _) => Nit(autoBench: args.contains('--bench') || args.contains('--bench-quick'), quick: args.contains('--bench-quick')),
+    ),
+  );
 }

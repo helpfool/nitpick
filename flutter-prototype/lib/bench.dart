@@ -38,6 +38,7 @@ class FrameLog {
       }
     });
   }
+
   /// in the middle of a frame: note the time, and check it against that frame's timing later
   void probe() {
     SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -55,7 +56,10 @@ class FrameLog {
       SchedulerBinding.instance.scheduleFrame();
       await Future.delayed(const Duration(milliseconds: 100));
     }
-    return [for (final f in want.toList()..sort()) if (byNumber[f] != null) byNumber[f]!];
+    return [
+      for (final f in want.toList()..sort())
+        if (byNumber[f] != null) byNumber[f]!,
+    ];
   }
 }
 
@@ -140,9 +144,12 @@ bool get impellerOn => ui.ImageFilter.isShaderFilterSupported;
 
 class Bench {
   final BenchHost host;
-  Bench(this.host);
+  final bool quick; // a short run, for checking the benchmark itself works
+  Bench(this.host, {this.quick = false});
+  int get opens => quick ? 1 : 7;
+  int get idleWindows => quick ? 1 : 5;
+  int get resizes => quick ? 2 : 15;
   final out = StringBuffer();
-  static const opens = 7, idleWindows = 5;
 
   void _line(String s) => out.writeln(s);
 
@@ -169,13 +176,13 @@ class Bench {
     final lat = <double>[];
     // ignore: use_build_context_synchronously
     final view = View.of(host.benchContext);
-    for (var k = 1; k <= 15; k++) {
+    for (var k = 1; k <= resizes; k++) {
       final want = Size(base.width + (k.isOdd ? 24 : -16), base.height + (k.isOdd ? 16 : -12));
       final before = view.physicalSize;
       final t0 = Timeline.now;
       unawaited(windowManager.setSize(want));
       int? frame;
-      for (var j = 0; j < 60 && frame == null; j++) {
+      for (var j = 0; j < 30 && frame == null; j++) {
         await SchedulerBinding.instance.endOfFrame;
         if (view.physicalSize != before) frame = frameNow();
         SchedulerBinding.instance.scheduleFrame();
@@ -205,7 +212,9 @@ class Bench {
     _line('Windows: ${Platform.operatingSystemVersion}');
     _line('Renderer: ${impellerOn ? 'Impeller (GPU)' : 'Skia (Impeller is NOT active)'}');
     if (disp != null) {
-      _line('Display: ${disp.size.width.round()} x ${disp.size.height.round()} px, scale ${(disp.devicePixelRatio * 100).round()}%, ${disp.refreshRate.round()} Hz');
+      _line(
+        'Display: ${disp.size.width.round()} x ${disp.size.height.round()} px, scale ${(disp.devicePixelRatio * 100).round()}%, ${disp.refreshRate.round()} Hz',
+      );
     }
     if (v != null) {
       _line('Window: ${v.physicalSize.width.round()} x ${v.physicalSize.height.round()} px');
@@ -244,21 +253,27 @@ class Bench {
       _line('  memory .................. ${f1(idle.$2)} MB working set, ${f1(idle.$3)} MB private');
       _line('  frames drawn while idle . ${f1(idle.$4)} per second');
       _line('Resizing (median of ${rs.length} steps):');
-      _line(rs.isEmpty
-          ? '  skipped: the window is maximised'
-          : '  resize request to frame drawn at the new size: ${f1(median(rs))} ms (worst ${f1(rs.reduce(math.max))} ms)');
+      _line(
+        rs.isEmpty
+            ? '  skipped: the window is maximised'
+            : '  resize request to frame drawn at the new size: ${f1(median(rs))} ms (worst ${f1(rs.reduce(math.max))} ms)',
+      );
       _line('');
     }
     await host.setSkinFor('glass');
     final st = await Startup.record();
     final last = st.length > 5 ? st.sublist(st.length - 5) : st;
     _line('== BOTH ==');
-    _line('Startup, launch to usable window: this launch ${f1(st.isEmpty ? double.nan : st.last)} ms; median of the last ${last.length} launches ${f1(median(last))} ms');
+    _line(
+      'Startup, launch to usable window: this launch ${f1(st.isEmpty ? double.nan : st.last)} ms; median of the last ${last.length} launches ${f1(median(last))} ms',
+    );
     _line('  (close and reopen the prototype 5 times, then run this again, for a 5-launch median)');
     final dir = File(Platform.resolvedExecutable).parent;
     _line('Installed size: ${f1(folderBytes(dir) / 1048576)} MB  (${dir.path})');
     _line('');
-    _line('How these were taken: frames and their times come from the Flutter engine\'s own frame timings for exactly the frames the animation produced; "click to finished" runs from the moment the open was asked for to the moment the last frame finished drawing. Idle CPU and memory come from Windows (GetProcessTimes, GetProcessMemoryInfo) over five 2-second windows with nothing touched. Resizing is the window being resized by the app itself (no mouse), timed to the first frame drawn at the new size.');
+    _line(
+      'How these were taken: frames and their times come from the Flutter engine\'s own frame timings for exactly the frames the animation produced; "click to finished" runs from the moment the open was asked for to the moment the last frame finished drawing. Idle CPU and memory come from Windows (GetProcessTimes, GetProcessMemoryInfo) over five 2-second windows with nothing touched. Resizing is the window being resized by the app itself (no mouse), timed to the first frame drawn at the new size.',
+    );
     final text = out.toString();
     final stamp = DateTime.now().toIso8601String().substring(0, 19).replaceAll(':', '').replaceAll('-', '').replaceAll('T', '-');
     final file = File('${dataDir().path}${Platform.pathSeparator}benchmark-$stamp.txt');
@@ -278,26 +293,35 @@ class ResultsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final st = saira(13, FontWeight.w400, 1.5, 0, s.txt, tabular: true);
     Widget btn(String t, VoidCallback f) => GestureDetector(
-          onTap: f,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(color: gray0, borderRadius: BorderRadius.circular(10)),
-            child: Text(t, style: saira(15, FontWeight.w600, 1, 0, black)),
-          ),
-        );
+      onTap: f,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(color: gray0, borderRadius: BorderRadius.circular(10)),
+        child: Text(t, style: saira(15, FontWeight.w600, 1, 0, black)),
+      ),
+    );
     return Center(
       child: Container(
         width: 900,
         constraints: const BoxConstraints(maxHeight: 760),
         padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(color: gray8, borderRadius: BorderRadius.circular(16), border: Border.all(color: gray6)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Benchmark results', style: saira(18, FontWeight.w700, 1.3, 0, s.txt)),
-          const SizedBox(height: 16),
-          Expanded(child: SingleChildScrollView(child: Text(text, style: st))),
-          const SizedBox(height: 16),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [btn('Copy all', onCopy), const SizedBox(width: 8), btn('Close', onClose)]),
-        ]),
+        decoration: BoxDecoration(
+          color: gray8,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: gray6),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Benchmark results', style: saira(18, FontWeight.w700, 1.3, 0, s.txt)),
+            const SizedBox(height: 16),
+            Expanded(
+              child: SingleChildScrollView(child: Text(text, style: st)),
+            ),
+            const SizedBox(height: 16),
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [btn('Copy all', onCopy), const SizedBox(width: 8), btn('Close', onClose)]),
+          ],
+        ),
       ),
     );
   }

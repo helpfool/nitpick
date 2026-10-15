@@ -68,10 +68,12 @@ void paintOuter(Canvas c, Size size, BoxLook l) {
   if (outer.isEmpty) return;
   final shape = squircle(rect, l.radius, round: l.round);
   c.save();
-  c.clipPath(Path()
-    ..fillType = PathFillType.evenOdd
-    ..addRect(rect.inflate(400))
-    ..addPath(shape, Offset.zero));
+  c.clipPath(
+    Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(rect.inflate(400))
+      ..addPath(shape, Offset.zero),
+  );
   for (final s in outer) {
     final p = Paint()..color = s.color;
     if (s.blur > 0) p.maskFilter = MaskFilter.blur(BlurStyle.normal, s.blur / 2);
@@ -101,22 +103,26 @@ void paintInner(Canvas c, Size size, BoxLook l) {
       final hole = squircle(rect.deflate(s.spread).shift(Offset(s.x, s.y)), math.max(0, l.radius - s.spread), round: l.round);
       final p = Paint()..color = s.color;
       if (s.blur > 0) p.maskFilter = MaskFilter.blur(BlurStyle.normal, s.blur / 2);
-      c.drawPath(Path()
-        ..fillType = PathFillType.evenOdd
-        ..addRect(rect.inflate(s.blur + 4))
-        ..addPath(hole, Offset.zero), p);
+      c.drawPath(
+        Path()
+          ..fillType = PathFillType.evenOdd
+          ..addRect(rect.inflate(s.blur + 4))
+          ..addPath(hole, Offset.zero),
+        p,
+      );
     }
     c.restore();
   }
   final b = l.border;
   if (b != null && l.borderW > 0 && b.a > 0) {
-    final w = l.borderW;
+    final w = snapBorder(l.borderW);
     c.drawPath(
-        squircle(rect.deflate(w / 2), math.max(0, l.radius - w / 2), round: l.round),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = w
-          ..color = b);
+      squircle(rect.deflate(w / 2), math.max(0, l.radius - w / 2), round: l.round),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w
+        ..color = b,
+    );
   }
 }
 
@@ -157,10 +163,26 @@ ui.ImageFilter glassFilter(double blur, {double sat = glassSat, double bright = 
 
   final s = sat;
   final satM = <double>[
-    0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s, 0, 0,
-    0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s, 0, 0,
-    0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s, 0, 0,
-    0, 0, 0, 1, 0,
+    0.213 + 0.787 * s,
+    0.715 - 0.715 * s,
+    0.072 - 0.072 * s,
+    0,
+    0,
+    0.213 - 0.213 * s,
+    0.715 + 0.285 * s,
+    0.072 - 0.072 * s,
+    0,
+    0,
+    0.213 - 0.213 * s,
+    0.715 - 0.715 * s,
+    0.072 + 0.928 * s,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
   ];
   final briM = <double>[bright, 0, 0, 0, 0, 0, bright, 0, 0, 0, 0, 0, bright, 0, 0, 0, 0, 0, 1, 0];
   final o = (0.5 - 0.5 * contrast) * 255;
@@ -193,7 +215,10 @@ class SkinBox extends StatelessWidget {
     }
     return CustomPaint(
       painter: _OuterPainter(look),
-      child: ClipPath(clipper: SquircleClipper(look.radius, round: look.round), child: inner),
+      child: ClipPath(
+        clipper: SquircleClipper(look.radius, round: look.round),
+        child: inner,
+      ),
     );
   }
 }

@@ -27,7 +27,10 @@ Future<ui.Image> blurPoster(ui.Image img, Size win, double dpr) async {
   final k = math.max(w / img.width, h / img.height);
   final dw = img.width * k, dh = img.height * k;
   final dst = Rect.fromLTWH((w - dw) * .5, (h - dh) * .22, dw, dh);
-  c.saveLayer(Offset.zero & Size(w, h), Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: posterBlur * dpr, sigmaY: posterBlur * dpr, tileMode: TileMode.decal));
+  c.saveLayer(
+    Offset.zero & Size(w, h),
+    Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: posterBlur * dpr, sigmaY: posterBlur * dpr, tileMode: TileMode.decal),
+  );
   c.drawImageRect(img, Offset.zero & Size(img.width.toDouble(), img.height.toDouble()), dst, Paint()..filterQuality = FilterQuality.medium);
   c.restore();
   return rec.endRecording().toImage(w.round(), h.round());
@@ -50,7 +53,10 @@ class _BackdropState extends State<Backdrop> with SingleTickerProviderStateMixin
   Timer? _debounce, _drift;
   final _sw = Stopwatch()..start();
   final drift = ValueNotifier<Matrix4>(Matrix4.identity());
-  late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: durEnter));
+  late final AnimationController _fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: durEnter),
+  );
 
   @override
   void initState() {
@@ -91,7 +97,10 @@ class _BackdropState extends State<Backdrop> with SingleTickerProviderStateMixin
       final src = _src[pic] ??= await loadAsset('assets/images/$pic.webp');
       final b = await blurPoster(src, size, dpr);
       if (!mounted || key != _for) return;
+      final old = _blurred;
       setState(() => _blurred = b);
+      // the previous picture is let go once the frame that replaced it is drawn
+      if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
       if (_fade.value == 0) {
         _fade.forward().then((_) => widget.onReady?.call());
       }
@@ -110,39 +119,47 @@ class _BackdropState extends State<Backdrop> with SingleTickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     final s = widget.skin;
-    return LayoutBuilder(builder: (context, c) {
-      _size = c.biggest;
-      _dpr = MediaQuery.devicePixelRatioOf(context);
-      _want(_size, _dpr);
-      final img = _blurred;
-      return Stack(fit: StackFit.expand, children: [
-        CustomPaint(painter: _BodyPainter(s)),
-        if (img != null)
-          FadeTransition(
-            opacity: CurvedAnimation(parent: _fade, curve: easeStd),
-            child: Stack(fit: StackFit.expand, children: [
-              ClipRect(
-                child: ValueListenableBuilder(
-                  valueListenable: drift,
-                  builder: (_, m, _) => Transform(
-                    transform: m,
-                    child: OverflowBox(
-                      maxWidth: double.infinity,
-                      maxHeight: double.infinity,
-                      child: SizedBox(
-                        width: _size.width + 2 * sp64,
-                        height: _size.height + 2 * sp64,
-                        child: RawImage(image: img, fit: BoxFit.fill, filterQuality: FilterQuality.low),
+    return LayoutBuilder(
+      builder: (context, c) {
+        _size = c.biggest;
+        _dpr = MediaQuery.devicePixelRatioOf(context);
+        _want(_size, _dpr);
+        final img = _blurred;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(painter: _BodyPainter(s)),
+            if (img != null)
+              FadeTransition(
+                opacity: CurvedAnimation(parent: _fade, curve: easeStd),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ClipRect(
+                      child: ValueListenableBuilder(
+                        valueListenable: drift,
+                        builder: (_, m, _) => Transform(
+                          transform: m,
+                          child: OverflowBox(
+                            maxWidth: double.infinity,
+                            maxHeight: double.infinity,
+                            child: SizedBox(
+                              width: _size.width + 2 * sp64,
+                              height: _size.height + 2 * sp64,
+                              child: RawImage(image: img, fit: BoxFit.fill, filterQuality: FilterQuality.low),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    CustomPaint(painter: _FadePainter(s, _grain)),
+                  ],
                 ),
               ),
-              CustomPaint(painter: _FadePainter(s, _grain)),
-            ]),
-          ),
-      ]);
-    });
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -160,8 +177,11 @@ class _BodyPainter extends CustomPainter {
       final center = Offset(size.width * .5, size.height * 1.1);
       c.translate(center.dx, center.dy);
       c.scale(1, (size.height * .7) / (size.width * .9));
-      c.drawCircle(Offset.zero, size.width * .9, Paint()
-        ..shader = ui.Gradient.radial(Offset.zero, size.width * .9, const [Color(0xFF120A1E), Color(0xFF05030A)], const [0, .7]));
+      c.drawCircle(
+        Offset.zero,
+        size.width * .9,
+        Paint()..shader = ui.Gradient.radial(Offset.zero, size.width * .9, const [Color(0xFF120A1E), Color(0xFF05030A)], const [0, .7]),
+      );
       c.restore();
     }
   }
@@ -179,15 +199,12 @@ class _FadePainter extends CustomPainter {
   void paint(Canvas c, Size size) {
     final r = Offset.zero & size, f = s.fade;
     Color at(double p) => withAlpha(f, p);
-    c.drawRect(r, Paint()
-      ..shader = ui.Gradient.linear(r.topLeft, r.topRight, [at(.72), at(0), at(0), at(.72)], const [0, .3, .7, 1]));
-    c.drawRect(r, Paint()
-      ..shader = ui.Gradient.linear(r.topCenter, r.bottomCenter, [at(.84), at(.66), at(.80), at(1), at(1)], const [0, .24, .55, .92, 1]));
+    c.drawRect(r, Paint()..shader = ui.Gradient.linear(r.topLeft, r.topRight, [at(.72), at(0), at(0), at(.72)], const [0, .3, .7, 1]));
+    c.drawRect(r, Paint()..shader = ui.Gradient.linear(r.topCenter, r.bottomCenter, [at(.84), at(.66), at(.80), at(1), at(1)], const [0, .24, .55, .92, 1]));
     if (s.veil > 0) c.drawRect(r, Paint()..color = at(s.veil));
     final g = grain;
     if (g != null) {
-      c.drawRect(r, Paint()
-        ..shader = ImageShader(g, TileMode.repeated, TileMode.repeated, Matrix4.identity().storage, filterQuality: FilterQuality.none));
+      c.drawRect(r, Paint()..shader = ImageShader(g, TileMode.repeated, TileMode.repeated, Matrix4.identity().storage, filterQuality: FilterQuality.none));
     }
   }
 

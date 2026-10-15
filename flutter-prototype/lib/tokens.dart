@@ -1,5 +1,6 @@
 // Values copied from web/tokens.css and web/style.css. Names follow the CSS tokens.
 import 'dart:math' as math;
+
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 
@@ -19,8 +20,7 @@ const rSm = 11.0, rMd = 18.0, rLg = 29.0;
 // ---- type (Saira row: --fontSize .98, --fontTrack -.007em) ----
 const fontSize = 0.980, fontTrack = -0.007;
 
-TextStyle saira(double size, FontWeight w, double line, double trackEm, Color c,
-    {bool upper = false, List<Shadow>? shadows, bool tabular = false}) {
+TextStyle saira(double size, FontWeight w, double line, double trackEm, Color c, {bool upper = false, List<Shadow>? shadows, bool tabular = false}) {
   final fs = size * fontSize;
   return TextStyle(
     fontFamily: 'Saira',
@@ -52,8 +52,9 @@ Color rgba(int r, int g, int b, double a) => Color.fromRGBO(r, g, b, a);
 double cssBlur(double b) => b <= 1 ? b * 0.5 : math.max(0, (b / 2 - 0.5) / 0.57735);
 
 /// A CSS text-shadow list.
-List<Shadow> tshadow(List<(double, double, double, Color)> s) =>
-    [for (final x in s) Shadow(offset: Offset(x.$1, x.$2), blurRadius: cssBlur(x.$3), color: x.$4)];
+List<Shadow> tshadow(List<(double, double, double, Color)> s) => [
+  for (final x in s) Shadow(offset: Offset(x.$1, x.$2), blurRadius: cssBlur(x.$3), color: x.$4),
+];
 
 class CssShadow {
   final double x, y, blur, spread;
@@ -224,25 +225,31 @@ final nyx = Skin(
 );
 
 /// Neon's body text-shadow, in the text's own colour.
-List<Shadow>? neonText(Skin s, Color c) => s.neon
-    ? tshadow([(0, 0, 1, rgba(255, 255, 255, .4)), (0, 0, 6, c)])
-    : null;
+List<Shadow>? neonText(Skin s, Color c) => s.neon ? tshadow([(0, 0, 1, rgba(255, 255, 255, .4)), (0, 0, 6, c)]) : null;
 
 /// A size already in px (the CSS rule's own calc, --fontSize included).
-TextStyle sairaPx(double px, FontWeight w, double line, double trackEm, Color c, {List<Shadow>? shadows, bool tabular = false}) =>
-    TextStyle(
-      fontFamily: 'Saira',
-      fontSize: px,
-      fontWeight: w,
-      height: line,
-      leadingDistribution: TextLeadingDistribution.even,
-      letterSpacing: trackEm * px,
-      color: c,
-      shadows: shadows,
-      fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
-    );
+TextStyle sairaPx(double px, FontWeight w, double line, double trackEm, Color c, {List<Shadow>? shadows, bool tabular = false}) => TextStyle(
+  fontFamily: 'Saira',
+  fontSize: px,
+  fontWeight: w,
+  height: line,
+  leadingDistribution: TextLeadingDistribution.even,
+  letterSpacing: trackEm * px,
+  color: c,
+  shadows: shadows,
+  fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
+);
 
 /// filter: drop-shadow(0 0 r c): r is the standard deviation itself.
 Shadow dropShadow(double r, Color c) => Shadow(color: c, blurRadius: math.max(0, (r - 0.5) / 0.57735));
 
 double lerp(double a, double b, double t) => a + (b - a) * t;
+
+/// The window's device pixel ratio, set by the board on every build.
+double dpr = 1;
+
+/// Chrome draws a border wider than one device pixel at a whole number of device pixels.
+double snapBorder(double w) {
+  final d = w * dpr;
+  return d <= 1 ? w : d.floorToDouble() / dpr;
+}

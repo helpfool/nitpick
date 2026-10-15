@@ -29,7 +29,14 @@ double niceDown(double x) {
 
 double niceStep(double x) {
   final p = math.pow(10, _log10(math.max(x, 1e-9)).floor()).toDouble(), m = x / p;
-  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+  return (m <= 1
+          ? 1
+          : m <= 2
+          ? 2
+          : m <= 5
+          ? 5
+          : 10) *
+      p;
 }
 
 class Scale {
@@ -86,9 +93,12 @@ class ChartPainter extends CustomPainter {
   ChartPainter(this.vals, this.hi, this.a, this.s, {this.alpha = 1});
 
   TextPainter _label(String t, Color c) => TextPainter(
-        text: TextSpan(text: t, style: TextStyle(fontFamily: 'Saira', fontSize: 10, fontWeight: FontWeight.w600, color: c, shadows: neonText(s, c))),
-        textDirection: TextDirection.ltr,
-      )..layout();
+    text: TextSpan(
+      text: t,
+      style: TextStyle(fontFamily: 'Saira', fontSize: 10, fontWeight: FontWeight.w600, color: c, shadows: neonText(s, c)),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
 
   double _base(TextPainter t) => t.computeDistanceToActualBaseline(TextBaseline.alphabetic);
 
@@ -172,13 +182,16 @@ class ChartPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..color = withAlpha(col, alpha);
       if (blur > 0) {
-        c.drawPath(path, Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = width
-          ..strokeJoin = StrokeJoin.round
-          ..strokeCap = StrokeCap.round
-          ..color = withAlpha(s.fast, alpha)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur / 2));
+        c.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = width
+            ..strokeJoin = StrokeJoin.round
+            ..strokeCap = StrokeCap.round
+            ..color = withAlpha(s.fast, alpha)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur / 2),
+        );
       }
       c.drawPath(path, p);
     }

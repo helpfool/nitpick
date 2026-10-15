@@ -15,6 +15,7 @@ const iconPaths = <String, String>{
   'bell': 'M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.5 20h3',
   'close': 'M6.5 6.5l11 11M17.5 6.5l-11 11',
   'winMin': 'M6 12.5h12',
+  'chevronRight': 'M9 6l6 6-6 6',
   'winMax': 'R6,6,12,12,2',
   'winRestore': 'R5.5,8.5,10,10,2 M8.5 5.5H16a2.5 2.5 0 0 1 2.5 2.5v7.5',
   'winClose': 'M7 7l10 10M17 7L7 17',
@@ -31,20 +32,20 @@ final _cache = <String, Path>{};
 
 /// SVG path data (M L H V C S Q A Z, absolute and relative), plus R x,y,w,h,rx for an SVG rect.
 Path parseIcon(String d) => _cache.putIfAbsent(d, () {
-      final p = Path();
-      for (final part in d.split(RegExp(r'(?=[R])'))) {
-        if (part.startsWith('R')) {
-          final sp = part.indexOf(' ');
-          final head = sp < 0 ? part : part.substring(0, sp);
-          final v = head.substring(1).split(',').map(double.parse).toList();
-          p.addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(v[0], v[1], v[2], v[3]), Radius.circular(v[4])));
-          if (sp > 0) _svg(p, part.substring(sp));
-        } else {
-          _svg(p, part);
-        }
-      }
-      return p;
-    });
+  final p = Path();
+  for (final part in d.split(RegExp(r'(?=[R])'))) {
+    if (part.startsWith('R')) {
+      final sp = part.indexOf(' ');
+      final head = sp < 0 ? part : part.substring(0, sp);
+      final v = head.substring(1).split(',').map(double.parse).toList();
+      p.addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(v[0], v[1], v[2], v[3]), Radius.circular(v[4])));
+      if (sp > 0) _svg(p, part.substring(sp));
+    } else {
+      _svg(p, part);
+    }
+  }
+  return p;
+});
 
 void _svg(Path p, String d) {
   final tok = RegExp(r'[MmLlHhVvCcSsQqAaZz]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?').allMatches(d).map((m) => m[0]!).toList();
@@ -135,20 +136,26 @@ class _IconPainter extends CustomPainter {
       final path = parseIcon(iconPaths[names[k]] ?? names[k]);
       final a = alphas.length > k ? alphas[k] : 1.0;
       for (final g in glow ?? const <Shadow>[]) {
-        c.drawPath(path, Paint()
+        c.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = w
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..color = withAlpha(g.color, a)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, g.blurSigma * 24 / s.width),
+        );
+      }
+      c.drawPath(
+        path,
+        Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = w
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round
-          ..color = withAlpha(g.color, a)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, g.blurSigma * 24 / s.width));
-      }
-      c.drawPath(path, Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..color = withAlpha(color, a));
+          ..color = withAlpha(color, a),
+      );
     }
   }
 
@@ -165,7 +172,9 @@ class Ic extends StatelessWidget {
   const Ic(this.name, {super.key, this.size = 18, this.stroke = 1.75, required this.color, this.glow});
   @override
   Widget build(BuildContext context) => SizedBox.square(
-      dimension: size, child: CustomPaint(painter: _IconPainter([name], color, stroke, glow, const [])));
+    dimension: size,
+    child: CustomPaint(painter: _IconPainter([name], color, stroke, glow, const [])),
+  );
 }
 
 /// The "Keep watching" signal (speed.js monIcon): a dot and two waves that go
@@ -178,7 +187,10 @@ class MonIcon extends StatefulWidget {
 }
 
 class _MonIconState extends State<MonIcon> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: durLive))..repeat();
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: durLive),
+  )..repeat();
 
   // keyframes 0%,100% .25; 35% 1; the curve applies to each stretch
   static double wave(double t) {
@@ -195,14 +207,14 @@ class _MonIconState extends State<MonIcon> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-        child: SizedBox.square(
-          dimension: 16,
-          child: AnimatedBuilder(
-            animation: _c,
-            builder: (_, _) => CustomPaint(painter: _MonPainter(widget.color, wave(_c.value), wave(_c.value - .25))),
-          ),
-        ),
-      );
+    child: SizedBox.square(
+      dimension: 16,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, _) => CustomPaint(painter: _MonPainter(widget.color, wave(_c.value), wave(_c.value - .25))),
+      ),
+    ),
+  );
 }
 
 class _MonPainter extends CustomPainter {
@@ -214,11 +226,14 @@ class _MonPainter extends CustomPainter {
     c.scale(s.width / 24);
     c.drawCircle(const Offset(12, 12), 1.8, Paint()..color = color);
     for (final (n, a) in [('mon1', a1), ('mon2', a2)]) {
-      c.drawPath(parseIcon(iconPaths[n]!), Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round
-        ..color = withAlpha(color, a));
+      c.drawPath(
+        parseIcon(iconPaths[n]!),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round
+          ..color = withAlpha(color, a),
+      );
     }
   }
 
