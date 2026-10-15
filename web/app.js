@@ -2816,7 +2816,7 @@ document.addEventListener("click", function(ev){
   var at = performance.now();
   setTimeout(function(){ if (sfxLast < at) sfx("press"); }, 0);
 }, true);
-document.addEventListener("pointerdown", function(){ actx(); }, true);
+document.addEventListener("pointerdown", function(){ if (!muted) actx(); }, true);
 $("rail").addEventListener("mouseover", function(ev){
   var b = ev.target.closest ? ev.target.closest(".ri") : null;
   if (!b || (ev.relatedTarget && b.contains(ev.relatedTarget))) return;
