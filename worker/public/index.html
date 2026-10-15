@@ -118,13 +118,17 @@ a,button{cursor:none}
 /* ---- cursor ---- */
 #cursor{
   position:fixed;top:0;left:0;z-index:50;pointer-events:none;
-  width:24px;height:24px;border-radius:var(--r-circle);
+  width:40px;height:40px;border-radius:var(--r-circle);
   border:var(--bw-1) solid var(--slate-8);background:transparent;
   transform:translate(-50%,-50%);will-change:transform;
   transition:width var(--dur-state) var(--ease),height var(--dur-state) var(--ease),
              background var(--dur-state) var(--ease),border-color var(--dur-state) var(--ease),
              opacity var(--dur-state) var(--ease);
 }
+/* the centre dot */
+#cursor::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:var(--r-circle);
+  background:var(--txt);transition:opacity var(--dur-state) var(--ease)}
+#cursor.small::after,#cursor.big::after{opacity:0}
 #cursor.small{width:8px;height:8px;background:var(--txt);border-color:transparent}
 #cursor.big{width:48px;height:48px;background:var(--slate-3);border-color:var(--slate-7)}
 #cursor.gone{opacity:0}
@@ -944,8 +948,8 @@ function stepRage(dt, now){
 function drawGrid(){
   gctx.setTransform(gdpr,0,0,gdpr,0,0);
   gctx.clearRect(0,0,VW,VH);
-  const step = 74, w = VW, h = VH;
-  const push = 46 + click*70;
+  const step = VW < 760 ? 56 : 74, w = VW, h = VH;
+  const push = REDUCED ? 0 : 46 + click*70;
   gctx.lineWidth = 1;
 
   for (let gx = step/2; gx < w; gx += step){
@@ -1799,7 +1803,6 @@ function frame(now){
     shakeX = sx; shakeY = sy;
     const tr = sx || sy ? `translate3d(${sx.toFixed(2)}px,${sy.toFixed(2)}px,0)` : "";
     fxc.style.transform = tr;
-    grid.style.transform = tr;
     fallen.style.transform = tr;
     $("foot").style.transform = `translateX(-50%) ${tr}`;
   }
@@ -1858,7 +1861,7 @@ function frame(now){
   $("desc").style.opacity = String(1 - s*0.55);
   document.querySelector(".meta").style.opacity = String(1 - s*0.45);
 
-  if (!REDUCED) drawGrid();
+  drawGrid();
   requestAnimationFrame(frame);
 }
 function ctaCentre(){
