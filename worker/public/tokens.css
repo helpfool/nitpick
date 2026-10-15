@@ -129,12 +129,16 @@
 }
 
 /* --font is the face. --fontSize normalises x-height against the scale's
-   reference face, --fontTrack corrects density. Both leave the type scale
+   reference face, --fontTrack corrects density, --fontLine keeps a corrected
+   face's text lines as tall as the scale's, --fontCh makes a measure in ch
+   hold as much text as it does in the app's face. All leave the type scale
    untouched. */
 :root{
   --font:"Saira","Figtree",system-ui,sans-serif;
   --fontSize:1;
   --fontTrack:0em;
+  --fontLine:1;
+  --fontCh:1;
 }
 :root[data-font="saira"],[data-font="saira"]{
   --font:"Saira",system-ui,sans-serif;     --fontSize:0.980; --fontTrack:-0.007em}

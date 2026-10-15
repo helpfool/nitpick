@@ -363,11 +363,12 @@ function dialDraw(){
     g.shadowBlur = 0;
   }
   g.font = "600 10px " + cssVar("--font"); g.fillStyle = col.dim; g.textAlign = "center"; g.textBaseline = "middle";
-  dialTicks(d.top).forEach(function(t){
+  dialTicks(d.top).forEach(function(t, i){
     var v = d.top * t, a = ang(dialFrac(v, d.top)), r1 = R - w - 4, r2 = R - w - 9;
     g.strokeStyle = col.dim; g.lineWidth = 1; g.beginPath();
     g.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); g.stroke();
-    g.fillText(v >= 1000 ? v / 1000 + "k" : String(v), cx + Math.cos(a) * (r2 - 12), cy + Math.sin(a) * (r2 - 10));
+    /* a skin with a smaller dial leaves the mark at the top, nearest its caption, unnumbered */
+    if (!(SK.sparse && i === 2)) g.fillText(v >= 1000 ? v / 1000 + "k" : String(v), cx + Math.cos(a) * (r2 - 12), cy + Math.sin(a) * (r2 - 10));
   });
   /* the needle points from just inside the marks to the scale, so the figure in the middle stays clear */
   var a = ang(f), tip = R - w - 2, tail = R * .62;
