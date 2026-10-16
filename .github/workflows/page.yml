@@ -55,10 +55,8 @@ jobs:
       - name: Carry the published build across
         env:
           SITE: https://helpfool.dev/nitpick
-          # only needed by the first deploy after the move, before the new route exists
-          OLD: https://nitpick.helpfool.dev
         run: |
-          get() { curl -fsSL --retry 3 --retry-delay 2 -o "$2" "$SITE/$1" || curl -fsSL --retry 3 --retry-delay 2 -o "$2" "$OLD/$1"; }
+          get() { curl -fsSL --retry 3 --retry-delay 2 -o "$2" "$SITE/$1"; }
           if get Nitpick.exe worker/public/Nitpick.exe; then
             echo "kept Nitpick.exe, $(stat -c%s worker/public/Nitpick.exe) bytes"
           else

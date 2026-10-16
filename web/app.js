@@ -1899,10 +1899,11 @@ function paintLine(e, k){
    reflects what it found. Nothing installs, restarts or nags on its own: it
    asks once per launch, and the About row is always there either way. */
 var UPD = null, updOffered = false, restartOffered = false, notesOffered = false, failSaid = "";
+var dlWas = "", dlRetrySaid = false;
 var bootAt = Date.now();   /* let the dashboard arrive before he says anything */
 
 function updSay(u){
-  if (u.state === "downloading") return "Getting it, " + u.pct + "%";
+  if (u.state === "downloading") return u.note || "Getting it, " + u.pct + "%";
   if (u.state === "installing") return "Restarting into version " + u.latest + "...";
   if (u.state === "ready") return "Ready to install";
   if (u.state === "checking") return "Asking the site...";
@@ -1929,6 +1930,17 @@ function paintUpdate(u){
   var fresh = !!u.fresh && !notesOffered;
   $("riNew").hidden = !fresh;
   if (fresh) $("riNewTxt").textContent = "What " + u.version + " changed.";
+  /* the download is in the background, so a retry or a give-up is said out loud */
+  var was = dlWas; dlWas = u.state;
+  if (u.state === "downloading" && /^The connection dropped/.test(u.note || "") && !dlRetrySaid){
+    dlRetrySaid = true;
+    notify("The download dropped. Trying again.", "info", "What arrived so far is kept, so it carries on from there.", null, "download");
+  }
+  if (was === "downloading" && u.state === "error"){
+    ask("The update did not download.", [{label:"Try Again", value:"go", go:true}, {label:"Later", value:"no"}], u.error)
+      .then(function(v){ if (v === "go") startDownload(); });
+  }
+  if (u.state !== "downloading") dlRetrySaid = false;
   if (Date.now() - bootAt < 2500) return;
   if (!u.failed) failSaid = "";
   else if (u.failed !== failSaid) return sayFailed(u);
