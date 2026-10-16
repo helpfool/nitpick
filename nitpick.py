@@ -17,6 +17,7 @@ from collections import deque
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
+from urllib.error import HTTPError
 from urllib.request import urlopen, Request
 
 PORT = 8787
@@ -65,7 +66,7 @@ DEFAULT_TARGETS = [
 NEVER_AFTER = 10        # probes with no answer at all before a box is "never answered", not down
 MAX_BOXES = 9           # the board never grows past this; a longer board from an older version is kept
 
-SITE = "https://nitpick.helpfool.dev"   # where the download page lives
+SITE = "https://helpfool.dev/nitpick"   # where the download page lives
 # --site <url> points the updater somewhere else. Only for testing a release
 # against a stand-in of the real site before it is live.
 if "--site" in sys.argv:
@@ -728,9 +729,9 @@ def vkey(v):
     return tuple(int(x) for x in (re.findall(r"\d+", v or "") + ["0", "0", "0"])[:3])
 
 
-def _get(url, timeout=12):
-    req = Request(url, headers={"User-Agent": "Nitpick/%s" % VERSION,
-                                "Cache-Control": "no-cache"})
+def _get(url, timeout=12, headers=None):
+    req = Request(url, headers=dict({"User-Agent": "Nitpick/%s" % VERSION,
+                                     "Cache-Control": "no-cache"}, **(headers or {})))
     return urlopen(req, timeout=timeout)
 
 
@@ -839,6 +840,10 @@ def _spawn(args, cwd):
                             env=dict(os.environ, NITPICK_SPAWNED="1"), **kw)
 
 
+class _BadFile(ValueError):
+    """What arrived is not what the site published."""
+
+
 class Updater:
     """state: idle | checking | available | downloading | ready | installing | error | current"""
 
@@ -852,6 +857,10 @@ class Updater:
         self.error = ""
         self.pct = 0
         self.file = ""
+        self.note = ""
+        self.tries = 0
+        self.retry_at = 0
+        self.last = 0                     # when the last bytes arrived
         self.checked = False
         self.failed = ""                  # why the last swap did not happen, said once
         self.notes = self._cached_notes()
@@ -868,6 +877,7 @@ class Updater:
             "skipped": skipped,
             "hidden": bool(newer and skipped and vkey(skipped) >= vkey(self.latest)),
             "pct": self.pct,
+            "note": self._say(),
             "size": self.size,
             "error": self.error,
             "can": bool(getattr(sys, "frozen", False)),
@@ -894,7 +904,7 @@ class Updater:
             _rm(RESULT)
 
         old = [os.path.join(UPDIR, f) for f in (os.listdir(UPDIR) if os.path.isdir(UPDIR) else [])
-               if f.endswith((".exe", ".part", ".cmd", ".sh", ".tmp")) or f in ("swap.json", "swap-status.json")]
+               if f.endswith((".exe", ".cmd", ".sh", ".tmp")) or f in ("swap.json", "swap-status.json")]
         if getattr(sys, "frozen", False):
             old.append(sys.executable + ".old")
 
@@ -925,11 +935,21 @@ class Updater:
             log("update check failed: %s" % e)
             ulog("check %s failed: %s" % (SITE, e))
             return
-        m = re.search(r'NIT_VERSION\s*=\s*"([^"]+)"', raw)
-        if not m:
+        if not self._read_version(raw):
             self.state = "error"
             self.error = "The download page did not say which version is current."
             return
+        self.state = "available" if vkey(self.latest) > vkey(VERSION) else "current"
+        ulog("check %s: latest %s (%d bytes), this is %s, %s" % (
+            SITE, self.latest, self.bytes, VERSION, self.state))
+        if self.state == "current":
+            self._drop_parts()
+        self._fetch_notes()
+
+    def _read_version(self, raw):
+        m = re.search(r'NIT_VERSION\s*=\s*"([^"]+)"', raw)
+        if not m:
+            return False
         self.latest = m.group(1)
         b = re.search(r"NIT_BYTES\s*=\s*(\d+)", raw)
         self.bytes = int(b.group(1)) if b else 0
@@ -937,10 +957,7 @@ class Updater:
         self.sha = h.group(1) if h else ""
         sz = re.search(r'NIT_SIZE\s*=\s*"([^"]+)"', raw)
         self.size = sz.group(1) if sz else ""
-        self.state = "available" if vkey(self.latest) > vkey(VERSION) else "current"
-        ulog("check %s: latest %s (%d bytes), this is %s, %s" % (
-            SITE, self.latest, self.bytes, VERSION, self.state))
-        self._fetch_notes()
+        return True
 
     def _why(self, e):
         t = str(e).lower()
@@ -972,65 +989,179 @@ class Updater:
             log("release notes unavailable: %s" % e)
 
     # ---- the download ----
+    # A cut-off download is kept and continued with a Range request. If-Range
+    # makes the site send the whole file instead when it changed meanwhile.
+    TRIES = 5
+    STALL = 5                             # seconds without bytes before saying so
+
     def download(self):
         with self.lock:
             if self.state in ("downloading", "ready"):
                 return
-            if self.state != "available":
+            if not (self.state == "available" or self.state == "error" and self.latest
+                    and vkey(self.latest) > vkey(VERSION)):
                 return
             self.state = "downloading"
             self.pct = 0
-            self.error = ""
+            self.error = self.note = ""
+            self.retry_at = self.last = 0
         threading.Thread(target=self._download, daemon=True).start()
+
+    def _say(self):
+        """What the download is doing right now, in words."""
+        if self.state != "downloading":
+            return ""
+        if self.retry_at:
+            s = max(1, int(self.retry_at - time.time() + 0.999))
+            return "The connection dropped at %d%%. Trying again in %d second%s (try %d of %d)." % (
+                self.pct, s, "" if s == 1 else "s", self.tries + 1, self.TRIES)
+        if self.last and time.time() - self.last > self.STALL:
+            return "Waiting for the site to send the rest, %d%% so far." % self.pct
+        return "Getting it, %d%%. %s" % (self.pct, self.note) if self.note else ""
+
+    def _parts(self):
+        base = os.path.join(UPDIR, "Nitpick-%s.part" % self.latest)
+        return base, base + ".json"
+
+    def _drop_parts(self, keep=""):
+        """Partial downloads, except those of version `keep`."""
+        mine = ("Nitpick-%s.part" % keep, "Nitpick-%s.part.json" % keep) if keep else ()
+        for f in (os.listdir(UPDIR) if os.path.isdir(UPDIR) else []):
+            if f.endswith((".part", ".part.json")) and f not in mine and _rm(os.path.join(UPDIR, f)):
+                ulog("dropped %s" % f)
 
     def _download(self):
         try:
             os.makedirs(UPDIR, exist_ok=True)
-            part = os.path.join(UPDIR, "Nitpick-%s.part" % self.latest)
-            out = os.path.join(UPDIR, "Nitpick-%s.exe" % self.latest)
-            got, h = 0, hashlib.sha256()
-            ulog("download %s/download to %s" % (SITE, out))
-            with _get(SITE + "/download", timeout=30) as r, open(part, "wb") as f:
-                total = self.bytes or int(r.headers.get("Content-Length") or 0)
+            self._drop_parts(keep=self.latest)
+            self.tries = 0
+            while True:
+                try:
+                    part = self._fetch()
+                    break
+                except Exception as e:
+                    if isinstance(e, HTTPError) and 400 <= e.code < 500 and e.code not in (408, 416, 429):
+                        raise
+                    self.tries += 1
+                    ulog("download try %d of %d stopped at %d%%: %s" % (self.tries, self.TRIES, self.pct, e))
+                    if self.tries >= self.TRIES:
+                        raise
+                    wait = 3 * 2 ** (self.tries - 1)                 # 3, 6, 12, 24 s
+                    self.retry_at = time.time() + wait
+                    time.sleep(wait)
+                    self.retry_at = 0
+            self._verify(part)
+        except Exception as e:
+            self.retry_at = 0
+            if isinstance(e, _BadFile):
+                self._drop_parts()
+            self.state = "error"
+            self.error = self._dlwhy(e)
+            log("update download failed: %s" % e)
+            ulog("download failed: %s" % e)
+
+    def _fetch(self):
+        """Gets what the part file is missing. Returns its path once it is all there."""
+        part, meta = self._parts()
+        m = _jread(meta) or {}
+        have = os.path.getsize(part) if os.path.isfile(part) else 0
+        if not m.get("etag") or self.bytes and have > self.bytes:
+            have = 0                                                 # nothing to prove it is the same file
+        if have and have == self.bytes:
+            return part
+        if have and self.bytes:
+            self.pct = min(99, int(have * 100 / self.bytes))
+        ulog("download %s/Nitpick.exe from byte %d" % (SITE, have))
+        try:
+            r = _get(SITE + "/Nitpick.exe", timeout=20,
+                     headers={"Range": "bytes=%d-" % have, "If-Range": m["etag"]} if have else None)
+        except HTTPError as e:
+            if e.code == 416:
+                _rm(part)
+                _rm(meta)
+            raise
+        with r:
+            etag = r.headers.get("ETag") or ""
+            cr = re.match(r"bytes (\d+)-\d+/(\d+)", r.headers.get("Content-Range") or "")
+            if r.status == 206:
+                if not (have and cr and int(cr.group(1)) == have and etag == m.get("etag")):
+                    _rm(part)
+                    _rm(meta)
+                    raise ConnectionError("the site sent a piece that does not fit (%s)" % r.headers.get("Content-Range"))
+                mode, total = "ab", int(cr.group(2))
+            else:
+                if have and etag != m.get("etag"):
+                    ulog("the file on the site changed (ETag %s, was %s): starting over" % (etag, m.get("etag")))
+                    self.note = "The file on the site changed, so it started over."
+                    self._reread()
+                    part, meta = self._parts()
+                    self._drop_parts(keep=self.latest)
+                have, mode = 0, "wb"
+                total = int(r.headers.get("Content-Length") or 0)
+                self.pct = 0
+            _jwrite(meta, {"etag": etag, "version": self.latest})
+            with open(part, mode) as f:
+                self.last = time.time()
                 while True:
                     chunk = r.read(262144)
                     if not chunk:
                         break
                     f.write(chunk)
-                    h.update(chunk)
-                    got += len(chunk)
+                    have += len(chunk)
+                    self.last = time.time()
                     if total:
-                        self.pct = min(99, int(got * 100 / total))
-            if self.bytes and got != self.bytes:
-                raise ValueError("the file arrived incomplete (%d of %d bytes)" % (got, self.bytes))
-            if self.sha and h.hexdigest() != self.sha:
-                raise ValueError("the file does not match what the site said it would be")
-            if IS_WIN:
-                with open(part, "rb") as f:
-                    if f.read(2) != b"MZ":
-                        raise ValueError("what arrived is not a Windows program")
-            os.replace(part, out)
-            self.file = out
-            self.pct = 100
-            self.state = "ready"
-            ulog("downloaded %d bytes, sha256 %s, matches the site" % (got, h.hexdigest()))
+                        self.pct = min(99, int(have * 100 / total))
+        if total and have < total:
+            raise ConnectionError("the connection closed at %d of %d bytes" % (have, total))
+        return part
+
+    def _reread(self):
+        """The file changed under us, so a newer version may be out: ask again."""
+        old = self.latest
+        try:
+            if self._read_version(_get(SITE + "/version.js").read().decode("utf-8", "replace")):
+                if self.latest != old:
+                    ulog("the site moved on from %s to %s" % (old, self.latest))
         except Exception as e:
-            self.state = "error"
-            self.error = self._dlwhy(e)
-            log("update download failed: %s" % e)
-            ulog("download failed: %s" % e)
-            try:
-                os.remove(part)
-            except Exception:
-                pass
+            ulog("could not re-read the version: %s" % e)
+
+    def _verify(self, part):
+        if not self.sha:
+            raise _BadFile("the site did not publish a checksum")
+        h, n = hashlib.sha256(), 0
+        with open(part, "rb") as f:
+            head = f.read(2)
+            f.seek(0)
+            for chunk in iter(lambda: f.read(1048576), b""):
+                h.update(chunk)
+                n += len(chunk)
+        if self.bytes and n != self.bytes:
+            raise _BadFile("the file arrived incomplete (%d of %d bytes)" % (n, self.bytes))
+        if h.hexdigest() != self.sha:
+            raise _BadFile("the file does not match what the site said it would be")
+        if IS_WIN and head != b"MZ":
+            raise _BadFile("what arrived is not a Windows program")
+        out = os.path.join(UPDIR, "Nitpick-%s.exe" % self.latest)
+        os.replace(part, out)
+        _rm(part + ".json")
+        self.file = out
+        self.pct = 100
+        self.state = "ready"
+        ulog("downloaded %d bytes, sha256 %s, matches the site" % (n, self.sha))
 
     def _dlwhy(self, e):
-        t = str(e)
-        if "does not match" in t or "not a Windows program" in t:
-            return "What arrived is not the file the site said it would be, so it was thrown away."
-        if "incomplete" in t:
-            return "The download did not arrive in one piece, so it was thrown away."
-        return "The download stopped partway. Nothing was changed."
+        if "checksum" in str(e):
+            return "The download page did not publish a checksum, so the file could not be checked and was not kept."
+        if isinstance(e, _BadFile):
+            return ("What arrived is not the file the site said it would be, so it was thrown away. "
+                    "Nothing was changed. Trying again gets a fresh copy.")
+        if isinstance(e, HTTPError) and e.code not in (408, 416, 429):
+            return "The download site would not hand over the file (error %d). Nothing was changed." % e.code
+        if self.pct:
+            return ("The download kept dropping, so Nitpick stopped after %d tries. The %d%% that arrived "
+                    "is kept, so trying again carries on from there." % (self.tries, self.pct))
+        return ("Could not reach the download site after %d tries. Nothing was changed. "
+                "Check the internet connection and try again." % self.tries)
 
     # ---- swap and restart ----
     # The new download does the swap itself (finish_update). A script cannot:

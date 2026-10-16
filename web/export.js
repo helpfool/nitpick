@@ -70,7 +70,7 @@ function exportReport(){
     read:"How to read this: the line is how long a small message took to reach " + where + " and come back, in milliseconds (ms). " +
          "Lower is better: under 60 ms is great for online games, over 150 ms is noticeable. A red band is a second where nothing came " +
          "back within 4 seconds, which is lost data. The dashed line is " + t.highMs + " ms, the limit set as slow for this address.",
-    foot:"Connection: " + conn + ".   Nitpick " + (UPD && UPD.version ? UPD.version : "") + ", nitpick.helpfool.dev.   Saved " + end.toLocaleString("en-GB") + "."
+    foot:"Connection: " + conn + ".   Nitpick " + (UPD && UPD.version ? UPD.version : "") + ", helpfool.dev/nitpick.   Saved " + end.toLocaleString("en-GB") + "."
   };
 }
 

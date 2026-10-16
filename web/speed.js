@@ -480,7 +480,7 @@ function speedReport(t){
     read:"How to read this: the bright line is the download speed and the dimmer one the upload, in megabits a second (Mbps); higher is better. " +
          "The dots at the left are the ping while the line was quiet. Ping is how long a small message takes to go and come back, in milliseconds (ms): " +
          "under 60 ms is great for online games. If the ping climbs a lot while downloading or uploading, the line is fine on its own but lags when it is busy.",
-    foot:"Connection: " + (lk.type ? lk.type + (lk.speed ? ", link " + lk.speed : "") : "not known") + ".   Nitpick " + (UPD && UPD.version ? UPD.version : "") + ", nitpick.helpfool.dev.   Saved " + new Date().toLocaleString("en-GB") + "."};
+    foot:"Connection: " + (lk.type ? lk.type + (lk.speed ? ", link " + lk.speed : "") : "not known") + ".   Nitpick " + (UPD && UPD.version ? UPD.version : "") + ", helpfool.dev/nitpick.   Saved " + new Date().toLocaleString("en-GB") + "."};
 }
 
 /* ---- every test, kept ----
@@ -705,6 +705,6 @@ function monReport(){
     read:"How to read this: the line is the delay, how long a tiny message took to go to the internet and come back, in milliseconds (ms). " +
          "Lower is better: under 60 ms is great for online games, over 150 ms is noticeable. A red mark is a check that got no answer at all. " +
          "Nitpick measures on about 25 kilobits a second each way, too little to disturb anything.",
-    foot:"Nitpick " + (UPD && UPD.version ? UPD.version : "") + ", nitpick.helpfool.dev.   Saved " + end.toLocaleString("en-GB") + "."};
+    foot:"Nitpick " + (UPD && UPD.version ? UPD.version : "") + ", helpfool.dev/nitpick.   Saved " + end.toLocaleString("en-GB") + "."};
 }
 function cssVarOf(v){ var m = /var\((--[\w-]+)\)/.exec(v); return m ? cssVar(m[1]) : v; }
