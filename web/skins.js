@@ -45,6 +45,7 @@ function setSkin(id, quiet){
     if (detailKey) drawDetail(detailKey);
     paintSkins();
     winGlass();
+    glassBake(); glassMode();
   };
   /* one look turns into the other as a cross-fade, unless nothing may move */
   if (!quiet && document.startViewTransition && !MO.still()) document.startViewTransition(apply);
@@ -145,7 +146,7 @@ function neonLetter(el){
   return a;
 }
 function neonFire(){
-  if (skinNow() !== "neon" || MO.still() || document.hidden || neonAnim || performance.now() < neonWakeUntil) return;
+  if (skinNow() !== "neon" || MO.still() || document.hidden || sizing || neonAnim || performance.now() < neonWakeUntil) return;
   /* the watches act up most: half of every fault is one of them */
   var kind = Math.random(), el, a = null;
   if (kind < 0.5){ el = pick(neonPool(["#cards > .card"])) || pick(neonPool(NEONBOX)); if (el) a = neonBox(el); }
@@ -168,6 +169,37 @@ function neonStop(){
   document.querySelectorAll(".nletter").forEach(function(s){ var p = s.parentNode; p.replaceChild(s.firstChild || document.createTextNode(""), s); p.normalize(); });
 }
 neonLoop();
+/* The buzz: a tube is lit for most of its round and stutters near the end of
+   it, its numbers every 4.6s and its headings every 6.2s, cards out of step.
+   Only the stutter is played, when it is due, so nothing runs in between. */
+var BUZZ = [
+  {q:':root[data-skin="neon"] .now, [data-skinprev="neon"] .skp', ms:4600, still:true},
+  {q:':root[data-skin="neon"] :is(.mo h2 .ttl, .panel h3, .nm, .sechead, .abname, .spval b)', ms:6200}
+];
+var BUZZAT = 0.88, BUZZLEN = 0.082, buzzSeen = new WeakMap();
+/* the stutter between 88% and 96.2% of the round, each step held until the next */
+var BUZZK = [[0, 1], [0.8, .4], [1.6, 1], [2.6, .6], [3.2, 1], [7, 1], [7.5, .5], [8.2, 1]].map(function(f){ return {opacity:f[1], offset:f[0] / 8.2, easing:"steps(1,end)"}; });
+function buzzTick(){
+  if (document.hidden || sizing) return;
+  var now = performance.now(), still = MO.still();
+  BUZZ.forEach(function(g){
+    if (still && g.still) return;
+    document.querySelectorAll(g.q).forEach(function(el){
+      var P = g.ms, d = 0;
+      if (el.matches("#cards > .card:nth-child(2n) .nm")) P = 5300;
+      if (el.matches("#cards > .card:nth-child(3n+2) :is(.now, .nm)")) d = 1700;
+      else if (el.matches("#cards > .card:nth-child(3n) :is(.now, .nm)")) d = 3100;
+      var s = buzzSeen.get(el);
+      if (!s){ s = {t0:now - d, next:0}; buzzSeen.set(el, s); }
+      if (s.next > now) return;
+      var wait = BUZZAT * P - (now - s.t0) % P; if (wait < 0) wait += P;
+      if (wait > 1100) return;
+      s.next = now + wait + 1;
+      setTimeout(function(){ if (el.isConnected && el.matches(g.q)) el.animate(BUZZK, {duration:BUZZLEN * P}); }, wait);
+    });
+  });
+}
+setInterval(buzzTick, 1000);
 /* a window closes: the wall comes back out of the dark, and a few of its
    tubes, never the same ones twice running, stutter on the way. The ambient
    misbehaving waits until they have settled */
