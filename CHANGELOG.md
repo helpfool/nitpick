@@ -7,6 +7,28 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.7.0 — Smoother on large screens
+
+- The soft background behind the watches is blurred once, when it loads or
+  the window's size settles, instead of on every frame. It looks the same.
+- Iris Valmont's glass sidebar, watches, Live Events column and status tag
+  show the background already frosted, instead of frosting it again on
+  every frame. They look the same; while the sidebar opens over the board,
+  or a watch is picked up or gathered in poster view, the glass frosts live
+  as before.
+- Opening and closing a watch is drawn with movement alone: the card is
+  carried from its place and grows into the open one, and the darkened
+  board behind it is a picture blurred once that fades in.
+- Nyx Arai's lit words buzz exactly as before, but only the moment of the
+  buzz is drawn, so nothing runs in between.
+- While the window is moved or resized, the never-ending animations hold
+  still and the charts, the board and the background catch up once, the
+  moment the mouse is let go. The window is painted in the look's own
+  background colour, so its edges never flash while it changes size.
+- On a 4K screen, sitting still, the Keep Watching signal now draws about
+  100 frames a second instead of 16 to 28, with the graphics chip about a
+  third as busy as before.
+
 ## 2.6.3 — Quick again after switching windows
 
 - After switching to another window and back, Nitpick could stay in its
