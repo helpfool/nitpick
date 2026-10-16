@@ -53,6 +53,7 @@ export default {
       const out = new Response(res.body, res);
       // browsers revalidate by ETag, so a release is never stale for them either
       out.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+      out.headers.set("Accept-Ranges", "bytes");    // the cache leaves it off its 206s
       return out;
     }
 
