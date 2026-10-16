@@ -209,7 +209,7 @@ function speedBuild(){
     var r = SPD.hist.filter(function(x){ return String(x.finished) === bt.dataset.share; })[0];
     if (r) saveMenu(bt, function(){ return speedReport(histTest(r)); });
   });
-  try { new ResizeObserver(function(){ speedPaint(SPD.st); monPaint(SPD.mon); histPaint(); }).observe($("spBody")); } catch(e){}
+  try { new ResizeObserver(function(){ whenSized("speed", function(){ speedPaint(SPD.st); monPaint(SPD.mon); histPaint(); }); }).observe($("spBody")); } catch(e){}
 }
 function monSet(on){
   if (SPD.mon && !!SPD.mon.on === on) return;

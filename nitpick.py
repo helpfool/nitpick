@@ -3698,9 +3698,11 @@ class Handler(BaseHTTPRequestHandler):
             if not IS_WIN:
                 return self.send(json.dumps({"framed": False}))
             if a == "glass":
-                frame_glass(body.get("on"))
+                frame_glass(body.get("on"), body.get("bg"))
             elif a == "hole":
                 frame_hole(body.get("rect"))
+            elif a == "snap":
+                return self.send(json.dumps({"img": frame_snap(body.get("w"), body.get("h"), body.get("scale"))}))
             elif a != "state":
                 frame_cmd(a, body.get("edge", ""), body.get("at"))
             return self.send(json.dumps(frame_state()))
@@ -4108,6 +4110,8 @@ def _frame_proc(hwnd, msg, wp, lp):
         elif wp == 0:
             _u32.PostMessageW(hwnd, WM_FIXSIZE, 0, 0)
         _memory_low(bool(_u32.IsIconic(hwnd)))
+    if msg in (0x0231, 0x0232):                               # WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE
+        _page_sizing(msg == 0x0231)
     if msg == WM_FIXSIZE:
         _redock(hwnd)
         # WinForms puts the size back as if a frame were still round it: the
@@ -4132,6 +4136,16 @@ def _frame_proc(hwnd, msg, wp, lp):
     if msg == 0x0086:                                          # WM_NCACTIVATE
         return _u32.CallWindowProcW(old, hwnd, msg, wp, -1)    # no caption to repaint
     return _u32.CallWindowProcW(old, hwnd, msg, wp, lp)
+
+
+def _page_sizing(on):
+    """Windows' move or size loop: the page holds its never-ending motion and
+    its redrawing to size until the mouse is let go."""
+    try:
+        FRAME["form"].browser.webview.CoreWebView2.ExecuteScriptAsync(
+            "window.winSizing && winSizing(%s)" % ("true" if on else "false"))
+    except Exception as e:
+        log("sizing: %s" % e)
 
 
 def _memory_low(low):
@@ -4196,31 +4210,54 @@ def frame_backdrop():
     _dwm_set(hwnd, 20, 1)                              # dark: the backdrop's own tint
 
 
-def frame_glass(on):
-    """Iris Valmont's window is real glass where Windows can make it."""
+def frame_glass(on, bg=None):
+    """Iris Valmont's window is real glass where Windows can make it. Any other
+    look paints the window in its own background colour, so whatever the page
+    has not covered yet while the window grows is that colour, not a seam."""
     on = bool(on) and can_glass()
     form = FRAME["form"]
-    if form is None or on == FRAME["glass"]:
+    col = bg if isinstance(bg, str) and re.match(r"^#[0-9a-fA-F]{6}$", bg) else APPBG
+    if form is None or (on == FRAME["glass"] and col == FRAME.get("bg")):
         return on
-    FRAME["glass"] = on
+    changed, FRAME["glass"], FRAME["bg"] = on != FRAME["glass"], on, col
     try:
         from System import Func, Type
         from System.Drawing import Color, ColorTranslator
 
         def apply():
             wv = form.browser.webview
-            bg = ColorTranslator.FromHtml(APPBG)
-            wv.DefaultBackgroundColor = Color.FromArgb(0, 0, 0, 0) if on else bg
-            form.BackColor = Color.Black if on else bg
-            frame_backdrop()
-            _nudge()
+            c = ColorTranslator.FromHtml(col)
+            wv.DefaultBackgroundColor = Color.FromArgb(0, 0, 0, 0) if on else c
+            form.BackColor = Color.Black if on else c
+            if changed:
+                frame_backdrop()
+                _nudge()
             return None
         form.Invoke(Func[Type](apply))
-        for t in (0.2, 0.6):
+        for t in ((0.2, 0.6) if changed else ()):
             threading.Timer(t, lambda: _u32.PostMessageW(FRAME["hwnd"], WM_NUDGE, 0, 0)).start()
     except Exception as e:
         log("could not change the window's glass: %s" % e)
     return on
+
+
+def frame_snap(w, h, scale):
+    """The page as it is on screen, small, for the page to blur once into the
+    dark behind a window it is about to open (app.js, veilTake)."""
+    form = FRAME["form"]
+    if form is None:
+        return ""
+    try:
+        from System import Func, Object
+        args = json.dumps({"format": "png", "optimizeForSpeed": True, "captureBeyondViewport": False,
+                           "clip": {"x": 0, "y": 0, "width": float(w), "height": float(h), "scale": float(scale)}})
+        task = form.Invoke(Func[Object](lambda: form.browser.webview.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", args)))
+        if task is None or not task.Wait(2000):
+            return ""
+        return "data:image/png;base64," + json.loads(task.Result)["data"]
+    except Exception as e:
+        log("snap: %s" % e)
+        return ""
 
 
 def _nudge():

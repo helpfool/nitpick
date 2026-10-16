@@ -158,6 +158,11 @@ body.posterview .poster::after{opacity:0}
 /* a game's poster keeps the fade alone */
 :root[data-gtheme] .poster::after{--veil:0%}
 :root[data-gtheme] .poster.ready,:root[data-charbg] .poster.ready{opacity:1}
+/* the soft focus drawn once (app.js, bakePoster) stands in for the live blur, except in poster view */
+.poster > .pbake{position:absolute;left:calc(var(--sp-64) * -1);top:calc(var(--sp-64) * -1);width:calc(100% + 2 * var(--sp-64));height:calc(100% + 2 * var(--sp-64));
+  background:var(--pbake) 0 0 / 100% 100% no-repeat;transform:var(--drift,none);visibility:hidden}
+.poster.baked:not(.live) > .pbake{visibility:visible}
+.poster.baked:not(.live)::before{visibility:hidden;will-change:auto}
 .app{position:relative;z-index:1;height:100vh;margin-left:calc(var(--railw) + var(--board-gap));display:flex;flex-direction:column;gap:var(--sk-gap,var(--sp-16));
   padding:var(--sk-pad,var(--sp-16));transition:margin-left var(--dur-move) var(--ease)}
 /* the boxes, with the two panel columns beside them, left or right */
@@ -283,12 +288,22 @@ body.framed:not(.winmax) .wedge{display:block}
 /* not the window in front: its bar dims, as Windows' own does */
 header :is(.diag,.meta,.hacts),.wctl,.rail .brandmini{transition:opacity var(--dur-state) var(--ease)}
 body.winidle :is(header :is(.diag,.meta,.hacts),.wctl,.rail .brandmini){opacity:var(--sk-idle,.55)}
+/* moved or resized (app.js, winSizing): what never ends holds still until the mouse is let go */
+body.sizing *,body.sizing *::before,body.sizing *::after{animation-play-state:paused !important}
+body.sizing .poster{right:auto;bottom:auto;width:var(--szw);height:var(--szh)}
 
 /* Iris Valmont, over the desktop: Windows blurs what is behind the window
    (nitpick.py, frame_glass) and the page lets a little of it through. Where
    Windows cannot, the attribute never arrives and the page stays solid */
 :root[data-winglass] body{background:color-mix(in srgb,var(--bg) var(--winglass-under),transparent)}
 :root[data-winglass] .poster.ready{opacity:var(--winglass)}
+/* glass over the background shows its part of the plate frosted once (app.js, glassBake) */
+body.gplate :is(.rail:not(.glive),#cards > .card:not(.lifted,.piled,.carried,.leaving),.panel:not(.lifted,.held,.piled)){
+  backdrop-filter:none;background-image:var(--sk-cardbg),var(--gplate-glass);background-position:0 0,var(--gpos,0 0);
+  background-size:auto,var(--gsize,100vw 100vh);background-repeat:repeat,no-repeat;background-origin:padding-box,border-box}
+body.gplate #health{backdrop-filter:none;background-image:var(--sk-tagbg),var(--gplate-frost);background-position:0 0,var(--gpos,0 0);
+  background-size:auto,var(--gsize,100vw 100vh);background-repeat:repeat,no-repeat;background-origin:padding-box,border-box;
+  transition:color var(--dur-data) var(--ease),background-color var(--dur-data) var(--ease),border-color var(--dur-data) var(--ease),box-shadow var(--dur-data) var(--ease)}
 
 /* ---------------- cards ---------------- */
 .grid{display:grid;gap:var(--board-gap);min-height:0;position:relative}
@@ -511,6 +526,15 @@ body.detail .stats{opacity:1}
 .cardslot{min-width:0;min-height:0}
 .card.open{position:fixed;margin:0;padding:var(--sp-16) var(--sp-24);cursor:default;background:var(--sk-cardopen,var(--elev));border-color:var(--sk-edgehi,var(--line2));
   box-shadow:var(--sk-openshadow,var(--sk-cardshadow,var(--sk-noshadow)))}
+/* Iris Valmont's open card: its glass is the dark behind it frosted once (app.js, veilPlate) */
+.card.open.gshell{backdrop-filter:none;background-image:var(--sk-cardopen),var(--gpatch,none),var(--gopen,none);background-position:0 0,var(--gppos,0 0),var(--gopos,0 0);
+  background-size:auto,var(--gpsize,0 0),100vw 100vh;background-repeat:repeat,no-repeat,no-repeat;background-origin:padding-box,border-box,border-box}
+/* growing out of its slot, the board's glass fades off it */
+.card > .gfrom{position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
+  background-image:var(--sk-cardbg),var(--gplate-glass);background-position:0 0,var(--gfpos);background-size:auto,var(--gfsize);background-repeat:repeat,no-repeat}
+/* what the card showed on the board, riding on it while it grows or shrinks */
+.card.cghost{position:fixed;margin:0;z-index:1;pointer-events:none;background:none;border-color:transparent;box-shadow:none;backdrop-filter:none}
+.card.cghost::before{opacity:0}
 /* the sheet has taken over its outline: same place, same surface, so this is invisible */
 .card.open.skinless{background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none}
 .card.open.skinless::before{opacity:0}
@@ -566,8 +590,6 @@ body.detail .stats{opacity:1}
 .card.open .statwrap,.card.open .stats,.card.growing .statwrap,.card.growing .stats,.card.growing .spark{transition:none}
 .stats .xs{display:none}
 .card.open .stats .xs{display:flex}
-.card.open .stats.smallshape div{flex-direction:row;align-items:baseline;justify-content:space-between;gap:var(--sp-8);padding:var(--sp-4) 0}
-.card.open .stats.smallshape dd{font-size:calc(var(--t-metric-size) * var(--fontSize));font-weight:var(--t-metric-weight);line-height:calc(var(--t-metric-line) * var(--fontLine))}
 /* paused: nothing is measured, so nothing reports a status */
 body.paused .grid{
   --fast:var(--off); --slow:var(--off); --bad:var(--off); --hot:var(--off);
@@ -881,6 +903,10 @@ body.offline .app{
 .scrim{position:fixed;inset:0;z-index:69;background:var(--ovBg);opacity:0;pointer-events:none;
   transition:opacity var(--dur-exit) var(--ease-in)}
 body.modal .scrim{opacity:1;backdrop-filter:blur(var(--ov-blur));transition:opacity var(--dur-enter) var(--ease-out)}
+/* while it fades, the dark is a picture blurred once (app.js, veilBuild) */
+.scrim > canvas{position:absolute;inset:0;width:100%;height:100%;display:none}
+.scrim.pic,body.modal .scrim.pic{background:none;backdrop-filter:none}
+.scrim.pic > canvas{display:block}
 .app,.rail{transform-origin:50% 40%}
 .app{transition:margin-left var(--dur-move) var(--ease),transform var(--dur-exit) var(--ease-in)}
 body.modal .app{transform:scale(var(--recede));transition:margin-left var(--dur-move) var(--ease),transform var(--dur-enter) var(--ease-out)}
@@ -2545,16 +2571,9 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --sk-cardshadow:0 0 1px 0 rgba(255,255,255,.9), 0 0 4px 0 rgba(var(--_g),.95), 0 0 9px 1px rgba(var(--_g),.55)}
 :root[data-skin="neon"] .card.k-warn .nm,:root[data-skin="neon"] .card.k-bad .nm,
 [data-skinprev="neon"] .skcard.warn .skn,[data-skinprev="neon"] .skcard.bad .skn{color:rgb(var(--_g)); text-shadow:0 0 7px rgba(var(--_g),.8)}
-/* the tube: a white-hot core inside a coloured halo, and now and then a buzz */
+/* the tube: a white-hot core inside a coloured halo, and now and then a buzz (skins.js, BUZZ) */
 :root[data-skin="neon"] .now,[data-skinprev="neon"] .skp{
-  text-shadow:0 0 3px #fff, 0 0 10px currentColor, 0 0 24px currentColor, 0 0 50px currentColor;
-  animation:buzz 4.6s infinite steps(1)}
-:root[data-skin="neon"] :is(.mo h2 .ttl,.panel h3,.nm,.sechead,.abname,.spval b){animation:buzz 6.2s infinite steps(1)}
-:root[data-skin="neon"] #cards > .card:nth-child(3n+2) :is(.now,.nm){animation-delay:-1.7s}
-:root[data-skin="neon"] #cards > .card:nth-child(3n) :is(.now,.nm){animation-delay:-3.1s}
-:root[data-skin="neon"] #cards > .card:nth-child(2n) .nm{animation-duration:5.3s}
-@keyframes buzz{0%,88%{opacity:1} 88.8%{opacity:.4} 89.6%{opacity:1} 90.6%{opacity:.6} 91.2%{opacity:1} 95%{opacity:1} 95.5%{opacity:.5} 96.2%{opacity:1}}
-@media (prefers-reduced-motion: reduce){ :root[data-skin="neon"] .now,[data-skinprev="neon"] .skp{animation:none} }
+  text-shadow:0 0 3px #fff, 0 0 10px currentColor, 0 0 24px currentColor, 0 0 50px currentColor}
 :root[data-skin="neon"] .bin.hot{border-color:#ff5ea8; box-shadow:0 0 2px #fff, 0 0 10px rgba(255,94,168,.9), 0 0 28px rgba(255,94,168,.45), inset 0 0 12px rgba(255,94,168,.25)}
 :root[data-skin="neon"] .bin.hot .binic{background:transparent; color:#ff5ea8; box-shadow:inset 0 0 0 1.5px #ff5ea8, 0 0 10px rgba(255,94,168,.8)}
 :root[data-skin="neon"] .panel.collapsed .tdot{box-shadow:0 0 2px #fff, 0 0 8px currentColor, 0 0 20px currentColor; color:#ff5ea8}
