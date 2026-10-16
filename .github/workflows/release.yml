@@ -168,4 +168,10 @@ jobs:
             echo "::error::/download is $got bytes but not the same file as this build."
             exit 1
           fi
+          # a range comes back as 206, so an interrupted download can resume
+          hdr=$(curl -sS -o /dev/null -D - -H "Range: bytes=0-1023" "$SITE/download" | tr -d '\r')
+          if ! echo "$hdr" | grep -q "^HTTP/[0-9.]* 206" || ! echo "$hdr" | grep -qi "^content-range: bytes 0-1023/$want$"; then
+            echo "::error::/download does not answer range requests, so downloads cannot resume."
+            exit 1
+          fi
           curl -fsSL "$SITE/version.js" | grep NIT_VERSION

@@ -2,6 +2,7 @@
 name = "nitpick"
 main = "src/index.js"
 compatibility_date = "2025-09-15"
+compatibility_flags = ["enable_ctx_exports"]
 workers_dev = false
 preview_urls = false
 
@@ -25,3 +26,16 @@ directory = "./public"
 binding = "ASSETS"
 # the Worker sees every request first, so the old address always redirects
 run_worker_first = true
+
+# Only the Exe entrypoint is cached; the page and redirects run every time.
+[exports.default]
+type = "worker"
+
+  [exports.default.cache]
+  enabled = false
+
+[exports.Exe]
+type = "worker"
+
+  [exports.Exe.cache]
+  enabled = true
