@@ -7,6 +7,22 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.7.1 — Updates that survive a dropped connection
+
+- If the connection drops while an update downloads, Nitpick keeps what
+  already arrived and carries on from there, instead of starting over.
+  It tries up to five times, waiting a little longer each time, and says
+  on screen that it is trying again.
+- If it still cannot finish, it says so plainly and keeps what arrived,
+  so Try Again picks up where it stopped.
+- If a newer version is published while a download is half done, the
+  half is thrown away and the new version is fetched whole, so two
+  versions are never mixed.
+- Every download is checked against the fingerprint on the download page
+  before it can be installed. Anything that does not match is thrown away.
+- Nitpick now asks helpfool.dev/nitpick directly. The old address still
+  works, so earlier versions keep updating.
+
 ## 2.7.0 — Smoother on large screens
 
 - The soft background behind the watches is blurred once, when it loads or
