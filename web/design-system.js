@@ -253,7 +253,7 @@ var ROLES = [
   ["verdict",     "Verdict",        "Your router is the problem", ".mbub .lead"],
   ["heading",     "Heading",        "Steam CM #1",              ".nm"],
   ["subheading",  "Subheading",     "Live path",                ".an"],
-  ["body",        "Body / tagline", "Something is ruining your game. Nit finds out what.", ".diag"],
+  ["body",        "Body / tagline", "Something is ruining your game. Nit finds out what.", ".blame"],
   ["button",      "Button",         "Check again",              ".btn"],
   ["body-sm",     "Secondary body", "steady · no loss in the last hour", ".note"],
   ["metric",      "Inline metric",  "24ms",                     ".unit"],

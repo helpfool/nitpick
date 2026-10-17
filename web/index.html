@@ -43,25 +43,25 @@
 <div class="poster" id="poster" aria-hidden="true"></div>
 <div class="app">
   <header>
-    <div class="pill info" id="health" role="status" data-lead="The verdict for everything, in two words." data-tip="The overall verdict across every watch. All Clear: everything is answering normally. Something Slow: a watch is slow or missing checks. Something Down: a watch has missed three checks in a row."><span class="pmk" aria-hidden="true"></span><span id="healthTxt">Starting</span></div>
-    <div class="diag" id="diag" data-lead="Which part of the chain is at fault." data-tip="Plain-English reading of which part of the chain is at fault, worked out by comparing your router, your internet provider, the wider internet and Steam against each other."><span id="diagTxt">connecting to engine...</span></div>
-    <div class="meta">
-      <div class="m-run" data-lead="How long this has been running." data-tip="The averages only start meaning anything after a few minutes. If this stops climbing, the engine died.">running for <b id="runtime">-</b></div>
-      <div class="m-link" data-lead="How your PC is connected." data-tip="Wi-Fi or a cable. Wi-Fi is the single most common cause of random lag spikes, so this is worth a glance before blaming anything else." data-art="wifi">connected by <b id="linkTxt">-</b></div>
-      <div data-lead="When the numbers last moved." data-tip="It should change every second. If it freezes, the engine stopped and nothing on screen is current any more.">updated <b id="upd">-</b></div>
-    </div>
     <div class="hacts">
-      <button class="hicon" id="bPause" title="Pause testing" aria-label="Pause testing" data-lead="Freezes all testing." data-tip="Freezes everything instantly. Nothing is tested while paused, so gaps in the graphs are just you, not your connection.">
-        <i class="icn" data-ic="pause"></i></button>
-      <button class="hicon" id="bDetail" title="Show more on each watch" aria-label="Show more on each watch" data-lead="More numbers on every watch." data-tip="Shows the average, the best, the spikes and the rest under each ping. A watch that is too small to fit them keeps to the ping alone."></button>
-      <button class="hicon" id="bLayout" data-lead="A grid, or one watch to a row." data-tip="Switches the board between a grid of watches and a list of full-width rows, each with its numbers on the left and its live chart running in from the right. Nitpick remembers which you picked."></button>
-      <button class="hicon" id="bZoom" title="One zoom for every watch" aria-label="One zoom for every watch" aria-haspopup="dialog" data-lead="One zoom for every watch." data-tip="Each watch keeps its own chart zoom, from one minute to four hours. This opens a small window with the same zoom slider an open watch has; whatever you set it to, every watch moves to at once."><i class="icn" data-ic="syncZoom"></i></button>
-      <button class="hicon" id="bReset" title="Reset stats" aria-label="Reset stats" data-lead="Starts every watch's statistics again." data-tip="Opens a small window that says what a reset does. Nothing is reset until you press the button in it. Then every average, best, worst, spike count, loss figure and chart starts again from zero, and every chart goes back to the last minute."><i class="icn" data-ic="reset"></i></button>
       <div class="hsplit" id="hSplit">
         <button class="hslab" id="bWatches" aria-haspopup="dialog" data-lead="Everything about your watches, in one place." data-tip="Every address on the board in a list: add one, edit, remove, put them in order, and choose which can alert you.">Watches</button>
         <i class="hsdiv" aria-hidden="true"></i>
         <button class="hsadd" id="bAdd" title="Add a watch" aria-label="Add a watch" data-lead="Adds another address to watch." data-tip="A game, a platform, a voice server, anything with an address, tested every second like the rest."><i class="icn" data-ic="add"></i></button>
       </div>
+      <button class="hicon" id="bDetail" title="Show more on each watch" aria-label="Show more on each watch" data-lead="More numbers on every watch." data-tip="Shows the average, the best, the spikes and the rest under each ping. A watch that is too small to fit them keeps to the ping alone."></button>
+      <button class="hicon" id="bZoom" title="One zoom for every watch" aria-label="One zoom for every watch" aria-haspopup="dialog" data-lead="One zoom for every watch." data-tip="Each watch keeps its own chart zoom, from one minute to four hours. This opens a small window with the same zoom slider an open watch has; whatever you set it to, every watch moves to at once."><i class="icn" data-ic="syncZoom"></i></button>
+      <button class="hicon" id="bLayout" data-lead="A grid, or one watch to a row." data-tip="Switches the board between a grid of watches and a list of full-width rows, each with its numbers on the left and its live chart running in from the right. Nitpick remembers which you picked."></button>
+      <button class="hicon" id="bPause" title="Pause testing" aria-label="Pause testing" data-lead="Freezes all testing." data-tip="Freezes everything instantly. Nothing is tested while paused, so gaps in the graphs are just you, not your connection.">
+        <i class="icn" data-ic="pause"></i></button>
+      <button class="hicon" id="bReset" title="Reset stats" aria-label="Reset stats" data-lead="Starts every watch's statistics again." data-tip="Opens a small window that says what a reset does. Nothing is reset until you press the button in it. Then every average, best, worst, spike count, loss figure and chart starts again from zero, and every chart goes back to the last minute."><i class="icn" data-ic="reset"></i></button>
+    </div>
+    <div class="meta">
+      <div class="m-link" data-lead="How your PC is connected." data-tip="Wi-Fi or a cable. Wi-Fi is the single most common cause of random lag spikes, so this is worth a glance before blaming anything else." data-art="wifi"><span class="mk">Connected To</span><b id="linkTxt">-</b></div>
+      <i class="hsep" aria-hidden="true"></i>
+      <div class="m-upd" data-lead="When the numbers last moved." data-tip="It should change every second. If it freezes, the engine stopped and nothing on screen is current any more."><span class="mk">Updated</span><b id="upd">-</b></div>
+    </div>
+    <div class="hend">
       <span class="hsep"></span>
       <button class="hicon" id="bMute" title="Mute every sound" aria-label="Mute every sound" aria-pressed="false" data-lead="Silences every sound." data-tip="One press and Nitpick makes no sound at all. Which alerts make a sound is still set in Settings, for when you press it again."></button>
     </div>
