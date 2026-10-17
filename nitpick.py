@@ -3833,7 +3833,7 @@ class Handler(BaseHTTPRequestHandler):
             elif a == "hole":
                 frame_hole(body.get("rect"))
             elif a == "snap":
-                return self.send(json.dumps({"img": frame_snap(body.get("w"), body.get("h"), body.get("scale"))}))
+                return self.send(json.dumps({"img": frame_snap(body.get("w"), body.get("h"))}))
             elif a != "state":
                 frame_cmd(a, body.get("edge", ""), body.get("at"))
             return self.send(json.dumps(frame_state()))
@@ -4372,20 +4372,52 @@ def frame_glass(on, bg=None):
     return on
 
 
-def frame_snap(w, h, scale):
-    """The page as it is on screen, small, for the page to blur once into the
-    dark behind a window it is about to open (app.js, veilTake)."""
+SNAP = {"recv": None, "done": None, "img": ""}
+
+
+def _snap_stop():
+    """On the window's own thread."""
+    SNAP["done"] = None
+    FRAME["form"].browser.webview.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.stopScreencast", "{}")
+
+
+def _snap_frame(sender, args):
+    done = SNAP["done"]
+    if done is None:
+        return
+    try:
+        SNAP["img"] = json.loads(args.ParameterObjectAsJson)["data"]
+    except Exception:
+        SNAP["img"] = ""
+    _snap_stop()
+    done.set()
+
+
+def frame_snap(w, h):
+    """The page as it is on screen, w x h pixels, for the page to blur once into
+    the dark behind a window it is about to open (app.js, veilTake). One frame
+    of a screencast, scaled as it is copied: a clipped or scaled screenshot
+    draws the whole page small for a few frames on screen."""
     form = FRAME["form"]
     if form is None:
         return ""
     try:
-        from System import Func, Object
-        args = json.dumps({"format": "png", "optimizeForSpeed": True, "captureBeyondViewport": False,
-                           "clip": {"x": 0, "y": 0, "width": float(w), "height": float(h), "scale": float(scale)}})
-        task = form.Invoke(Func[Object](lambda: form.browser.webview.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", args)))
-        if task is None or not task.Wait(2000):
+        from System import Func, Type
+        done, args = threading.Event(), json.dumps({"format": "png", "maxWidth": int(w), "maxHeight": int(h)})
+
+        def start():
+            wv = form.browser.webview.CoreWebView2
+            if SNAP["recv"] is None:
+                SNAP["recv"] = wv.GetDevToolsProtocolEventReceiver("Page.screencastFrame")
+                SNAP["recv"].DevToolsProtocolEventReceived += _snap_frame
+            SNAP["img"], SNAP["done"] = "", done
+            wv.CallDevToolsProtocolMethodAsync("Page.startScreencast", args)
+            return None
+        form.Invoke(Func[Type](start))
+        if not done.wait(2):
+            form.Invoke(Func[Type](lambda: _snap_stop()))
             return ""
-        return "data:image/png;base64," + json.loads(task.Result)["data"]
+        return "data:image/png;base64," + SNAP["img"] if SNAP["img"] else ""
     except Exception as e:
         log("snap: %s" % e)
         return ""
