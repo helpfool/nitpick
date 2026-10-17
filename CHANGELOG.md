@@ -7,6 +7,13 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.7.2 — No more flicker
+
+- Fixed the whole window blinking every few seconds, as if everything
+  shrank into the top-left corner for an instant and snapped back. It
+  happened while the pointer rested on a watch, even without moving.
+  Nothing on screen moves now while the app sits idle.
+
 ## 2.7.1 — Updates that survive a dropped connection
 
 - If the connection drops while an update downloads, Nitpick keeps what
