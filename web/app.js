@@ -307,7 +307,7 @@ function rgbOf(css){
   var d = px("rgb(from " + css + " r g b / 1)"), a = px("rgb(from " + css + " calc(alpha * 255) 0 0)")[0];
   return [d[0], d[1], d[2], a / 255];
 }
-var GLASSQ = 0.25, GLASSEL = ".rail, #cards > .card, .panel, #health", glassUrl = {}, glassGrain = null, glassAt = 0, glassBusy = false, glassDrift = {x:0, y:0, k:1}, glassAt0 = {x:0, y:0, k:1}, GLASSPAD = 64;
+var GLASSQ = 0.25, GLASSEL = ".rail, #cards > .card, .panel", glassUrl = {}, glassGrain = null, glassAt = 0, glassBusy = false, glassDrift = {x:0, y:0, k:1}, glassAt0 = {x:0, y:0, k:1}, GLASSPAD = 64;
 (function(){
   var g = MO.tok("--grain").match(/url\("?(.*?)"?\)$/);
   if (g){ glassGrain = new Image(); glassGrain.src = g[1]; }
@@ -316,7 +316,7 @@ var GLASSQ = 0.25, GLASSEL = ".rail, #cards > .card, .panel, #health", glassUrl 
 function glassRest(ms){ glassAt = Math.max(glassAt, performance.now() + ms); setTimeout(glassMode, ms + 30); }
 function glassWanted(){ return skinNow() === "glass" && !document.body.classList.contains("posterview"); }
 function glassMode(){
-  var on = glassWanted() && !!glassUrl.glass && !!glassUrl.frost && performance.now() >= glassAt;
+  var on = glassWanted() && !!glassUrl.glass && performance.now() >= glassAt;
   document.body.classList.toggle("gplate", on);
   if (on) glassPlace();
 }
@@ -379,7 +379,7 @@ function glassBake(){
   var q = GLASSQ;
   glassDrift = glassAt0 = posterDrift;
   var raw = backRaw(q);
-  var kinds = {glass:MO.px("--glass-blur"), frost:MO.px("--glass-frost")}, left = 0;
+  var kinds = {glass:MO.px("--glass-blur")}, left = 0;
   glassBusy = true;
   Object.keys(kinds).forEach(function(k){
     var f = frostOf(raw, kinds[k] * q, glassFilter()), m = Math.round(GLASSPAD * q), w = f.width, h = f.height;
@@ -506,7 +506,7 @@ var panesPiled = false, paneZone = null;
 var pileFrame = 0, unpileT = 0, TRIPLEWAIT = 300;
 function bareClick(t){
   return !!t && (t === document.body || t.classList.contains("app") || t.id === "stage" || t.id === "cards" ||
-                 t.id === "dockL" || t.id === "dockR" || t.tagName === "HEADER" || t.classList.contains("meta") || t.classList.contains("hacts"));
+                 t.id === "dockL" || t.id === "dockR" || t.tagName === "HEADER" || t.classList.contains("meta") || t.classList.contains("hacts") || t.classList.contains("hend"));
 }
 /* a watch's top row in the pile, at its own size: as it rests, and with its tags out */
 function pileTop(c){
@@ -776,7 +776,7 @@ function dropPoster(){
 /* in poster view the board answers only on its two piles; the header's buttons,
    the sidebar and every window work as ever, and so do columns brought back */
 function posterPasses(t){
-  return !document.querySelector(".app").contains(t) || !!(t.closest && (t.closest(".hacts button") || (!panesPiled && t.closest(".panel"))));
+  return !document.querySelector(".app").contains(t) || !!(t.closest && (t.closest(":is(.hacts,.hend) button") || (!panesPiled && t.closest(".panel"))));
 }
 /* three clicks on nothing gather them. Gathered, a click on a pile brings it
    back, a double click anywhere else on the poster brings everything back, and
@@ -2259,18 +2259,15 @@ function render(d){
   if (waitingResume && !d.paused && d.sample > resumeFrom){ waitingResume = false; uiPaused = false; }
   var showPaused = uiPaused || d.paused;
 
-  $("runtime").textContent = runFor(d.runtime);
   $("upd").textContent = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
   var lk = d.link || {};
-  $("linkTxt").textContent = lk.type ? (lk.type === "Cable" ? "cable" : lk.type + (lk.signal >= 0 ? ", signal " + lk.signal + "%" : "")) + (lk.vpn ? ", through a VPN" : "") : "-";
+  var lt = lk.type ? lk.type + (lk.type !== "Cable" && lk.signal >= 0 ? ", signal " + lk.signal + "%" : "") + (lk.vpn ? ", through a VPN" : "") : "-";
+  if ($("linkTxt").textContent !== lt){ $("linkTxt").textContent = lt; hdrFit(); }
   $("sessTxt").textContent = d.session && d.session.active && d.session.game ? ("Playing " + d.session.game) : "";
   paintPause(showPaused);
   queueEvents(d.events);
   if (showPaused) return;
 
-  var hk = d.health === "ALL CLEAR" ? "ok" : d.health === "OUTAGE" ? "bad" : "warn";
-  setHealth(hk, {"ALL CLEAR":"All Clear", "DEGRADED":"Something Slow", "OUTAGE":"Something Down"}[d.health] || titleCase(String(d.health).toLowerCase()));
-  setDiag(d.diag.text, d.diag.level);
 
   watchFrameState(d.frames);
   if (d.update) paintUpdate(d.update);
@@ -2319,37 +2316,14 @@ function render(d){
   if (toolMode === CONNTITLE && d.conns && d.conns.updated) renderConns(d.conns);
 }
 
-/* "01:05:09" from the engine, as a person would say it */
-/* the verdict's tag: its colour, and a mark that says the same without it */
-var HEALTHMARK = {ok:'<path d="M6.5 12.5l3.6 3.6L17.5 8.5"/>', warn:'<path d="M12 7v6.2M12 16.8v.1"/>',
-  bad:'<path d="M8 8l8 8M16 8l-8 8"/>', info:'<path d="M9.8 8v8M14.2 8v8"/>'};
-function setHealth(k, text){
-  var h = $("health");
-  if (h.dataset.k !== k){
-    h.dataset.k = k; h.className = "pill " + k;
-    h.querySelector(".pmk").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + HEALTHMARK[k] + '</svg>';
-  }
-  if ($("healthTxt").textContent !== text){ $("healthTxt").textContent = text; hdrFit(); }
-}
-/* the line beside it: cut short when the bar is narrow, and whole on hover */
-function setDiag(text, level){
-  if ($("diagTxt").textContent !== text){ $("diagTxt").textContent = text; $("diag").title = text; hdrFit(); }
-  $("diag").className = "diag " + (level || "");
-}
-/* narrow, the tag gives up its words before the line beside it is cut to less than they take */
+/* narrow, the header drops what it must, in order, rather than cut anything */
 function hdrFit(){
-  var h = document.querySelector(".app header"), d = $("diagTxt");
-  h.classList.remove("tight");
-  if (d.scrollWidth > d.clientWidth && d.clientWidth < $("healthTxt").offsetWidth) h.classList.add("tight");
+  var h = document.querySelector(".app header"), end = h.querySelector(".hend");
+  var over = function(){ return end.getBoundingClientRect().right > h.getBoundingClientRect().right - parseFloat(getComputedStyle(h).paddingRight) + 0.5; };
+  h.classList.remove("fit1", "fit2", "fit3");
+  for (var i = 1; i <= 3 && over(); i++) h.classList.add("fit" + i);
 }
 try { new ResizeObserver(function(){ hdrFit(); }).observe(document.querySelector(".app header")); } catch(e){}
-function runFor(hms){
-  var p = String(hms || "").split(":").map(Number);
-  if (p.length !== 3 || p.some(isNaN)) return hms || "-";
-  if (p[0]) return p[0] + "h " + p[1] + "m";
-  if (p[1]) return p[1] + "m";
-  return p[2] + "s";
-}
 function iconLabel(btn, label){ btn.title = label; btn.setAttribute("aria-label", label); }
 function paintPause(p){
   var btn = $("bPause");
@@ -2359,7 +2333,6 @@ function paintPause(p){
   btn.className = "hicon" + (p ? " warn" : "");
   iconLabel(btn, waitingResume ? "Resuming..." : p ? "Resume testing" : "Pause testing");
   document.body.classList.toggle("paused", !!p);
-  if (p && !waitingResume){ setHealth("info", "Paused"); setDiag("Frozen - nothing is being tested right now.", ""); }
 }
 function clickPause(){
   if (waitingResume) return;
@@ -4578,7 +4551,10 @@ function boxOf(id){
   if (id === "ovDetail") return {l:parseFloat(m.style.left), t:parseFloat(m.style.top), w:m.offsetWidth, h:m.offsetHeight};
   return {l:m.offsetLeft, t:m.offsetTop, w:m.offsetWidth, h:m.offsetHeight};
 }
-function sheetPlace(r){ sheet.style.left = r.l + "px"; sheet.style.top = r.t + "px"; sheet.style.width = r.w + "px"; sheet.style.height = r.h + "px"; }
+function sheetPlace(r){
+  sheet.style.left = r.l + "px"; sheet.style.top = r.t + "px"; sheet.style.width = r.w + "px"; sheet.style.height = r.h + "px";
+  sheet.style.setProperty("--gsat", (-r.l) + "px " + (-r.t) + "px");
+}
 function sheetNow(){ return {l:sheet.offsetLeft, t:sheet.offsetTop, w:sheet.offsetWidth, h:sheet.offsetHeight}; }
 /* every showing dialog's content is clipped to the sheet */
 function clipToSheet(){
@@ -4701,7 +4677,7 @@ function panelOut(id, dir){
    blurred while anything moves. Open, the live dark takes over, so the board
    behind still shows what happens on it; closing fades the picture out again
    unless the board has changed shape since. */
-var VEILQ = 0.5, veil = {base:null, at:0, key:"", busy:false, used:"", plate:""};
+var VEILQ = 0.5, veil = {base:null, at:0, key:"", busy:false, used:"", plate:"", urls:{}};
 function veilKey(){
   var b = document.body.classList;
   return [innerWidth, innerHeight, skinNow(), gtheme, b.contains("pinned"), b.contains("rows"), b.contains("paused"), b.contains("offline"), b.contains("posterview"),
@@ -4710,7 +4686,8 @@ function veilKey(){
 }
 function veilTake(){
   if (!WIN.framed || veil.busy || sizing || MO.still() || document.body.classList.contains("modal")) return;
-  if (veil.base && performance.now() - veil.at < 1500 && veil.key === veilKey()) return;
+  /* taken again only when the board changed shape, or before it is too old to use (veilBuild) */
+  if (veil.base && performance.now() - veil.at < 12000 && veil.key === veilKey()) return;
   veil.busy = true;
   var key = veilKey(), W = innerWidth, H = innerHeight, app = document.querySelector(".app"), ar = app.getBoundingClientRect();
   var hide = Array.prototype.map.call(document.querySelectorAll(".wctl, .notice.on"), function(x){ var r = x.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
@@ -4752,14 +4729,26 @@ function veilReady(){
   if (skinNow() !== "glass") return;
   var qc = pic(); qc.width = Math.round(veil.dark.width / 2); qc.height = Math.round(veil.dark.height / 2);
   qc.getContext("2d", PIC2D).drawImage(veil.dark, 0, 0, qc.width, qc.height);
-  try {
-    frostOf(qc, MO.px("--glass-blur") * VEILQ / 2, glassFilter()).toBlob(function(bl){
-      if (!bl) return;
-      var was = veil.plate; veil.plate = URL.createObjectURL(bl);
-      document.documentElement.style.setProperty("--gopen", 'url("' + veil.plate + '")');
-      if (was) setTimeout(function(){ URL.revokeObjectURL(was); }, 2000);
-    });
-  } catch(e){}
+  /* and the dialog window's layers, each as its own backdrop filter frosts it */
+  var gb = MO.px("--glass-blur"), gf = MO.px("--glass-frost"), q = VEILQ / 2;
+  [["--gopen", gb, glassFilter()], ["--gsf1", gf / 2, ""], ["--gsf2", gf, ""],
+   ["--gslens", gb, " brightness(" + MO.tok("--glass-lens") + ") saturate(" + MO.tok("--glass-sat") + ")"]].forEach(function(p){
+    try {
+      frostOf(qc, p[1] * q, p[2]).toBlob(function(bl){
+        if (!bl) return;
+        var was = veil.urls[p[0]], u = veil.urls[p[0]] = URL.createObjectURL(bl);
+        if (p[0] === "--gopen") veil.plate = u;
+        document.documentElement.style.setProperty(p[0], 'url("' + u + '")');
+        if (was) setTimeout(function(){ URL.revokeObjectURL(was); }, 2000);
+        sheetPic();
+      });
+    } catch(e){}
+  });
+}
+/* Iris Valmont's dialog window over the dark picture: its glass is that picture frosted once, not the live backdrop */
+function sheetPic(){
+  var on = skinNow() === "glass" && $("scrim").classList.contains("pic") && ["--gopen", "--gsf1", "--gsf2", "--gslens"].every(function(k){ return veil.urls[k]; });
+  sheet.classList.toggle("gpic", on);
 }
 /* the picture for this opening, with the open card's slot left empty; false if there is none fresh enough */
 function veilBuild(slot){
@@ -4787,6 +4776,7 @@ function veilBuild(slot){
   }
   veil.used = veil.key;
   sc.classList.add("pic");
+  sheetPic();
   return true;
 }
 /* the open card's plate: the dark, frosted as its glass frosts what is behind it */
@@ -4811,17 +4801,23 @@ function veilPlate(c, r){
   c.style.setProperty("--gpatch", img); c.style.setProperty("--gppos", at); c.style.setProperty("--gpsize", sz);
   c.classList.add("gshell");
 }
-$("scrim").addEventListener("transitionend", function(ev){
-  if (ev.propertyName !== "opacity") return;
-  /* opened: the live dark from here on, and the open card's live glass over it. Closed: put away */
-  $("scrim").classList.remove("pic");
+/* open, the picture stays: nothing behind is blurred again. Closed: put away */
+function veilLive(){
+  $("scrim").classList.remove("pic"); sheetPic();
   var c = detailKey && els[detailKey] && els[detailKey].card;
   if (c && !c.classList.contains("growing")) c.classList.remove("gshell");
+}
+$("scrim").addEventListener("transitionend", function(ev){
+  if (ev.propertyName === "opacity" && !document.body.classList.contains("modal")) veilLive();
 });
+/* a picture taken at another size no longer fits */
+window.addEventListener("resize", function(){ if (document.body.classList.contains("modal") && $("scrim").classList.contains("pic")) veilLive(); });
 function scrim(on){
   if (on){ if (!$("scrim").classList.contains("pic")) veilBuild(null); }
+  else if ($("scrim").classList.contains("pic") && veil.used === veilKey()) {}
   else if (veil.used && veil.used === veilKey() && performance.now() - veil.at < 4000) $("scrim").classList.add("pic");
   else $("scrim").classList.remove("pic");
+  sheetPic();
   document.body.classList.toggle("modal", on);
 }
 /* taken a moment before anything opens */
@@ -6371,10 +6367,13 @@ document.addEventListener("pointermove", function(){ if ($("wcMax").classList.co
 /* the bar's bare parts: the header and the padding round it, the top of the
    sidebar, and the welcome's own top row */
 var BARE = "header,.app,.rail,.brandmini,.brandmini > .logo,.brandmini > span,.wtop,.wbrand,.wbrand *,body,.poster,.scrim,.ov";
+/* in the header, its words too: everything but its controls */
+var BARCTL = "button,a,input,select,textarea,[role=button],.hsplit,.wctl";
 function onBar(ev){
   if (!WIN.framed || ev.clientY >= barBottom()) return false;
   var t = ev.target;
-  return !!t.matches && t.matches(BARE) && !(document.body.classList.contains("welcoming") && !t.closest(".wtop"));
+  if (!t.closest || document.body.classList.contains("welcoming") && !t.closest(".wtop")) return false;
+  return t.matches(BARE) || !!t.closest(".app header") && !t.closest(BARCTL);
 }
 function barBottom(){ var h = document.querySelector(".app header"); return document.body.classList.contains("welcoming") ? MO.px("--sp-64") : h.offsetTop + h.offsetHeight + MO.px("--sp-8"); }
 /* the window moves once the pointer does, so a click, and a double click,
@@ -6444,7 +6443,7 @@ function tick(){
   var at = Date.now();
   fetch("/data.json?id=" + PAGEID + "&t=" + at, {cache:"no-store"}).then(function(r){ return r.json(); })
     .then(function(d){ d._at = at; document.body.classList.remove("offline"); engineOffline(false); if (detailGrow) heldData = d; else render(d); })
-    .catch(function(){ revealBoard(); document.body.classList.add("offline"); engineOffline(true); setHealth("bad", "Engine Not Responding"); });
+    .catch(function(){ revealBoard(); document.body.classList.add("offline"); engineOffline(true); });
 }
 window.addEventListener("pagehide", function(){ beacon("/bye"); });
 document.addEventListener("visibilitychange", function(){
