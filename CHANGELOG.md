@@ -7,6 +7,21 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.8.0 — Smooth with a watch open, and a cleaner header
+
+- With a watch or a window open, Nitpick now runs smoothly on large
+  screens. The darkened background behind it is drawn once instead of
+  being blurred again many times a second. Iris Valmont and Nyx Arai
+  went from about 20 frames a second to over 100 on a 4K screen.
+- Iris Valmont's windows (Settings, About and the rest) are frosted the
+  same way, once, and look exactly as before.
+- The header is simpler. The status tag and its line are gone. Watches
+  and its plus come first, then the buttons for the board; how you are
+  connected and when the numbers last moved sit on the right, by the
+  mute button.
+- You can drag the window by any part of the header that is not a
+  button, its words included.
+
 ## 2.7.2 — No more flicker
 
 - Fixed the whole window blinking every few seconds, as if everything
