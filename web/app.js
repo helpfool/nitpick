@@ -4714,7 +4714,7 @@ function veilTake(){
   veil.busy = true;
   var key = veilKey(), W = innerWidth, H = innerHeight, app = document.querySelector(".app"), ar = app.getBoundingClientRect();
   var hide = Array.prototype.map.call(document.querySelectorAll(".wctl, .notice.on"), function(x){ var r = x.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
-  api("/win", {action:"snap", w:W, h:H, scale:VEILQ / devicePixelRatio}).then(function(d){
+  api("/win", {action:"snap", w:Math.round(W * VEILQ), h:Math.round(H * VEILQ)}).then(function(d){
     if (!d || !d.img) throw 0;
     /* decoded into a bitmap that is let go once drawn, so no copy of it stays in the image cache */
     return fetch(d.img).then(function(r){ return r.blob(); }).then(function(b){ return createImageBitmap(b); }).then(function(im){
