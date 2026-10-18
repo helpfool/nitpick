@@ -739,6 +739,7 @@ UPLOG = os.path.join(DATA, "update.log")
 JOB = os.path.join(UPDIR, "swap.json")         # what the old version asks the new one to do
 STATUS = os.path.join(UPDIR, "swap-status.json")
 RESULT = os.path.join(UPDIR, "swap-result.json")
+RESPAWN = os.path.join(DATA, "respawn.json")      # where a restart onto the other chip puts the window
 
 
 def ulog(msg):
@@ -1765,7 +1766,7 @@ def worker():
             # steam access, every 60s
             if tick % 60 == 9:
                 rows = [
-                    steam_probe("Steam store", "https://store.steampowered.com/"),
+                    steam_probe("Steam Store", "https://store.steampowered.com/"),
                     steam_probe("Steam API", "https://api.steampowered.com/ISteamWebAPIUtil/GetServerInfo/v1/"),
                     steam_probe("Community", "https://steamcommunity.com/"),
                     steam_probe("Steam CDN", "https://cdn.cloudflare.steamstatic.com/"),
@@ -1860,8 +1861,8 @@ def scan_relays():
 # from here: does it answer, and how long does a connection take.
 WORLD = [
     ("Steam", "Valve", "api.steampowered.com"),
-    ("Steam store", "Valve", "store.steampowered.com"),
-    ("Steam community", "Valve", "steamcommunity.com"),
+    ("Steam Store", "Valve", "store.steampowered.com"),
+    ("Steam Community", "Valve", "steamcommunity.com"),
     ("Epic Games", "Epic", "account-public-service-prod.ol.epicgames.com"),
     ("Fortnite", "Epic", "fortnite-public-service-prod11.ol.epicgames.com"),
     ("Riot", "Riot", "auth.riotgames.com"),
@@ -1869,7 +1870,7 @@ WORLD = [
     ("Battle.net Americas", "Blizzard", "us.actual.battle.net:1119"),
     ("Battle.net Europe", "Blizzard", "eu.actual.battle.net:1119"),
     ("Battle.net Asia", "Blizzard", "kr.actual.battle.net:1119"),
-    ("Xbox network", "Microsoft", "title.mgt.xboxlive.com"),
+    ("Xbox Network", "Microsoft", "title.mgt.xboxlive.com"),
     ("PlayStation Network", "Sony", "auth.api.sonyentertainmentnetwork.com"),
     ("EA", "EA", "signin.ea.com"),
     ("Ubisoft Connect", "Ubisoft", "public-ubiservices.ubi.com"),
@@ -4651,9 +4652,111 @@ def frame_hook():
     def theme(self):
         first(self)
         frame_attach(self)
+        place_window(self)
         frame_backdrop()
     theme._nit = True
     F.update_title_bar_theme = theme
+
+
+# ---------------------------------------------------------------------------
+# the graphics chip
+#
+# Plugged in, the engine draws on the PC's high-performance chip, where opening
+# a watch at 4K freezes half as long. On battery it stays on the built-in one,
+# and unplugging restarts Nitpick onto it, with the window where it was.
+# ---------------------------------------------------------------------------
+GPU_FAST = "--force_high_performance_gpu"
+GPU_ARGS = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"
+GPU = {"fast": False, "place": None}
+
+
+def on_mains():
+    """Plugged in, or a PC with no battery. Unknown counts as battery."""
+    try:
+        import ctypes
+        b = (ctypes.c_ubyte * 12)()                        # SYSTEM_POWER_STATUS
+        return bool(ctypes.windll.kernel32.GetSystemPowerStatus(b)) and (b[0] == 1 or b[1] == 128)
+    except Exception:
+        return False
+
+
+def gpu_pick():
+    """Before the engine starts. A PC with one chip carries on as before."""
+    if not IS_WIN:
+        return
+    args = " ".join(a for a in os.environ.get(GPU_ARGS, "").split() if a != GPU_FAST)
+    GPU["fast"] = on_mains()
+    if GPU["fast"]:
+        args = (args or "--disable-features=ElasticOverscroll") + " " + GPU_FAST
+        threading.Thread(target=gpu_watch, daemon=True).start()
+    if args:
+        os.environ[GPU_ARGS] = args
+    else:
+        os.environ.pop(GPU_ARGS, None)
+    log("graphics: %s" % ("the high-performance chip" if GPU["fast"] else "the built-in chip"))
+
+
+def gpu_watch():
+    while on_mains():
+        time.sleep(5)
+    log("unplugged: restarting onto the built-in graphics chip")
+    respawn()
+
+
+def respawn():
+    """A fresh copy of us where the window is, then this one closes."""
+    place = {"pids": _my_pids(), "at": time.time()}
+    hwnd = FRAME["hwnd"]
+    if hwnd:
+        place["max"] = bool(_u32.IsZoomed(hwnd))
+        if place["max"]:
+            wp = (_c.c_ubyte * 44)()                       # WINDOWPLACEMENT
+            struct.pack_into("<I", wp, 0, 44)
+            if _u32.GetWindowPlacement(hwnd, wp):
+                place["rect"] = list(struct.unpack_from("<4i", wp, 28))
+        else:
+            r = _w.RECT()
+            if _u32.GetWindowRect(hwnd, _c.byref(r)):
+                place["rect"] = [r.left, r.top, r.right, r.bottom]
+    try:
+        _jwrite(RESPAWN, place)
+        os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"     # its own unpacked copy, not ours
+        me = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, os.path.abspath(__file__)]
+        _spawn(me + sys.argv[1:], HERE)
+    except Exception as e:
+        log("could not restart onto the built-in chip: %s" % e)
+        return
+    shutdown(0)
+
+
+def respawned():
+    """Started by respawn(): wait for the old copy to let go of the port and the engine."""
+    place = _jread(RESPAWN)
+    _rm(RESPAWN)
+    if not place or time.time() - place.get("at", 0) > 60:
+        return
+    _Waiter(place.get("pids", [])).gone(15)
+    time.sleep(1)                                          # its engine closes behind it
+    GPU["place"] = place
+
+
+def place_window(form):
+    """Puts a restarted window back where the old one was."""
+    p = GPU["place"]
+    if not p:
+        return
+    try:
+        from System.Drawing import Point, Size
+        from System.Windows.Forms import FormStartPosition, FormWindowState
+        if p.get("rect"):
+            l, t, r, b = p["rect"]
+            form.StartPosition = FormStartPosition.Manual
+            form.Location, form.Size = Point(l, t), Size(r - l, b - t)
+        if p.get("max"):
+            form.WindowState = FormWindowState.Maximized
+        GPU["place"] = None
+    except Exception as e:
+        log("could not put the window back: %s" % e)
 
 
 def run_window(url):
@@ -4672,6 +4775,7 @@ def run_window(url):
 
     no_autofill()
     frame_hook()
+    gpu_pick()
     win = webview.create_window(
         "Nitpick", url,
         width=1500, height=940, min_size=(1000, 640),
@@ -4940,6 +5044,7 @@ def main():
     UP.start()                       # once, now, in the background. never again
     if S.meta.get("monitor"):        # it was left watching: carry on
         MON.set(True)
+    respawned()
     try:
         srv = Server(("127.0.0.1", PORT), Handler)
     except OSError:
