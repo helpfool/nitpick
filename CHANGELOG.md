@@ -7,6 +7,33 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.10.0 — Smooth resizing, real glass, no scrollbars
+
+- Resizing the window follows the mouse. On a 4K screen it went from
+  about 6 frames a second to about 90 in Iris Valmont and 75 in Nyx
+  Arai, and the page now trails the window's edge by about 15 pixels
+  instead of 65 to 75. While you drag, the watches keep their places and
+  are laid out once when you let go.
+- Iris Valmont's window is real glass: the desktop shows through it,
+  blurred, and it stays glass when another window is in front.
+- When Nitpick is behind another window or minimised, nothing in it
+  moves, so the graphics chip has nothing to draw: about 1 frame a
+  second instead of 130, and far less power while you play.
+- No scrollbars anywhere. Whatever scrolls fades into its edge where
+  there is more, and the wheel and keys scroll as before.
+- An open watch is the same glass as every window, and Iris Valmont's
+  watches have the same rounded corners at any size.
+- Tooltips are Nitpick's own, in each character's look, and come up
+  much faster.
+- Live Events is a list of rows instead of separate boxes.
+- The header's readings are now Running, Connected and Updated, and the
+  running time counts the seconds.
+- The sidebar lightens under the pointer, its descriptions are easier to
+  read, and Quit stands apart.
+- The buttons in an open watch are the same height as every other button.
+- The watches sit a little closer together, and About is less cramped,
+  with its columns lined up top and bottom.
+
 ## 2.9.0 — The fast graphics chip, and glass without shadows
 
 - When the PC is plugged in and has a second, faster graphics chip,
