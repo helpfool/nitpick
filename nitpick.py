@@ -4292,17 +4292,20 @@ SETTLE_TIMER = 8
 
 
 def _page_drag(hwnd, on):
+    """Nothing is done to the engine until the window's size actually changes:
+    a plain move leaves it exactly as it is (see _page_fit)."""
     try:
-        from System.Windows.Forms import DockStyle
-        wv = FRAME["form"].browser.webview
+        form = FRAME["form"]
+        wv = form.browser.webview
         FRAME["sizing"] = on
         if on:
-            cs = FRAME["form"].ClientSize
-            FRAME.update(fit=0.0, grown=False, size0=(cs.Width, cs.Height), emu=_page_metrics(cs))
-            wv.Dock = getattr(DockStyle, "None")
+            cs = form.ClientSize
+            FRAME.update(fit=0.0, grown=False, held=False, size0=(cs.Width, cs.Height), emu=None)
         else:
             _u32.KillTimer(hwnd, FIT_TIMER)
-            wv.Dock = DockStyle.Fill
+            if FRAME.get("held"):
+                FRAME["held"] = False
+                form.ResumeLayout(True)                        # docked again: it fills the window
             if FRAME.get("emu") is not None:
                 FRAME["settle"] = wv.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride", "{}")
                 _u32.SetTimer(hwnd, SETTLE_TIMER, 16, None)
@@ -4342,7 +4345,12 @@ def _page_fit():
         from System.Drawing import Size
         form = FRAME["form"]
         wv, cs, emu = form.browser.webview, form.ClientSize, FRAME.get("emu")
-        if emu is not None and emu.IsCompleted:
+        if not FRAME.get("held"):
+            # the first size of the drag: the window's layout holds the engine where it is
+            FRAME["held"] = True
+            form.SuspendLayout()
+            FRAME["emu"] = _page_metrics(cs)
+        elif emu is not None and emu.IsCompleted:
             if not FRAME["grown"]:
                 FRAME["grown"] = True
                 wa = _work_area(FRAME["hwnd"])
