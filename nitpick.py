@@ -4249,6 +4249,9 @@ def _frame_proc(hwnd, msg, wp, lp):
         _u32.KillTimer(hwnd, FIT_TIMER)
         _page_fit()
         return 0
+    if msg == 0x0113 and wp == SETTLE_TIMER:
+        _page_settle(hwnd)
+        return 0
     if msg in (0x0231, 0x0232):                               # WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE
         _page_drag(hwnd, msg == 0x0231)
         _page_sizing(msg == 0x0231)
@@ -4285,6 +4288,7 @@ def _frame_proc(hwnd, msg, wp, lp):
 # costs the page a layout and the engine nothing. Let go, it fits exactly again.
 FIT_EVERY = 0.008
 FIT_TIMER = 7
+SETTLE_TIMER = 8
 
 
 def _page_drag(hwnd, on):
@@ -4293,17 +4297,35 @@ def _page_drag(hwnd, on):
         wv = FRAME["form"].browser.webview
         FRAME["sizing"] = on
         if on:
-            FRAME.update(fit=0.0, grown=False, emu=_page_metrics(FRAME["form"].ClientSize))
+            cs = FRAME["form"].ClientSize
+            FRAME.update(fit=0.0, grown=False, size0=(cs.Width, cs.Height), emu=_page_metrics(cs))
             wv.Dock = getattr(DockStyle, "None")
         else:
             _u32.KillTimer(hwnd, FIT_TIMER)
             wv.Dock = DockStyle.Fill
             if FRAME.get("emu") is not None:
-                wv.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride", "{}")
+                FRAME["settle"] = wv.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride", "{}")
+                _u32.SetTimer(hwnd, SETTLE_TIMER, 16, None)
             FRAME["emu"] = None
     except Exception as e:
         FRAME["sizing"] = False
         log("drag sizing: %s" % e)
+
+
+def _page_settle(hwnd):
+    """Cleared, the engine keeps the page at the size it had when the window
+    was resized under the override (a Windows snap does that), until it is
+    told its size again: once the clear has landed, it is."""
+    t = FRAME.get("settle")
+    if t is not None and not t.IsCompleted:
+        return
+    _u32.KillTimer(hwnd, SETTLE_TIMER)
+    FRAME["settle"] = None
+    if FRAME.get("sizing"):
+        return
+    cs = FRAME["form"].ClientSize
+    if FRAME.get("grown") or (cs.Width, cs.Height) != FRAME.get("size0"):
+        _nudge()
 
 
 def _page_metrics(size):
