@@ -235,8 +235,9 @@ var DRIFTMS = 500;
 (function drift(){
   var el = $("poster"), t0 = performance.now(), TAU = 2 * Math.PI, held = 0;
   setInterval(function(){
-    /* under something open the board is the dark's picture: the drift holds its place until it closes */
-    if (document.body.classList.contains("modal")){ held += DRIFTMS; return; }
+    /* under something open the board is the dark's picture, and behind another
+       window nothing needs to move: the drift holds its place until then */
+    if (document.body.classList.contains("modal") || document.body.classList.contains("winidle")){ held += DRIFTMS; return; }
     if (MO.still() || document.hidden || window.NODRIFT || sizing || detailGrow || !el.classList.contains("ready")) return;
     var t = (performance.now() - t0 - held) / 1000, w = el.offsetWidth;
     var x = Math.sin(t * TAU / 240) * w * 0.012, y = Math.sin(t * TAU / 170) * w * 0.006, k = 1.035 + 0.012 * Math.sin(t * TAU / 310);
@@ -451,7 +452,7 @@ function glassFollow(ms){
     if (/^(transform|translate|scale|width|height|left|top|margin-left)$/.test(ev.propertyName) && (t.matches(GLASSEL) || t.querySelector(GLASSEL))) glassFollow(1000);
   });
   document.addEventListener("transitionend", function(ev){ if (ev.target.classList && ev.target.classList.contains("app")) glassPlace(); });
-  try { var ro = new ResizeObserver(function(){ glassPlace(); }); [".app", ".stage", "#cards", ".dock", "header"].forEach(function(q){ var e = document.querySelector(q); if (e) ro.observe(e); }); } catch(e){}
+  try { var ro = new ResizeObserver(function(){ whenSized("glass", glassPlace); }); [".app", ".stage", "#cards", ".dock", "header"].forEach(function(q){ var e = document.querySelector(q); if (e) ro.observe(e); }); } catch(e){}
   try {
     var wasPv = false;
     new MutationObserver(function(){
@@ -1095,19 +1096,6 @@ function cardRects(){
   });
   return m;
 }
-/* Iris Valmont's watches round by a share of their smaller side (--sk-radk), the
-   same share as its sample in Appearance, so a watch of any size has the sample's corners */
-var radRO = null;
-try { radRO = new ResizeObserver(function(list){ list.forEach(function(en){ cardRound(en.target); }); }); } catch(e){}
-function cardRound(el){
-  var k = parseFloat(getComputedStyle(el).getPropertyValue("--sk-radk"));
-  if (k > 0 && el.offsetWidth) el.style.setProperty("--crad", Math.round(k * Math.min(el.offsetWidth, el.offsetHeight)) + "px");
-  else el.style.removeProperty("--crad");
-}
-function roundAll(){
-  document.querySelectorAll("#cards > .card, .skcard").forEach(function(el){ if (radRO && !el._rad){ radRO.observe(el); el._rad = true; } cardRound(el); });
-}
-try { [$("cards"), $("ovSet")].forEach(function(n){ new MutationObserver(roundAll).observe(n, {childList:true, subtree:n.id === "ovSet"}); }); } catch(e){}
 function build(list){
   if (detailKey) closeDetail(true);
   dropPoster();
@@ -3695,7 +3683,6 @@ function cardGhost(c, r){
   g.classList.remove("growing", "open", "gshell");
   g.classList.add("cghost");
   g.removeAttribute("id"); g.removeAttribute("style");
-  if (c.style.getPropertyValue("--crad")) g.style.setProperty("--crad", c.style.getPropertyValue("--crad"));
   placeCard(g, r);
   $("ovDetail").appendChild(g);
   return g;
@@ -4533,7 +4520,7 @@ function panelLabel(id){
    content leaves, and the sheet reshapes; coming back, the reverse. */
 var sheet = document.createElement("div");
 sheet.className = "sheet"; sheet.setAttribute("aria-hidden", "true");
-sheet.innerHTML = ["shadow", "base", "frost1", "frost2", "tint", "plate", "sheen", "lens", "edge", "grain", "solid"].map(function(k){ return '<i class="g-' + k + '"></i>'; }).join("");
+sheet.innerHTML = ["shadow", "base", "frost1", "frost2", "tint", "plate", "sheen", "edge", "grain", "solid"].map(function(k){ return '<i class="g-' + k + '"></i>'; }).join("");
 document.body.appendChild(sheet);
 var sheetAnim = 0, sheetFor = "";
 /* the glass's grain: one tile of noise, made once */
@@ -4751,8 +4738,7 @@ function veilReady(){
   qc.getContext("2d", PIC2D).drawImage(veil.dark, 0, 0, qc.width, qc.height);
   /* and the dialog window's layers, each as its own backdrop filter frosts it */
   var gb = MO.px("--glass-blur"), gf = MO.px("--glass-frost"), q = VEILQ / 2;
-  [["--gopen", gb, glassFilter()], ["--gsf1", gf / 2, ""], ["--gsf2", gf, ""],
-   ["--gslens", gb, " brightness(" + MO.tok("--glass-lens") + ") saturate(" + MO.tok("--glass-sat") + ")"]].forEach(function(p){
+  [["--gopen", gb, glassFilter()], ["--gsf1", gf / 2, ""], ["--gsf2", gf, ""]].forEach(function(p){
     try {
       frostOf(qc, p[1] * q, p[2]).toBlob(function(bl){
         if (!bl) return;
@@ -4767,7 +4753,7 @@ function veilReady(){
 }
 /* Iris Valmont's dialog window over the dark picture: its glass is that picture frosted once, not the live backdrop */
 function sheetPic(){
-  var on = skinNow() === "glass" && $("scrim").classList.contains("pic") && ["--gopen", "--gsf1", "--gsf2", "--gslens"].every(function(k){ return veil.urls[k]; });
+  var on = skinNow() === "glass" && $("scrim").classList.contains("pic") && ["--gopen", "--gsf1", "--gsf2"].every(function(k){ return veil.urls[k]; });
   sheet.classList.toggle("gpic", on);
 }
 /* the picture for this opening, with the open card's slot left empty; false if there is none fresh enough */
@@ -6428,7 +6414,7 @@ document.addEventListener("contextmenu", function(ev){
    between, the never-ending animations hold still and the charts, the
    board's layout and the background are not redrawn to every size on the
    way: they catch up once, the moment the mouse is let go. */
-var sizing = false, sizedJobs = new Map();
+var sizing = false, sizedJobs = new Map(), sizedGrid = null;
 function whenSized(key, fn){ if (sizing) sizedJobs.set(key, fn); else fn(); }
 window.winSizing = function(on){
   on = !!on;
@@ -6438,7 +6424,16 @@ window.winSizing = function(on){
   document.documentElement.style.setProperty("--szw", innerWidth + "px");
   document.documentElement.style.setProperty("--szh", innerHeight + "px");
   document.body.classList.toggle("sizing", on);
-  if (on) return;
+  /* the watches keep the size and place they have: resized at every step,
+     each one is drawn again, glow and frost and all */
+  var g = $("cards"), cs = getComputedStyle(g);
+  if (on){
+    sizedGrid = [g.style.gridTemplateColumns, g.style.gridTemplateRows];
+    g.style.gridTemplateColumns = cs.gridTemplateColumns;
+    g.style.gridTemplateRows = cs.gridTemplateRows;
+    return;
+  }
+  if (sizedGrid){ g.style.gridTemplateColumns = sizedGrid[0]; g.style.gridTemplateRows = sizedGrid[1]; sizedGrid = null; }
   var jobs = sizedJobs; sizedJobs = new Map();
   jobs.forEach(function(fn){ try { fn(); } catch(e){} });
   glassPlace();

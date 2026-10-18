@@ -44,7 +44,7 @@ function setSkin(id, quiet){
     Object.keys(els).forEach(function(k){ els[k].lastSample = -1; paintLine(els[k], 0); });
     if (detailKey) drawDetail(detailKey);
     paintSkins();
-    hdrFit(); roundAll();
+    hdrFit();
     winGlass();
     glassBake(); glassMode();
   };
@@ -147,7 +147,7 @@ function neonLetter(el){
   return a;
 }
 function neonFire(){
-  if (skinNow() !== "neon" || MO.still() || document.hidden || sizing || neonAnim || performance.now() < neonWakeUntil) return;
+  if (skinNow() !== "neon" || MO.still() || document.hidden || sizing || document.body.classList.contains("winidle") || neonAnim || performance.now() < neonWakeUntil) return;
   /* the watches act up most: half of every fault is one of them */
   var kind = Math.random(), el, a = null;
   if (kind < 0.5){ el = pick(neonPool(["#cards > .card"])) || pick(neonPool(NEONBOX)); if (el) a = neonBox(el); }
@@ -181,7 +181,7 @@ var BUZZAT = 0.88, BUZZLEN = 0.082, buzzSeen = new WeakMap();
 /* the stutter between 88% and 96.2% of the round, each step held until the next */
 var BUZZK = [[0, 1], [0.8, .2], [1.6, 1], [2.6, .35], [3.2, 1], [7, 1], [7.5, .25], [8.2, 1]].map(function(f){ return {opacity:f[1], offset:f[0] / 8.2, easing:"steps(1,end)"}; });
 function buzzTick(){
-  if (document.hidden || sizing) return;
+  if (document.hidden || sizing || document.body.classList.contains("winidle")) return;
   var now = performance.now(), still = MO.still();
   BUZZ.forEach(function(g){
     if (still && g.still) return;

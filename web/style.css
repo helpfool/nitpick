@@ -17,7 +17,7 @@
   --ov-blur:12px;
   --sk-shine:color-mix(in srgb,var(--txt) 7%,transparent);   /* a loading placeholder's travelling light: all but invisible */                       /* behind anything open, softened past reading */
   --poster-blur:36px;                  /* behind the watches the picture is colour and light, not a scene */
-  --winglass:.82; --winglass-under:45%; /* Iris Valmont's window over the desktop: the picture, and the dark beside it */
+  --winglass:.45; --winglass-under:20%; /* Iris Valmont's window over the desktop: the picture, and the dark beside it */
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -276,9 +276,13 @@ body.framed:not(.winmax) .wedge{display:block}
 /* not the window in front: its bar dims, as Windows' own does */
 header :is(.meta,.hacts,.hend),.wctl,.rail .brandmini{transition:opacity var(--dur-state) var(--ease)}
 body.winidle :is(header :is(.meta,.hacts,.hend),.wctl,.rail .brandmini){opacity:var(--sk-idle,.55)}
+/* behind another window, what loops forever holds still, so the graphics chip has nothing to draw */
+body.winidle :is(.mon .m1,.mon .m2,.mtuszres.testing .mark,.sk,.mbub .caret),body.winidle .ri.watching::after{animation-play-state:paused}
 /* moved or resized (app.js, winSizing): what never ends holds still until the mouse is let go */
 body.sizing *,body.sizing *::before,body.sizing *::after{animation-play-state:paused !important}
 body.sizing .poster{right:auto;bottom:auto;width:var(--szw);height:var(--szh)}
+body.sizing .grid{overflow:clip}   /* the watches hold still while the window is dragged to size, cut at the board's edge */
+body.sizing :is(#cards > .card,header,.panel,.rail,#wctl){will-change:transform}   /* moved, not drawn again */
 
 /* Iris Valmont, over the desktop: Windows blurs what is behind the window
    (nitpick.py, frame_glass) and the page lets a little of it through. Where
@@ -904,14 +908,11 @@ body.modal .scrim{opacity:1;backdrop-filter:blur(var(--ov-blur));transition:opac
 .sheet > .g-plate{top:auto;height:var(--glass-plate-h);border-top-left-radius:0;border-top-right-radius:0;
   background:linear-gradient(180deg,transparent,var(--glass-plate))}
 .sheet > .g-sheen{background:radial-gradient(540px 330px at var(--mx,50%) var(--my,12%),var(--glass-sheen),transparent 70%)}
-.sheet > .g-lens{padding:var(--glass-lens-w);backdrop-filter:blur(var(--glass-blur)) brightness(var(--glass-lens)) saturate(var(--glass-sat));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}  /* raw-ok: a mask's opaque fill, not a colour */
 /* over the dark picture, each layer is that picture frosted once as its own filter would (app.js, sheetPic) */
-.sheet.gpic > :is(.g-base,.g-frost1,.g-frost2,.g-lens){backdrop-filter:none;background-position:var(--gsat,0 0);background-size:100vw 100vh;background-repeat:no-repeat}
+.sheet.gpic > :is(.g-base,.g-frost1,.g-frost2){backdrop-filter:none;background-position:var(--gsat,0 0);background-size:100vw 100vh;background-repeat:no-repeat}
 .sheet.gpic > .g-base{background-image:var(--gopen)}
 .sheet.gpic > .g-frost1{background-image:var(--gsf1)}
 .sheet.gpic > .g-frost2{background-image:var(--gsf2)}
-.sheet.gpic > .g-lens{background-image:var(--gslens)}
 .sheet > .g-edge{box-shadow:inset 0 var(--bw-1) 0 var(--glass-edge-top),inset 0 calc(var(--bw-1) * -1) 0 var(--glass-bounce),inset 0 0 0 var(--bw-1) var(--glass-ring)}
 .sheet > .g-grain{opacity:var(--glass-grain);background-image:var(--grainimg);background-size:150px 150px}
 .sheet > .g-solid{opacity:0;background:var(--elev);border:var(--bw-1) solid var(--line2);transition:opacity var(--dur-open) var(--ease-open)}
@@ -919,8 +920,8 @@ body.modal .scrim{opacity:1;backdrop-filter:blur(var(--ov-blur));transition:opac
    pane; reshaping into a window the frost and the plate grow in, never pop */
 .sheet[data-win="ovDetail"]{border-radius:var(--r-lg)}
 /* the blur itself never animates: the frost passes fade in and out at their own strength */
-.sheet > .g-frost1,.sheet > .g-frost2,.sheet > .g-lens,.sheet > .g-plate,.sheet > .g-sheen,.sheet > .g-grain{transition:opacity var(--dur-open) var(--ease-open)}
-.sheet[data-win="ovDetail"] > :is(.g-frost1,.g-frost2,.g-lens,.g-plate,.g-sheen,.g-grain){opacity:0}
+.sheet > .g-frost1,.sheet > .g-frost2,.sheet > .g-plate,.sheet > .g-sheen,.sheet > .g-grain{transition:opacity var(--dur-open) var(--ease-open)}
+.sheet[data-win="ovDetail"] > :is(.g-frost1,.g-frost2,.g-plate,.g-sheen,.g-grain){opacity:0}
 /* less see-through, asked for by the system: a genuinely opaque window */
 @media (prefers-reduced-transparency: reduce){
   .sheet > i:not(.g-solid):not(.g-shadow){display:none}
@@ -2380,10 +2381,8 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
 /* rows stand apart as raised strips, never on a hairline */
 :root:not([data-skin]) :is(.nrow,.htr){border-top:0;margin-top:var(--sp-8);padding-inline:var(--sp-16);border-radius:var(--r-md);background:rgba(240,246,252,.035)}
 :root:not([data-skin]) .hoodwin .nlist{row-gap:0}
-/* its watches' corners: a share of their smaller side, the same as its sample (app.js, cardRound) */
-:root:not([data-skin]),[data-skinprev="glass"]{--sk-radk:.2}
-:root:not([data-skin]) [data-skinprev]:not([data-skinprev="glass"]),:root[data-skin]{--sk-radk:0}
-:is(#cards > .card,.card.cghost,.skcard)[style*="--crad"]{border-radius:var(--crad)}
+/* its watches' corners: the sample's, at any size of watch */
+:root:not([data-skin]) :is(#cards > .card,.card.cghost),[data-skinprev="glass"] .skcard{border-radius:var(--r-watch)}
 :root:not([data-skin]) .evts > li:not(.empty){background:rgba(240,246,252,.03)}
 /* what can be clicked answers the pointer with its border lighting up, and nothing else */
 :root:not([data-skin]) :is(.hicon,.btn,.tb,.minibtn,.pcol,.mo .x,.dclose,.rail .ri,.rchev,.hsplit,.wbtn,.chip,.seg > button,.evts > li:not(.empty)){outline:var(--bw-1) solid transparent;outline-offset:calc(var(--bw-1) * -1)}
