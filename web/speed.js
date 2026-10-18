@@ -198,7 +198,7 @@ function speedBuild(){
   w.querySelectorAll("canvas").forEach(function(cv){ cv.addEventListener("wheel", function(ev){ SPD.range.wheel(ev); }, {passive:false}); });
   $("monStart").addEventListener("click", function(){ monSet(true); });
   $("monStop").addEventListener("click", function(){ monSet(false); });
-  $("monSave").addEventListener("click", function(){ saveMenu($("monSave"), monReport); });
+  $("monSave").addEventListener("click", function(){ var R = monReport(); saveMenu($("monSave"), function(){ return R; }); });
   /* the three halves: the test, the quiet watch, and every test kept */
   indicator($("spViews"), "button.on");
   $("spViews").addEventListener("click", function(ev){ var bt = ev.target.closest("button"); if (bt) speedView(bt.dataset.v); });

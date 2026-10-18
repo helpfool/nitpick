@@ -233,10 +233,12 @@ function paintPoster(){
    animation effects off, or while the window is hidden. */
 var DRIFTMS = 500;
 (function drift(){
-  var el = $("poster"), t0 = performance.now(), TAU = 2 * Math.PI;
+  var el = $("poster"), t0 = performance.now(), TAU = 2 * Math.PI, held = 0;
   setInterval(function(){
+    /* under something open the board is the dark's picture: the drift holds its place until it closes */
+    if (document.body.classList.contains("modal")){ held += DRIFTMS; return; }
     if (MO.still() || document.hidden || window.NODRIFT || sizing || detailGrow || !el.classList.contains("ready")) return;
-    var t = (performance.now() - t0) / 1000, w = el.offsetWidth;
+    var t = (performance.now() - t0 - held) / 1000, w = el.offsetWidth;
     var x = Math.sin(t * TAU / 240) * w * 0.012, y = Math.sin(t * TAU / 170) * w * 0.006, k = 1.035 + 0.012 * Math.sin(t * TAU / 310);
     posterDrift = {x:+x.toFixed(2), y:+y.toFixed(2), k:+k.toFixed(4)};
     el.style.setProperty("--drift", "translate(" + posterDrift.x + "px," + posterDrift.y + "px) scale(" + posterDrift.k + ")");
@@ -1093,6 +1095,19 @@ function cardRects(){
   });
   return m;
 }
+/* Iris Valmont's watches round by a share of their smaller side (--sk-radk), the
+   same share as its sample in Appearance, so a watch of any size has the sample's corners */
+var radRO = null;
+try { radRO = new ResizeObserver(function(list){ list.forEach(function(en){ cardRound(en.target); }); }); } catch(e){}
+function cardRound(el){
+  var k = parseFloat(getComputedStyle(el).getPropertyValue("--sk-radk"));
+  if (k > 0 && el.offsetWidth) el.style.setProperty("--crad", Math.round(k * Math.min(el.offsetWidth, el.offsetHeight)) + "px");
+  else el.style.removeProperty("--crad");
+}
+function roundAll(){
+  document.querySelectorAll("#cards > .card, .skcard").forEach(function(el){ if (radRO && !el._rad){ radRO.observe(el); el._rad = true; } cardRound(el); });
+}
+try { [$("cards"), $("ovSet")].forEach(function(n){ new MutationObserver(roundAll).observe(n, {childList:true, subtree:n.id === "ovSet"}); }); } catch(e){}
 function build(list){
   if (detailKey) closeDetail(true);
   dropPoster();
@@ -2259,6 +2274,9 @@ function render(d){
   if (waitingResume && !d.paused && d.sample > resumeFrom){ waitingResume = false; uiPaused = false; }
   var showPaused = uiPaused || d.paused;
 
+  var rt = runFor(d.runtime), rl = $("runtime").textContent.length;
+  $("runtime").textContent = rt;
+  if (rt.length !== rl) hdrFit();
   $("upd").textContent = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
   var lk = d.link || {};
   var lt = lk.type ? lk.type + (lk.type !== "Cable" && lk.signal >= 0 ? ", signal " + lk.signal + "%" : "") + (lk.vpn ? ", through a VPN" : "") : "-";
@@ -2316,14 +2334,26 @@ function render(d){
   if (toolMode === CONNTITLE && d.conns && d.conns.updated) renderConns(d.conns);
 }
 
+/* "01:05:09" from the engine, as a person would say it */
+function runFor(hms){
+  var p = String(hms || "").split(":").map(Number);
+  if (p.length !== 3 || p.some(isNaN)) return hms || "-";
+  if (p[0]) return p[0] + "h " + p[1] + "m";
+  if (p[1]) return p[1] + "m";
+  return p[2] + "s";
+}
 /* narrow, the header drops what it must, in order, rather than cut anything */
 function hdrFit(){
   var h = document.querySelector(".app header"), end = h.querySelector(".hend");
-  var over = function(){ return end.getBoundingClientRect().right > h.getBoundingClientRect().right - parseFloat(getComputedStyle(h).paddingRight) + 0.5; };
-  h.classList.remove("fit1", "fit2", "fit3");
-  for (var i = 1; i <= 3 && over(); i++) h.classList.add("fit" + i);
+  /* hidden, there is nothing to measure; layout sizes, so a board scaled behind a window measures the same */
+  if (!h.clientWidth) return;
+  var over = function(){ return end.offsetLeft + end.offsetWidth - h.offsetLeft > h.clientWidth - parseFloat(getComputedStyle(h).paddingRight) + 0.5; };
+  h.classList.remove("fit1", "fit2", "fit3", "fit4");
+  for (var i = 1; i <= 4 && over(); i++) h.classList.add("fit" + i);
 }
 try { new ResizeObserver(function(){ hdrFit(); }).observe(document.querySelector(".app header")); } catch(e){}
+/* the words are measured again once their own face has arrived */
+try { document.fonts.addEventListener("loadingdone", hdrFit); document.fonts.ready.then(hdrFit); } catch(e){}
 function iconLabel(btn, label){ btn.title = label; btn.setAttribute("aria-label", label); }
 function paintPause(p){
   var btn = $("bPause");
@@ -3489,7 +3519,7 @@ function locSuggestions(){
   tw.forEach(function(h){
     var city = "";
     TWITCH_INGEST.forEach(function(t){ if (t.host === h) city = t.name; });
-    out.push({name:"Twitch ingest - " + (city || h), host:h, group:"STREAM", highMs:200, probe:"tcp", port:1935,
+    out.push({name:"Twitch Ingest - " + (city || h), host:h, group:"STREAM", highMs:200, probe:"tcp", port:1935,
               note:"The closest Twitch ingest for " + loc.name + "."});
   });
   if (picks.bnet) out.push({name:"Battle.net - " + loc.name, host:picks.bnet, group:"PLATFORM", highMs:300,
@@ -3649,13 +3679,9 @@ function detailRect(){
   var W = Math.min(1040, window.innerWidth - gap * 2), H = Math.min(760, window.innerHeight - gap * 2);
   return {l:(window.innerWidth - W) / 2, t:(window.innerHeight - H) / 2, w:W, h:H};
 }
-/* the slot's place with the board at full size, even while it recedes */
 function slotRect(){
-  var r = detailSlot.getBoundingClientRect(), app = document.querySelector(".app");
-  var ar = app.getBoundingClientRect(), k = ar.width / app.offsetWidth;
-  if (!k || Math.abs(k - 1) < 0.0005) return {l:r.left, t:r.top, w:r.width, h:r.height};
-  var ox = ar.left + ar.width * 0.5, oy = ar.top + ar.height * 0.4;
-  return {l:ox + (r.left - ox) / k, t:oy + (r.top - oy) / k, w:r.width / k, h:r.height / k};
+  var r = detailSlot.getBoundingClientRect();
+  return {l:r.left, t:r.top, w:r.width, h:r.height};
 }
 function placeCard(c, r){ c.style.left = r.l + "px"; c.style.top = r.t + "px"; c.style.width = r.w + "px"; c.style.height = r.h + "px"; }
 /* The card's content as it is on the board, standing in for it while the card
@@ -3669,6 +3695,7 @@ function cardGhost(c, r){
   g.classList.remove("growing", "open", "gshell");
   g.classList.add("cghost");
   g.removeAttribute("id"); g.removeAttribute("style");
+  if (c.style.getPropertyValue("--crad")) g.style.setProperty("--crad", c.style.getPropertyValue("--crad"));
   placeCard(g, r);
   $("ovDetail").appendChild(g);
   return g;
@@ -4672,16 +4699,16 @@ function panelOut(id, dir){
 /* ---- the dark behind a window, blurred once ----
    Opening a window darkens and softens everything behind it. That dark is a
    picture: the page is taken small a moment before, when the pointer comes
-   onto something that opens a window, receded as the board recedes, softened
-   and darkened once, and it fades in while the window opens, so nothing is
-   blurred while anything moves. Open, the live dark takes over, so the board
-   behind still shows what happens on it; closing fades the picture out again
-   unless the board has changed shape since. */
+   onto something that opens a window, softened and darkened once, and it
+   fades in while the window opens and stays while it is open, so nothing is
+   blurred while anything moves. Closing fades the picture out again unless
+   the board has changed shape since. */
 var VEILQ = 0.5, veil = {base:null, at:0, key:"", busy:false, used:"", plate:"", urls:{}};
 function veilKey(){
   var b = document.body.classList;
   return [innerWidth, innerHeight, skinNow(), gtheme, b.contains("pinned"), b.contains("rows"), b.contains("paused"), b.contains("offline"), b.contains("posterview"),
-          order.map(function(k){ return k + (els[k] ? els[k].card.className.replace(/\b(lifted|growing|open|gshell|moving|skinless)\b|\s+/g, "") : ""); }).join("|"),
+          /* the board's shape only: a watch changing colour is lost in the dark's blur */
+          order.map(function(k){ return k + (els[k] ? els[k].card.className.replace(/\b(lifted|growing|open|gshell|moving|skinless|quiet|[sk]-[\w-]+)\b|\s+/g, "") : ""); }).join("|"),
           Array.prototype.map.call(document.querySelectorAll(".panel"), function(p){ return p.className; }).join("|")].join(";");
 }
 function veilTake(){
@@ -4689,7 +4716,7 @@ function veilTake(){
   /* taken again only when the board changed shape, or before it is too old to use (veilBuild) */
   if (veil.base && performance.now() - veil.at < 12000 && veil.key === veilKey()) return;
   veil.busy = true;
-  var key = veilKey(), W = innerWidth, H = innerHeight, app = document.querySelector(".app"), ar = app.getBoundingClientRect();
+  var key = veilKey(), W = innerWidth, H = innerHeight;
   var hide = Array.prototype.map.call(document.querySelectorAll(".wctl, .notice.on"), function(x){ var r = x.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
   api("/win", {action:"snap", w:Math.round(W * VEILQ), h:Math.round(H * VEILQ)}).then(function(d){
     if (!d || !d.img) throw 0;
@@ -4697,21 +4724,14 @@ function veilTake(){
     return fetch(d.img).then(function(r){ return r.blob(); }).then(function(b){ return createImageBitmap(b); }).then(function(im){
       veil.busy = false;
       if (W !== innerWidth || H !== innerHeight) return;
-      var q = VEILQ, w = Math.round(W * q), h = Math.round(H * q), k = parseFloat(MO.tok("--recede")) || 1;
+      var q = VEILQ, w = Math.round(W * q), h = Math.round(H * q);
       var c = pic(); c.width = w; c.height = h;
       var x = c.getContext("2d", PIC2D), raw = backRaw(q);
       x.drawImage(im, 0, 0, w, h);
       im.close();
       /* what draws over the dark is not under it */
       hide.forEach(function(r){ x.drawImage(raw, r[0] * q, r[1] * q, r[2] * q, r[3] * q, r[0] * q, r[1] * q, r[2] * q, r[3] * q); });
-      /* the board recedes about its point 50% 40%; what is beside it stays */
-      var ox = (ar.left + ar.width * 0.5) * q, oy = (ar.top + ar.height * 0.4) * q, L = ar.left * q, T = ar.top * q, AW = ar.width * q, AH = ar.height * q;
-      var region = pic(); region.width = Math.ceil(AW); region.height = Math.ceil(AH);
-      region.getContext("2d", PIC2D).drawImage(c, L, T, AW, AH, 0, 0, AW, AH);
-      x.drawImage(raw, L, T, AW, AH, L, T, AW, AH);
-      x.drawImage(region, 0, 0, AW, AH, ox + (L - ox) * k, oy + (T - oy) * k, AW * k, AH * k);
-      veil.base = c; veil.raw = raw; veil.at = performance.now(); veil.key = key; veil.k = k; veil.o = [ox / q, oy / q];
-      region.width = 0;
+      veil.base = c; veil.raw = raw; veil.at = performance.now(); veil.key = key;
       veilReady();
     });
   }).catch(function(){ veil.busy = false; });
@@ -4762,9 +4782,9 @@ function veilBuild(slot){
   x.drawImage(b, 0, 0);
   if (slot){
     /* only round the slot does it change: that much is softened again, with the slot empty */
-    var k = veil.k, o = veil.o, m = Math.ceil(MO.px("--ov-blur") * q * 3) + 2;
-    var l = Math.floor((o[0] + (slot.l - o[0]) * k) * q) - 2 * m, t = Math.floor((o[1] + (slot.t - o[1]) * k) * q) - 2 * m;
-    var rw = Math.ceil(slot.w * k * q) + 4 * m, rh = Math.ceil(slot.h * k * q) + 4 * m;
+    var m = Math.ceil(MO.px("--ov-blur") * q * 3) + 2;
+    var l = Math.floor(slot.l * q) - 2 * m, t = Math.floor(slot.t * q) - 2 * m;
+    var rw = Math.ceil(slot.w * q) + 4 * m, rh = Math.ceil(slot.h * q) + 4 * m;
     var R = pic(); R.width = rw; R.height = rh;
     var y = R.getContext("2d", PIC2D);
     y.drawImage(veil.base, l, t, rw, rh, 0, 0, rw, rh);
@@ -5287,7 +5307,7 @@ var WORLDLIVE = "Live while this is open: each one is asked again every few seco
 function worldSkeleton(w){
   var n = (w && w.rows && w.rows.length) || 20, cells = "";
   for (var i = 0; i < n; i++)
-    cells += '<div class="wsvc"><span class="wlogo"></span><em class="wms"><span class="sk skt" style="width:2.4em"></span></em><div class="wsn"><b><span class="sk skt" style="width:' + (45 + i * 17 % 40) + '%"></span></b>' +
+    cells += '<div class="wsvc"><span class="wlogo"></span><em class="wms"><span class="sk skt skfit">' + ((w && w.rows && w.rows[i] && w.rows[i].ms > 0) ? w.rows[i].ms : 100) + '<i>ms</i></span></em><div class="wsn"><b><span class="sk skt" style="width:' + (45 + i * 17 % 40) + '%"></span></b>' +
       '<span><span class="sk skt" style="width:' + (30 + i * 11 % 25) + '%"></span></span></div></div>';
   return '<div class="wohead"><div class="tverd top">' + ico(GLYPH.dots, 16) + '<div>Asking each service from your PC now. This takes a few seconds.</div></div>' +
     '<p class="wlive">' + WORLDLIVE + 'Asking now.</p></div>' +
@@ -5993,9 +6013,9 @@ $("bReset").addEventListener("click", askResetHere);
 $("bMute").addEventListener("click", function(){ setMute(!muted); if ($("ovSet").classList.contains("show")) buildAlerts(); });
 $("bAdd").addEventListener("click", function(){ if (boxRoom()) openAdd(); else notify("The board is full.", "info", BOARDFULL, null, "nFull"); });
 function paintPin(){
-  /* the chevron points the way the sidebar will go when you click it */
-  $("bPin").innerHTML = icon(pinned ? "chevronLeft" : "chevronRight");
-  iconLabel($("bPin"), pinned ? "Collapse the sidebar" : "Keep the sidebar open");
+  /* a padlock: it shows what a click will do, and the real state once clicked (style.css, .rchev) */
+  if (!$("bPin").querySelector(".pk")) $("bPin").innerHTML = '<span class="pk pk-shut">' + icon("lock") + '</span><span class="pk pk-open">' + icon("unlock") + '</span>';
+  iconLabel($("bPin"), pinned ? "Unlock the sidebar" : "Lock the sidebar open");
 }
 function setPinned(on){
   pinned = on; localStorage.setItem("nit.pin", pinned ? "1" : "0");
@@ -6003,7 +6023,8 @@ function setPinned(on){
   paintPin();
   Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
 }
-$("bPin").addEventListener("click", function(){ setPinned(!pinned); });
+$("bPin").addEventListener("click", function(){ setPinned(!pinned); $("bPin").classList.add("settled"); });
+$("bPin").addEventListener("pointerleave", function(){ $("bPin").classList.remove("settled"); });
 /* ---- the sidebar's edge ----
    Its right edge is a handle: held and pulled left, the sidebar follows the
    pointer, and let go it folds away the rest of the way. Let go after only a
@@ -6208,7 +6229,7 @@ window.addEventListener("resize", function(){ whenSized("poster", bakePoster); }
 
 fillIcons(); enhanceNumbers(); enhanceSelects(); shapeModals(); fitScrolls(); watchSheet();
 indicator($("tabs"), "button.on");
-var setNavInd = indicator($("setNav"), "button.on");
+var setNavInd = indicator($("setNav"), "button.on", true);
 indicator($("aTabs"), "button.on");
 indicator($("sfxSeg"), "button.on");
 loadSfx();

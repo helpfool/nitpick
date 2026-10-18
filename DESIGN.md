@@ -752,7 +752,7 @@ helpers that move things (`handoff`, `swapContent`, `swapText`,
 --dur-grow: 260ms;   --dur-shrink: 220ms;   /* a card into its detail and back */
 --dur-data:  839ms;                         /* kept, and no longer used: see below */
 --overlap: 0.8;  --rise: 16px;  --sink: 8px;  --stagger: 30ms;
---recede: 0.985; --press: 1.03; --lift: (a very soft shadow)
+--press: 1.03; --lift: (a very soft shadow)
 ```
 
 - **Hand-offs.** The outgoing state drifts `--sink` toward its exit and fades
@@ -1488,8 +1488,8 @@ page. No padding, margin or gap on either surface is a literal any more, and
   decision, not a spacing one.
 - **The theme preview keeps its own spacing**, as illustration, on the same
   grounds it keeps its own radii and type.
-- `--railw:54px`, `--railOpen:212px`, `--rsize:48px`, `--rfree:84px`,
-  `--rpad:64px` (`web/style.css:3-4`): `48` and `64` are on grid, `54`, `212`
+- `--railw:58px`, `--railOpen:232px`, `--rsize:48px`, `--rfree:84px`,
+  `--rpad:64px` (`web/style.css:3-4`): `48` and `64` are on grid, `58`, `232`
   and `84` are not. These are component dimensions rather than spacing, so the
   grid does not bind them — but they are worth a look.
 - The download page is on the grid and on the tokens: `0`, `--sp-8`,

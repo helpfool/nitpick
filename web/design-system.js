@@ -470,7 +470,6 @@ var MOTIONWORDS = [
   ["--rise", "how far something arriving travels into place"],
   ["--sink", "how far something leaving drifts away"],
   ["--stagger", "between the items of one group, top to bottom"],
-  ["--recede", "the board behind a dialog"],
   ["--press", "something pulled"],
   ["--hold-grow", "a card being held: a slow creep, by the time it pops"],
   ["--lifted", "a card lifted out of the board, ready to move"],

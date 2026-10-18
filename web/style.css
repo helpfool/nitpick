@@ -1,6 +1,6 @@
 /* Colours and shadows come from tokens.css. Only the non-colour knobs live here. */
 :root{
-  --railw:54px; --railOpen:232px;
+  --railw:58px; --railOpen:232px;
   --evw:clamp(260px, 18vw, 340px);     /* Live events, open */
   /* between two watches: the skin's own gap and half a step more, so each box
      sits a little smaller in the same board and its shadow has room to show */
@@ -14,7 +14,7 @@
   --rsize:48px; --rfree:84px; --rpad:64px;   /* rpad: canvas overhang, so the glow never meets an edge */
   --logo:url("logo.svg");
   --sk-noshadow:0 0 transparent;       /* a shadow that is none, but can stand in a list */
-  --ov-blur:4px;
+  --ov-blur:12px;
   --sk-shine:color-mix(in srgb,var(--txt) 7%,transparent);   /* a loading placeholder's travelling light: all but invisible */                       /* behind anything open, softened past reading */
   --poster-blur:36px;                  /* behind the watches the picture is colour and light, not a scene */
   --winglass:.82; --winglass-under:45%; /* Iris Valmont's window over the desktop: the picture, and the dark beside it */
@@ -80,7 +80,7 @@ input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number
 .rail{position:fixed;left:var(--sk-pad,var(--sp-16));top:var(--sk-pad,var(--sp-16));bottom:var(--sk-pad,var(--sp-16));width:var(--railw);z-index:60;
   background:var(--sk-railbg,var(--sk-cardbg,var(--panel)));border:var(--sk-cardborder,var(--bw-1) solid var(--line));border-radius:var(--sk-rad,var(--r-lg));
   box-shadow:var(--sk-cardshadow,var(--sk-noshadow));backdrop-filter:var(--sk-blur,none);
-  display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) var(--sp-4) var(--sp-8) var(--sp-8);overflow:hidden;transition:width var(--dur-move) var(--ease);
+  display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8);overflow:hidden;transition:width var(--dur-move) var(--ease);
   /* an item's icon is as tall as its name and the line under it together, at
      the product's own type size: a skin's face may run larger, the icon never
      does, so it always fits the folded sidebar */
@@ -127,6 +127,10 @@ body.raildrag,body.raildrag *{cursor:ew-resize !important}
 .rail:hover .rchev,body.pinned .rchev{opacity:1;pointer-events:auto}
 .rchev:hover{background:var(--sk-icohover,var(--ctl));color:var(--txt)}
 .rchev:active{background:var(--line2)}
+.rchev .pk{display:none}
+body:not(.pinned) .rchev .pk-open,body.pinned .rchev .pk-shut{display:contents}
+body:not(.pinned) .rchev:not(.settled):hover .pk-open,body.pinned .rchev:not(.settled):hover .pk-shut{display:none}
+body:not(.pinned) .rchev:not(.settled):hover .pk-shut,body.pinned .rchev:not(.settled):hover .pk-open{display:contents}
 
 /* ---------------- layout ---------------- */
 /* A game theme is its poster, behind the main area only: it starts where the
@@ -173,10 +177,11 @@ body.posterview .poster::after{opacity:0}
 body.pinned .app{margin-left:calc(var(--railOpen) + var(--board-gap))}
 header{flex:none;display:flex;align-items:center;gap:0;min-height:0;min-width:0;container:hdr / inline-size}
 /* narrow, the readings give way first, then the Watches label; the mute and the window's buttons always stay (app.js, hdrFit) */
-header.fit1 :is(.m-link,.m-link + .hsep){display:none}
-header.fit2 .meta{display:none}
-header.fit2 .hend{margin-left:auto}
-header.fit3 :is(.hslab,.hsdiv){display:none}
+header.fit1 :is(.m-run,.m-run + .hsep){display:none}
+header.fit2 :is(.m-link,.m-link + .hsep){display:none}
+header.fit3 .meta{display:none}
+header.fit3 .hend{margin-left:auto}
+header.fit4 :is(.hslab,.hsdiv){display:none}
 .pill{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--sk-pillrad,var(--r-pill));white-space:nowrap;font-family:var(--sk-fonthead,var(--font))}
 .pill .dot{width:8px;height:8px;border-radius:var(--r-circle);background:currentColor}
 .pill.ok{color:var(--sk-okink,var(--fastInk));background:var(--sk-okbg,var(--fastBg));border:var(--sk-okborder,0)}
@@ -430,14 +435,7 @@ body.detail .stats{opacity:1}
   flex-direction:row;align-items:center;gap:var(--sp-24)}
 :is(body.rows.detail .card:not(.gg),body.detail .card.gr):not(.open){--rowstat:clamp(300px,34cqi,440px);--rowdata:calc(var(--rowtop) + var(--sp-24) + var(--rowstat))}
 :is(body.rows .card:not(.gg),.card.gr):not(.open) .top{width:var(--rowtop);align-items:center}
-/* the status and its tags stack in a column of their own beside the name */
-:is(body.rows .card:not(.gg),.card.gr):not(.open) .who{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nm sub" "addr sub";column-gap:var(--sp-16);align-items:center}
-:is(body.rows .card:not(.gg),.card.gr):not(.open) .nmrow{grid-area:nm}
-:is(body.rows .card:not(.gg),.card.gr):not(.open) .addr{grid-area:addr}
-:is(body.rows .card:not(.gg),.card.gr):not(.open) .sub{grid-area:sub;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:calc(var(--sp-4) / 2);height:auto;overflow:visible}
-:is(body.rows .card:not(.gg),.card.gr):not(.open) .sub .tags{display:flex;flex-direction:column;gap:calc(var(--sp-4) / 2)}
-:is(body.rows .card:not(.gg),.card.gr):not(.open) .sub :is(.badge,.tag){height:18px}
-:is(body.rows .card:not(.gg),.card.gr):not(.open) .sub :is(.badge,.tag){justify-content:center}
+/* the status and its tags sit under the name and the address, as on a grid watch */
 :is(body.rows .card:not(.gg),.card.gr):not(.open) .readout{justify-content:center}
 :is(body.rows .card:not(.gg),.card.gr):not(.open) .xtra{display:none}
 :is(body.rows .card:not(.gg),.card.gr):not(.open) .spark{position:absolute;top:0;right:0;bottom:0;left:calc(var(--rowdata) - var(--rowunder));display:block;margin:0;
@@ -666,6 +664,7 @@ body.paused .grid{
 .has-ind{position:relative}
 .has-ind > button{position:relative;z-index:1}
 .has-ind > button.on{background:transparent !important}
+.setnav.has-ind > button:hover{background:transparent}
 .ind{position:absolute;left:0;top:0;z-index:0;border-radius:var(--r-sm);background:var(--ctl);pointer-events:none;
   transition:transform var(--dur-quick) var(--ease),width var(--dur-quick) var(--ease),height var(--dur-quick) var(--ease),opacity var(--dur-state) var(--ease)}
 .setnav > .ind,.seg > .ind{border-radius:var(--r-md)}
@@ -877,7 +876,7 @@ body.offline .app{
 /* data-tip stays in the DOM: it is what Nit reads out. Nothing renders it. */
 
 /* ---------------- modals ---------------- */
-/* one scrim for every dialog; the board recedes a touch behind it */
+/* one scrim for every dialog; the board behind it only darkens */
 /* behind anything open: dark and softened, so the shapes of the board stay
    and nothing on it can be read */
 .scrim{position:fixed;inset:0;z-index:69;background:var(--ovBg);opacity:0;pointer-events:none;
@@ -887,9 +886,6 @@ body.modal .scrim{opacity:1;backdrop-filter:blur(var(--ov-blur));transition:opac
 .scrim > canvas{position:absolute;inset:0;width:100%;height:100%;display:none}
 .scrim.pic,body.modal .scrim.pic{background:none;backdrop-filter:none}
 .scrim.pic > canvas{display:block}
-.app,.rail{transform-origin:50% 40%}
-.app{transition:margin-left var(--dur-move) var(--ease),transform var(--dur-exit) var(--ease-in)}
-body.modal .app{transform:scale(var(--recede));transition:margin-left var(--dur-move) var(--ease),transform var(--dur-enter) var(--ease-out)}
 .ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:71}
 /* the one window every dialog is drawn on; see sheetTo. It is frosted glass:
    layers stacked back to front, each its own element so the window fades by
@@ -1216,7 +1212,8 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .mo h2 .thead2{display:flex;align-items:center;margin-left:var(--sp-16)}
 .mo h2 .thead2:empty{display:none}
 /* a placeholder the height of the line of text it stands for */
-.sk.skt{display:inline-block;vertical-align:middle;height:.9em;max-width:100%}
+.sk.skt{display:inline-block;vertical-align:middle;height:.9em;max-width:100%;margin-block:-1em}   /* never taller than the line it stands in for */
+.sk.skfit,.sk.skfit *{width:auto;color:transparent}   /* as wide as the text it holds the place of */
 
 /* ---- the packet size test ----
    The answer first, large, with what it means and where it was tested; under
@@ -1348,8 +1345,8 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .abnow span{color:var(--dim);white-space:nowrap}
 /* under it, three columns: your version, the facts, what it is made with */
 /* the columns take the rest of the window, so nothing is left bare at its foot */
-.abcols{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr);align-items:stretch;gap:var(--sp-24);padding:0 var(--sp-16)}
-.abstack > .abcard{flex:1}
+/* the facts sit at the foot at their own height; what room is left goes between them and the hero */
+.abcols{flex:none;margin-top:auto;padding-top:var(--sp-24);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr);align-items:end;gap:var(--sp-24);padding-inline:var(--sp-16)}
 .abstack{display:flex;flex-direction:column;gap:var(--sp-16);min-width:0}
 .abmade{min-width:0}
 .abmade .sechead{margin-top:0}
@@ -1360,9 +1357,9 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .abval b{color:var(--txt)}
 .abval em{font-style:normal;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .abval em.up{color:var(--new)}
-.abcard p{color:var(--mute);flex:1}
+.abcard p{color:var(--mute)}
 .abcard p .verbar{display:block}
-.abact{display:flex;margin-top:var(--sp-8)}
+.abact{display:flex}
 .abweb{display:flex;align-items:center;gap:var(--sp-8)}
 .ablink{color:var(--txt);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px;
   transition:text-decoration-color var(--dur-state) var(--ease)}
@@ -1370,7 +1367,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .abcopy{flex:none;width:32px;height:32px;border-radius:var(--r-md);color:var(--dim);display:flex;align-items:center;justify-content:center;
   transition:background var(--dur-state) var(--ease),color var(--dur-state) var(--ease)}
 .abcopy:hover{background:var(--ctl);color:var(--txt)}
-.abfacts{display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.abfacts{display:flex;flex-direction:column;min-width:0}
 .abfacts div{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) 0;border-top:var(--bw-1) solid var(--line);min-width:0}
 .abfacts div:first-child{border-top:0;padding-top:0}
 .abfacts dt{color:var(--dim)}
@@ -1409,7 +1406,9 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .rinew{color:var(--txt)}
 .rinew[hidden]{display:none}
 .about p{margin-bottom:var(--sp-8)}
-.about .credits{list-style:none;margin:var(--sp-8) 0;display:flex;flex-direction:column;gap:var(--sp-4)}
+/* Made With in three parts, each set off by a hairline like the facts beside it */
+.about .credits{list-style:none;margin:var(--sp-8) 0;padding:var(--sp-8) 0;border-block:var(--bw-1) solid var(--line);display:flex;flex-direction:column;gap:var(--sp-4)}
+.about .fine{margin:0}
 .about .credits b{color:var(--txt)}
 .about .credits em{font-style:normal;color:var(--dim)}
 .about code{font:inherit;color:var(--txt)}
@@ -2359,34 +2358,40 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --sk-cardopen:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
   --sk-railbg:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
   --sk-cardborder:var(--bw-1) solid var(--glass-ring);
-  /* nothing in this look is flat: every surface stands off what is under it on a soft shadow */
-  /* present but quiet, and the light along the top edge kept low */
-  --sk-cardshadow:inset 0 var(--bw-1) 0 rgba(255,255,255,.05),0 2px 6px rgba(1,4,9,.22),0 10px 22px rgba(1,4,9,.2);
-  --sk-openshadow:var(--glass-shadow),inset 0 var(--bw-1) 0 var(--glass-edge-top);
-  --gl-raise:inset 0 var(--bw-1) 0 rgba(255,255,255,.07),0 1px 3px rgba(1,4,9,.32),0 6px 16px rgba(1,4,9,.26);
-  --gl-ctl:inset 0 var(--bw-1) 0 rgba(255,255,255,.1),0 1px 2px rgba(1,4,9,.36),0 3px 8px rgba(1,4,9,.26);
-  --gl-lift:inset 0 var(--bw-1) 0 rgba(255,255,255,.16),0 4px 10px rgba(1,4,9,.38),0 14px 30px rgba(1,4,9,.34);
+  /* no shadows: a surface has only its light along the top edge */
+  --sk-cardshadow:inset 0 var(--bw-1) 0 var(--glass-edge-top);
+  --sk-openshadow:inset 0 var(--bw-1) 0 var(--glass-edge-top);
+  --sk-lift:inset 0 var(--bw-1) 0 var(--glass-edge-top);
+  --sk-pile:var(--sk-noshadow);
   --sk-btshadow:none; --sk-icoshadow:none;
-  --sk-fieldshadow:inset 0 1px 3px rgba(1,4,9,.4);
-  --sk-edgehi:rgba(255,255,255,.11);
-  --sk-icobg:rgba(240,246,252,.05); --sk-icoborder:var(--bw-1) solid rgba(240,246,252,.06); --sk-icohover:rgba(240,246,252,.05);
-  --sk-tilebg:rgba(240,246,252,.04); --sk-tileborder:var(--bw-1) solid rgba(240,246,252,.09); --sk-tilerad:var(--r-md); --sk-tileshadow:var(--gl-raise);
+  --sk-edgehi:rgba(255,255,255,.17);
+  /* pointed at, only a border lights up */
+  --sk-icobg:rgba(240,246,252,.05); --sk-icoborder:var(--bw-1) solid rgba(240,246,252,.06); --sk-icohover:var(--sk-icobg);
+  --sk-tilebg:rgba(240,246,252,.03); --sk-tileborder:var(--bw-1) solid rgba(240,246,252,.09); --sk-tilerad:var(--r-md); --sk-tileshadow:none;
   --sk-fieldbg:rgba(1,4,9,.34); --sk-fieldborder:var(--bw-1) solid rgba(240,246,252,.13); --sk-fieldrad:var(--r-md);
   --sk-btaltbg:rgba(240,246,252,.08); --sk-btaltborder:var(--bw-1) solid rgba(240,246,252,.07); --sk-btrad:var(--r-md);
   --sk-popbg:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom)); --sk-popborder:var(--bw-1) solid var(--glass-ring);
-  --sk-popshadow:var(--glass-shadow),inset 0 var(--bw-1) 0 var(--glass-edge-top);
+  --sk-popshadow:inset 0 var(--bw-1) 0 var(--glass-edge-top);
   --sk-popblur:blur(var(--glass-frost)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) contrast(var(--glass-contrast));
   --veil:0%;
 }
 /* over a poster the header's words keep their contrast */
 :root:not([data-skin]) header{text-shadow:0 1px 2px rgba(1,4,9,.55)}
 /* rows stand apart as raised strips, never on a hairline */
-:root:not([data-skin]) :is(.nrow,.htr){border-top:0;margin-top:var(--sp-8);padding-inline:var(--sp-16);border-radius:var(--r-md);background:rgba(240,246,252,.035);box-shadow:var(--gl-raise)}
+:root:not([data-skin]) :is(.nrow,.htr){border-top:0;margin-top:var(--sp-8);padding-inline:var(--sp-16);border-radius:var(--r-md);background:rgba(240,246,252,.035)}
 :root:not([data-skin]) .hoodwin .nlist{row-gap:0}
-:root:not([data-skin]) .evts > li:not(.empty){background:rgba(240,246,252,.03);box-shadow:var(--gl-raise)}
-:root:not([data-skin]) :is(.seg,.chip,.tag,.badge,.tile,.mtusz,.wsvc,.hdstat,.sktile.on){box-shadow:var(--gl-raise)}
-:root:not([data-skin]) .seg > .ind,:root:not([data-skin]) .setnav > .ind{box-shadow:var(--gl-ctl)}
-/* buttons stay flat: pointed at, they change colour a little, nothing else */
+/* its watches' corners: a share of their smaller side, the same as its sample (app.js, cardRound) */
+:root:not([data-skin]),[data-skinprev="glass"]{--sk-radk:.2}
+:root:not([data-skin]) [data-skinprev]:not([data-skinprev="glass"]),:root[data-skin]{--sk-radk:0}
+:is(#cards > .card,.card.cghost,.skcard)[style*="--crad"]{border-radius:var(--crad)}
+:root:not([data-skin]) .evts > li:not(.empty){background:rgba(240,246,252,.03)}
+/* what can be clicked answers the pointer with its border lighting up, and nothing else */
+:root:not([data-skin]) :is(.hicon,.btn,.tb,.minibtn,.pcol,.mo .x,.dclose,.rail .ri,.rchev,.hsplit,.wbtn,.chip,.seg > button,.evts > li:not(.empty)){outline:var(--bw-1) solid transparent;outline-offset:calc(var(--bw-1) * -1)}
+:root:not([data-skin]) :is(.hicon,.btn,.tb,.minibtn,.pcol,.mo .x,.dclose,.rail .ri,.rchev,.hsplit,.wbtn,.chip,.seg > button,.evts > li:not(.empty)):hover{outline-color:var(--lineHover)}
+:root:not([data-skin]) .btn:hover{filter:none}
+:root:not([data-skin]) :is(.rail .ri,.rchev):hover{background:none}
+:root:not([data-skin]) .hsplit button:hover{background:none}
+:root:not([data-skin]) .sheet > .g-shadow{display:none}
 :root:not([data-skin]) .card.open .tag{background:var(--panel)}
 :root:not([data-skin]) .hop .node{background:var(--elev)}
 
@@ -2409,7 +2414,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --txt:#1a1612; --mute:#43392f; --dim:#6e6054; --off:#a89a8c; --logoInk:#1a1612; --muteInk:#fcfbf7;
   --fast:#1a1612; --fastInk:#1a1612; --fastBg:transparent; --slow:#1a1612; --slowInk:#1a1612; --slowBg:rgba(26,22,18,.07);
   --bad:#1a1612; --badInk:#1a1612; --badBg:rgba(26,22,18,.12); --slowWash:rgba(26,22,18,.05); --badWash:rgba(26,22,18,.09);
-  --info:#1a1612; --infoInk:#1a1612; --infoBg:rgba(26,22,18,.07); --btnFill:#1a1612; --btnTxt:#fcfbf7;
+  --info:#1a1612; --infoInk:#1a1612; --infoBg:rgba(26,22,18,.07); --btnFill:#1a1612; --btnTxt:#fcfbf7; --new:#1a1612;
   --sbThumb:rgba(26,22,18,.25); --sbThumbHover:rgba(26,22,18,.45);
   --sk-bg:#fcfbf7;
   --sk-tex:repeating-linear-gradient(0deg,rgba(26,22,18,.03) 0 1px,transparent 1px 28px);
@@ -2499,8 +2504,8 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
      glow the same width all round, narrower than the gap between two */
   --sk-cardbg:transparent; --sk-cardopen:#07040d; --sk-rad:16px; --sk-gap:20px;
   --sk-cardborder:2px solid #dffdff;
-  --sk-cardshadow:0 0 1px 0 rgba(255,255,255,.95), 0 0 4px 0 rgba(110,243,255,1), 0 0 10px 1px rgba(110,243,255,.7), 0 0 22px 2px rgba(110,243,255,.28);
-  --sk-edgehi:#e6feff; --sk-lift:0 26px 54px rgba(0,0,0,.75); --sk-pile:0 -4px 24px rgba(0,0,0,.6);
+  --sk-cardshadow:0 0 1.5px 0 #fff, 0 0 5px 0 rgba(110,243,255,1), 0 0 11px 1px rgba(110,243,255,.85), 0 0 18px 2px rgba(110,243,255,.42);
+  --sk-edgehi:#e6feff; --sk-lift:0 0 54px rgba(0,0,0,.75); --sk-pile:0 0 24px rgba(0,0,0,.6);
   --sk-railbg:transparent;
   --sk-okbg:transparent; --sk-okink:#7dffd0; --sk-okborder:1.5px solid rgba(125,255,208,.55); --sk-pillrad:99px;
   /* a button glows from what is on it, its icon or its word; its edge only frames it */
@@ -2511,8 +2516,8 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
      through, and its glow is the same on every side */
   --sk-winbg:#07040d; --sk-winblur:none;
   --sk-winborder:1.5px solid rgba(255,236,170,.95); --sk-winrad:18px;
-  --sk-winshadow:0 0 1px rgba(255,255,255,.9), 0 0 6px rgba(255,227,110,.9), 0 0 16px rgba(255,227,110,.5), 0 0 40px rgba(255,227,110,.22),
-    inset 0 0 6px rgba(255,227,110,.35), 0 0 80px rgba(0,0,0,.8);
+  --sk-winshadow:0 0 1.5px #fff, 0 0 5px rgba(255,227,110,1), 0 0 12px 1px rgba(255,227,110,.8), 0 0 22px 2px rgba(255,227,110,.4),
+    inset 0 0 8px rgba(255,227,110,.4), 0 0 80px rgba(0,0,0,.8);
   --sk-btbg:transparent; --sk-btink:#6ef3ff; --sk-btborder:1.5px solid rgba(110,243,255,.45); --sk-btrad:99px;
   --sk-btaltbg:transparent; --sk-btaltborder:1.5px solid rgba(160,140,186,.4);
   --sk-btshadow:none;
@@ -2520,7 +2525,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --sk-tileshadow:0 0 6px rgba(110,243,255,.25), inset 0 0 6px rgba(110,243,255,.1);
   --sk-fieldbg:transparent; --sk-fieldborder:1.5px solid rgba(110,243,255,.55); --sk-fieldrad:10px;
   --sk-fieldshadow:0 0 7px rgba(110,243,255,.3), inset 0 0 5px rgba(110,243,255,.12);
-  --sk-popbg:#07040d; --sk-popshadow:0 0 1px rgba(255,255,255,.85), 0 0 6px rgba(255,227,110,.8), 0 0 18px rgba(255,227,110,.35), 0 0 50px rgba(0,0,0,.75); --sk-poprad:14px;
+  --sk-popbg:#07040d; --sk-popshadow:0 0 1.5px #fff, 0 0 5px rgba(255,227,110,.95), 0 0 12px 1px rgba(255,227,110,.6), 0 0 50px rgba(0,0,0,.75); --sk-poprad:14px;
   /* the chart is the same tube, drawn a little thinner than an edge */
   --sk-lnw:1.2; --sk-glow:4; --sk-core:rgba(255,255,255,.85);
   --sk-fill:none; --sk-warnfill:none; --sk-badfill:none;
@@ -2545,25 +2550,25 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
 :root[data-skin="neon"] .htabs.has-ind > i.ind{box-shadow:none}
 :root[data-skin="neon"] .htabs > .ind::after{background:#e6feff; box-shadow:0 0 4px #fff, 0 0 12px rgba(110,243,255,.7)}
 :root[data-skin="neon"] :is(hr,.rail hr){border-top-color:rgba(190,250,255,.35); box-shadow:0 0 6px rgba(110,243,255,.3)}
-:root[data-skin="neon"] .nm,[data-skinprev="neon"] .skn{color:#9ff7ff; text-shadow:0 0 7px rgba(110,243,255,.75); text-transform:uppercase; letter-spacing:.17em; font-weight:600}
+:root[data-skin="neon"] .nm,[data-skinprev="neon"] .skn{color:#9ff7ff; text-shadow:0 0 2px #fff, 0 0 8px rgba(110,243,255,.9), 0 0 18px rgba(110,243,255,.5); text-transform:uppercase; letter-spacing:.17em; font-weight:600}
 :root[data-skin="neon"] :is(.mo h2 .ttl,.sechead,.panel h3,.thead b,.pname){text-transform:uppercase; letter-spacing:.1em}
-:root[data-skin="neon"] :is(.sechead,.panel h3,.thead b,.akind .atx b,.egg b,.relhead b,.rail .rt b){color:#9ff7ff; text-shadow:0 0 2px #fff, 0 0 8px rgba(110,243,255,.8)}
+:root[data-skin="neon"] :is(.sechead,.panel h3,.thead b,.akind .atx b,.egg b,.relhead b,.rail .rt b){color:#9ff7ff; text-shadow:0 0 2px #fff, 0 0 8px rgba(110,243,255,.95), 0 0 18px rgba(110,243,255,.55)}
 /* a slow or down box is lit in its own colour, in every state it is in */
 :root[data-skin="neon"] .card.k-warn,[data-skinprev="neon"] .skcard.warn{--_g:255,227,110}
 :root[data-skin="neon"] .card.k-bad,[data-skinprev="neon"] .skcard.bad{--_g:255,94,168}
 :root[data-skin="neon"] .card.k-warn,:root[data-skin="neon"] .card.k-bad,
 [data-skinprev="neon"] .skcard.warn,[data-skinprev="neon"] .skcard.bad{
   --sk-cardborder:2px solid #fff; --sk-edgehi:#fff;
-  --sk-cardshadow:0 0 1px 0 rgba(255,255,255,.9), 0 0 4px 0 rgba(var(--_g),.95), 0 0 9px 1px rgba(var(--_g),.55)}
+  --sk-cardshadow:0 0 1.5px 0 #fff, 0 0 5px 0 rgba(var(--_g),1), 0 0 11px 1px rgba(var(--_g),.8), 0 0 18px 2px rgba(var(--_g),.4)}
 :root[data-skin="neon"] .card.k-warn .nm,:root[data-skin="neon"] .card.k-bad .nm,
-[data-skinprev="neon"] .skcard.warn .skn,[data-skinprev="neon"] .skcard.bad .skn{color:rgb(var(--_g)); text-shadow:0 0 7px rgba(var(--_g),.8)}
+[data-skinprev="neon"] .skcard.warn .skn,[data-skinprev="neon"] .skcard.bad .skn{color:rgb(var(--_g)); text-shadow:0 0 2px #fff, 0 0 8px rgba(var(--_g),.9), 0 0 18px rgba(var(--_g),.5)}
 /* the tube: a white-hot core inside a coloured halo, and now and then a buzz (skins.js, BUZZ) */
 :root[data-skin="neon"] .now,[data-skinprev="neon"] .skp{
   text-shadow:0 0 3px #fff, 0 0 10px currentColor, 0 0 24px currentColor, 0 0 50px currentColor}
 :root[data-skin="neon"] .bin.hot{border-color:#ff5ea8; box-shadow:0 0 2px #fff, 0 0 10px rgba(255,94,168,.9), 0 0 28px rgba(255,94,168,.45), inset 0 0 12px rgba(255,94,168,.25)}
 :root[data-skin="neon"] .bin.hot .binic{background:transparent; color:#ff5ea8; box-shadow:inset 0 0 0 1.5px #ff5ea8, 0 0 10px rgba(255,94,168,.8)}
 :root[data-skin="neon"] .panel.collapsed .tdot{box-shadow:0 0 2px #fff, 0 0 8px currentColor, 0 0 20px currentColor; color:#ff5ea8}
-:root[data-skin="neon"] .mo h2 .ttl{color:#ffe36e; text-shadow:0 0 3px #fff, 0 0 12px rgba(255,227,110,1), 0 0 30px rgba(255,227,110,.6)}
+:root[data-skin="neon"] .mo h2 .ttl{color:#ffe36e; text-shadow:0 0 3px #fff, 0 0 10px rgba(255,227,110,1), 0 0 24px rgba(255,227,110,.8), 0 0 44px rgba(255,227,110,.45)}
 /* a button's light is its word or its icon */
 :root[data-skin="neon"] :is(.btn,.tb,.minibtn,.hslab,.seg button){text-shadow:0 0 2px #fff, 0 0 8px currentColor, 0 0 16px currentColor}
 :root[data-skin="neon"] :is(.hicon,.btn,.hsplit,.pcol,.mo .x,.dclose,.minibtn,.tb) svg.ic{filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px currentColor) drop-shadow(0 0 12px currentColor)}
@@ -2581,7 +2586,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --txt:#1c1c1a; --mute:#4a4a46; --dim:#7b7a74; --off:#b0aea5; --logoInk:#1c1c1a; --muteInk:#f4f1e9;
   --fast:#1c1c1a; --fastInk:#1c1c1a; --fastBg:transparent; --slow:#1c1c1a; --slowInk:#1c1c1a; --slowBg:rgba(28,28,26,.07);
   --bad:#a81f16; --badInk:#a81f16; --badBg:rgba(168,31,22,.08); --slowWash:rgba(28,28,26,.07); --badWash:rgba(168,31,22,.07);
-  --info:#1c1c1a; --infoInk:#1c1c1a; --infoBg:rgba(28,28,26,.06); --btnFill:#a81f16; --btnTxt:#f6f3eb;
+  --info:#1c1c1a; --infoInk:#1c1c1a; --infoBg:rgba(28,28,26,.06); --btnFill:#a81f16; --btnTxt:#f6f3eb; --new:#1c1c1a;
   --sbThumb:rgba(28,28,26,.22); --sbThumbHover:rgba(28,28,26,.4);
   --sk-bg:
     radial-gradient(50% 36% at 26% 18%,rgba(40,44,48,.09),transparent 72%),
@@ -2632,7 +2637,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
 :root[data-skin="ink"] .spgrade.k-ok .sp5 i.on{background:#1c1c1a} :root[data-skin="ink"] .spgrade.k-warn .sp5 i.on{background:#9a6a12} :root[data-skin="ink"] .spgrade.k-bad .sp5 i.on{background:#a81f16}
 /* the alert's mark in each look */
 :root:not([data-skin]) .notice .nmark{--sk-nmarkbg:linear-gradient(180deg,color-mix(in srgb,var(--k) 24%,transparent),color-mix(in srgb,var(--k) 12%,transparent));
-  --sk-nmarkshadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 16px color-mix(in srgb,var(--k) 30%,transparent)}
+  --sk-nmarkshadow:inset 0 1px 0 rgba(255,255,255,.12)}
 :root[data-skin="doodle"] .notice .nmark{border:2px solid transparent; border-image:var(--rough-once) 14 / 14px / 2px round; --sk-nmarkbg:transparent}
 :root[data-skin="doodle"] .notice.k-bad{--k:#b3261e; --ki:#b3261e}
 :root[data-skin="slab"] .notice .nmark{--sk-nmarkbg:var(--infoBg); --sk-nmarkink:#0a0a0a; --sk-nmarkborder:2px solid #000; --sk-nmarkshadow:2px 2px 0 #000}

@@ -23,9 +23,9 @@ function planetImg(id){ return (window.PLANETURI && PLANETURI[id]) || "img/plane
 /* The boxes a welcome can put on the board. Every host here is one the thing's
    own client talks to, and the same everywhere in the world. */
 var WBOX = {
-  router:   {name:"Your router", host:"", dyn:"gateway", group:"LOCAL", highMs:50, probe:"icmp", port:0,
+  router:   {name:"Your Router", host:"", dyn:"gateway", group:"LOCAL", highMs:50, probe:"icmp", port:0,
              why:"Your own router. If this wobbles, nothing past it can be trusted."},
-  isp:      {name:"Your internet provider", host:"", dyn:"isp", group:"NEARBY", highMs:150, probe:"icmp", port:0,
+  isp:      {name:"Your Internet Provider", host:"", dyn:"isp", group:"NEARBY", highMs:150, probe:"icmp", port:0,
              why:"The first machine outside your house. Where your provider's part starts."},
   cloudflare:{name:"Cloudflare", host:"1.1.1.1", group:"INTERNET", highMs:250, probe:"icmp", port:0,
              why:"A landmark on the wider internet. If it answers, the internet works."},
@@ -37,9 +37,9 @@ var WBOX = {
              why:"A second landmark that answers inside China."},
   steam:    {name:"Steam", host:"api.steampowered.com", group:"STEAM", highMs:400, probe:"tcp", port:443,
              why:"Steam itself: the store, your friends list and the login."},
-  relay:    {name:"Closest Valve relay", host:"", dyn:"relay", group:"GAME", highMs:120, probe:"icmp", port:0,
+  relay:    {name:"Closest Valve Relay", host:"", dyn:"relay", group:"GAME", highMs:120, probe:"icmp", port:0,
              why:"The fastest of Valve's game relays from where you are. CS2, Dota 2 and PUBG matches run through these."},
-  xbox:     {name:"Xbox network", host:"title.mgt.xboxlive.com", group:"PLATFORM", highMs:300, probe:"tcp", port:443,
+  xbox:     {name:"Xbox Network", host:"title.mgt.xboxlive.com", group:"PLATFORM", highMs:300, probe:"tcp", port:443,
              why:"Microsoft's games sign in and find matches through the Xbox network."},
   psn:      {name:"PlayStation Network", host:"auth.api.sonyentertainmentnetwork.com", group:"PLATFORM", highMs:300, probe:"tcp", port:443,
              why:"Sony's account service, which its PC games sign in to."},
@@ -63,7 +63,7 @@ var WBOX = {
              why:"Mojang's sign-in service, which every Minecraft server checks you against."},
   roblox:   {name:"Roblox", host:"gamejoin.roblox.com", group:"GAME", highMs:300, probe:"tcp", port:443,
              why:"Where Roblox sends you when you join a game."},
-  discord:  {name:"Discord voice", host:"discord.media", group:"VOICE", highMs:150, probe:"tcp", port:443,
+  discord:  {name:"Discord Voice", host:"discord.media", group:"VOICE", highMs:150, probe:"tcp", port:443,
              why:"Where your voice goes when you play with friends."}
 };
 /* The games, in the order they are offered. app: its Steam app, for its

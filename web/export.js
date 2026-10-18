@@ -38,7 +38,11 @@ function exportReport(){
   var t = cfg[detailKey]; if (!t) return null;
   var e = els[detailKey], all = (detailHist && detailHist.length ? detailHist : e.buf) || [];
   var n = Math.max(2, Math.round(detailMins * 60)), vals = all.slice(-n);
-  var end = new Date(), start = new Date(end.getTime() - (vals.length - 1) * 1000);
+  var end = new Date((lastData && lastData._at) || Date.now()), start = new Date(end.getTime() - (vals.length - 1) * 1000);
+  /* the chart exactly as it is drawn on screen this moment, on the look's own ground */
+  var snap = document.createElement("canvas"); snap.width = e.cv.width; snap.height = e.cv.height;
+  var bg = rgbOf(MO.tok("--bg")), sg = snap.getContext("2d");
+  sg.fillStyle = "rgb(" + bg.slice(0, 3).join(",") + ")"; sg.fillRect(0, 0, snap.width, snap.height); sg.drawImage(e.cv, 0, 0);
   var ok = vals.filter(function(v){ return v != null && v >= 0; }), lost = vals.filter(function(v){ return v != null && v < 0; }).length;
   var sorted = ok.slice().sort(function(a, b){ return a - b; });
   var avg = ok.length ? Math.round(ok.reduce(function(a, b){ return a + b; }, 0) / ok.length) : null;
@@ -59,7 +63,7 @@ function exportReport(){
   var conn = lk.type ? (lk.type === "Wi-Fi" ? "Wi-Fi" + (lk.signal >= 0 ? ", signal " + lk.signal + "%" : "") : "Cable") +
              (lk.speed ? ", link " + lk.speed : "") + (lk.vpn ? ", through a VPN (" + lk.vpn + ")" : ", no VPN") : "not known";
   return {
-    t:t, vals:vals, n:n, start:start, end:end,
+    t:t, vals:vals, n:n, start:start, end:end, snap:snap,
     title:"Ping From This PC To " + t.name + (t.name !== t.host ? " (" + t.host + ")" : ""),
     period:"Measured once a second by Nitpick, from " + clockS(start) + " to " + clockS(end) + " on " + dayWords(end) + " (" + zoneWords(end) + ")" +
            (start.toDateString() !== end.toDateString() ? ", starting the day before" : "") + ".",
@@ -78,6 +82,11 @@ function exportReport(){
    box's (the speed test, the quiet monitor) brings its own chart as R.draw. */
 function exportChart(g, R, C, x0, y0, w, h){
   if (R.draw) return R.draw(g, C, x0, y0, w, h);
+  if (R.snap){
+    var k = Math.min(w / R.snap.width, h / R.snap.height), sw = R.snap.width * k, sh = R.snap.height * k;
+    g.drawImage(R.snap, x0 + (w - sw) / 2, y0 + (h - sh) / 2, sw, sh);
+    return;
+  }
   var t = R.t, vals = R.vals, n = R.n, hi = t.highMs;
   var padL = 64, padB = 34, padT = 10, padR = 12, iw = w - padL - padR, ih = h - padT - padB;
   var peak = Math.max(10, hi * 1.15); vals.forEach(function(v){ if (v > peak) peak = v; }); peak *= 1.12;
@@ -241,5 +250,6 @@ function saveMenu(b, report){
 }
 (function wireExport(){
   var b = document.getElementById("dSave"); if (!b) return;
-  b.addEventListener("click", function(){ saveMenu(b); });
+  /* what is saved is what was on screen when the button was pressed */
+  b.addEventListener("click", function(){ var R = exportReport(); saveMenu(b, function(){ return R; }); });
 })();
