@@ -7,6 +7,11 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.10.2 — Moving the window keeps its content
+
+- Fixed the window going empty while you drag it around by its header.
+  Everything stays visible and in place for the whole move.
+
 ## 2.10.1 — Snapping fills the window, and Iris Valmont is all glass
 
 - Snapping the window with Windows (to a half, a quarter, or the top to
