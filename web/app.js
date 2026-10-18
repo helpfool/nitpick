@@ -2326,8 +2326,9 @@ function render(d){
 function runFor(hms){
   var p = String(hms || "").split(":").map(Number);
   if (p.length !== 3 || p.some(isNaN)) return hms || "-";
-  if (p[0]) return p[0] + "h " + p[1] + "m";
-  if (p[1]) return p[1] + "m";
+  /* down to the second, so it is plainly alive */
+  if (p[0]) return p[0] + "h " + p[1] + "m " + p[2] + "s";
+  if (p[1]) return p[1] + "m " + p[2] + "s";
   return p[2] + "s";
 }
 /* narrow, the header drops what it must, in order, rather than cut anything */
@@ -3723,6 +3724,7 @@ function growCard(e, open, done){
     c.querySelector(".x-tools").appendChild($("dTools"));
     c.appendChild($("dActs"));
     lay.appendChild(c);
+    if (!c.querySelector(":scope > .gl")) c.insertAdjacentHTML("afterbegin", glassLayers());
     c.classList.add("open");
     to = detailRect(); placeCard(c, to);
     if (veilBuild(from)) veilPlate(c, to);
@@ -3754,7 +3756,7 @@ function growCard(e, open, done){
   anims.push(ghost.animate(open ? [{transform:"none"}, {transform:moved}] : [{transform:moved}, {transform:"none"}], opt));
   anims.push(ghost.animate(open ? [{opacity:1}, {opacity:0, offset:.35}, {opacity:0}] : [{opacity:0}, {opacity:0, offset:.65}, {opacity:1}], opt));
   Array.prototype.forEach.call(c.children, function(x){
-    if (x.classList.contains("gfrom")) return;
+    if (x.classList.contains("gfrom") || x.classList.contains("gl")) return;
     anims.push(x.animate(open ? [{opacity:0}, {opacity:0, offset:.45}, {opacity:1}] : [{opacity:1}, {opacity:0, offset:.35}, {opacity:0}], opt));
   });
   var glass = c.classList.contains("gshell") ? cardGlassFrom(c, big, small, !open) : null;
@@ -4520,7 +4522,9 @@ function panelLabel(id){
    content leaves, and the sheet reshapes; coming back, the reverse. */
 var sheet = document.createElement("div");
 sheet.className = "sheet"; sheet.setAttribute("aria-hidden", "true");
-sheet.innerHTML = ["shadow", "base", "frost1", "frost2", "tint", "plate", "sheen", "edge", "grain", "solid"].map(function(k){ return '<i class="g-' + k + '"></i>'; }).join("");
+/* the glass's layers, back to front; an open watch carries the same ones (style.css) */
+function glassLayers(){ return ["shadow", "base", "frost1", "frost2", "tint", "plate", "sheen", "edge", "grain", "solid"].map(function(k){ return '<i class="gl g-' + k + '"></i>'; }).join(""); }
+sheet.innerHTML = glassLayers();
 document.body.appendChild(sheet);
 var sheetAnim = 0, sheetFor = "";
 /* the glass's grain: one tile of noise, made once */
@@ -4535,10 +4539,14 @@ var sheetAnim = 0, sheetFor = "";
 })();
 /* the sheen follows the pointer across the window, unless nothing may move */
 document.addEventListener("pointermove", function(ev){
-  if (!sheetFor || MO.still()) return;
-  var r = sheet.getBoundingClientRect(); if (!r.width) return;
-  sheet.style.setProperty("--mx", ((ev.clientX - r.left) / r.width * 100).toFixed(1) + "%");
-  sheet.style.setProperty("--my", ((ev.clientY - r.top) / r.height * 100).toFixed(1) + "%");
+  if (MO.still()) return;
+  var c = detailKey && els[detailKey] && els[detailKey].card;
+  [sheetFor ? sheet : null, c].forEach(function(g){
+    if (!g) return;
+    var r = g.getBoundingClientRect(); if (!r.width) return;
+    g.style.setProperty("--mx", ((ev.clientX - r.left) / r.width * 100).toFixed(1) + "%");
+    g.style.setProperty("--my", ((ev.clientY - r.top) / r.height * 100).toFixed(1) + "%");
+  });
 }, {passive:true});
 /* which window the sheet is drawn for: glass, or an open box's own surface */
 function sheetIs(id){ sheetFor = id; if (id) sheet.dataset.win = id; }
@@ -4788,7 +4796,7 @@ function veilBuild(slot){
 /* the open card's plate: the dark, frosted as its glass frosts what is behind it */
 function veilPlate(c, r){
   if (skinNow() !== "glass" || !veil.used || !veil.plate) return;
-  c.style.setProperty("--gopos", (-r.l) + "px " + (-r.t) + "px");
+  c.style.setProperty("--gsat", (-r.l) + "px " + (-r.t) + "px");
   var p = veil.patch, img = "none", at = "0 0", sz = "0 0";
   if (p){
     /* round the slot, the plate made again from the mended dark, small enough to write at once */
@@ -6213,7 +6221,7 @@ document.addEventListener("keydown", function(ev){
 window.addEventListener("resize", function(){ whenSized("layout", function(){ Object.keys(els).forEach(function(k){ els[k].lastSample = -1; }); if (built) layout(order.length); }); });
 window.addEventListener("resize", function(){ whenSized("poster", bakePoster); });
 
-fillIcons(); enhanceNumbers(); enhanceSelects(); shapeModals(); fitScrolls(); watchSheet();
+fillIcons(); enhanceNumbers(); enhanceSelects(); shapeModals(); fitScrolls(); scrollFades(); tips(); watchSheet();
 indicator($("tabs"), "button.on");
 var setNavInd = indicator($("setNav"), "button.on", true);
 indicator($("aTabs"), "button.on");

@@ -103,19 +103,30 @@ function swapText(el, text){
 }
 
 /* ---- scrolling only when it has to ----
-   A box marked data-fit scrolls only when its content is taller than it.
-   Its scrollbar's room is always kept (style.css), so this only says
-   whether there is anything to scroll, and never touches the box while it
-   is being scrolled or dragged. Dialogs grow instead; see followHeight. */
+   A box marked data-fit scrolls only when its content is taller than it,
+   and never touches the box while it is being scrolled. Dialogs grow
+   instead; see followHeight. */
 var SLACK = 24;
+/* no scrollbar anywhere: an end fades while there is more past it */
+function fadeEdges(el, on){
+  var f = MO.px("--fade"), more = on !== false && el.scrollHeight - el.clientHeight > 1;
+  el.classList.toggle("faded", more);
+  el.style.setProperty("--ft", more && el.scrollTop > 1 ? f + "px" : "0px");
+  el.style.setProperty("--fb", more && el.scrollTop + el.clientHeight < el.scrollHeight - 1 ? f + "px" : "0px");
+}
+/* everything else that scrolls, wherever and whenever it is made */
+var FADES = ".termbody,.sppane,.wscroll,.wframe,.mbub.tall,.mlist,.typed";
+function scrollFades(){
+  document.addEventListener("scroll", function(e){ if (e.target.matches && e.target.matches(FADES)) fadeEdges(e.target); }, true);
+  var t = 0, all = function(){ t = 0; document.querySelectorAll(FADES).forEach(function(el){ fadeEdges(el); }); };
+  var soon = function(){ if (!t) t = setTimeout(all, 150); };
+  new MutationObserver(soon).observe(document.body, {childList:true, subtree:true});
+  window.addEventListener("resize", soon);
+  soon();
+}
 function fitScroll(el){
   var queued = false;
-  /* the ends fade where there is more to see past them */
-  var edges = function(){
-    var f = MO.px("--sp-24"), on = el.classList.contains("scrolls");
-    el.style.setProperty("--ft", on && el.scrollTop > 1 ? f + "px" : "0px");
-    el.style.setProperty("--fb", on && el.scrollTop + el.clientHeight < el.scrollHeight - 1 ? f + "px" : "0px");
-  };
+  var edges = function(){ fadeEdges(el, el.classList.contains("scrolls")); };
   var run = function(){
     queued = false;
     if (!el.offsetParent) return;
@@ -374,4 +385,56 @@ function morphMenu(trigger, opts, onPick, cls){
   }, 0);
   openMenu = {close:close, el:list};
   return openMenu;
+}
+
+/* ---- tooltips: ours, never the system's ----
+   A title becomes data-tt the moment it is set, so the system never shows
+   its own. Ours arrives after a short rest, and at once for the next thing
+   while one is up or has only just gone. */
+var TIPWAIT = 250, TIPCHAIN = 500;
+function tips(){
+  var tip = document.createElement("div"); tip.className = "tip"; tip.setAttribute("role", "tooltip");
+  document.body.appendChild(tip);
+  var cur = null, t = 0, gone = -1e9;
+  var take = function(el){
+    var v = el.getAttribute("title"); if (v === null) return;
+    if (v) el.dataset.tt = v; else delete el.dataset.tt;
+    el.removeAttribute("title");
+    if (el === cur && tip.classList.contains("on")) tip.textContent = v;
+  };
+  document.querySelectorAll("[title]").forEach(take);
+  new MutationObserver(function(list){
+    list.forEach(function(m){
+      if (m.type === "attributes"){ take(m.target); return; }
+      m.addedNodes.forEach(function(n){ if (n.nodeType === 1){ take(n); n.querySelectorAll("[title]").forEach(take); } });
+    });
+  }).observe(document.documentElement, {attributes:true, attributeFilter:["title"], childList:true, subtree:true});
+  /* under it, or over it when there is no room below; never past the window's edge */
+  var place = function(el){
+    var r = el.getBoundingClientRect(), g = MO.px("--sp-8"), w = tip.offsetWidth, h = tip.offsetHeight;
+    var x = Math.max(g, Math.min(innerWidth - w - g, r.left + r.width / 2 - w / 2)), y = r.bottom + g;
+    if (y + h > innerHeight - g) y = Math.max(g, r.top - g - h);
+    tip.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)";
+  };
+  var hide = function(){
+    clearTimeout(t);
+    if (tip.classList.contains("on")) gone = performance.now();
+    tip.classList.remove("on"); cur = null;
+  };
+  document.addEventListener("pointerover", function(ev){
+    var el = ev.target.closest ? ev.target.closest("[data-tt]") : null;
+    if (el === cur) return;
+    var chain = tip.classList.contains("on") || performance.now() - gone < TIPCHAIN;
+    hide();
+    if (!el) return;
+    cur = el;
+    var show = function(){
+      if (cur !== el || !el.isConnected || !el.dataset.tt) return;
+      tip.textContent = el.dataset.tt; place(el); tip.classList.add("on");
+    };
+    if (chain) show(); else t = setTimeout(show, TIPWAIT);
+  });
+  document.addEventListener("pointerdown", hide, true);
+  document.addEventListener("scroll", hide, true);
+  window.addEventListener("blur", hide);
 }
