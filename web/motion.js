@@ -190,14 +190,19 @@ function followHeight(box, inner, cap){
 
 /* ---- a travelling indicator: the selected item's background moves to the
    next one instead of vanishing here and appearing there ---- */
-/* put(true) places it at once, with no travel: for a row just shown */
-function indicator(row, sel){
+/* put(true) places it at once, with no travel: for a row just shown. follow:
+   it goes to whatever the pointer is on, so a click lands where it already is */
+function indicator(row, sel, follow){
   var ind = document.createElement("i"); ind.className = "ind"; ind.setAttribute("aria-hidden", "true");
   row.insertBefore(ind, row.firstChild);
   row.classList.add("has-ind");
-  var placed = false;
+  var placed = false, over = null;
+  if (follow){
+    row.addEventListener("pointerover", function(ev){ var b = ev.target.closest && ev.target.closest("button"); if (b && b.parentNode === row && b !== over){ over = b; put(); } });
+    row.addEventListener("pointerleave", function(){ if (over){ over = null; put(); } });
+  }
   var put = function(now){
-    var on = row.querySelector(sel);
+    var on = over || row.querySelector(sel);
     if (!on || !on.offsetWidth){ ind.style.opacity = "0"; return; }
     ind.style.opacity = "1";
     var t = "translate3d(" + on.offsetLeft + "px," + on.offsetTop + "px,0)";

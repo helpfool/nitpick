@@ -98,7 +98,6 @@
   --rise:16px;         /* how far something arriving travels into place */
   --sink:8px;          /* how far something leaving drifts away */
   --stagger:30ms;      /* between the items of one group, top to bottom */
-  --recede:0.985;      /* the board behind a dialog */
   --press:1.015;       /* something pulled: barely larger */
   --hold-grow:1.02;    /* a card being held: a slow creep, most of the way to the lift */
   --lifted:1.035;      /* and where it settles, lifted out of the board */
@@ -122,7 +121,7 @@
 /* Windows' animation effects off: nothing travels, things fade, quickly */
 @media (prefers-reduced-motion: reduce){
   :root{
-    --rise:0px; --sink:0px; --stagger:0ms; --recede:1; --press:1; --hold-grow:1; --lifted:1; --planet-hover:1; --wiggle:0deg; --pane-hold-grow:1; --pane-lifted:1;
+    --rise:0px; --sink:0px; --stagger:0ms; --press:1; --hold-grow:1; --lifted:1; --planet-hover:1; --wiggle:0deg; --pane-hold-grow:1; --pane-lifted:1;
     --dur-move:120ms; --dur-exit:100ms; --dur-enter:120ms; --dur-expand:120ms; --dur-open:120ms; --dur-data:120ms;
     --dur-grow:120ms; --dur-shrink:120ms; --dur-quick:100ms; --dur-quick-exit:80ms; --dur-pile:120ms;
   }

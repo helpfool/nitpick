@@ -73,11 +73,11 @@ var CATALOG = [
   ]
 },
 {
-  id:"platforms", name:"Game platforms", hint:"Stores, launchers and account services.",
+  id:"platforms", name:"Game Platforms", hint:"Stores, launchers and account services.",
   items:[
     {name:"Steam", host:"api.steampowered.com", group:"STEAM", highMs:400, probe:"tcp", port:443,
      note:"Steam's web API. If this is slow, the store and friends list will be too."},
-    {name:"Steam community", host:"steamcommunity.com", group:"STEAM", highMs:400, probe:"tcp", port:443,
+    {name:"Steam Community", host:"steamcommunity.com", group:"STEAM", highMs:400, probe:"tcp", port:443,
      note:"Profiles, the workshop and the market."},
     {name:"Epic Games", host:"account-public-service-prod.ol.epicgames.com", group:"PLATFORM", highMs:300, probe:"tcp", port:443,
      note:"The Epic account service every Epic game signs in through."},
@@ -99,11 +99,11 @@ var CATALOG = [
   ]
 },
 {
-  id:"voice", name:"Voice chat", hint:"Where your voice actually goes.",
+  id:"voice", name:"Voice Chat", hint:"Where your voice actually goes.",
   items:[
-    {name:"Discord voice", host:"discord.media", group:"VOICE", highMs:150, probe:"tcp", port:443,
+    {name:"Discord Voice", host:"discord.media", group:"VOICE", highMs:150, probe:"tcp", port:443,
      note:"Discord's voice network. One address worldwide - you always reach the nearest edge, so this is your real voice latency."},
-    {name:"Discord gateway", host:"gateway.discord.gg", group:"VOICE", highMs:200, probe:"tcp", port:443,
+    {name:"Discord Gateway", host:"gateway.discord.gg", group:"VOICE", highMs:200, probe:"tcp", port:443,
      note:"The connection that carries messages and presence."},
     {name:"TeamSpeak", host:"teamspeak.com", group:"VOICE", highMs:250, probe:"tcp", port:443,
      note:"TeamSpeak's own service. Servers are self-hosted - paste your server's address to watch it."},
@@ -114,7 +114,7 @@ var CATALOG = [
 {
   id:"dns", name:"DNS", hint:"The lookup step. Slow DNS feels like a slow everything.",
   items:[
-    {name:"Your own DNS", host:"", dyn:"resolver", group:"DNS", highMs:60, probe:"icmp", port:0,
+    {name:"Your Own DNS", host:"", dyn:"resolver", group:"DNS", highMs:60, probe:"icmp", port:0,
      note:"The resolver this machine was handed, usually by your router."},
     {name:"Cloudflare", host:"1.1.1.1", group:"DNS", highMs:120, probe:"icmp", port:0,
      note:"Cloudflare's public resolver."},
@@ -129,23 +129,23 @@ var CATALOG = [
 {
   id:"streaming", name:"Streaming", hint:"Upload paths. These are the endpoints OBS streams to.",
   items:[
-    {name:"Twitch ingest", host:"", group:"STREAM", highMs:200, probe:"tcp", port:1935,
+    {name:"Twitch Ingest", host:"", group:"STREAM", highMs:200, probe:"tcp", port:1935,
      note:"OBS sends RTMP to one of these. Pick the city you stream to.",
      regions:TWITCH_INGEST},
     {name:"YouTube RTMP", host:"a.rtmp.youtube.com", group:"STREAM", highMs:200, probe:"tcp", port:1935,
      note:"YouTube's primary RTMP ingest."},
-    {name:"YouTube RTMP backup", host:"b.rtmp.youtube.com", group:"STREAM", highMs:200, probe:"tcp", port:1935,
+    {name:"YouTube RTMP Backup", host:"b.rtmp.youtube.com", group:"STREAM", highMs:200, probe:"tcp", port:1935,
      note:"YouTube's backup ingest. OBS falls back to this one."},
     {name:"Twitch", host:"live.twitch.tv", group:"STREAM", highMs:250, probe:"tcp", port:443,
      note:"Watching Twitch, as opposed to streaming to it."}
   ]
 },
 {
-  id:"mine", name:"My network", hint:"Your own kit. Found automatically.",
+  id:"mine", name:"My Network", hint:"Your own kit. Found automatically.",
   items:[
-    {name:"My router", host:"", dyn:"gateway", group:"LOCAL", highMs:50, probe:"icmp", port:0,
+    {name:"My Router", host:"", dyn:"gateway", group:"LOCAL", highMs:50, probe:"icmp", port:0,
      note:"The router in your house. If this is unsteady, nothing past it can be trusted."},
-    {name:"My ISP's edge", host:"", dyn:"isp", group:"ROUTE", highMs:80, probe:"icmp", port:0,
+    {name:"My ISP's Edge", host:"", dyn:"isp", group:"ROUTE", highMs:80, probe:"icmp", port:0,
      note:"The first machine outside your house. This is where your ISP's responsibility starts."},
     {name:"My DNS", host:"", dyn:"resolver", group:"DNS", highMs:60, probe:"icmp", port:0,
      note:"The resolver your router handed this machine."}
@@ -210,4 +210,4 @@ var BRANDPATH = {
   "valorant":"M23.792 2.152a.252.252 0 0 0-.098.083c-3.384 4.23-6.769 8.46-10.15 12.69-.107.093-.025.288.119.265 2.439.003 4.877 0 7.316.001a.66.66 0 0 0 .552-.25c.774-.967 1.55-1.934 2.324-2.903a.72.72 0 0 0 .144-.49c-.002-3.077 0-6.153-.003-9.23.016-.11-.1-.206-.204-.167zM.077 2.166c-.077.038-.074.132-.076.205.002 3.074.001 6.15.001 9.225a.679.679 0 0 0 .158.463l7.64 9.55c.12.152.308.25.505.247 2.455 0 4.91.003 7.365 0 .142.02.222-.174.116-.265C10.661 15.176 5.526 8.766.4 2.35c-.08-.094-.174-.272-.322-.184z",
   "xbox":"M4.102 21.033C6.211 22.881 8.977 24 12 24c3.026 0 5.789-1.119 7.902-2.967 1.877-1.912-4.316-8.709-7.902-11.417-3.582 2.708-9.779 9.505-7.898 11.417zm11.16-14.406c2.5 2.961 7.484 10.313 6.076 12.912C23.002 17.48 24 14.861 24 12.004c0-3.34-1.365-6.362-3.57-8.536 0 0-.027-.022-.082-.042-.063-.022-.152-.045-.281-.045-.592 0-1.985.434-4.805 3.246zM3.654 3.426c-.057.02-.082.041-.086.042C1.365 5.642 0 8.664 0 12.004c0 2.854.998 5.473 2.661 7.533-1.401-2.605 3.579-9.951 6.08-12.91-2.82-2.813-4.216-3.245-4.806-3.245-.131 0-.223.021-.281.046v-.002zM12 3.551S9.055 1.828 6.755 1.746c-.903-.033-1.454.295-1.521.339C7.379.646 9.659 0 11.984 0H12c2.334 0 4.605.646 6.766 2.085-.068-.046-.615-.372-1.52-.339C14.946 1.828 12 3.545 12 3.545v.006z"
 };
-var BRANDOF = {"Steam": "steam", "Steam store": "steam", "Steam community": "steam", "Epic Games": "epicgames", "Fortnite": "fortnite", "Riot": "riotgames", "Valorant": "valorant", "Battle.net Americas": "battledotnet", "Battle.net Europe": "battledotnet", "Battle.net Asia": "battledotnet", "Xbox network": "xbox", "PlayStation Network": "playstation", "EA": "ea", "Ubisoft Connect": "ubisoft", "Rockstar": "rockstargames", "Minecraft": "minecraft", "Roblox": "roblox", "PUBG": "pubg", "Call of Duty": "activision", "Discord": "discord"};
+var BRANDOF = {"Steam": "steam", "Steam Store": "steam", "Steam Community": "steam", "Epic Games": "epicgames", "Fortnite": "fortnite", "Riot": "riotgames", "Valorant": "valorant", "Battle.net Americas": "battledotnet", "Battle.net Europe": "battledotnet", "Battle.net Asia": "battledotnet", "Xbox Network": "xbox", "PlayStation Network": "playstation", "EA": "ea", "Ubisoft Connect": "ubisoft", "Rockstar": "rockstargames", "Minecraft": "minecraft", "Roblox": "roblox", "PUBG": "pubg", "Call of Duty": "activision", "Discord": "discord"};

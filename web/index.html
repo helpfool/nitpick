@@ -15,7 +15,7 @@
   <div class="brandmini">
     <i class="logo" aria-hidden="true"></i>
     <span>Nitpick</span>
-    <button class="rchev" id="bPin" title="Keep the sidebar open" aria-label="Keep the sidebar open" data-lead="Keeps the sidebar open." data-tip="Pins the sidebar open. Otherwise it stays as a thin strip and slides out when your mouse gets near it."><i class="icn" data-ic="chevronRight"></i></button>
+    <button class="rchev" id="bPin" title="Lock the sidebar open" aria-label="Lock the sidebar open" data-lead="Keeps the sidebar open." data-tip="Pins the sidebar open. Otherwise it stays as a thin strip and slides out when your mouse gets near it."></button>
   </div>
   <hr>
   <button class="ri" data-a="speed" data-lead="How fast your line is, and what it is good for." data-tip="Download, upload and ping, measured against Cloudflare's free speed test, and whether your line stays usable while something else downloads. Or leave it watching quietly in the background."><i class="icn" data-ic="speed"></i><span class="rt"><b>Speed Test</b><small>How fast, and how steady.</small></span></button>
@@ -57,6 +57,8 @@
       <button class="hicon" id="bReset" title="Reset stats" aria-label="Reset stats" data-lead="Starts every watch's statistics again." data-tip="Opens a small window that says what a reset does. Nothing is reset until you press the button in it. Then every average, best, worst, spike count, loss figure and chart starts again from zero, and every chart goes back to the last minute."><i class="icn" data-ic="reset"></i></button>
     </div>
     <div class="meta">
+      <div class="m-run" data-lead="How long this has been running." data-tip="The averages only start meaning anything after a few minutes. If this stops climbing, the engine died."><span class="mk">Running For</span><b id="runtime">-</b></div>
+      <i class="hsep" aria-hidden="true"></i>
       <div class="m-link" data-lead="How your PC is connected." data-tip="Wi-Fi or a cable. Wi-Fi is the single most common cause of random lag spikes, so this is worth a glance before blaming anything else." data-art="wifi"><span class="mk">Connected To</span><b id="linkTxt">-</b></div>
       <i class="hsep" aria-hidden="true"></i>
       <div class="m-upd" data-lead="When the numbers last moved." data-tip="It should change every second. If it freezes, the engine stopped and nothing on screen is current any more."><span class="mk">Updated</span><b id="upd">-</b></div>
