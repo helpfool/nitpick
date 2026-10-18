@@ -7,6 +7,32 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.9.0 — The fast graphics chip, and glass without shadows
+
+- When the PC is plugged in and has a second, faster graphics chip,
+  Nitpick now draws on it. Opening a watch freezes about half as long
+  and draws two to three times as many frames. On battery it
+  stays on the built-in chip; unplugging restarts Nitpick onto it, with
+  the window where it was.
+- With a watch or a window open, the moving background now waits, so
+  the board stays smooth however many watches you have.
+- Opening something only darkens what is behind it. Nothing shrinks.
+- Iris Valmont: no shadows anywhere. Buttons, boxes and tabs light their
+  edge when the pointer is on them. Watches are rounded like the sample
+  in Appearance, at any size.
+- Nyx Arai: brighter, even glows, and titles glow and flicker more.
+- Theodore Blackwell: the YOURS badge is easy to read.
+- "Running For" is back in the header. On a narrow window the header
+  gives things up one at a time, and Watches keeps its name.
+- A saved chart is exactly the chart on screen when you pressed save.
+- In the row layout, tags sit under the name and address.
+- The sidebar's keep-open button is a padlock, open or shut, and the
+  highlight behind a sidebar item has even space on both sides.
+- Settings tabs: the marker follows the pointer and settles back on the
+  open tab.
+- About: a tighter foot, with the credits set apart.
+- Every watch name and group name has each word capitalised.
+
 ## 2.8.0 — Smooth with a watch open, and a cleaner header
 
 - With a watch or a window open, Nitpick now runs smoothly on large
