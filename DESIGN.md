@@ -865,8 +865,7 @@ are 12px. HTML never carries a hand-written `<svg>`: it carries an
 ## Dialogs
 
 Every dialog is a fixed title row over one scrolling body (`.mo h2`, then
-`.mo .mb`). The scrollbar belongs to the body, so it stays inside the rounded
-edge and clear of the corners. Close is a 32px square with the close icon,
+`.mo .mb`). Close is a 32px square with the close icon,
 quiet until the pointer is on it, the same size as every icon button in the
 product. A dialog opened from another one gets a 32px back control on its
 title line, and the name of where it goes back to sits above the title as a
@@ -959,9 +958,8 @@ wherever it stands; only the fold button keeps to the outer edge. Folding
 and opening, its content keeps its open width and travels with the inner
 edge, sliding out under the outer one, so nothing is cut off.
 
-**Watches stand apart.** Between two watches is the skin's gap and a step
-more (`--board-gap`), so each box is a little smaller in the same board and
-its shadow has room. **Held, a watch can be thrown away**: a bin waits in
+**Watches stand apart.** Between two watches, and from them to Live Events
+and the sidebar, is the skin's gap and a quarter step more (`--board-gap`). **Held, a watch can be thrown away**: a bin waits in
 the board's bottom right corner while one is held and turns red under it;
 let go there and the watch goes at once, and a note in the same corner
 offers it back for six seconds, history and all (the engine keeps a removed
@@ -1078,9 +1076,12 @@ a dialog's own box holds content and has no background or edge. Moving from
 one dialog to another (Settings to its release notes, a box to one of its
 tools), the sheet stays and reshapes into the next one on `--ease-open` over
 `--dur-open`, while the content inside hands off. Content is clipped to the
-sheet as it reshapes, so nothing shows outside the window. An open card is
-its own surface; the sheet takes over its outline exactly before reshaping
-away from it, and hands it back on the way home.
+sheet as it reshapes, so nothing shows outside the window. **An open watch is
+the same glass.** It carries the sheet's own layers, styled by the same rules
+(`:is(.sheet,.card.open)`), so every decision about the window's glass, its
+corners included, holds for an open watch in every character; the sheet takes
+over its outline exactly before reshaping away from it, and hands it back on
+the way home.
 
 **Hand-offs pin before they show.** The outgoing content is pinned where it
 is, and only then is the incoming content put in the layout. The other way
@@ -1089,14 +1090,10 @@ it, and visibly shifts before it leaves.
 
 ### Scrolling
 
-**A box scrolls only when it has to.** A container marked `data-fit` shows no
-scrollbar while its content fits; a dialog a few pixels over grows past its
-cap while the window has room. **Its scrollbar's room is always kept, on
-both sides** (`scrollbar-gutter: stable both-edges`), so nothing moves when
-a scrollbar appears and the left and right padding stay equal. **The thumb
-shows only while the pointer is over the box** and fades as it leaves, and
-it can always be dragged. **A list that runs on fades at that end**, 24px,
-rather than stopping at an edge; the scrollbar's own column never fades.
+**A box scrolls only when it has to.** A container marked `data-fit` scrolls
+only while its content is taller than it; a dialog a few pixels over grows
+past its cap while the window has room. Nothing ever shows a scrollbar (see
+No scrollbars, below).
 
 **The sidebar's windows share one size**, `--sidew` by `--sideh`, and the
 packet size test keeps it when it is opened from a watch. **Windows with
@@ -1108,11 +1105,17 @@ Until its first hour has finished, the last 24 hours is an empty state that
 says it is collecting and to check back in an hour. Release notes are Body
 text, a step apart.
 
-**One scrollbar.** A transparent track `--sb` wide, which is also the gap
-between the content and the thumb, so a hovered row never touches it. The
-thumb is inset `--sb-in` in `--sbThumb`; under the pointer it is inset
-`--sb-in-hover` in `--sbThumbHover`, a step wider and brighter, so it reads as
-something to grab.
+**Tooltips are ours.** A `title` is turned into our own tooltip the moment it
+is set, so the system's never shows. It arrives after 250ms at rest, at once
+for the next thing while one is up or has just gone, leaves the instant the
+pointer does, sits under what it names (over it when there is no room),
+wraps at 320px, never takes a click, and wears the character's pop-up
+surface like a menu.
+
+**No scrollbars.** None is ever drawn, and no room is kept for one. Whatever
+scrolls fades into its bottom edge over `--fade` while there is more below,
+and into its top edge once it has been scrolled down; a box that fits has no
+fade. The wheel and the keys scroll as ever.
 
 
 ## Skins

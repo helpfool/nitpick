@@ -386,11 +386,11 @@ function drawBorders(){
   ring.appendChild(rb);
   ring.appendChild(el("span", "job", "--bw-2 again, as the focus ring and its offset"));
   row.appendChild(ring);
-  /* the scrollbar: an inset thumb in its own track, a step wider and brighter under the pointer */
+  /* no scrollbar: what scrolls fades into the edge that has more past it */
   var sb = el("div", "state");
   var sbox = el("div", "sbbox"); sbox.appendChild(el("div", "sbfill"));
   sb.appendChild(sbox);
-  ["--sb", "--sb-in", "--sb-in-hover", "--sbThumb", "--sbThumbHover"].forEach(function(t){ claim(t); sb.appendChild(tokName(t)); });
+  ["--fade"].forEach(function(t){ claim(t); sb.appendChild(tokName(t)); });
   row.appendChild(sb);
   host.appendChild(row);
 }
@@ -404,7 +404,7 @@ function drawRadii(){
       + "The squircle column is the curve each rung stands in for.";
   var rungs = [["--r-xs", "--r-xs-sq"], ["--r-sm", "--r-sm-sq"],
                ["--r-md", "--r-md-sq"], ["--r-lg", "--r-lg-sq"],
-               ["--r-watch", null], ["--r-pill", null], ["--r-circle", null]];
+               ["--r-pill", null], ["--r-circle", null]];
   var tbl = el("table", "ref");
   var head = el("tr");
   ["Arc", "Squircle", "Token", "Arc value", "Squircle token", "Squircle value", "Rendering"]

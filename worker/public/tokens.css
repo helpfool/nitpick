@@ -20,7 +20,6 @@
   --r-sm:6px;        /* chips, tags, inputs, icon buttons, up to 32px */
   --r-md:10px;       /* buttons, tiles, cards, 32-64px */
   --r-lg:16px;       /* panels, sheets, dialogs, above 64px */
-  --r-watch:29px;    /* Iris Valmont's watches and their sample in Appearance, at any size */
   --r-pill:999px;
   --r-circle:50%;
 
@@ -64,9 +63,7 @@
 /* Scrollbars. One for the whole product: it sits in its own track, clear of
    what it scrolls, and grows a step under the pointer so it reads as a handle. */
 :root{
-  --sb:14px;          /* the track, which is also the room beside the content */
-  --sb-in:4px;        /* the thumb's inset at rest: 6px wide */
-  --sb-in-hover:3px;  /* under the pointer: 8px wide */
+  --fade:var(--sp-24);   /* how far what scrolls fades into an edge that has more past it */
 }
 
 /* Motion. MOTION.md is the language; these are its words. Nit's own timing
@@ -291,8 +288,6 @@
   --logoInk:var(--gray-0);
 
   /* scrollbar thumb: quiet at rest, a step brighter under the pointer */
-  --sbThumb:var(--gray-6);
-  --sbThumbHover:var(--gray-4);
 
   /* A saved chart is a document for someone else: a light page, with the
      status colours deepened from the same three so they read on it */

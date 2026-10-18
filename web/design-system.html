@@ -65,7 +65,7 @@ table.ref th{color:var(--dim)}
   border-top:var(--bw-1) solid var(--line)}
 .toklist .local{color:var(--dim)}   /* declared in style.css, not tokens.css */
 
-.sbbox{width:var(--sp-64);height:var(--sp-64);overflow-y:scroll;border:var(--bw-1) solid var(--line);border-radius:var(--r-sm)}
+.sbbox{width:var(--sp-64);height:var(--sp-64);overflow-y:auto;border:var(--bw-1) solid var(--line);border-radius:var(--r-sm);scrollbar-width:none;-webkit-mask-image:linear-gradient(to bottom,black calc(100% - var(--fade)),transparent);mask-image:linear-gradient(to bottom,black calc(100% - var(--fade)),transparent)}
 .sbfill{height:calc(var(--sp-64) * 3)}
 .warnbox{padding:var(--sp-16);border-radius:var(--r-md);background:var(--red-3);color:var(--badInk)}
 .okbox{padding:var(--sp-16);border-radius:var(--r-md);background:var(--jade-3);color:var(--fastInk)}
