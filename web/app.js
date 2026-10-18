@@ -354,8 +354,7 @@ function backRaw(q){
       gt.width = gt.height = n; gt.getContext("2d", PIC2D).drawImage(glassGrain, 0, 0, n, n);
       g.fillStyle = g.createPattern(gt, "repeat"); g.fillRect(0, 0, w, h);
     }
-    r.globalAlpha = document.documentElement.hasAttribute("data-winglass") ? MO.px("--winglass") : 1;
-    r.drawImage(grp, 0, 0); r.globalAlpha = 1;
+    r.drawImage(grp, 0, 0);
     grp.width = 0;
   }
   return raw;
