@@ -7,6 +7,14 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.10.1 — Snapping fills the window, and Iris Valmont is all glass
+
+- Snapping the window with Windows (to a half, a quarter, or the top to
+  maximise, and dragging it back out) now fills the whole window. Before,
+  the content could stay at its old size.
+- Iris Valmont has no background picture any more. The window's own glass
+  is the only thing behind the app, and the watches sit straight on it.
+
 ## 2.10.0 — Smooth resizing, real glass, no scrollbars
 
 - Resizing the window follows the mouse. On a 4K screen it went from
