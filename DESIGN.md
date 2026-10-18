@@ -880,8 +880,7 @@ front: a base blur over the whole pane (`--glass-blur`, 10px, with saturate
 to grey); two heavier passes (`--glass-frost`, 15px and 30px) masked to fade
 downward, so the top frosts and the bottom stays nearly clear; a tint denser
 at the top (0.62 to 0.40); a plate behind the bottom 58% so small text stays
-readable; a sheen of 0.05 that follows the pointer; an edge lens, a 5px band
-round the edge where the glass is 1.10 brighter; a top edge light of 0.14, a
+readable; a sheen of 0.05 that follows the pointer; a top edge light of 0.14, a
 bounce of 0.10 along the bottom edge and an outer ring of 0.07; grain from a
 150px noise tile made once on a canvas, at 0.40; a two-part shadow (contact
 and ambient) at full strength; 28px corners (`--r-win`). There is no

@@ -404,7 +404,7 @@ function drawRadii(){
       + "The squircle column is the curve each rung stands in for.";
   var rungs = [["--r-xs", "--r-xs-sq"], ["--r-sm", "--r-sm-sq"],
                ["--r-md", "--r-md-sq"], ["--r-lg", "--r-lg-sq"],
-               ["--r-pill", null], ["--r-circle", null]];
+               ["--r-watch", null], ["--r-pill", null], ["--r-circle", null]];
   var tbl = el("table", "ref");
   var head = el("tr");
   ["Arc", "Squircle", "Token", "Arc value", "Squircle token", "Squircle value", "Rendering"]
@@ -645,9 +645,9 @@ var REST = [
   ["Grain", ["--grain"], "A 4% monochrome grain over a shallow gradient, so it never bands into lines."],
   ["Holding", ["--hold-grace", "--hold", "--pane-hold"], "A press that moves within the grace is a pull: the card gives a few pixels and springs back. Held past it, the lift is committed: the card creeps larger until the hold is up, then pops out in one burst."],
   ["Glass", ["--r-win", "--glass-blur", "--glass-frost", "--glass-sat", "--glass-bright", "--glass-contrast", "--glass-mask-1", "--glass-mask-2",
-             "--glass-tint-top", "--glass-tint-bottom", "--glass-plate", "--glass-plate-h", "--glass-sheen", "--glass-lens", "--glass-lens-w",
+             "--glass-tint-top", "--glass-tint-bottom", "--glass-plate", "--glass-plate-h", "--glass-sheen",
              "--glass-edge-top", "--glass-bounce", "--glass-ring", "--glass-grain", "--glass-shadow"],
-   "Every window over the app is frosted glass, layered back to front: a blur over the whole pane with the light and colour pulled back, two heavier passes faded downward, a tint denser at the top, a plate under the lower text, a faint sheen, a lens of brighter glass round the edge, light along the top edge and bounced along the bottom, a ring, then grain. It fades at its own size and never scales, and its blur never animates. Asked for less transparency, it is opaque."],
+   "Every window over the app is frosted glass, layered back to front: a blur over the whole pane with the light and colour pulled back, two heavier passes faded downward, a tint denser at the top, a plate under the lower text, a faint sheen, light along the top edge and bounced along the bottom, a ring, then grain. It fades at its own size and never scales, and its blur never animates. Asked for less transparency, it is opaque."],
   ["Hover edge", ["--lineHover"], "A hovered field or tile: its edge goes one step up, never to a bright outline."],
   ["Game themes", ["--gt"],
    "One hue per game theme, used only to tint the dark fade over that game's poster behind the board. A game theme changes the background and nothing else."],
