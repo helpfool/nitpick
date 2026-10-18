@@ -17,7 +17,6 @@
   --ov-blur:12px;
   --sk-shine:color-mix(in srgb,var(--txt) 7%,transparent);   /* a loading placeholder's travelling light: all but invisible */                       /* behind anything open, softened past reading */
   --poster-blur:36px;                  /* behind the watches the picture is colour and light, not a scene */
-  --winglass:.45; --winglass-under:20%; /* Iris Valmont's window over the desktop: the picture, and the dark beside it */
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -278,11 +277,10 @@ body.sizing .poster{right:auto;bottom:auto;width:var(--szw);height:var(--szh)}
 body.sizing .grid{overflow:clip}   /* the watches hold still while the window is dragged to size, cut at the board's edge */
 body.sizing :is(#cards > .card,header,.panel,.rail,#wctl){will-change:transform}   /* moved, not drawn again */
 
-/* Iris Valmont, over the desktop: Windows blurs what is behind the window
-   (nitpick.py, frame_glass) and the page lets a little of it through. Where
+/* Iris Valmont, over the desktop: the window's own glass is the only
+   background (nitpick.py, frame_glass); the watches sit straight on it. Where
    Windows cannot, the attribute never arrives and the page stays solid */
-:root[data-winglass] body{background:color-mix(in srgb,var(--bg) var(--winglass-under),transparent)}
-:root[data-winglass] .poster.ready{opacity:var(--winglass)}
+:root[data-winglass] body{background:transparent}
 /* glass over the background shows its part of the plate frosted once (app.js, glassBake) */
 body.gplate :is(.rail:not(.glive),#cards > .card:not(.lifted,.piled,.carried,.leaving),.panel:not(.lifted,.held,.piled)){
   backdrop-filter:none;background-image:var(--sk-cardbg),var(--gplate-glass);background-position:0 0,var(--gpos,0 0);
@@ -2355,11 +2353,10 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
 [data-skinprev="glass"] .skcard{background:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));border-color:var(--glass-ring);
   backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) contrast(var(--glass-contrast))}
 
-/* ==== Glass: every surface frosted glass, over the game's poster ==== */
+/* ==== Glass: every surface frosted glass, over the desktop ==== */
 :root:not([data-skin]){
   --ctl:rgba(240,246,252,.08); --line:rgba(240,246,252,.08); --line2:rgba(240,246,252,.15); --lineHover:rgba(240,246,252,.26);
   --panel:rgba(13,17,23,.5);
-  --sk-blur:blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) contrast(var(--glass-contrast));
   --sk-cardbg:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
   --sk-cardopen:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
   --sk-railbg:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
