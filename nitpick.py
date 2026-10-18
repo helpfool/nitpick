@@ -4155,7 +4155,8 @@ def no_autofill():
 # takes the mouse from there, so dragging to an edge snaps and every edge resizes.
 # ---------------------------------------------------------------------------
 FRAME = {"hwnd": 0, "form": None, "proc": None, "old": None, "glass": False, "hole": 0, "hover": False, "away": 0}
-GLASS_BUILD = 22621        # Desktop Acrylic as a system backdrop
+GLASS_BUILD = 22621        # acrylic that keeps up with the window
+GLASS_TINT = 0x40           # how much of the page's dark the acrylic carries
 
 
 def can_glass():
@@ -4242,7 +4243,14 @@ def _frame_proc(hwnd, msg, wp, lp):
         elif wp == 0:
             _u32.PostMessageW(hwnd, WM_FIXSIZE, 0, 0)
         _memory_low(bool(_u32.IsIconic(hwnd)))
+        if FRAME.get("sizing"):
+            _page_follow(hwnd)
+    if msg == 0x0113 and wp == FIT_TIMER:                      # WM_TIMER: the last size of a drag
+        _u32.KillTimer(hwnd, FIT_TIMER)
+        _page_fit()
+        return 0
     if msg in (0x0231, 0x0232):                               # WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE
+        _page_drag(hwnd, msg == 0x0231)
         _page_sizing(msg == 0x0231)
     if msg == WM_FIXSIZE:
         _redock(hwnd)
@@ -4268,6 +4276,84 @@ def _frame_proc(hwnd, msg, wp, lp):
     if msg == 0x0086:                                          # WM_NCACTIVATE
         return _u32.CallWindowProcW(old, hwnd, msg, wp, -1)    # no caption to repaint
     return _u32.CallWindowProcW(old, hwnd, msg, wp, lp)
+
+
+# Every size the engine is given costs its own window ~15 ms at 4K: handed one
+# per mouse move, it falls behind and drops nearly every frame. While the
+# window is dragged to size, the engine is made as large as the screen once and
+# the page is told the window's size instead (DevTools device metrics), which
+# costs the page a layout and the engine nothing. Let go, it fits exactly again.
+FIT_EVERY = 0.008
+FIT_TIMER = 7
+
+
+def _page_drag(hwnd, on):
+    try:
+        from System.Windows.Forms import DockStyle
+        wv = FRAME["form"].browser.webview
+        FRAME["sizing"] = on
+        if on:
+            FRAME.update(fit=0.0, grown=False, emu=_page_metrics(FRAME["form"].ClientSize))
+            wv.Dock = getattr(DockStyle, "None")
+        else:
+            _u32.KillTimer(hwnd, FIT_TIMER)
+            wv.Dock = DockStyle.Fill
+            if FRAME.get("emu") is not None:
+                wv.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride", "{}")
+            FRAME["emu"] = None
+    except Exception as e:
+        FRAME["sizing"] = False
+        log("drag sizing: %s" % e)
+
+
+def _page_metrics(size):
+    """The page laid out at the window's size, whatever size the engine is."""
+    k = (_u32.GetDpiForWindow(FRAME["hwnd"]) or 96) / 96.0
+    return FRAME["form"].browser.webview.CoreWebView2.CallDevToolsProtocolMethodAsync(
+        "Emulation.setDeviceMetricsOverride",
+        json.dumps({"width": max(1, round(size.Width / k)), "height": max(1, round(size.Height / k)),
+                    "deviceScaleFactor": 0, "mobile": False}))
+
+
+def _page_fit():
+    try:
+        from System.Drawing import Size
+        form = FRAME["form"]
+        wv, cs, emu = form.browser.webview, form.ClientSize, FRAME.get("emu")
+        if emu is not None and emu.IsCompleted:
+            if not FRAME["grown"]:
+                FRAME["grown"] = True
+                wa = _work_area(FRAME["hwnd"])
+                wv.Size = Size(max(wa[0], cs.Width), max(wa[1], cs.Height))
+            elif cs.Width > wv.Width or cs.Height > wv.Height:
+                wv.Size = Size(max(wv.Width, cs.Width), max(wv.Height, cs.Height))
+            FRAME["emu"] = _page_metrics(cs)
+        elif emu is None and wv.Size != cs:
+            wv.Size = cs
+        else:
+            _u32.SetTimer(FRAME["hwnd"], FIT_TIMER, 4, None)       # the page has not taken the last one yet
+    except Exception as e:
+        log("page fit: %s" % e)
+    FRAME["fit"] = time.perf_counter()
+
+
+def _work_area(hwnd):
+    class MI(_c.Structure):
+        _fields_ = [("size", _w.DWORD), ("mon", _w.RECT), ("work", _w.RECT), ("flags", _w.DWORD)]
+    mi = MI(); mi.size = _c.sizeof(MI)
+    _u32.MonitorFromWindow.restype = _c.c_void_p
+    _u32.GetMonitorInfoW.argtypes = [_c.c_void_p, _c.c_void_p]
+    _u32.GetMonitorInfoW(_u32.MonitorFromWindow(_w.HWND(hwnd), 2), _c.byref(mi))
+    return mi.work.right - mi.work.left, mi.work.bottom - mi.work.top
+
+
+def _page_follow(hwnd):
+    wait = FRAME.get("fit", 0.0) + FIT_EVERY - time.perf_counter()
+    if wait <= 0:
+        _u32.KillTimer(hwnd, FIT_TIMER)
+        _page_fit()
+    else:
+        _u32.SetTimer(hwnd, FIT_TIMER, max(1, int(wait * 1000)), None)
 
 
 def _page_sizing(on):
@@ -4328,8 +4414,22 @@ def frame_attach(form):
         log("could not take the title bar over: %s" % e)
 
 
+# Windows' own Desktop Acrylic (a system backdrop) turns solid grey whenever
+# another window is in front, so it never showed while anything else had focus.
+# The acrylic accent stays glass either way.
+def _accent(hwnd, state, tint=0):
+    class ACCENT(_c.Structure):
+        _fields_ = [("state", _c.c_int), ("flags", _c.c_int), ("tint", _c.c_uint), ("anim", _c.c_int)]
+
+    class WCA(_c.Structure):
+        _fields_ = [("attr", _c.c_int), ("data", _c.c_void_p), ("size", _c.c_size_t)]
+    a = ACCENT(state, 2, tint, 0)                      # 2: the tint is used
+    d = WCA(19, _c.cast(_c.byref(a), _c.c_void_p), _c.sizeof(a))   # WCA_ACCENT_POLICY
+    return _u32.SetWindowCompositionAttribute(_w.HWND(hwnd), _c.byref(d))
+
+
 def frame_backdrop():
-    """Desktop Acrylic behind a see-through page, or nothing behind an opaque one."""
+    """Acrylic behind a see-through page, or nothing behind an opaque one."""
     hwnd = FRAME["hwnd"]
     if not hwnd:
         return
@@ -4338,7 +4438,10 @@ def frame_backdrop():
     # draw its own caption buttons under the page
     m = _MARGINS(0, 0, 0, 32767) if on else _MARGINS(0, 0, 0, 0)
     _c.windll.dwmapi.DwmExtendFrameIntoClientArea(_w.HWND(hwnd), _c.byref(m))
-    _dwm_set(hwnd, 38, 3 if on else 1)                 # DWMSBT_TRANSIENTWINDOW, or none
+    _dwm_set(hwnd, 38, 1)                              # no system backdrop
+    bg = FRAME.get("bg") or APPBG
+    tint = GLASS_TINT << 24 | int(bg[5:7], 16) << 16 | int(bg[3:5], 16) << 8 | int(bg[1:3], 16)
+    _accent(hwnd, 4 if on else 0, tint)                # ACCENT_ENABLE_ACRYLICBLURBEHIND, in the page's own dark
     _dwm_set(hwnd, 20, 1)                              # dark: the backdrop's own tint
 
 
