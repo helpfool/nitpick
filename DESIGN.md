@@ -778,8 +778,7 @@ helpers that move things (`handoff`, `swapContent`, `swapText`,
   way icons do on a phone held down: a tight, quick `--wiggle` either side of
   upright over `--dur-wiggle`, on `--ease-swing`, each a little out of step.
   Put back, each swings home before it stops.
-- **Poster view.** Three clicks on the bare board, in any character. Entering
-  it, Live events folds first, from whatever state the board was in. In
+- **Poster view.** Three clicks on the bare board, in any character. In
   the row layout the rows do not pile: they gather into one column at the
   bottom left of the board, one under another in the board's order, each
   down to its name and its ping, all one size and an even `--sp-8` apart,
@@ -871,26 +870,19 @@ product. A dialog opened from another one gets a 32px back control on its
 title line, and the name of where it goes back to sits above the title as a
 label.
 
-Every window over the app (never the two board panels, never an open watch)
-is frosted glass, so the board and the poster stay visible through it. The
-recipe is the professional one. The sheet is built from layers, back to
-front: a base blur over the whole pane (`--glass-blur`, 10px, with saturate
-160%, brightness and contrast 1.04, because blur alone averages the backdrop
-to grey); two heavier passes (`--glass-frost`, 15px and 30px) masked to fade
-downward, so the top frosts and the bottom stays nearly clear; a tint denser
-at the top (0.62 to 0.40); a plate behind the bottom 58% so small text stays
-readable; a sheen of 0.05 that follows the pointer; a top edge light of 0.14, a
-bounce of 0.10 along the bottom edge and an outer ring of 0.07; grain from a
-150px noise tile made once on a canvas, at 0.40; a two-part shadow (contact
-and ambient) at full strength; 28px corners (`--r-win`). There is no
-chromatic rim and no coloured glow. The blur radius itself never animates:
-moving between an open watch and a window, the frost passes fade at their own
-strength. Nothing in it clips: each layer rounds itself, and the window fades by
-its layers at a fixed size, never by itself and never scaling, because an
-ancestor with opacity, a filter or a clip cuts the blur off from the board.
-With the system asking for less transparency it is a plain opaque window. The
-scrim under a window is a 40% dim with no blur of its own, so the glass has
-detail to work on.
+Every window over the app, and an open watch, is glass that nothing shows
+through. The sheet is built from layers, back to front: a strong black shadow
+(`--glass-shadow`); a solid body (`--glass-body`), so what is behind never
+shows, right or wrong; a tint denser at the top (0.62 to 0.40); a plate behind
+the bottom 58% so small text stays readable; a sheen of 0.015 that follows the
+pointer; a top edge light of 0.14, a bounce of 0.10 along the bottom edge and
+an outer ring of 0.07; grain from a 150px noise tile made once on a canvas, at
+0.40; 28px corners (`--r-win`). There is no chromatic rim and no coloured
+glow. Nothing in it clips: each layer rounds itself, and the window fades by
+its layers at a fixed size. Behind anything open the whole screen goes dark
+(`--ovBg`, black at 85%) and soft (`--ov-blur`), live: no picture of the page
+stands in for it. The download page's own window still frosts, with the blur
+and the two masked passes (`--glass-frost`, `--glass-mask-1`, `--glass-mask-2`).
 
 ## Alerts
 
@@ -916,9 +908,13 @@ line of its own just under it, with its answers, and stays until answered.
 ## Watches
 
 The things on the board are **watches**: what they watch today is an address,
-and the word holds when they watch a program too. The column beside them,
-Live Events, is the only thing called a panel; Under The Hood is a window
-the sidebar opens, like the speed test, with its eight checks as a row of
+and the word holds when they watch a program too. They have the board to
+themselves. Live Events is a window the sidebar opens, like every other: what
+the session adds up to, a filter, then every moment newest first as a strip
+of its own, with the way to its watch; it downloads the whole log as JSON, and
+an open watch saves its own log the same way. A count on its sidebar entry
+says how many problems and recoveries came in since it was last open. Under
+The Hood is a window the sidebar opens, like the speed test, with its eight checks as a row of
 tabs, each page saying first what that check is and when to look at it. The
 header's main button is one surface in two halves split by a hairline:
 **Watches** opens the Watches window, and its **plus** adds one at once. In
@@ -952,14 +948,7 @@ row's right edge and runs left, fading out just under the last of the words.
 The choice is kept. Both carry the skin and everything a watch does:
 dragging, opening, slow and down, and poster view.
 
-**A folded column shows no selection and no counts**: Live Events folded is
-each kind's icon, lit while there is any. Its strip is always on its left,
-wherever it stands; only the fold button keeps to the outer edge. Folding
-and opening, its content keeps its open width and travels with the inner
-edge, sliding out under the outer one, so nothing is cut off.
-
-**Watches stand apart.** Between two watches, and from them to Live Events
-and the sidebar, is the skin's gap and a quarter step more (`--board-gap`). **Held, a watch can be thrown away**: a bin waits in
+**Watches stand apart.** Between two watches, and from them to the sidebar, is the skin's gap and a quarter step more (`--board-gap`). **Held, a watch can be thrown away**: a bin waits in
 the board's bottom right corner while one is held and turns red under it;
 let go there and the watch goes at once, and a note in the same corner
 offers it back for six seconds, history and all (the engine keeps a removed
@@ -1027,10 +1016,20 @@ Same ring, same offset, a box that can actually show it. This is the approved
 pattern, not a workaround — the download page's button needs it and the app
 will the first time it clips a control.
 
-**Hover is a step, not a light.** A hovered field or tile takes
-`--lineHover` (Gray 5) on its edge, one step up from its resting Gray 6. A
-text field shows focus with its own edge (Gray 4) and the caret, not with the
-2px ring, which is for everything else.
+**Clickable or not, told apart at rest.** Anything that answers a click (a
+button, a close icon, a tab, a sidebar entry, a watch on the board, a field)
+has a visible edge at rest (`--act-border`) and the pointer over it. Anything
+that only shows (a tile, a row, a box of facts, any container) has no edge at
+all: a background (`--rowBg` for a row) and spacing, and nothing about it
+changes under the pointer. A segmented control and the Watches split button
+carry one edge round all their parts.
+
+**One hover.** Under the pointer a control takes `--hoverLayer`, a white layer
+at 2% laid over whatever it is, at once: no border change, no colour change,
+no motion. A picked tab keeps that same layer for good. The two things that
+end Nitpick, Quit and the window's close, turn red under the pointer instead.
+A text field shows focus with its own edge (Gray 4) and the caret, not with
+the 2px ring, which is for everything else.
 
 **Selection.** Selected text takes a Gray 7 background and Gray 0 text,
 declared once in `tokens.css` so both surfaces get it. Left to the browser it

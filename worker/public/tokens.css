@@ -302,9 +302,16 @@
   --exp-bad:color-mix(in srgb,var(--crimson-3) 80%,var(--black));
 
   /* scrim */
-  --ovBg:color-mix(in srgb,var(--black) 70%,transparent);   /* behind anything open: shapes, never anything readable */
+  --ovBg:color-mix(in srgb,var(--black) 85%,transparent);   /* behind anything open: shapes, never anything readable */
 
+  /* clickable or not: what answers a click has this edge at rest; what only
+     shows has none. The one hover is this layer laid over whatever is there */
+  --actEdge:var(--line2);
+  --hoverLayer:color-mix(in srgb,var(--gray-0) 2%,transparent);
+  /* a row that only shows: a strip of its own, never a hairline */
+  --rowBg:color-mix(in srgb,var(--ctl) 50%,transparent);
 }
+:root{ --act-border:var(--bw-1) solid var(--actEdge); }
 
 /* The download page has no data-theme and still reads the old Radix names,
    in its CSS and its scripts. Each is the nearest Primer step. Scoped to it,
@@ -349,30 +356,30 @@
 [data-gtheme="pubg"]{    --gt:#d8b45a; }   /* map khaki */
 [data-gtheme="rivals"]{  --gt:#9b6bff; }   /* comic-book violet */
 
-/* Every window over the app is frosted glass (see .sheet). Back to front: a
-   light blur over the whole pane that pulls the light and colour back, two
-   heavier passes faded downward so the top frosts and the bottom stays
-   nearly clear, a tint denser at the top, a plate under the lower text, a
-   faint sheen, the edge's light,
-   then grain. The board shows through. */
+/* Every window over the app is glass that nothing shows through (see .sheet).
+   Back to front: a strong black shadow, a solid body, a tint denser at the
+   top, a plate under the lower text, a faint sheen that follows the pointer,
+   the edge's light, then grain. */
 :root{
   --r-win:28px;                                  /* a window's corners */
   --glass-blur:10px;                             /* the whole pane */
-  --glass-frost:30px;                            /* the top, graded away downward */
+  --glass-frost:30px;                            /* a popover's frost */
   --glass-sat:1.6; --glass-bright:1.04; --glass-contrast:1.04;
+  /* page-only: the download page's window still frosts the top, graded away downward */
   --glass-mask-1:linear-gradient(to bottom,#000 0%,#000 38%,transparent 84%);
   --glass-mask-2:linear-gradient(to bottom,#000 0%,transparent 44%);
+  --glass-body:linear-gradient(180deg,#111720,#0a0e14);   /* solid: what is behind never shows */
   --glass-tint-top:rgba(10,14,20,.62);
   --glass-tint-bottom:rgba(10,14,20,.40);
   --glass-plate:rgba(5,8,13,.30);                /* behind the lower text */
   --glass-plate-h:58%;
-  --glass-sheen:rgba(255,255,255,.05);
+  --glass-sheen:rgba(255,255,255,.015);
   --glass-edge-top:rgba(255,255,255,.14);        /* light along the top edge */
   --glass-bounce:rgba(255,255,255,.10);          /* light bounced along the bottom edge */
   --glass-ring:rgba(255,255,255,.07);
   --glass-grain:.40;
-  /* contact and ambient, at full strength */
-  --glass-shadow:0 2px 9px rgba(0,0,0,.55),0 46px 90px rgba(0,0,0,.46);
+  /* contact and ambient: a strong black shadow under anything open */
+  --glass-shadow:0 2px 12px rgba(0,0,0,.7),0 28px 80px rgba(0,0,0,.8);
 }
 
 /* A faint grain laid over a shallow gradient, so a dark one never shows its
