@@ -179,9 +179,15 @@ function speedBuild(){
 
   var w = $("spWatch");
   w.innerHTML =
-    '<div class="mhead"><div class="mtx"><b id="monTitle">Keep Watching Quietly</b><small id="monSub">Measures once a second using about 25 kilobits a second each way, too little for any game to notice. Leave it on for hours.</small></div>' +
+    '<div class="mhead"><div class="mtx"><b id="monTitle">Keep Watching Your Line Itself</b><small id="monSub">Measures once a second using about 25 kilobits a second each way, too little for any game to notice. Leave it on for hours.</small></div>' +
       '<div class="spbtns"><button class="btn spsave" id="monSave" hidden>' + icon("download", 16) + 'Save Picture</button>' +
       '<button class="btn primary" id="monStart">Start Watching</button><button class="btn" id="monStop">Stop</button></div></div>' +
+    /* what this watches, and what makes it different from the watches on the board */
+    '<dl class="mwhat">' +
+      '<div><dt>What It Watches</dt><dd>Your connection as a whole, out to Cloudflare\'s nearest server. Your watches each ask one server whether it answers; this asks how good the line itself is for playing.</dd></div>' +
+      '<div><dt>How</dt><dd>One small UDP packet a second, the kind a game sends, where your watches use ping. And every six seconds a tiny download and upload.</dd></div>' +
+      '<div><dt>What Only This Tells You</dt><dd>Whether packets are lost on the way down or on the way up, and one score out of 100 for gaming, kept for four hours.</dd></div>' +
+    '</dl>' +
     '<div class="mscore"><div class="mnow"><span class="splab">Quality For Gaming</span><div class="spval"><b id="monScore">—</b><i>of 100</i></div>' +
       '<p id="monSay">Press Start and the line fills in over the next minute.</p></div>' +
       '<div class="mbig"><canvas id="monScoreCv"></canvas><div class="mwait" id="monWait"></div></div></div>' +

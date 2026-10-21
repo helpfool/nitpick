@@ -386,6 +386,8 @@
   --glass-grain:.40;
   /* contact and ambient: a strong black shadow under anything open */
   --glass-shadow:0 2px 12px rgba(0,0,0,.7),0 28px 80px rgba(0,0,0,.8);
+  /* the watches and the sidebar on the board: a little raised off what is behind them */
+  --glass-raise:0 1px 3px rgba(0,0,0,.45),0 8px 24px rgba(0,0,0,.35);
 }
 
 

@@ -647,7 +647,7 @@ var REST = [
   ["Holding", ["--hold-grace", "--hold", "--pane-hold"], "A press that moves within the grace is a pull: the card gives a few pixels and springs back. Held past it, the lift is committed: the card creeps larger until the hold is up, then pops out in one burst."],
   ["Glass", ["--r-win", "--glass-blur", "--glass-frost", "--glass-sat", "--glass-bright", "--glass-contrast", "--glass-mask-1", "--glass-mask-2",
              "--glass-body", "--glass-tint-top", "--glass-tint-bottom", "--glass-plate", "--glass-plate-h", "--glass-sheen",
-             "--glass-edge-top", "--glass-bounce", "--glass-ring", "--glass-grain", "--glass-shadow"],
+             "--glass-edge-top", "--glass-bounce", "--glass-ring", "--glass-grain", "--glass-shadow", "--glass-raise"],
    "Every window and open watch is glass nothing shows through, layered back to front: a strong black shadow, a solid body, a tint denser at the top, a plate under the lower text, a faint sheen that follows the pointer, light along the top edge and bounced along the bottom, a ring, then grain. Behind it the whole screen goes dark and soft. The download page's window still frosts with the blur and the two masked passes."],
   ["Clickable or not", ["--act-border", "--actEdge", "--hoverLayer", "--rowBg"], "Whatever answers a click has --act-border at rest and the pointer over it; the one hover lays --hoverLayer over it at once, with no border change and no motion. Whatever only shows has no edge, only a background (--rowBg for a row) and spacing, and nothing about it changes under the pointer."],
   ["Hover edge", ["--lineHover"], "A picked tile or field in focus: its edge goes one step up, never to a bright outline."],

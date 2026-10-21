@@ -914,7 +914,7 @@ the session adds up to, a filter, then every moment newest first as a strip
 of its own, with the way to its watch; it downloads the whole log as JSON, and
 an open watch saves its own log the same way. A count on its sidebar entry
 says how many problems and recoveries came in since it was last open. Under
-The Hood is a window the sidebar opens, like the speed test, with its eight checks as a row of
+Route, FPS and Your PC are windows of their own in the sidebar; Steam's relays, ranked by your ping, are part of Game Servers. Under The Hood is a window the sidebar opens, like the speed test, with its four checks (Address Book, Steam Answers, Spikes, Connection) as a row of
 tabs, each page saying first what that check is and when to look at it. The
 header's main button is one surface in two halves split by a hairline:
 **Watches** opens the Watches window, and its **plus** adds one at once. In
@@ -965,21 +965,7 @@ place with only a fade; nothing moves. A window whose data is already on
 this PC (every check, the session report, the release notes) is fetched
 first and opens with it.
 
-**A watch is checked once a second**, everywhere. An open watch alone has a
-1s / 200 ms switch right above its chart, off every time it opens and back
-to one second when it closes. At 200 ms the history, the numbers and the
-alerts stay at one a second; the faster checks are only drawn. At 200 ms the
-chart runs on a clock and is redrawn every frame: each reading is placed by
-when it was sent, the line is drawn in up to the clock at the right edge,
-and the clock stays just behind the newest reading, so the chart flows on
-evenly instead of stepping. Switched on, the clock starts where the
-one-second chart stands; switched back, it runs on until it meets the newest
-second and hands over. On the one-second scale both ways, so switching never
-moves or re-scales the chart.
-Beside it a quiet line in the muted text says what it costs, measured, not
-guessed. A connection watch stays at one second: opening five connections a
-second to one server is what trips rate limits and shows losses that are
-not real.
+**A watch is checked once a second**, everywhere, open or not.
 
 **Anything that is an address copies on a click**, wherever it is: an IP, a
 host name, a link. One shared behaviour does it (`.cp`, or `[data-copy]` for a
@@ -1016,9 +1002,12 @@ Same ring, same offset, a box that can actually show it. This is the approved
 pattern, not a workaround — the download page's button needs it and the app
 will the first time it clips a control.
 
-**Clickable or not, told apart at rest.** Anything that answers a click (a
-button, a close icon, a tab, a sidebar entry, a watch on the board, a field)
-has a visible edge at rest (`--act-border`) and the pointer over it. Anything
+**Clickable or not, told apart at rest.** A button proper (a button, an icon
+button, the buttons in a watch or a window, a watch on the board, a field)
+has a visible edge at rest (`--act-border`) and the pointer over it. Sidebar
+entries, links, the sidebar's pin, tabs and a chart's range stops are told
+apart by their own means instead (an icon, an underline, a tab's baseline,
+a tick on the scale), never by a button's frame. Anything
 that only shows (a tile, a row, a box of facts, any container) has no edge at
 all: a background (`--rowBg` for a row) and spacing, and nothing about it
 changes under the pointer. A segmented control and the Watches split button
@@ -1026,8 +1015,9 @@ carry one edge round all their parts.
 
 **One hover.** Under the pointer a control takes `--hoverLayer`, a white layer
 at 2% laid over whatever it is, at once: no border change, no colour change,
-no motion. A picked tab keeps that same layer for good. The two things that
-end Nitpick, Quit and the window's close, turn red under the pointer instead.
+no motion. A picked tab in Settings keeps that same layer for good; Under The
+Hood's tabs sit on a baseline and the picked one is underlined. Quit, the
+window's close and a watch's trash can turn red under the pointer instead.
 A text field shows focus with its own edge (Gray 4) and the caret, not with
 the 2px ring, which is for everything else.
 
