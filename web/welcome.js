@@ -7,16 +7,53 @@
    below that; the games picked, one button shows the servers they use, all
    ticked, and adds them to the boxes already there. Nothing is ever removed.
    =========================================================================== */
+/* Every planet asks where on it you are, as Earth asks for your country:
+   real places, each with one true thing about it. Only once it is answered
+   does it say Nitpick does not reach there yet, and what a ping from there
+   would be. rt: a ping there and back to Earth, in minutes, nearest to
+   farthest apart in their orbits. */
 var PLANETS = [
-  {id:"mercury", name:"Mercury", d:58},
-  {id:"venus",   name:"Venus",   d:80},
-  {id:"earth",   name:"Earth",   d:96, on:1},
-  {id:"mars",    name:"Mars",    d:72, on:1, soon:1},
-  {id:"jupiter", name:"Jupiter", d:150},
-  {id:"saturn",  name:"Saturn",  d:150},
-  {id:"uranus",  name:"Uranus",  d:104},
-  {id:"neptune", name:"Neptune", d:100}
+  {id:"mercury", name:"Mercury", d:58, q:"Where On Mercury?", lead:"The planet nearest the Sun. One day there lasts two of its years.", rt:[8.6, 24.6],
+   at:[["Caloris Basin", "One of the largest impact basins in the solar system, about 1,550 km across."],
+       ["The North Pole", "Its craters never see the Sun, and MESSENGER found water ice inside them."],
+       ["The Day Side", "About 430 °C at noon, hot enough to melt lead."],
+       ["The Night Side", "About -180 °C. With no air to hold the heat, it all goes."]]},
+  {id:"venus", name:"Venus", d:80, q:"Where On Venus?", lead:"Wrapped in clouds of sulphuric acid, and turning backwards.", rt:[4.2, 28.9],
+   at:[["The Clouds, 50 km Up", "About one atmosphere, as on Earth's ground: the most Earth-like air anywhere but here."],
+       ["Maxwell Montes", "Its highest mountains, about 11 km tall."],
+       ["The Surface", "About 465 °C, under air 92 times as heavy as ours."]]},
+  {id:"earth", name:"Earth", d:96},
+  {id:"mars", name:"Mars", d:72, q:"Where On Mars?", lead:"Half as wide as Earth, with a day only 40 minutes longer.", rt:[6.1, 44.6],
+   at:[["Jezero Crater", "An old lake bed. Perseverance has been exploring it since 2021."],
+       ["Gale Crater", "Curiosity has been climbing the mountain in its middle since 2012."],
+       ["Olympus Mons", "The tallest volcano in the solar system, about 22 km high."],
+       ["Valles Marineris", "A canyon system about 4,000 km long."]],
+   via:"Your packets would hop up to an orbiter, then down to one of NASA's Deep Space Network dishes."},
+  {id:"jupiter", name:"Jupiter", d:150, q:"Which Moon Of Jupiter?", lead:"Jupiter is gas all the way down: there is no ground to stand on.", rt:[65.7, 107.3],
+   at:[["Io", "The most volcanic place in the solar system."],
+       ["Europa", "A salty ocean under its ice."],
+       ["Ganymede", "The largest moon in the solar system, wider than Mercury."],
+       ["Callisto", "One of the most cratered surfaces known."]]},
+  {id:"saturn", name:"Saturn", d:150, q:"Which Moon Of Saturn?", lead:"Lighter than water: in a big enough bath, Saturn would float.", rt:[133, 185],
+   at:[["Titan", "Air thicker than Earth's, and lakes of liquid methane."],
+       ["Enceladus", "Jets of water ice from an ocean under its crust."],
+       ["Mimas", "One crater, Herschel, a third as wide as the moon itself."],
+       ["Iapetus", "One side as dark as coal, the other as bright as snow."]]},
+  {id:"uranus", name:"Uranus", d:104, q:"Which Moon Of Uranus?", lead:"It rolls round the Sun on its side, tipped over by 98 degrees.", rt:[288, 351],
+   at:[["Miranda", "Verona Rupes, a cliff thought to be up to 20 km tall."],
+       ["Titania", "The largest of Uranus' moons."],
+       ["Ariel", "The brightest of Uranus' moons."],
+       ["Oberon", "The farthest out of its large moons."]]},
+  {id:"neptune", name:"Neptune", d:100, q:"Which Moon Of Neptune?", lead:"The windiest planet: its storms blow at about 2,000 km/h.", rt:[479, 521],
+   at:[["Triton", "It goes round Neptune backwards, and Voyager 2 saw geysers on it."],
+       ["Proteus", "A dark, boxy moon, about as big as a moon can be without being pulled round."],
+       ["Nereid", "Its orbit is one of the most stretched of any moon."]]}
 ];
+function rtWords(m){
+  if (m < 60) return Math.round(m) + " minutes";
+  var h = Math.floor(m / 60), r = Math.round(m - h * 60);
+  return h + (h === 1 ? " hour" : " hours") + (r ? " " + r + " min" : "");
+}
 /* the single-file build carries the pictures inline, as PLANETURI */
 function planetImg(id){ return (window.PLANETURI && PLANETURI[id]) || "img/planets/" + id + ".webp"; }
 
@@ -192,18 +229,16 @@ var WGAMES = [
   ["candycrush", "Candy Crush Saga", 0, "candycrushsaga.com", []],
   ["monopolygo", "Monopoly Go", 0, "monopolygo.com", []]
 ].map(function(g){ return {id:g[0], name:g[1], app:g[2], site:g[3], boxes:g[4]}; });
+/* what is offered first: some of the games with the most players on Steam,
+   most played first. Everything else is a search away */
+var TOPGAMES = ["cs2", "dota2", "pubg", "apex", "rivals", "bf6", "arc", "rust", "deltaforce", "gtao",
+                "warframe", "r6", "helldivers2", "warzone", "ow2", "tf2", "dbd", "poe2", "warthunder", "destiny2"];
 /* a game's picture, straight from the internet: Steam's header for a Steam
    game, the game's own site icon for the rest */
 function gameArt(g){ return g.app ? "https://cdn.cloudflare.steamstatic.com/steam/apps/" + g.app + "/header.jpg" : g.site ? siteIcon(g.site) : ""; }
+/* its poster, standing: Steam's library art, then its header, then its first letter */
+function posterArt(g){ return g.app ? "https://cdn.cloudflare.steamstatic.com/steam/apps/" + g.app + "/library_600x900.jpg" : ""; }
 function siteIcon(site){ return "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(site) + "&sz=128"; }
-/* a picture that will not load tries the next source, then gives way to the plain tile */
-function artFallback(img, g){
-  img.addEventListener("error", function(){
-    if (g && g.app && g.site && img.dataset.tried !== "site"){ img.dataset.tried = "site"; img.src = siteIcon(g.site); return; }
-    img.closest(".gthumb").classList.add("noart");
-  });
-}
-
 /* where a country plays from, for Battle.net and the region in Add a box */
 var CREGION = {
   euw:"gb ie fr be nl lu pt es ad mc gi im je gg",
@@ -246,11 +281,9 @@ function openWelcome(again){
       '<section class="wsec wwhere" id="wWhere"><div class="whead"><h1 class="wtitle">Where Are You Playing From?</h1>' +
         '<p class="wlead">Nitpick watches your connection while you play and tells you, in plain words, whether a problem is yours or the game\'s.</p></div>' +
         '<div class="planets">' + PLANETS.map(function(p, i){
-          return '<button class="planet' + (p.on ? "" : " off") + '" data-p="' + p.id + '"' + (p.on ? "" : ' disabled aria-disabled="true"') +
-            ' style="--pd:' + p.d + 'px;--i:' + i + '"><span class="porb"><span class="pimg"><img src="' + planetImg(p.id) + '" alt="" draggable="false"></span></span>' +
-            '<b>' + p.name + '</b><i class="psoon">' + (p.soon ? "Coming Soon" : "") + '</i></button>';
-        }).join("") + '</div>' +
-        '<p class="wmars" id="wMars">Nitpick does not reach Mars yet. Pick Earth to carry on.</p></section>' +
+          return '<button class="planet" data-p="' + p.id + '" style="--pd:' + p.d + 'px;--i:' + i + '"><span class="porb"><span class="pimg"><img src="' + planetImg(p.id) + '" alt="" draggable="false"></span></span>' +
+            '<b>' + p.name + '</b></button>';
+        }).join("") + '</div></section>' +
     '</div></div>' +
     '<div class="wdock" id="wDock"><button class="btn primary wgo" id="wGo" hidden></button></div>';
   document.body.classList.add("welcoming");
@@ -261,19 +294,59 @@ function openWelcome(again){
 }
 
 /* ---- the planets ---- */
+function planetById(id){ return PLANETS.filter(function(p){ return p.id === id; })[0]; }
 function wireWhere(){
-  var sec = $("wWhere");
-  sec.querySelectorAll(".planet:not(.off)").forEach(function(b){
+  $("wWhere").querySelectorAll(".planet").forEach(function(b){
+    b.addEventListener("click", function(){ pickPlanet(b.dataset.p); });
+  });
+}
+function pickPlanet(id){
+  var sec = $("wWhere"), first = !W.planet;
+  if (W.planet === id) return;
+  W.planet = id;
+  sec.querySelectorAll(".planet").forEach(function(x){ x.classList.toggle("on", x.dataset.p === id); });
+  dropBelow(sec);
+  /* the planets move up out of the way by their transforms alone, then what comes next arrives */
+  var wait = first ? compactWhere(sec) : 0;
+  setTimeout(function(){ if (W && W.planet === id){ if (id === "earth") addCountry(); else addPlace(planetById(id)); } }, wait);
+}
+/* the planets' row, from the middle of the window to a short row at the top:
+   laid out once in its new place, then carried there from the old one */
+function compactWhere(sec){
+  var parts = Array.prototype.slice.call(sec.querySelectorAll(".wtitle, .planet"));
+  var before = parts.map(function(x){ return x.getBoundingClientRect(); });
+  sec.classList.add("compact");
+  if (MO.still()) return 0;
+  var dur = MO.ms("--dur-enter"), ease = MO.tok("--ease-out");
+  parts.forEach(function(x, i){
+    var a = before[i], b = x.getBoundingClientRect(); if (!b.width || !b.height) return;
+    x.animate([{transformOrigin:"0 0", transform:"translate(" + (a.left - b.left) + "px," + (a.top - b.top) + "px) scale(" + a.width / b.width + "," + a.height / b.height + ")"},
+               {transformOrigin:"0 0", transform:"none"}], {duration:dur, easing:ease});
+  });
+  return dur;
+}
+/* any planet but Earth: where on it, then what a ping from there would be */
+function addPlace(p){
+  var sec = document.createElement("section");
+  sec.className = "wsec wplace"; sec.id = "wPlace";
+  sec.innerHTML = '<div class="wchead"><b>' + esc(p.q) + '</b><span>' + esc(p.lead) + '</span></div>' +
+    '<div class="wplaces">' + p.at.map(function(a, i){
+      return '<button class="wspot" data-i="' + i + '"><b>' + esc(a[0]) + '</b><span>' + esc(a[1]) + '</span></button>';
+    }).join("") + '</div><div class="wfar" id="wFar" hidden></div>';
+  arrive(sec, 0);
+  sec.querySelectorAll(".wspot").forEach(function(b){
     b.addEventListener("click", function(){
-      var p = b.dataset.p, first = !W.planet;
-      if (W.planet === p) return;
-      W.planet = p;
-      sec.querySelectorAll(".planet").forEach(function(x){ x.classList.toggle("on", x === b); });
-      /* the planets shrink up out of the way, Earth or Mars alike */
-      sec.classList.add("compact");
-      sec.classList.toggle("mars", p === "mars");
-      if (p === "earth") addCountry(first);
-      else dropBelow(sec);
+      sec.querySelectorAll(".wspot").forEach(function(x){ x.classList.toggle("on", x === b); });
+      var a = p.at[+b.dataset.i], far = $("wFar");
+      far.innerHTML = '<b>Nitpick is not supported on ' + esc(p.name) + ' yet.</b>' +
+        '<div class="wfarping"><span class="splab">One Ping From ' + esc(a[0]) + ' To Earth And Back</span><em>' + rtWords(p.rt[0]) + ' to ' + rtWords(p.rt[1]) + '</em></div>' +
+        '<p>That is ' + Math.round(p.rt[0] * 60000).toLocaleString("en") + ' to ' + Math.round(p.rt[1] * 60000).toLocaleString("en") +
+        ' ms, depending on where the two planets are in their orbits: light itself takes that long. Nitpick calls anything over 300 ms slow.' + (p.via ? " " + esc(p.via) : "") + '</p>' +
+        '<button class="btn primary" id="wEarth">Back To Earth</button>';
+      far.hidden = false;
+      $("wEarth").addEventListener("click", function(){ pickPlanet("earth"); });
+      if (!MO.still()) far.animate([{opacity:0, transform:"translate3d(0," + MO.px("--rise") + "px,0)"}, {opacity:1, transform:"none"}], {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
+      setTimeout(function(){ showSec(far); }, 40);
     });
   });
 }
@@ -282,7 +355,8 @@ function dropBelow(sec){
   var n = sec.nextElementSibling;
   while (n){ var x = n.nextElementSibling; n.remove(); n = x; }
   /* back at the countries there is nothing to press: a country picked moves on by itself */
-  W.stage = sec.id === "wWhere" ? "planet" : sec.id === "wCountry" ? "country" : W.stage;
+  W.stage = sec.id === "wWhere" ? "planet" : sec.id === "wCountry" ? "country" : sec.id === "wGames" ? "games" : W.stage;
+
   paintGo();
 }
 /* a new section arrives under the last, and the page brings it into view */
@@ -303,10 +377,12 @@ function addCountry(){
   var sec = document.createElement("section");
   sec.className = "wsec wcountry"; sec.id = "wCountry";
   sec.innerHTML = '<div class="wchead"><b>Which Country?</b><span>So Nitpick can pick servers that answer where you are. It stays on this PC.</span></div>' +
-    '<div class="wpicked" id="wPicked"></div>' +
+    '<button class="wpicked" id="wPicked" hidden></button>' +
     '<div class="wcbody"><div class="wcin"><div class="wsearch"><input id="wQ" placeholder="Search for your country" autocomplete="off" spellcheck="false"></div>' +
-    '<div class="wframe"><div class="clist" id="wCountries"></div></div></div></div>';
+    '<div class="wlistbox"><div class="wframe"><div class="clist" id="wCountries"></div></div></div></div></div>';
+  W.country = "";
   arrive(sec, MO.ms("--dur-quick"));
+  $("wPicked").addEventListener("click", function(){ sec.classList.remove("picked"); $("wPicked").hidden = true; dropBelow(sec); setTimeout(function(){ showSec(sec); }, 40); });
   var q = sec.querySelector("#wQ");
   paintCountries($("wCountries"));
   q.addEventListener("input", function(){ W.q = q.value; paintCountries($("wCountries"), true); });
@@ -350,48 +426,100 @@ document.addEventListener("click", function(ev){
 function pickCountry(cc){
   W.country = cc;
   var sec = $("wCountry");
-  $("wPicked").innerHTML = flagImg(cc, "big") + '<b>' + esc(countryName(cc)) + '</b><button class="btn wchange" id="wChange">Change</button>';
-  $("wChange").addEventListener("click", function(){ sec.classList.remove("picked"); dropBelow(sec); setTimeout(function(){ showSec(sec); }, 40); });
+  /* the country picked, large, is itself the way back to the list */
+  var p = $("wPicked");
+  p.innerHTML = flagImg(cc, "big") + '<b>' + esc(countryName(cc)) + '</b><span class="wagain">' + ico(GLYPH.dots, 14) + 'Choose Again</span>';
+  p.title = "Pick another country"; p.hidden = false;
   sec.classList.add("picked");
   addGames();
 }
 
-/* ---- the games ---- */
+/* ---- the games ----
+   Search is the way in: every game you play, found and added, as many as
+   you like. Under it, some of the most played on Steam, as posters, to pick
+   from too. What is picked gathers in a row of its own at the top; once the
+   servers are asked for, the search and the posters go and that row stays. */
 function addGames(){
   if ($("wGames")) { showSec($("wGames")); paintGo(); return; }
   var sec = document.createElement("section");
   sec.className = "wsec wgames"; sec.id = "wGames";
-  sec.innerHTML = '<div class="whead"><h2 class="wtitle2">What Do You Play?</h2><p class="wlead">Pick as many as you like. Nitpick watches the servers each one uses.</p></div>' +
-    '<div class="wframe gframe"><div class="glist" id="wGameList">' + WGAMES.map(gameRow).join("") + '</div></div>' +
-    '<div class="gfind"><div class="wsearch"><input id="wG" placeholder="Not in the list? Search for any game" autocomplete="off" spellcheck="false"></div>' +
-    '<div class="gres" id="wRes"></div></div>';
+  var top = TOPGAMES.map(gameById).filter(Boolean);
+  sec.innerHTML = '<div class="whead"><h2 class="wtitle2">What Do You Play?</h2><p class="wlead">Search for every game you play and add each one. Nitpick watches the servers each one uses.</p></div>' +
+    '<button class="wmine" id="wMine" hidden><span class="wminerow" id="wMineRow"></span><span class="wagain">' + ico(GLYPH.dots, 14) + 'Choose Again</span></button>' +
+    '<div class="wcbody"><div class="wcin wgin">' +
+      '<div class="gfind"><div class="wsearch gsearch">' + ico('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>', 20) +
+        '<input id="wG" placeholder="Search for a game, on Steam or in Nitpick\'s list" autocomplete="off" spellcheck="false"></div>' +
+        '<div class="gres" id="wRes"></div></div>' +
+      '<div class="gtop"><div class="sechead">Or Pick From The Most Played On Steam</div>' +
+        '<div class="gposters" id="wGameList">' + top.map(gameTile).join("") + '</div></div>' +
+    '</div></div>';
   arrive(sec, MO.ms("--dur-quick"));
-  sec.querySelectorAll("#wGameList .grow").forEach(wireGame);
+  sec.querySelectorAll("#wGameList .gpost").forEach(wireTile);
   var g = sec.querySelector("#wG"), t = 0;
   g.addEventListener("input", function(){ clearTimeout(t); t = setTimeout(paintSearch, 220); });
+  g.addEventListener("keydown", function(e){ if (e.key === "Enter"){ var f = $("wRes").querySelector(".gpost:not(.done)"); if (f) f.click(); } });
+  $("wMine").addEventListener("click", function(){ if (W.stage === "servers") dropBelow(sec); sec.classList.remove("picked"); W.stage = "games"; paintMine(); paintGo(); setTimeout(function(){ showSec(sec); }, 40); });
+  setTimeout(function(){ try { g.focus({preventScroll:true}); } catch(e){} }, MO.ms("--dur-enter"));
   W.stage = "games";
+  paintMine();
   paintGo();
 }
-function gameRow(g){
-  var art = gameArt(g);
-  return '<button class="grow' + (W.games[g.id] ? " on" : "") + '" data-g="' + esc(g.id) + '" aria-pressed="' + (W.games[g.id] ? "true" : "false") + '">' +
-    '<span class="gthumb' + (art ? "" : " noart") + '">' + (art ? '<img src="' + esc(art) + '" alt="" draggable="false" loading="lazy" decoding="async">' : '') + '<i>' + esc(g.name.charAt(0)) + '</i></span>' +
-    '<span class="gname">' + esc(g.name) + '</span><i class="gtick">' + ico(GLYPH.check, 12) + '</i></button>';
+/* reopened from About, a game whose every server is already on the board has nothing to add */
+function gameDone(g){
+  if (!W.again) return false;
+  var bx = boxesFor([g]);
+  return bx.length > 0 && bx.every(function(b){ return onBoard(b); });
 }
-function wireGame(b){
-  var g = gameById(b.dataset.g), img = b.querySelector("img");
-  if (img) artFallback(img, g);
-  b.addEventListener("click", function(){
-    var id = b.dataset.g;
-    if (W.games[id]) delete W.games[id]; else W.games[id] = 1;
-    b.classList.toggle("on", !!W.games[id]); b.setAttribute("aria-pressed", W.games[id] ? "true" : "false");
-    if (W.stage === "servers") dropBelow($("wGames"));
-    W.stage = "games";
-    paintGo();
+function gameTile(g){
+  var done = gameDone(g), on = !!W.games[g.id], poster = posterArt(g), art = gameArt(g);
+  return '<button class="gpost' + (on ? " on" : "") + (done ? " done" : "") + '" data-g="' + esc(g.id) + '"' + (done ? ' disabled' : '') +
+    ' aria-pressed="' + (on ? "true" : "false") + '">' +
+    '<span class="gpic' + (poster || art ? "" : " noart") + '">' + (poster || art ? '<img src="' + esc(poster || art) + '" alt="" draggable="false" loading="lazy" decoding="async">' : '') +
+    '<i>' + esc(g.name.charAt(0)) + '</i><span class="gmark">' + ico(GLYPH.check, 14) + '</span></span>' +
+    '<span class="gname">' + esc(g.name) + '</span><em class="gstate">' + (done ? "On Your Board" : on ? "Added" : "") + '</em></button>';
+}
+/* a poster that will not load gives way to the game's header, then to its first letter */
+function posterFallback(img, g){
+  img.addEventListener("error", function(){
+    var head = gameArt(g);
+    if (head && img.dataset.tried !== "head" && img.src !== head){ img.dataset.tried = "head"; img.src = head; img.closest(".gpic").classList.add("wide"); return; }
+    if (g && g.tiny && img.dataset.tried !== "tiny"){ img.dataset.tried = "tiny"; img.src = g.tiny; img.closest(".gpic").classList.add("wide"); return; }
+    if (g && g.site && img.dataset.tried !== "site"){ img.dataset.tried = "site"; img.src = siteIcon(g.site); return; }
+    img.closest(".gpic").classList.add("noart");
   });
 }
+function wireTile(b){
+  var g = gameById(b.dataset.g), img = b.querySelector("img");
+  if (img) posterFallback(img, g);
+  b.addEventListener("click", function(){ if (!b.disabled) toggleGame(b.dataset.g); });
+}
+/* one game in or out, wherever it is shown */
+function toggleGame(id){
+  if (W.games[id]) delete W.games[id]; else W.games[id] = 1;
+  var on = !!W.games[id];
+  document.querySelectorAll('#wGames .gpost[data-g="' + id + '"]').forEach(function(b){
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.querySelector(".gstate").textContent = on ? "Added" : "";
+  });
+  sfx(on ? "toggle-on" : "toggle-off");
+  if (W.stage === "servers") dropBelow($("wGames"));
+  W.stage = "games";
+  paintMine(); paintGo();
+}
+/* what is picked so far, side by side */
+function paintMine(){
+  var list = pickedGames(), b = $("wMine"); if (!b) return;
+  b.hidden = !list.length;
+  $("wMineRow").innerHTML = list.map(function(g){
+    var poster = posterArt(g), art = gameArt(g);
+    return '<span class="gmine" title="' + esc(g.name) + '"><span class="gpic' + (poster || art ? "" : " noart") + '">' + (poster || art ? '<img src="' + esc(poster || art) + '" alt="">' : '') +
+      '<i>' + esc(g.name.charAt(0)) + '</i></span><span class="gname">' + esc(g.name) + '</span></span>';
+  }).join("");
+  $("wMineRow").querySelectorAll("img").forEach(function(img, i){ posterFallback(img, list[i]); });
+  b.disabled = !$("wGames").classList.contains("picked");
+}
 function gameById(id){ var hit = null; WGAMES.concat(W ? W.extra : []).forEach(function(g){ if (g.id === id) hit = g; }); return hit; }
-/* a game not in the list, looked for right here: Steam's store answers */
+/* any game, looked for right here: Nitpick's own list first, then Steam's store */
 var gSeq = 0;
 function paintSearch(){
   var box = $("wRes"); if (!box) return;
@@ -400,41 +528,27 @@ function paintSearch(){
   var mine = WGAMES.filter(function(g){ return plain(g.name).indexOf(plain(q)) >= 0; });
   var show = function(items, note){
     if (seq !== gSeq) return;
-    box.innerHTML = (items.length ? items.slice(0, 12).map(function(it){
-      var got = W.games[it.id];
-      return '<button class="gr' + (got ? " got" : "") + '" data-id="' + esc(it.id) + '"><span class="gthumb">' + (it.img ? '<img src="' + esc(it.img) + '" alt="">' : '') + '<i>' + esc(it.name.charAt(0)) + '</i></span>' +
-        '<span>' + esc(it.name) + '</span><em>' + (got ? "Picked" : it.where) + '</em></button>';
-    }).join("") : '') + (note ? '<div class="gnote"><span>' + esc(note) + '</span></div>' : '');
-    box.querySelectorAll(".gr").forEach(function(b){
-      var img = b.querySelector("img"); if (img) img.addEventListener("error", function(){ b.querySelector(".gthumb").classList.add("noart"); });
-      b.addEventListener("click", function(){
-        var it = items.filter(function(x){ return x.id === b.dataset.id; })[0]; if (!it) return;
-        var row = $("wGameList").querySelector('.grow[data-g="' + it.id + '"]');
-        if (!row){
-          /* a new game joins the list, picked, at its top */
-          W.extra.push({id:it.id, name:it.name, app:it.app || 0, site:"", boxes:["steam"]});
-          $("wGameList").insertAdjacentHTML("afterbegin", gameRow(W.extra[W.extra.length - 1]));
-          row = $("wGameList").firstElementChild; wireGame(row);
-        }
-        if (!W.games[it.id]) row.click();
-        row.closest(".wframe").scrollTop = row.offsetTop - MO.px("--sp-8");
-        b.classList.add("got"); b.querySelector("em").textContent = "Picked";
-      });
-    });
+    box.innerHTML = (items.length ? '<div class="gposters gfound">' + items.slice(0, 10).map(gameTile).join("") + '</div>' : '') +
+      (note ? '<div class="gnote"><span>' + esc(note) + '</span></div>' : '');
+    box.querySelectorAll(".gpost").forEach(wireTile);
   };
-  var local = mine.map(function(g){ return {id:g.id, name:g.name, img:gameArt(g), where:"In the list"}; });
-  show(local, "Looking on Steam");
+  show(mine, "Looking on Steam");
   fetch("/gamesearch?q=" + encodeURIComponent(q), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(d){
-    var seen = {}; local.forEach(function(m){ seen[plain(m.name)] = 1; });
-    var steam = (d.items || []).filter(function(x){ return !seen[plain(x.name)]; })
-      .map(function(x){ return {id:"steam" + x.id, name:x.name, img:x.img, app:x.id, where:"On Steam"}; });
-    var all = local.concat(steam);
-    show(all, all.length ? "" : "Nothing by that name, in the list or on Steam.");
-  }).catch(function(){ show(local, local.length ? "" : "Steam's store did not answer. Any game's server can be added later with the plus beside Watches, at the top."); });
+    var seen = {}; mine.forEach(function(m){ seen[plain(m.name)] = 1; if (m.app) seen["app" + m.app] = 1; });
+    var steam = (d.items || []).filter(function(x){ return !seen[plain(x.name)] && !seen["app" + x.id]; }).map(function(x){
+      var id = "steam" + x.id, had = gameById(id);
+      if (!had) W.extra.push(had = {id:id, name:x.name, app:x.id || 0, site:"", tiny:x.img || "", boxes:["steam"]});
+      return had;
+    });
+    var all = mine.concat(steam);
+    show(all, all.length ? "" : "Nothing by that name, in Nitpick's list or on Steam.");
+  }).catch(function(){ show(mine, mine.length ? "" : "Steam's store did not answer. Any game's server can be added later with the plus beside Watches, at the top."); });
 }
 function pickedGames(){ return WGAMES.concat(W.extra).filter(function(g){ return W.games[g.id]; }); }
 
 /* ---- the big button, bottom centre ---- */
+/* on a true first run the last press starts it all, so it says so */
+var FIRSTGO = "Start Watching For Me";
 function paintGo(){
   var b = $("wGo"), n = pickedGames().length;
   if (W.stage === "games"){
@@ -443,7 +557,7 @@ function paintGo(){
   } else if (W.stage === "servers"){
     var k = welcomePicks().length;
     b.hidden = false; b.disabled = !k;
-    b.textContent = k ? "Add " + k + (k === 1 ? " Watch" : " Watches") + " To My Board" : "Nothing New To Add";
+    b.textContent = !k ? "Nothing New To Add" : W.again ? "Add " + k + (k === 1 ? " Watch" : " Watches") + " To My Board" : FIRSTGO;
   } else b.hidden = true;
   if (!b.hidden) b.disabled = W.stage === "servers" ? b.disabled : false;
   $("welcome").classList.toggle("hasgo", !b.hidden);
@@ -457,20 +571,24 @@ function welcomeGo(){
 function addServers(){
   var old = $("wServers"); if (old) old.remove();
   W.stage = "servers";
+  /* the search and the posters go, as the countries do; the games picked stay */
+  $("wGames").classList.add("picked");
+  paintMine();
   var list = welcomeBoxes(), sec = document.createElement("section");
   sec.className = "wsec wservers"; sec.id = "wServers";
-  sec.innerHTML = '<div class="whead"><h2 class="wtitle2">Your Servers</h2><p class="wlead">' +
+  sec.innerHTML = '<div class="whead"><h2 class="wtitle2">The Servers For Those Games</h2><p class="wlead">' +
     (W.country ? flagImg(W.country) + ' ' + esc(countryName(W.country)) + '. ' : '') +
-    'Each one ticked joins the watches you already have and is tested every second. Untick any you do not want. Nothing is removed.</p></div>' +
+    'Based on what you play, these are the servers Nitpick suggests watching. Each one ticked is tested every second, beside the watches you already have. Untick any you do not want.</p></div>' +
     '<ol class="wboxes">' + list.map(function(b, i){
       var twin = list.slice(0, i).filter(function(x){ return sameBox(x, b); })[0];
       var have = onBoard(b) || !!twin, on = !have && !W.off[boxId(b)];
       return '<li style="--i:' + i + '"><button class="wbox' + (on ? " on" : "") + (have ? " have" : "") + '" data-b="' + esc(boxId(b)) + '"' +
         (have ? ' disabled' : '') + ' role="checkbox" aria-checked="' + (on || have ? "true" : "false") + '">' +
         '<i class="dtick">' + ico(GLYPH.check, 12) + '</i><span class="wbt"><b>' + esc(b.name) + '</b>' +
-        '<span>' + esc(onBoard(b) ? "Already on your board." : twin ? "The same address as " + twin.name + "." : b.why) + '</span></span></button></li>';
+        '<span>' + esc(twin && !onBoard(b) ? "The same address as " + twin.name + "." : b.why) + '</span></span>' +
+        (onBoard(b) ? '<em class="whave">On Your Board</em>' : '') + '</button></li>';
     }).join("") + '</ol>';
-  arrive(sec, 0);
+  arrive(sec, MO.ms("--dur-quick"));
   sec.querySelectorAll(".wbox:not(.have)").forEach(function(b){
     b.addEventListener("click", function(){
       var id = b.dataset.b;
@@ -492,10 +610,15 @@ function welcomePicks(){
 }
 /* the answers, as boxes: your own line first, then the internet, then each game's servers */
 function welcomeBoxes(){
-  var keys = ["router", "isp"], extra = [], cc = W.country, reg = cc ? regionOf(cc) : "";
-  keys = keys.concat(cc === "cn" ? ["alidns", "dnspod"] : ["cloudflare", "google"]);
+  var cc = W.country, keys = ["router", "isp"].concat(cc === "cn" ? ["alidns", "dnspod"] : ["cloudflare", "google"]);
+  var base = keys.map(function(k){ return WBOX[k]; });
+  return base.concat(boxesFor(pickedGames()).filter(function(b){ return base.indexOf(b) < 0; }));
+}
+/* the servers some games use, each once */
+function boxesFor(games){
+  var keys = [], extra = [], cc = W.country, reg = cc ? regionOf(cc) : "";
   var add = function(k){ if (keys.indexOf(k) < 0 && WBOX[k]) keys.push(k); };
-  pickedGames().forEach(function(g){
+  games.forEach(function(g){
     (g.boxes || []).forEach(function(k){
       if (k === "bnet"){
         var h = (BNET[reg] || "eu") + ".actual.battle.net";
