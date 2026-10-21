@@ -7,6 +7,31 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.13.0 — Route, FPS and Your PC in the sidebar, and a resize that follows you
+
+- Route, FPS and Your PC each have their own place in the sidebar and
+  open as windows of their own. Watch Each Step Live on an open watch
+  opens Route.
+- Under The Hood keeps four checks, Address Book, Steam Answers, Spikes
+  and Connection, and its tabs now look like tabs.
+- Steam's relays, ranked by your ping to each, are now in Game Servers,
+  with the button to watch any of them.
+- Dragging a corner of the window lays everything out again as you drag.
+  The watches wait while the mouse is held and catch up when you let go.
+- The watches and the sidebar sit a little raised, on a soft shadow.
+- The option to check an open watch every 200 milliseconds is gone.
+- Sidebar entries, links, the sidebar's pin and the time range on a
+  watch's chart no longer wear a button's frame. The pin is just the pin.
+- A watch's trash can turns red under the pointer, as Quit does.
+- About no longer leaves a gap above its content, and still fits the
+  smallest window.
+- The pages an open watch opens are all one size, with the same margins,
+  and its row of buttons always sits on one line.
+- Keep Watching in Speed Test now says what it watches and what only it
+  can tell you.
+- In a small window the sidebar's icons sit exactly in the middle, and
+  every entry fits.
+
 ## 2.12.0 — A welcome that asks about every planet, and finds your games
 
 - No planet in the welcome is greyed out any more. Pick any of them and
