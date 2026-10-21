@@ -7,6 +7,27 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.12.0 — A welcome that asks about every planet, and finds your games
+
+- No planet in the welcome is greyed out any more. Pick any of them and
+  it asks where on it you are, or which of its moons, with one true
+  thing about each place. Only then does it say Nitpick does not reach
+  there yet, and how long one ping to Earth and back would take from
+  there.
+- Picking Earth moves the planets up smoothly, then the countries arrive.
+- The country you pick is shown large, and clicking it lets you choose
+  again. The country list keeps its edge while it fades at the top and
+  bottom.
+- Finding your games starts with search: look up any game, on Steam or
+  in Nitpick's own list, and add as many as you like. Under it, twenty
+  of the most played games on Steam, as large posters, to pick from too.
+- Once you ask for the servers, the search and the posters fold away
+  and the games you picked stay at the top, side by side, above the
+  servers suggested for them.
+- On a first run the last button reads Start Watching For Me.
+- Opened again from About, anything already on your board is greyed out
+  and says so.
+
 ## 2.11.0 — Live Events in the sidebar, and what can be clicked is plain
 
 - What you can click has a visible edge, and the pointer turns into a
