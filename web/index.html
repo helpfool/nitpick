@@ -18,6 +18,7 @@
     <button class="rchev" id="bPin" title="Lock the sidebar open" aria-label="Lock the sidebar open" data-lead="Keeps the sidebar open." data-tip="Pins the sidebar open. Otherwise it stays as a thin strip and slides out when your mouse gets near it."></button>
   </div>
   <hr>
+  <button class="ri" data-a="events" data-lead="Everything that changed, newest first." data-tip="Every moment something changed: a watch stopped answering, came back, or your address book gave a different answer, each with what it means and the way to its watch. Download the whole log as a file from here."><i class="icn" data-ic="pulse"></i><span class="rt"><b>Live Events</b><small>Every change, as it happens.</small></span><em class="evbadge" id="evBadge" aria-label="New problems and recoveries"></em></button>
   <button class="ri" data-a="speed" data-lead="How fast your line is, and what it is good for." data-tip="Download, upload and ping, measured against Cloudflare's free speed test, and whether your line stays usable while something else downloads. Or leave it watching quietly in the background."><i class="icn" data-ic="speed"></i><span class="rt"><b>Speed Test</b><small>How fast, and how steady.</small></span></button>
   <button class="ri" data-a="mtu" data-lead="Finds the biggest packet your line can carry." data-tip="Finds the biggest packet that can reach a server without being chopped up. Too small usually means a VPN or PPPoE is in the way."><i class="icn" data-ic="mtu"></i><span class="rt"><b>Packet Size</b><small>Find your packet limit.</small></span></button>
   <button class="ri" data-a="heat" data-lead="A whole day, hour by hour." data-tip="Every hour of the last day, coloured by how your connection behaved. Great for proving to your ISP that it is always bad at 9pm."><i class="icn" data-ic="heat"></i><span class="rt"><b>Last 24 Hours</b><small>Today, hour by hour.</small></span></button>
@@ -70,21 +71,7 @@
   </header>
 
   <div class="stage" id="stage">
-  <div class="dock" id="dockL"></div>
   <section class="grid" id="cards"><div class="waiting" id="waiting">waiting for the first sample...</div></section>
-  <div class="dock" id="dockR">
-    <aside class="panel events" id="panelEvents" data-p="events">
-      <button class="pcol" id="colEvents"></button>
-      <div class="prail">
-        <div class="evstrip" id="evStrip"></div>
-        <span class="pname" aria-hidden="true">Live Events</span>
-      </div>
-      <div class="pmain">
-        <div class="phead"><h3 data-lead="Everything that changed, newest first." data-tip="Every moment something changed state: a watch stopped answering, came back, or your DNS gave a different answer. Click any line to see what it means and jump to the watch it came from.">Live Events<small id="sessTxt"></small></h3></div>
-        <ul class="evts" id="events" data-fit><li class="empty">Nothing yet.</li></ul>
-      </div>
-    </aside>
-  </div>
   </div>
 </div>
 
@@ -115,7 +102,7 @@
       <button class="tb" id="dTrace">Show The Route</button>
       <button class="tb" id="dMtu">Packet Size Test</button>
       <button class="tb" id="dRaw">See Every Check</button>
-      <button class="tb dsave" id="dSave" aria-haspopup="listbox" data-lead="Saves this chart as a file." data-tip="The chart at the range you picked, as a picture or a PDF that explains itself: what was measured, when, and what the numbers mean. Made for sending to your internet provider when something keeps going wrong."><i class="icn" data-ic="download"></i>Save This Chart</button>
+      <button class="tb dsave" id="dSave" aria-haspopup="listbox" data-lead="Saves this watch as a file." data-tip="The chart at the range you picked, as a picture or a PDF that explains itself: what was measured, when, and what the numbers mean. Made for sending to your internet provider when something keeps going wrong. Or this watch's whole log as JSON: every second of the last four hours, its last checks and its events."><i class="icn" data-ic="download"></i>Save This Watch</button>
     </div>
     <div class="range" id="dRange">
       <div class="rbody">
@@ -215,6 +202,17 @@
   <div id="rpBody"></div>
 </div></div>
 
+<div class="ov" id="ovEvents"><div class="mo fixed side evwin">
+  <h2><span class="ttl">Live Events</span><span class="wcount" id="evCount"></span><small class="evsess" id="sessTxt"></small>
+    <button class="btn evsave" id="evSave" title="Every event Nitpick has noted since it started, as a JSON file"><i class="icn" data-ic="download"></i>Download As JSON</button>
+    <button class="x" id="evClose" title="Close" aria-label="Close"></button></h2>
+  <div class="evstats" id="evStats"></div>
+  <div class="evbar"><p class="fnote dim">Every moment something changed, newest first, with what it means. Nothing here is ever an average.</p>
+    <div class="seg evseg" id="evSeg" role="tablist" aria-label="Which events"><button data-f="all" class="on">All</button><button data-f="bad">Problems</button><button data-f="good">Recoveries</button><button data-f="info">Other</button></div></div>
+  <div class="evlist" data-fit><ul class="evts" id="events"></ul>
+    <div class="tempty evnone" id="evNone"><span class="ti">&nbsp;</span><b>Nothing has happened yet</b><p>When a watch stops answering, comes back, or your address book gives a different answer, it lands here at once, with what it means.</p></div></div>
+</div></div>
+
 <div class="ov" id="ovSet"><div class="mo set side fixedh">
   <h2><span class="ttl">Settings</span><button class="x" id="sClose" title="Close" aria-label="Close"></button></h2>
   <div class="setwrap">
@@ -249,6 +247,19 @@
               <button class="minibtn" id="sfxTry">Hear It</button></div></div>
             <div class="sw2 alrow" id="swSfx"><div class="atx"><b>Sounds When You Click</b><small>A soft sound when you click, switch, hover or move a watch. Off, only the alert sounds play.</small></div><div class="tg"></div></div>
           </div>
+        </div>
+      </section>
+
+      <!-- while friends test it, Appearance opens only with the password -->
+      <section class="setpage" data-page="lock">
+        <div class="sechead">Appearance</div>
+        <div class="lockbox">
+          <span class="lockic" aria-hidden="true"><i class="icn" data-ic="lock"></i></span>
+          <b>Locked While Nitpick Is Being Tested</b>
+          <p>Only Iris Valmont is shown for now. Enter the password to open this page and pick another character.</p>
+          <form class="lockrow" id="lkForm" autocomplete="off"><input type="password" id="lkPw" placeholder="Password" aria-label="Password" spellcheck="false">
+            <button class="btn primary" id="lkGo" type="submit">Open</button></form>
+          <small class="lkerr" id="lkErr" aria-live="polite"></small>
         </div>
       </section>
 
@@ -288,33 +299,35 @@
   </div>
   <div class="abcols">
     <div class="abstack">
-      <div class="abcard" id="verRow" data-lead="Which version you are on." data-tip="Nitpick asks the download site once, when it starts, whether there is a newer version. Never on a timer. You can also ask here whenever you like."></div>
-      <div class="abcard"><span class="splab">What Changed</span>
-        <div class="abval"><b id="abRels">&nbsp;</b><em>releases, in plain words</em></div>
-        <p>Every one of them, newest first, all the way back.</p>
-        <div class="abact"><button class="btn" id="sNotes">Release Notes</button></div></div>
+      <div class="abcard" data-lead="Which version you are on." data-tip="Nitpick asks the download site once, when it starts, whether there is a newer version. Never on a timer. You can also ask here whenever you like. Every release's notes, in plain words, newest first, are one click away.">
+        <div class="abver" id="verRow"></div>
+        <button class="btn" id="sNotes">Release Notes<em id="abRels"></em></button></div>
     </div>
     <dl class="abfacts">
       <div><dt>Website</dt><dd class="abweb"><span class="ablink cp" data-copy="https://helpfool.dev/nitpick" title="Click to copy">helpfool.dev/nitpick</span>
         <a class="abcopy" href="https://helpfool.dev/nitpick" target="_blank" rel="noopener" title="Open the website" aria-label="Open the website"><i class="icn" data-ic="open"></i></a></dd></div>
       <div><dt>Source Code</dt><dd class="abweb"><span class="ablink cp" data-copy="https://github.com/helpfool/nitpick" title="Click to copy">github.com/helpfool/nitpick</span>
         <a class="abcopy" href="https://github.com/helpfool/nitpick" target="_blank" rel="noopener" title="Open the source code" aria-label="Open the source code"><i class="icn" data-ic="open"></i></a></dd></div>
-      <div><dt>Licence</dt><dd>Free and open source, GPL-3.0</dd></div>
-      <div><dt>If Something Goes Wrong</dt><dd>Nitpick writes what happened to the Nitpick folder in your app data</dd></div>
+      <div><dt>Licence</dt><dd>GPL-3.0, free and open source</dd></div>
+      <div><dt>Logs</dt><dd>In the Nitpick folder in your app data</dd></div>
       <div data-lead="The first-run questions, again." data-tip="Answer the welcome's questions again and add watches for what you play. The watches you already have stay where they are."><dt>The Welcome</dt>
-        <dd class="abrow"><span>Answer its questions again and add watches for what you play</span><button class="minibtn" id="sWelcome">See It Again</button></dd></div>
+        <dd class="abrow"><span>Its questions again</span><button class="minibtn" id="sWelcome">See It Again</button></dd></div>
     </dl>
     <div class="abmade">
-      <div class="sechead" data-lead="What Nitpick is built from." data-tip="Nitpick is free and open source under the GPL-3.0. The typeface it ships with is under the SIL Open Font License 1.1, and the sounds under CC BY 4.0; both ask to be credited. Same list as CREDITS.md at the root of the repository.">Made With</div>
+      <div class="sechead" data-lead="What Nitpick is built from." data-tip="Nitpick is free and open source under the GPL-3.0. The typefaces are under the SIL Open Font License 1.1, and the sounds under CC BY 4.0; both ask to be credited. Same list as CREDITS.md at the root of the repository.">Made With</div>
       <div class="about">
-        <p>The typeface is bundled with the app under the <b>SIL Open Font License 1.1</b>. Nothing is fetched from the internet.</p>
         <ul class="credits">
-          <li><b>Saira</b> — The Saira Project Authors</li>
-          <li><b>Bebas Neue, Caveat, Cormorant Garamond</b> — for the characters' looks, each under the same licence</li>
-          <li><b>Sounds</b> — JC Sounds, UI Utility Pack Vol 1, set 11, CC BY 4.0</li>
+          <li><b>Saira</b> The Saira Project Authors, OFL 1.1</li>
+          <li><b>Faces</b> Bebas Neue, Caveat, Cormorant, OFL 1.1</li>
+          <li><b>Sounds</b> JC Sounds, UI Utility Pack Vol 1, CC BY 4.0</li>
+          <li><b>Colours</b> GitHub's Primer palette, MIT</li>
+          <li><b>Planets</b> NASA photographs, public domain</li>
+          <li><b>Flags</b> flag-icons, MIT</li>
+          <li><b>Service marks</b> Simple Icons, CC0</li>
+          <li><b>Pencil lines</b> rough.js, MIT</li>
+          <li><b>The window</b> pywebview and Microsoft Edge WebView2</li>
         </ul>
-        <p class="fine">The colours are GitHub's Primer palette, under the MIT licence. The typeface's full licence is in <code>web/fonts/</code>, and ships inside the app.
-          The planets are NASA photographs, in the public domain; the flags are flag-icons, under the MIT licence; the service marks are from Simple Icons, under CC0. The sounds are set 11 of the UI Utility Pack Vol 1 by JC Sounds, from OpenGameArt, under CC BY 4.0: made mono and converted to Ogg, nothing else changed. Lucien Charbonneau's pencil lines are drawn with rough.js, under the MIT licence. The window is drawn by pywebview and Microsoft Edge WebView2.</p>
+        <p class="fine">All of it ships inside the app; nothing is fetched. The sounds are set 11, made mono, as Ogg. Licences in <code>CREDITS.md</code>.</p>
       </div>
     </div>
   </div>

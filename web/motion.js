@@ -199,43 +199,6 @@ function followHeight(box, inner, cap){
   return fit;
 }
 
-/* ---- a travelling indicator: the selected item's background moves to the
-   next one instead of vanishing here and appearing there ---- */
-/* put(true) places it at once, with no travel: for a row just shown. follow:
-   it goes to whatever the pointer is on, so a click lands where it already is */
-function indicator(row, sel, follow){
-  var ind = document.createElement("i"); ind.className = "ind"; ind.setAttribute("aria-hidden", "true");
-  row.insertBefore(ind, row.firstChild);
-  row.classList.add("has-ind");
-  var placed = false, over = null;
-  if (follow){
-    row.addEventListener("pointerover", function(ev){ var b = ev.target.closest && ev.target.closest("button"); if (b && b.parentNode === row && b !== over){ over = b; put(); } });
-    row.addEventListener("pointerleave", function(){ if (over){ over = null; put(); } });
-  }
-  var put = function(now){
-    var on = over || row.querySelector(sel);
-    if (!on || !on.offsetWidth){ ind.style.opacity = "0"; return; }
-    ind.style.opacity = "1";
-    var t = "translate3d(" + on.offsetLeft + "px," + on.offsetTop + "px,0)";
-    var jump = !placed || now === true || MO.still();
-    if (jump){ ind.style.transition = "none"; }
-    ind.style.transform = t; ind.style.width = on.offsetWidth + "px"; ind.style.height = on.offsetHeight + "px";
-    if (jump){ void ind.offsetWidth; ind.style.transition = ""; placed = true; }
-  };
-  /* every item is watched for its size too: a tab that grows, say a count
-     appearing in it, moves the ones after it, and the surface goes with them */
-  var ro = null;
-  var watch = function(){ if (!ro) return; ro.disconnect(); ro.observe(row); Array.prototype.forEach.call(row.children, function(c){ if (c !== ind) ro.observe(c); }); };
-  try { ro = new ResizeObserver(put); } catch(e){}
-  watch();
-  new MutationObserver(function(list){
-    if (list.some(function(m){ return m.type === "childList" && m.target === row; })) watch();
-    put();
-  }).observe(row, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:["class", "hidden"]});
-  put();
-  return put;
-}
-
 /* ---- the keyboard focus ring travels between targets ----
    It follows its target, not the moment it was focused: a field focused as
    its dialog slides and scales in is still moving, so the ring re-measures

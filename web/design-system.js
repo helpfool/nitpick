@@ -173,6 +173,7 @@ var PRODUCT = [
   ["Text on a primary fill",["--invTxt","--invMute"]],
   ["Brand",                 ["--logoInk"]],
   ["Scrim",                 ["--ovBg"]],
+  ["Clickable or not",      ["--actEdge","--hoverLayer","--rowBg"]],
   ["A saved chart",         ["--exp-bg","--exp-ink","--exp-mute","--exp-dim","--exp-line","--exp-panel","--exp-good","--exp-slow","--exp-bad"]],
   ["The inset black, and the download page's old names", EXTRA]
 ];
@@ -645,10 +646,11 @@ var REST = [
   ["Grain", ["--grain"], "A 4% monochrome grain over a shallow gradient, so it never bands into lines."],
   ["Holding", ["--hold-grace", "--hold", "--pane-hold"], "A press that moves within the grace is a pull: the card gives a few pixels and springs back. Held past it, the lift is committed: the card creeps larger until the hold is up, then pops out in one burst."],
   ["Glass", ["--r-win", "--glass-blur", "--glass-frost", "--glass-sat", "--glass-bright", "--glass-contrast", "--glass-mask-1", "--glass-mask-2",
-             "--glass-tint-top", "--glass-tint-bottom", "--glass-plate", "--glass-plate-h", "--glass-sheen",
+             "--glass-body", "--glass-tint-top", "--glass-tint-bottom", "--glass-plate", "--glass-plate-h", "--glass-sheen",
              "--glass-edge-top", "--glass-bounce", "--glass-ring", "--glass-grain", "--glass-shadow"],
-   "Every window over the app is frosted glass, layered back to front: a blur over the whole pane with the light and colour pulled back, two heavier passes faded downward, a tint denser at the top, a plate under the lower text, a faint sheen, light along the top edge and bounced along the bottom, a ring, then grain. It fades at its own size and never scales, and its blur never animates. Asked for less transparency, it is opaque."],
-  ["Hover edge", ["--lineHover"], "A hovered field or tile: its edge goes one step up, never to a bright outline."],
+   "Every window and open watch is glass nothing shows through, layered back to front: a strong black shadow, a solid body, a tint denser at the top, a plate under the lower text, a faint sheen that follows the pointer, light along the top edge and bounced along the bottom, a ring, then grain. Behind it the whole screen goes dark and soft. The download page's window still frosts with the blur and the two masked passes."],
+  ["Clickable or not", ["--act-border", "--actEdge", "--hoverLayer", "--rowBg"], "Whatever answers a click has --act-border at rest and the pointer over it; the one hover lays --hoverLayer over it at once, with no border change and no motion. Whatever only shows has no edge, only a background (--rowBg for a row) and spacing, and nothing about it changes under the pointer."],
+  ["Hover edge", ["--lineHover"], "A picked tile or field in focus: its edge goes one step up, never to a bright outline."],
   ["Game themes", ["--gt"],
    "One hue per game theme, used only to tint the dark fade over that game's poster behind the board. A game theme changes the background and nothing else."],
   ["Nit", ["--robot", "--robotEdge","--robotEdge", "--robotEye", "--eye",

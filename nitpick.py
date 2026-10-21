@@ -451,6 +451,7 @@ class Target:
         self.cfg = cfg
         self.samples = deque(maxlen=3600)      # -1 means lost; the statistics read this hour
         self.long = deque(maxlen=14400)        # the same, four hours, for the chart
+        self.longt = deque(maxlen=14400)       # when each of those was sent, for the saved log
         self.history = deque(maxlen=60)
         self.raw = deque(maxlen=RAW_KEEP)
         self.fine = deque(maxlen=FINE_KEEP)    # (fid, seq, sub, ms): drawn only, never counted
@@ -548,6 +549,7 @@ class Target:
         was, was_misses = self.status, self.misses
         self.add(v)
         self.n += 1
+        self.longt.append(sent)
         self.raw.append((sent, v, how, ttl))
         self.stat()
         name = self.cfg["name"]
@@ -663,7 +665,7 @@ class State:
         self.paused = False
         self.fast_key = ""                # the one open watch checked every 200 ms, if any
         self.fast_until = 0.0
-        self.events = deque(maxlen=200)
+        self.events = deque(maxlen=1000)
         self.event_id = 0
         self.dns = {"host": "cm0.steampowered.com", "current": [], "seen": []}
         self.dns_race = {"rows": [], "disagree": False}
@@ -708,8 +710,9 @@ class State:
 
     def event(self, msg, kind="info"):
         self.event_id += 1
-        self.events.appendleft({"id": self.event_id, "t": datetime.now().strftime("%H:%M:%S"),
-                                "m": msg, "k": kind})
+        at = datetime.now()
+        self.events.appendleft({"id": self.event_id, "t": at.strftime("%H:%M:%S"),
+                                "at": at.isoformat(timespec="seconds"), "m": msg, "k": kind})
 
 
 S = State()
@@ -833,12 +836,14 @@ def _breakaway():
 
 
 def _spawn(args, cwd):
-    """Starts a process that must outlive us: no console, no handles of ours."""
+    """Starts a process that must outlive us: no console, no handles of ours.
+    A copy of the one-file exe unpacks itself afresh: inheriting our unpack
+    folder, it loads files that go when we exit and dies in an error box."""
     flags = 0x00000200 | _breakaway() if IS_WIN else 0   # CREATE_NEW_PROCESS_GROUP
     kw = {"creationflags": flags} if IS_WIN else {"start_new_session": True}
     return subprocess.Popen(args, cwd=cwd, close_fds=True, stdin=subprocess.DEVNULL,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            env=dict(os.environ, NITPICK_SPAWNED="1"), **kw)
+                            env=dict(os.environ, NITPICK_SPAWNED="1", PYINSTALLER_RESET_ENVIRONMENT="1"), **kw)
 
 
 class _BadFile(ValueError):
@@ -2429,7 +2434,7 @@ def payload():
         "health": health,
         "diag": diagnose(),
         "targets": targets,
-        "events": list(S.events),
+        "events": list(S.events)[:200],
         "fresh": S.fresh,
         "link": S.link,
         "dns": S.dns,
@@ -2937,6 +2942,7 @@ def start_capture(exe_name, replay=""):
     try:
         import ctypes
         params = " ".join('"%s"' % a for a in args)
+        os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"   # the helper unpacks its own copy (_spawn)
         rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", me[0], params, None, 0)
     except Exception as e:
         rc = 0
@@ -3770,6 +3776,8 @@ class Handler(BaseHTTPRequestHandler):
                             "how": "ICMP API" if (IS_WIN and t.cfg.get("probe") != "tcp")
                                    else "TCP handshake" if t.cfg.get("probe") == "tcp" else "ping"}))
             return self.send(json.dumps({"rows": []}))
+        if p == "/log.json":
+            return self.send(json.dumps(log_file((q.get("key") or [""])[0]), indent=1))
         if p == "/heatmap.json":
             rows = []
             at = datetime.now()
@@ -3833,8 +3841,6 @@ class Handler(BaseHTTPRequestHandler):
                 frame_glass(body.get("on"), body.get("bg"))
             elif a == "hole":
                 frame_hole(body.get("rect"))
-            elif a == "snap":
-                return self.send(json.dumps({"img": frame_snap(body.get("w"), body.get("h"))}))
             elif a != "state":
                 frame_cmd(a, body.get("edge", ""), body.get("at"))
             return self.send(json.dumps(frame_state()))
@@ -3905,7 +3911,7 @@ class Handler(BaseHTTPRequestHandler):
             elif a == "reset":
                 with S.lock:
                     for t in S.targets:
-                        t.samples.clear(); t.long.clear(); t.history.clear(); t.hourly.clear(); t.raw.clear()
+                        t.samples.clear(); t.long.clear(); t.longt.clear(); t.history.clear(); t.hourly.clear(); t.raw.clear()
                         t.timeouts = 0; t.misses = 0; t.now = None
                     S.sample = 0
                     S.started = time.time()
@@ -3982,6 +3988,31 @@ class Handler(BaseHTTPRequestHandler):
             threading.Thread(target=run_trace, args=(host,), daemon=True).start()
             return self.send('{"ok":true}')
         return self.send("not found", "text/plain", 404)
+
+
+def log_file(key=""):
+    """Everything Nitpick has noted, or one watch's part of it, as a file to keep or send."""
+    stamp = lambda t: datetime.fromtimestamp(t).isoformat(timespec="milliseconds")
+    with S.lock:
+        out = {"app": "Nitpick", "version": VERSION, "saved": datetime.now().isoformat(timespec="seconds"),
+               "running_since": datetime.fromtimestamp(S.started).isoformat(timespec="seconds")}
+        events = [{"time": e.get("at") or e["t"], "kind": e["k"], "what": e["m"]} for e in S.events]
+        t = next((x for x in S.targets if x.key == key), None) if key else None
+        if not t:
+            out["events"] = events
+            return out
+        c, st = t.cfg, t.stat()
+        name = c["name"]
+        out["watch"] = {"name": name, "address": c["host"] or t.ip, "group": c["group"],
+                        "tested_by": "TCP connect, port %s" % c.get("port") if c.get("probe") == "tcp" else "ping",
+                        "slow_above_ms": c.get("highMs", 300)}
+        out["now"] = {k: st[k] for k in ("status", "now", "avg", "min", "max", "p95", "p99", "jitter",
+                                         "loss60", "lossHour", "spikes10", "timeouts", "n")}
+        out["events"] = [e for e in events if e["what"].startswith(name)]
+        out["every_second"] = [{"time": stamp(a), "ms": None if v < 0 else v}
+                               for a, v in zip(list(t.longt), list(t.long))]
+        out["last_checks"] = t.raw_rows()
+        return out
 
 
 def game_search(term):
@@ -4506,57 +4537,6 @@ def frame_glass(on, bg=None):
     return on
 
 
-SNAP = {"recv": None, "done": None, "img": ""}
-
-
-def _snap_stop():
-    """On the window's own thread."""
-    SNAP["done"] = None
-    FRAME["form"].browser.webview.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.stopScreencast", "{}")
-
-
-def _snap_frame(sender, args):
-    done = SNAP["done"]
-    if done is None:
-        return
-    try:
-        SNAP["img"] = json.loads(args.ParameterObjectAsJson)["data"]
-    except Exception:
-        SNAP["img"] = ""
-    _snap_stop()
-    done.set()
-
-
-def frame_snap(w, h):
-    """The page as it is on screen, w x h pixels, for the page to blur once into
-    the dark behind a window it is about to open (app.js, veilTake). One frame
-    of a screencast, scaled as it is copied: a clipped or scaled screenshot
-    draws the whole page small for a few frames on screen."""
-    form = FRAME["form"]
-    if form is None:
-        return ""
-    try:
-        from System import Func, Type
-        done, args = threading.Event(), json.dumps({"format": "png", "maxWidth": int(w), "maxHeight": int(h)})
-
-        def start():
-            wv = form.browser.webview.CoreWebView2
-            if SNAP["recv"] is None:
-                SNAP["recv"] = wv.GetDevToolsProtocolEventReceiver("Page.screencastFrame")
-                SNAP["recv"].DevToolsProtocolEventReceived += _snap_frame
-            SNAP["img"], SNAP["done"] = "", done
-            wv.CallDevToolsProtocolMethodAsync("Page.startScreencast", args)
-            return None
-        form.Invoke(Func[Type](start))
-        if not done.wait(2):
-            form.Invoke(Func[Type](lambda: _snap_stop()))
-            return ""
-        return "data:image/png;base64," + SNAP["img"] if SNAP["img"] else ""
-    except Exception as e:
-        log("snap: %s" % e)
-        return ""
-
-
 def _nudge():
     """The web view draws nothing over a new backdrop until its size changes,
     so it changes, by a pixel and back. On the window's own thread."""
@@ -4853,7 +4833,6 @@ def respawn():
                 place["rect"] = [r.left, r.top, r.right, r.bottom]
     try:
         _jwrite(RESPAWN, place)
-        os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"     # its own unpacked copy, not ours
         me = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, os.path.abspath(__file__)]
         _spawn(me + sys.argv[1:], HERE)
     except Exception as e:
@@ -4958,7 +4937,7 @@ def downloads_dir():
 
 def save_export(body):
     import base64
-    kind = "pdf" if body.get("kind") == "pdf" else "png"
+    kind = body.get("kind") if body.get("kind") in ("pdf", "json") else "png"
     name = re.sub(r'[\\/:*?"<>|]+', "-", body.get("name") or ("Nitpick chart." + kind))
     try:
         data = base64.b64decode(body.get("data") or "")
@@ -4969,7 +4948,7 @@ def save_export(body):
     try:
         import webview
         if webview.windows:
-            kinds = ("PDF document (*.pdf)",) if kind == "pdf" else ("PNG image (*.png)",)
+            kinds = {"pdf": ("PDF document (*.pdf)",), "json": ("JSON file (*.json)",)}.get(kind, ("PNG image (*.png)",))
             mode = webview.FileDialog.SAVE if hasattr(webview, "FileDialog") else webview.SAVE_DIALOG
             picked = webview.windows[0].create_file_dialog(mode, directory=folder, save_filename=name, file_types=kinds)
             if not picked:
@@ -5218,4 +5197,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Whatever goes wrong is written to the log, never left in an error box on the desktop
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException as e:
+        _log_crash(type(e), e, e.__traceback__)
+        os._exit(1)

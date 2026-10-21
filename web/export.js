@@ -242,14 +242,31 @@ function saveChart(kind, R){
   });
 }
 /* the same two choices wherever something can be saved; report() makes the file's contents */
-function saveMenu(b, report){
+function saveMenu(b, report, key){
   morphMenu(b, [
     {html:'<b>PNG Image</b><small>To paste into an email or a chat</small>', value:"png"},
     {html:'<b>PDF</b><small>For a support ticket or a printer</small>', value:"pdf"}
-  ], function(kind){ saveChart(kind, report ? report() : null); }, "savemenu action");
+  ].concat(key ? [{html:'<b>Log As JSON</b><small>Every second, every check, every event</small>', value:"json"}] : []),
+  function(kind){ if (kind === "json") saveLog(key); else saveChart(kind, report ? report() : null); }, "savemenu action");
 }
 (function wireExport(){
   var b = document.getElementById("dSave"); if (!b) return;
   /* what is saved is what was on screen when the button was pressed */
-  b.addEventListener("click", function(){ var R = exportReport(); saveMenu(b, function(){ return R; }); });
+  b.addEventListener("click", function(){ var R = exportReport(); saveMenu(b, function(){ return R; }, detailKey); });
 })();
+/* the log, as the engine keeps it: everything, or one watch's part of it */
+function saveLog(key){
+  var t = key && cfg[key], d = new Date(), safe = t ? t.name.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") + " log" : "log";
+  var name = "Nitpick " + safe + " " + d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + pad2(d.getMinutes()) + ".json";
+  fetch("/log.json" + (key ? "?key=" + encodeURIComponent(key) : ""), {cache:"no-store"}).then(function(r){ return r.text(); }).then(function(txt){
+    var data = btoa(unescape(encodeURIComponent(txt)));
+    return api("/export", {name:name, kind:"json", data:data});
+  }).then(function(r){
+    if (!r || r.cancelled) return;
+    if (!r.ok){ notify("That could not be saved.", "info", r && r.error ? r.error : "Nothing was written.", null, "nWarn"); return; }
+    ask("Saved " + r.file + ".",
+        [{label:"Show Me The File", value:true, go:true}, {label:"Fine", value:false}],
+        "It is in " + r.folder + ". It is plain JSON: any text editor or tool can read it.")
+      .then(function(yes){ if (yes) api("/reveal", {path:r.path}); });
+  }).catch(function(){ notify("That could not be saved.", "info", "The engine did not answer. Nothing was written.", null, "nWarn"); });
+}

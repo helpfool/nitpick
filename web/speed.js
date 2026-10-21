@@ -162,7 +162,6 @@ function speedBuild(){
           '<div><dt>Sent Again While Full</dt><dd id="spf_res">—</dd></div>' +
           '<div><dt>Tested Against</dt><dd id="spf_srv">Cloudflare</dd></div></dl>' +
       '</div></div>';
-  indicator($("spDur"), "button.on");
   $("spDur").addEventListener("click", function(ev){
     var bt = ev.target.closest("button"); if (!bt || SPD.st && SPD.st.state === "running") return;
     SPD.secs = +bt.dataset.s; try { localStorage.setItem("nit.speedSecs", SPD.secs); } catch(e){}
@@ -200,7 +199,6 @@ function speedBuild(){
   $("monStop").addEventListener("click", function(){ monSet(false); });
   $("monSave").addEventListener("click", function(){ var R = monReport(); saveMenu($("monSave"), function(){ return R; }); });
   /* the three halves: the test, the quiet watch, and every test kept */
-  indicator($("spViews"), "button.on");
   $("spViews").addEventListener("click", function(ev){ var bt = ev.target.closest("button"); if (bt) speedView(bt.dataset.v); });
   $("spHist").innerHTML = '<div class="hsum" id="hSum"></div><div class="hchart"><canvas id="hCv"></canvas><div class="hempty" id="hEmpty" hidden></div></div>' +
     '<div class="hlist" id="hList" data-fit></div>';

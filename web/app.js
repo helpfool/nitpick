@@ -80,6 +80,8 @@ var ICONPATH = {
   play:     '<path d="M8.5 6.2v11.6a.8.8 0 0 0 1.2.7l9.2-5.8a.8.8 0 0 0 0-1.4L9.7 5.5a.8.8 0 0 0-1.2.7z"/>',
   globe:    '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5S9.7 5.9 12 3.5z"/>',
   lock:     '<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/>',
+  tack:     '<path d="M9 4h6M10 4v6l-3.5 3.5V15h11v-1.5L14 10V4M12 15v5.5"/>',
+  tackOn:   '<path d="M9 4h6v6l3.5 3.5V15h-13v-1.5L9 10z" fill="currentColor"/><path d="M9 4h6M12 15v5.5"/>',
   unlock:   '<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 6.8-1.2"/>',
   trash:    '<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7"/>',
   add:      '<path d="M12 5v14M5 12h14"/>',
@@ -120,6 +122,7 @@ var ICONPATH = {
   open:     '<path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
   sound:    '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>',
   soundOff: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 10l4 4M20 10l-4 4"/>',
+  pulse:    '<path d="M3.5 12h4l2.5-6 4 12 2.5-6h4"/>',
   pin:      '<path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/>',
   info:     '<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2M12 7.8v.1"/>',
   sparkle:  '<path d="M12 4v4M12 16v4M4 12h4M16 12h4M7 7l2.2 2.2M14.8 14.8L17 17M17 7l-2.2 2.2M9.2 14.8L7 17"/>',
@@ -158,7 +161,7 @@ function msNum(v){ return v === 0 ? "<1" : v; }
 function msTxt(v){ return v == null || v < 0 ? "--" : msNum(v) + "ms"; }
 /* The once-a-second repaint rewrites card classes. Anything the drag owns has
    to survive it, or a held card drops back under its neighbours mid-drag. */
-var CARDKEEP = ["lifted", "carried", "moving", "leaving", "open", "growing", "gshell", "skinless", "asking", "piled", "pilecut", "tagsout", "rowcut", "rowcutdone", "rowback", "rowstill", "binned"];
+var CARDKEEP = ["lifted", "carried", "moving", "leaving", "open", "growing", "skinless", "asking", "piled", "pilecut", "tagsout", "rowcut", "rowcutdone", "rowback", "rowstill", "binned"];
 function setCardClass(c, base){
   var keep = "";
   CARDKEEP.forEach(function(k){ if (c.classList.contains(k)) keep += " " + k; });
@@ -310,7 +313,7 @@ function rgbOf(css){
   var d = px("rgb(from " + css + " r g b / 1)"), a = px("rgb(from " + css + " calc(alpha * 255) 0 0)")[0];
   return [d[0], d[1], d[2], a / 255];
 }
-var GLASSQ = 0.25, GLASSEL = ".rail, #cards > .card, .panel", glassUrl = {}, glassGrain = null, glassAt = 0, glassBusy = false, glassDrift = {x:0, y:0, k:1}, glassAt0 = {x:0, y:0, k:1}, GLASSPAD = 64;
+var GLASSQ = 0.25, GLASSEL = ".rail, #cards > .card", glassUrl = {}, glassGrain = null, glassAt = 0, glassBusy = false, glassDrift = {x:0, y:0, k:1}, glassAt0 = {x:0, y:0, k:1}, GLASSPAD = 64;
 (function(){
   var g = MO.tok("--grain").match(/url\("?(.*?)"?\)$/);
   if (g){ glassGrain = new Image(); glassGrain.src = g[1]; }
@@ -496,19 +499,16 @@ function setGTheme(id){
    an open column folds to its strip, from any state the board was in. The
    watches stand upright in the board's order: the first at the base, each
    next one a step higher and behind it, so every name and ping still shows.
-   Live events never changes side: folded, it stays where it is. Under the
-   pointer the pile opens out; a click on the column brings back just it, a
-   click on the watches or a double click anywhere else brings back
-   everything.
+   Under the pointer the pile opens out; a click on the watches or a double
+   click anywhere else brings back everything.
    Each watch in the pile is placed frame by frame against the board as it is
-   laid out now, so a column folding or opening, the sidebar or the window
-   changing size, moves the pile as a whole and never scrambles it. */
+   laid out now, so the sidebar or the window changing size moves the pile as
+   a whole and never scrambles it. */
 var piled = null, pileEnds = 0, pileSpread = false, pileZone = null, pileBack = [];
-var panesPiled = false, paneZone = null;
 var pileFrame = 0, unpileT = 0, TRIPLEWAIT = 300;
 function bareClick(t){
   return !!t && (t === document.body || t.classList.contains("app") || t.id === "stage" || t.id === "cards" ||
-                 t.id === "dockL" || t.id === "dockR" || t.tagName === "HEADER" || t.classList.contains("meta") || t.classList.contains("hacts") || t.classList.contains("hend"));
+                 t.tagName === "HEADER" || t.classList.contains("meta") || t.classList.contains("hacts") || t.classList.contains("hend"));
 }
 /* a watch's top row in the pile, at its own size: as it rests, and with its tags out */
 function pileTop(c){
@@ -517,12 +517,10 @@ function pileTop(c){
   var tags = (parseFloat(getComputedStyle(who).rowGap) || 0) + (b ? b.offsetHeight : 0);
   return {tight:top.offsetTop + Math.max(nm, ro), wide:top.offsetTop + Math.max(nm + tags, ro)};
 }
-/* where the watches stand: the board's left edge, or just past Live events
-   when it is docked on the left, as it is drawn now, with their foot on its foot */
+/* where the watches stand: the board's left edge, as it is drawn now, with their foot on its foot */
 function pileAnchor(){
-  var gap = MO.px("--sp-16"), g = $("cards").getBoundingClientRect(), x = g.left;
-  if (pstate.events.side === "left") x = Math.max(x, paneRect(PANES.events).r + gap);
-  return {x:x, b:g.bottom};
+  var g = $("cards").getBoundingClientRect();
+  return {x:g.left, b:g.bottom};
 }
 /* a watch's middle in its place on the board, without any transform */
 function homeOf(c){
@@ -610,54 +608,26 @@ function measurePile(){
   }
   pileZone = {tight:pileGeom(piled, false).zone, wide:pileGeom(piled, true).zone};
 }
-/* a column's place in its dock, whatever it wears now */
-function paneRect(p){
-  var op = p.offsetParent, r = op.getBoundingClientRect(), l = r.left + op.clientLeft + p.offsetLeft, t = r.top + op.clientTop + p.offsetTop;
-  return {l:l, r:l + p.offsetWidth, t:t, b:t + p.offsetHeight};
-}
-/* Live events, folded, stays where it is */
-function measurePanes(){ paneZone = paneRect(PANES.events); }
-function onPanes(x, y){ return panesPiled && zoneHas(paneZone, x, y); }
-function pilePanes(){
-  if (panesPiled) return;
-  panesPiled = true;
-  PANES.events.classList.add("piled");
-  measurePanes();
-}
-/* the column back as it was; the watches stay gathered, beside it again */
-function openPanes(){
-  if (!panesPiled) return;
-  panesPiled = false;
-  PANES.events.classList.remove("piled");
-  if (piled){ measurePile(); placePile(pileSpread, false); }
-}
-/* an open column folds to its strip: poster view always starts from the same place */
-function foldAllPanes(){ if (!pstate.events.c) foldPanel("events", true, true); }
 function pileBoxes(){
-  if (piled || pileBack.length || !posterOn() || detailKey || carrying || pcarry) return;
+  if (piled || pileBack.length || !posterOn() || detailKey || carrying) return;
   var cards = Array.prototype.slice.call($("cards").querySelectorAll(":scope > .card:not(.leaving)"));
   if (!cards.length) return;
   piled = cards; pileSpread = false;
   pileEnds = performance.now() + (MO.still() ? 0 : rowsOn ? MO.ms("--dur-pile") : MO.ms("--dur-enter") + (cards.length - 1) * MO.ms("--stagger"));
   sfx("collapse");
-  if (!rowsOn) foldAllPanes();
   if (rowsOn){
-    foldAllPanes(); pilePanes(); rowsCut(cards); measurePile();
+    rowsCut(cards); measurePile();
     document.body.classList.add("posterview"); eggFound("poster");
     return;
   }
   cards.forEach(function(c){ c._pa = null; c._pv = homeOf(c); c.classList.add("piled", "pilecut"); });
-  pilePanes();
   measurePile();
   placePile(false, true);
   document.body.classList.add("posterview");
   eggFound("poster");
 }
-/* three clicks while gathered: back to how poster view starts, whatever was
-   opened since: the columns folded and gathered, the pile closed up */
+/* three clicks while gathered: back to how poster view starts, the pile closed up */
 function regather(){
-  foldAllPanes();
-  if (!panesPiled) pilePanes(); else measurePanes();
   pileSpread = false; measurePile(); placePile(false, false);
 }
 /* the whole stack at once, in one movement: every watch leaves together,
@@ -668,7 +638,7 @@ function unpileBoxes(){
   var cards = piled;
   piled = null; pileSpread = false;
   if (rowsOn){
-    sfx("expand"); rowsUncut(cards, false); openPanes();
+    sfx("expand"); rowsUncut(cards, false);
     document.body.classList.remove("posterview", "pilehot");
     return;
   }
@@ -678,7 +648,6 @@ function unpileBoxes(){
     pileGo(c, {dur:MO.ms("--dur-unpile"), ease:"--ease-snap", home:true,
                begin:function(){ c.classList.remove("pilecut", "tagsout"); }});
   });
-  openPanes();
   document.body.classList.remove("posterview", "pilehot");
 }
 function homeCard(c){
@@ -772,13 +741,12 @@ function dropPoster(){
   if (!piled) return;
   if (rowsOn) rowsUncut(piled, true); else piled.forEach(homeCard);
   piled = null; pileSpread = false;
-  openPanes();
   document.body.classList.remove("posterview", "pilehot");
 }
-/* in poster view the board answers only on its two piles; the header's buttons,
-   the sidebar and every window work as ever, and so do columns brought back */
+/* in poster view the board answers only on its pile; the header's buttons,
+   the sidebar and every window work as ever */
 function posterPasses(t){
-  return !document.querySelector(".app").contains(t) || !!(t.closest && (t.closest(":is(.hacts,.hend) button") || (!panesPiled && t.closest(".panel"))));
+  return !document.querySelector(".app").contains(t) || !!(t.closest && t.closest(":is(.hacts,.hend) button"));
 }
 /* three clicks on nothing gather them. Gathered, a click on a pile brings it
    back, a double click anywhere else on the poster brings everything back, and
@@ -790,7 +758,6 @@ document.addEventListener("click", function(ev){
     if (ev.detail === 3){ clearTimeout(unpileT); regather(); return; }
     if (ev.detail > 3 || performance.now() < pileEnds) return;
     if (zoneHas(pileSpread ? pileZone.wide : pileZone.tight, ev.clientX, ev.clientY)) unpileBoxes();
-    else if (onPanes(ev.clientX, ev.clientY)) openPanes();
     else if (ev.detail === 2){ clearTimeout(unpileT); unpileT = setTimeout(unpileBoxes, TRIPLEWAIT); }
     return;
   }
@@ -803,7 +770,7 @@ function pileHover(x, y){
   if (!piled) return;
   var onCards = zoneHas(pileSpread ? pileZone.wide : pileZone.tight, x, y);
   if (onCards !== pileSpread && performance.now() >= pileEnds){ pileSpread = onCards; placePile(onCards, false); }
-  document.body.classList.toggle("pilehot", !!(onCards || onPanes(x, y)));
+  document.body.classList.toggle("pilehot", !!onCards);
 }
 document.addEventListener("pointermove", function(ev){ pileHover(ev.clientX, ev.clientY); });
 document.documentElement.addEventListener("mouseleave", function(){ pileHover(-1, -1); });
@@ -816,7 +783,6 @@ function relayPiles(){
     measurePile();
     return;
   }
-  if (piled && panesPiled) measurePanes();
   if (piled) measurePile();
   pileTick();
 }
@@ -1698,10 +1664,18 @@ function drawLine(cv, vals, t, o){
             k:v < 0 ? C.bad : C[lineKind(v, hi)]};
   };
   chartHover(cv); chartFresh(cv);
-  if (!m){
-    if (a > 0){ g.globalAlpha = a; g.fillStyle = cDim; g.textAlign = "center"; g.fillText("no data yet", W / 2, H / 2); g.globalAlpha = 1; }
-    return;
-  }
+  /* too little history yet: a faint ghost of the chart holds the place the line
+     will take, at the level of its first reading, and gives way as it fills in */
+  var ghost = function(x1, gy){
+    var gb = H - (H - pad.t - ih) * a;
+    g.beginPath(); g.moveTo(pad.l, gy); g.lineTo(x1, gy); g.lineTo(x1, gb); g.lineTo(pad.l, gb); g.closePath();
+    g.fillStyle = C.fast; g.globalAlpha = .035; g.fill();
+    g.beginPath(); g.moveTo(pad.l, gy); g.lineTo(x1, gy);
+    g.strokeStyle = C.fast; g.globalAlpha = .2; g.lineWidth = SK.lnw || 1.6; g.stroke();
+    g.globalAlpha = 1; g.lineWidth = 1;
+  };
+  var GHOSTY = pad.t + ih * .62;
+  if (!m){ ghost(W - pad.r, GHOSTY); return; }
   /* A check that got nothing back is a band as wide as its second. Neighbours
      keep a gap between them and each wears a solid cap, so a run of them reads
      as so many separate checks, never one blur. Open at a short range, each
@@ -1765,6 +1739,10 @@ function drawLine(cv, vals, t, o){
     }
   }
   var PY = function(q){ return py[q]; };
+  if (!pos && off > 0){
+    var g0 = -1; for (var q3 = 0; q3 < m && g0 < 0; q3++) if (py[q3] != null) g0 = q3;
+    ghost(X(0), g0 >= 0 ? py[g0] : GHOSTY);
+  }
   var base = H - (H - pad.t - ih) * a;
   G.beginPath(); var open = false, first = 0;
   for (var k = 0; k < m; k++){
@@ -1958,7 +1936,7 @@ function paintVerRow(u){
   else if (busy) btn = "";
   else if (u.newer) btn = '<button class="btn new" id="vGo">Get Version ' + esc(u.latest) + '</button>';
   else btn = '<button class="btn" id="vGo">Check Again</button>';
-  /* the same shape as the card beside it: a label, a number, one line, one button */
+  /* a label, a number, one line, its button, and the release notes' under it */
   r.innerHTML = '<span class="splab">Your Version</span>' +
     '<div class="abval"><b>' + esc(u.version) + '</b><em class="' + (u.newer ? "up" : "") + '">' +
       (u.newer ? esc(u.latest) + " is out" : u.state === "error" ? "the check failed" : u.latest ? "the newest" : "not checked yet") + '</em></div>' +
@@ -2317,6 +2295,7 @@ function render(d){
 
   renderTab(d);
   if ($("ovWatches").classList.contains("show")) paintWatches();
+  if ($("ovEvents").classList.contains("show")) paintEvents();
   if (detailKey) refreshDetailStats();
   if (toolMode === CONNTITLE && d.conns && d.conns.updated) renderConns(d.conns);
 }
@@ -2817,33 +2796,80 @@ function addEventRow(item){
     var n = (+top.dataset.n || 1) + 1;
     top.dataset.n = n;
     top.querySelector("time").textContent = ev.t;
-    var xn = top.querySelector(".evn");
-    xn.textContent = "×" + n;
-    paintEvMini();
+    top.querySelector(".evn").textContent = "×" + n;
+    evSeen(item);
     if (!item.silent) announce(ev, key);
     return;
   }
   var li = document.createElement("li");
   var nm = key && cfg[key] ? cfg[key].name : "";
   li.dataset.same = same; li.dataset.k = ev.k; li.dataset.id = ++evSeq;
-  /* every event open: its kind's mark, the line, what it means, and when */
-  li.innerHTML = '<span class="evk" aria-hidden="true">' + icon(ALERTMARK[eventKind(ev.m)] || (ev.k === "good" ? "nBack" : ev.k === "bad" ? "nDown" : "info"), 16) + '</span>' +
-    '<div class="evb"><span class="msg ' + ev.k + '">' + addrs(ev.m) + '</span>' +
-    '<p class="evx">' + esc(explainEvent(ev.m)) + '</p>' +
-    '<div class="evm"><time>' + esc(ev.t) + '</time><em class="evn"></em></div></div>' +
-    (key ? '<button class="evopen" data-open="' + esc(key) + '" title="Open ' + esc(nm) + '" aria-label="Open ' + esc(nm) + '">' + icon("open", 16) + '</button>' : '');
-  var ob = li.querySelector(".evopen");
+  /* when, its kind's mark, what happened and what it means, how many times, and the way to its watch */
+  li.innerHTML = '<time class="evt">' + esc(ev.t) + '</time>' +
+    '<span class="evk" aria-hidden="true">' + icon(ALERTMARK[eventKind(ev.m)] || (ev.k === "good" ? "nBack" : ev.k === "bad" ? "nDown" : "info"), 16) + '</span>' +
+    '<div class="evb"><span class="msg">' + addrs(ev.m) + '</span><p class="evx">' + esc(explainEvent(ev.m)) + '</p></div>' +
+    '<em class="evn"></em>' +
+    (key ? '<button class="btn evact" data-open="' + esc(key) + '" title="Open ' + esc(nm) + '">Open Watch</button>' : '<span></span>');
+  var ob = li.querySelector(".evact");
   if (ob) ob.addEventListener("click", function(e){
     e.stopPropagation();
     var k = ob.dataset.open, c = els[k];
     if (!cfg[k] || !c){ notify("That watch is not on the board any more.", "info", "It was removed after this happened.", null, "nLost"); return; }
-    openDetail(k);
+    hidePanel("ovEvents");
+    setTimeout(function(){ openDetail(k); }, MO.ms("--dur-exit"));
   });
   ul.insertBefore(li, ul.firstChild);
-  while (ul.children.length > 40) ul.removeChild(ul.lastChild);
-  paintEvMini();
+  while (ul.querySelectorAll("li[data-k]").length > EVKEEP) ul.querySelector("li[data-k]:last-of-type").remove();
+  evSeen(item);
   if (!item.silent) announce(ev, key);
 }
+/* ============ Live Events ============
+   Every change the engine noted, newest first, in a window of its own from
+   the sidebar: what the session adds up to, a filter, then each moment. */
+var EVKEEP = 200, evFilter = "all", evUnseen = 0;
+function evSeen(item){
+  if (!item.silent && item.ev.k !== "info" && topPanel() !== "ovEvents") evUnseen++;
+  paintEvents();
+}
+function paintEvents(){
+  var ul = $("events"), rows = ul.querySelectorAll("li[data-k]"), n = {bad:0, good:0, info:0}, shown = 0;
+  rows.forEach(function(li){
+    var k = li.dataset.k in n ? li.dataset.k : "info";
+    n[k] += +li.dataset.n || 1;
+    if (evFilter === "all" || evFilter === k) shown++;
+  });
+  var all = n.bad + n.good + n.info;
+  var tile = function(k, lab, sub){
+    return '<div class="evstat ' + k + '"><span class="splab">' + lab + '</span><b>' + n[k] + '</b><small>' + sub + '</small></div>';
+  };
+  $("evStats").innerHTML = tile("bad", "Problems", n.bad === 1 ? "A watch stopped answering." : "Times a watch stopped answering.") +
+    tile("good", "Recoveries", n.good === 1 ? "A watch came back." : "Times a watch came back.") +
+    tile("info", "Other Changes", "Addresses and answers that changed.") +
+    '<div class="evstat"><span class="splab">Watching For</span><b>' + esc($("runtime").textContent) + '</b><small>Since Nitpick started.</small></div>';
+  $("evCount").textContent = all ? all + (all === 1 ? " event" : " events") : "";
+  ul.dataset.f = evFilter;
+  var none = $("evNone"), word = {all:"", bad:" problems", good:" recoveries", info:" other changes"}[evFilter];
+  none.hidden = !!shown;
+  none.querySelector("b").textContent = all && !shown ? "No" + word + " yet" : "Nothing has happened yet";
+  $("evSave").disabled = !all;
+  var b = document.querySelector('.ri[data-a="events"]'), tag = $("evBadge");
+  b.classList.toggle("fresh", evUnseen > 0);
+  tag.textContent = evUnseen > 99 ? "99+" : evUnseen || "";
+}
+function openEvents(){
+  evUnseen = 0;
+  showPanel("ovEvents");
+  paintEvents();
+}
+$("evSeg").addEventListener("click", function(ev){
+  var b = ev.target.closest("button[data-f]"); if (!b) return;
+  evFilter = b.dataset.f;
+  $("evSeg").querySelectorAll("button").forEach(function(x){ x.classList.toggle("on", x === b); });
+  sfx("select"); paintEvents();
+});
+$("evSave").addEventListener("click", function(){ saveLog(""); });
+$("evClose").addEventListener("click", function(){ hidePanel("ovEvents"); });
+$("ovEvents").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovEvents"); });
 function findCardFor(msg){
   var hit = null;
   Object.keys(cfg).forEach(function(k){ var n = cfg[k].name; if (n && msg.indexOf(n) === 0 && (!hit || n.length > cfg[hit].name.length)) hit = k; });
@@ -3680,26 +3706,13 @@ function cardGhost(c, r){
     dst[i].width = src[i].width; dst[i].height = src[i].height;
     try { dst[i].getContext("2d").drawImage(src[i], 0, 0); } catch(err){}
   }
-  g.classList.remove("growing", "open", "gshell");
+  g.classList.remove("growing", "open");
   g.classList.add("cghost");
   g.removeAttribute("id"); g.removeAttribute("style");
   placeCard(g, r);
   $("ovDetail").appendChild(g);
   return g;
 }
-/* Iris Valmont's open card is glass over the dark behind it: that dark,
-   frosted once, is its plate (veilPlate), and while it grows out of its slot
-   the board's own glass fades off it as the dark comes in */
-function cardGlassFrom(c, big, small, show){
-  var g = document.createElement("i"); g.className = "gfrom";
-  var sx = small.w / big.w, sy = small.h / big.h, B = glassBox();
-  g.style.setProperty("--gfpos", ((B.x - small.l) / sx).toFixed(2) + "px " + ((B.y - small.t) / sy).toFixed(2) + "px");
-  g.style.setProperty("--gfsize", (B.w / sx).toFixed(2) + "px " + (B.h / sy).toFixed(2) + "px");
-  c.insertBefore(g, c.firstChild);
-  return g.animate(show ? [{opacity:0}, {opacity:1}] : [{opacity:1}, {opacity:0}],
-                   {duration:MO.ms(show ? "--dur-exit" : "--dur-enter"), easing:MO.tok(show ? "--ease-in" : "--ease-out"), fill:"forwards"});
-}
-
 /* Opening: the card takes its open size and place at once, and a transform
    carries it there from its slot, so nothing is laid out or redrawn on the way.
    What it showed on the board fades off it as it starts out, and its open
@@ -3708,7 +3721,6 @@ function growCard(e, open, done){
   var c = e.card, lay = $("ovDetail");
   if (detailGrow){ detailGrow.forEach(function(a){ a.finish(); }); detailGrow = null; }
   lay.querySelectorAll(".cghost").forEach(function(g){ g.remove(); });
-  c.querySelectorAll(".gfrom").forEach(function(g){ g.remove(); });
   var dur = MO.ms(open ? "--dur-grow" : "--dur-shrink"), ease = MO.tok(open ? "--ease-out" : "--ease");
   var from, to, ghost;
   var rectOf = function(x){ var r = x.getBoundingClientRect(); return {l:r.left, t:r.top, w:r.width, h:r.height}; };
@@ -3726,14 +3738,12 @@ function growCard(e, open, done){
     if (!c.querySelector(":scope > .gl")) c.insertAdjacentHTML("afterbegin", glassLayers());
     c.classList.add("open");
     to = detailRect(); placeCard(c, to);
-    if (veilBuild(from)) veilPlate(c, to);
   } else {
     from = {l:parseFloat(c.style.left), t:parseFloat(c.style.top), w:c.offsetWidth, h:c.offsetHeight};
     to = slotRect();
-    if (!c.classList.contains("gshell")) veilPlate(c, from);
     /* the small card, laid out on its own from a copy, its chart drawn fresh into the copy */
     ghost = cardGhost(c, to);
-    ghost.querySelectorAll(".dacts, .x-what > *, .x-tools > *, .gfrom").forEach(function(x){ x.remove(); });
+    ghost.querySelectorAll(".dacts, .x-what > *, .x-tools > *").forEach(function(x){ x.remove(); });
     ghost.querySelectorAll("[id]").forEach(function(x){ x.removeAttribute("id"); });
     var gs = ghost.querySelector(".spark"), gc = ghost.querySelector("canvas.line");
     if (gs && gc) paintLine(Object.assign({}, e, {spark:gs, cv:gc, card:ghost, lastSample:-1}), 0);
@@ -3755,10 +3765,9 @@ function growCard(e, open, done){
   anims.push(ghost.animate(open ? [{transform:"none"}, {transform:moved}] : [{transform:moved}, {transform:"none"}], opt));
   anims.push(ghost.animate(open ? [{opacity:1}, {opacity:0, offset:.35}, {opacity:0}] : [{opacity:0}, {opacity:0, offset:.65}, {opacity:1}], opt));
   Array.prototype.forEach.call(c.children, function(x){
-    if (x.classList.contains("gfrom") || x.classList.contains("gl")) return;
+    if (x.classList.contains("gl")) return;
     anims.push(x.animate(open ? [{opacity:0}, {opacity:0, offset:.45}, {opacity:1}] : [{opacity:1}, {opacity:0, offset:.35}, {opacity:0}], opt));
   });
-  var glass = c.classList.contains("gshell") ? cardGlassFrom(c, big, small, !open) : null;
   detailGrow = anims;
   anims[0].onfinish = function(){
     detailGrow = null;
@@ -3767,7 +3776,6 @@ function growCard(e, open, done){
     if (done) done();
     anims.forEach(function(x){ x.cancel(); });
     ghost.remove();
-    if (glass && open) glass.effect.target.remove();
     c.style.transformOrigin = "";
     if (detailKey) drawDetail();
     if (heldData){ var d = heldData; heldData = null; render(d); }
@@ -3799,8 +3807,7 @@ function closeDetail(instant){
   var land = function(){
     var c = e && e.card;
     if (c){
-      c.classList.remove("open", "growing", "gshell");
-      c.querySelectorAll(".gfrom").forEach(function(g){ g.remove(); });
+      c.classList.remove("open", "growing");
       c.style.left = c.style.top = c.style.width = c.style.height = "";
       $("dParts").appendChild($("dWhat")); $("dParts").appendChild($("dTools")); $("dParts").appendChild($("dActs"));
       if (detailSlot && detailSlot.parentNode) detailSlot.parentNode.replaceChild(c, detailSlot);
@@ -4390,15 +4397,21 @@ function rawPaint(x){
 /* ============ settings pages ============ */
 var setPageId = "alerts";
 var SETORDER = ["alerts", "look", "eggs"];
+/* Appearance, while friends test Nitpick: the password first, once a session */
+var LOOKKEY = "0000000000000000000000000000000000000000000000000000000000000000", lookOpen = false;
+function pageFor(id){ return id === "look" && !lookOpen ? "lock" : id; }
 function setPage(id){
-  if (id === setPageId) return;
+  var show = pageFor(id);
+  if (show === setPageId) return;
   sfx("select");
   var pages = $("setPages"), out = pages.querySelector('.setpage[data-page="' + setPageId + '"]'),
-      inn = pages.querySelector('.setpage[data-page="' + id + '"]');
+      inn = pages.querySelector('.setpage[data-page="' + show + '"]');
   if (!inn) return;
-  var dir = SETORDER.indexOf(id) > SETORDER.indexOf(setPageId) ? 1 : -1;
-  setPageId = id;
+  var at = function(p){ return SETORDER.indexOf(p === "lock" ? "look" : p); };
+  var dir = at(show) > at(setPageId) ? 1 : -1;
+  setPageId = show;
   $("setNav").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.page === id); });
+  if (show === "lock"){ $("lkPw").value = ""; $("lkErr").textContent = ""; setTimeout(function(){ try { $("lkPw").focus({preventScroll:true}); } catch(e){} }, MO.ms("--dur-enter")); }
   out._gone = function(){ if (setPageId !== out.dataset.page) out.classList.remove("on"); out.style.cssText = ""; };
   pages.scrollTop = 0;
   handoff(out, inn, dir, "y", null, function(){ inn.classList.add("on"); }, true);
@@ -4418,7 +4431,6 @@ function openSettings(){
   buildSettings();
   setPageNow(SETORDER[0]);
   showPanel("ovSet");
-  setNavInd(true);
 }
 /* The Alerts page, read at a glance: what alerts you and how, in one line;
    then a row for each kind with its two switches in aligned columns; then
@@ -4503,7 +4515,7 @@ function bumpNotice(who){
    Opening one on top of another remembers what was underneath, so closing the
    top one goes back to it instead of dumping you on the dashboard. */
 var panels = [];
-var PANELNAME = { ovSet:"Settings", ovAbout:"About", ovNotes:"Release Notes", ovWatches:"Watches", ovFrames:"Frametimes", ovReport:"Session Report",
+var PANELNAME = { ovEvents:"Live Events", ovSet:"Settings", ovAbout:"About", ovNotes:"Release Notes", ovWatches:"Watches", ovFrames:"Frametimes", ovReport:"Session Report",
                   ovAdd:"Add Something To Watch", ovEdit:"Edit", ovSpeed:"Speed Test", ovHood:"Under The Hood" };
 function panelLabel(id){
   if (id === "ovTool") return $("tTitle").textContent || "back";
@@ -4522,7 +4534,7 @@ function panelLabel(id){
 var sheet = document.createElement("div");
 sheet.className = "sheet"; sheet.setAttribute("aria-hidden", "true");
 /* the glass's layers, back to front; an open watch carries the same ones (style.css) */
-function glassLayers(){ return ["shadow", "base", "frost1", "frost2", "tint", "plate", "sheen", "edge", "grain", "solid"].map(function(k){ return '<i class="gl g-' + k + '"></i>'; }).join(""); }
+function glassLayers(){ return ["shadow", "base", "tint", "plate", "sheen", "edge", "grain", "solid"].map(function(k){ return '<i class="gl g-' + k + '"></i>'; }).join(""); }
 sheet.innerHTML = glassLayers();
 document.body.appendChild(sheet);
 var sheetAnim = 0, sheetFor = "";
@@ -4690,154 +4702,8 @@ function panelOut(id, dir){
   };
   a.oncancel = function(){ ov.classList.remove("leaving"); };
 }
-/* ---- the dark behind a window, blurred once ----
-   Opening a window darkens and softens everything behind it. That dark is a
-   picture: the page is taken small a moment before, when the pointer comes
-   onto something that opens a window, softened and darkened once, and it
-   fades in while the window opens and stays while it is open, so nothing is
-   blurred while anything moves. Closing fades the picture out again unless
-   the board has changed shape since. */
-var VEILQ = 0.5, veil = {base:null, at:0, key:"", busy:false, used:"", plate:"", urls:{}};
-function veilKey(){
-  var b = document.body.classList;
-  return [innerWidth, innerHeight, skinNow(), gtheme, b.contains("pinned"), b.contains("rows"), b.contains("paused"), b.contains("offline"), b.contains("posterview"),
-          /* the board's shape only: a watch changing colour is lost in the dark's blur */
-          order.map(function(k){ return k + (els[k] ? els[k].card.className.replace(/\b(lifted|growing|open|gshell|moving|skinless|quiet|[sk]-[\w-]+)\b|\s+/g, "") : ""); }).join("|"),
-          Array.prototype.map.call(document.querySelectorAll(".panel"), function(p){ return p.className; }).join("|")].join(";");
-}
-function veilTake(){
-  if (!WIN.framed || veil.busy || sizing || MO.still() || document.body.classList.contains("modal")) return;
-  /* taken again only when the board changed shape, or before it is too old to use (veilBuild) */
-  if (veil.base && performance.now() - veil.at < 12000 && veil.key === veilKey()) return;
-  veil.busy = true;
-  var key = veilKey(), W = innerWidth, H = innerHeight;
-  var hide = Array.prototype.map.call(document.querySelectorAll(".wctl, .notice.on"), function(x){ var r = x.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
-  api("/win", {action:"snap", w:Math.round(W * VEILQ), h:Math.round(H * VEILQ)}).then(function(d){
-    if (!d || !d.img) throw 0;
-    /* decoded into a bitmap that is let go once drawn, so no copy of it stays in the image cache */
-    return fetch(d.img).then(function(r){ return r.blob(); }).then(function(b){ return createImageBitmap(b); }).then(function(im){
-      veil.busy = false;
-      if (W !== innerWidth || H !== innerHeight) return;
-      var q = VEILQ, w = Math.round(W * q), h = Math.round(H * q);
-      var c = pic(); c.width = w; c.height = h;
-      var x = c.getContext("2d", PIC2D), raw = backRaw(q);
-      x.drawImage(im, 0, 0, w, h);
-      im.close();
-      /* what draws over the dark is not under it */
-      hide.forEach(function(r){ x.drawImage(raw, r[0] * q, r[1] * q, r[2] * q, r[3] * q, r[0] * q, r[1] * q, r[2] * q, r[3] * q); });
-      veil.base = c; veil.raw = raw; veil.at = performance.now(); veil.key = key;
-      veilReady();
-    });
-  }).catch(function(){ veil.busy = false; });
-}
-/* the dark over a picture of the page at VEILQ: soften, then darken */
-function veilDark(src){
-  var out = frostOf(src, MO.px("--ov-blur") * VEILQ), x = out.getContext("2d", PIC2D);
-  var pr = document.createElement("i"); $("scrim").appendChild(pr); pr.style.color = "var(--ovBg)";
-  x.fillStyle = getComputedStyle(pr).color; pr.remove(); x.fillRect(0, 0, out.width, out.height);
-  return out;
-}
-/* made once the page has been taken: the dark, and in Iris Valmont the open card's plate from it */
-function veilReady(){
-  veil.dark = veilDark(veil.base);
-  if (skinNow() !== "glass") return;
-  var qc = pic(); qc.width = Math.round(veil.dark.width / 2); qc.height = Math.round(veil.dark.height / 2);
-  qc.getContext("2d", PIC2D).drawImage(veil.dark, 0, 0, qc.width, qc.height);
-  /* and the dialog window's layers, each as its own backdrop filter frosts it */
-  var gb = MO.px("--glass-blur"), gf = MO.px("--glass-frost"), q = VEILQ / 2;
-  [["--gopen", gb, glassFilter()], ["--gsf1", gf / 2, ""], ["--gsf2", gf, ""]].forEach(function(p){
-    try {
-      frostOf(qc, p[1] * q, p[2]).toBlob(function(bl){
-        if (!bl) return;
-        var was = veil.urls[p[0]], u = veil.urls[p[0]] = URL.createObjectURL(bl);
-        if (p[0] === "--gopen") veil.plate = u;
-        document.documentElement.style.setProperty(p[0], 'url("' + u + '")');
-        if (was) setTimeout(function(){ URL.revokeObjectURL(was); }, 2000);
-        sheetPic();
-      });
-    } catch(e){}
-  });
-}
-/* Iris Valmont's dialog window over the dark picture: its glass is that picture frosted once, not the live backdrop */
-function sheetPic(){
-  var on = skinNow() === "glass" && $("scrim").classList.contains("pic") && ["--gopen", "--gsf1", "--gsf2"].every(function(k){ return veil.urls[k]; });
-  sheet.classList.toggle("gpic", on);
-}
-/* the picture for this opening, with the open card's slot left empty; false if there is none fresh enough */
-function veilBuild(slot){
-  veil.used = ""; veil.patch = null;
-  if (!veil.dark || veil.key !== veilKey() || performance.now() - veil.at > 15000) return false;
-  var q = VEILQ, b = veil.dark, w = b.width, h = b.height, sc = $("scrim");
-  var cv = sc.querySelector("canvas");
-  if (!cv){ cv = pic(); sc.appendChild(cv); }
-  cv.width = w; cv.height = h;
-  var x = cv.getContext("2d", PIC2D);
-  x.drawImage(b, 0, 0);
-  if (slot){
-    /* only round the slot does it change: that much is softened again, with the slot empty */
-    var m = Math.ceil(MO.px("--ov-blur") * q * 3) + 2;
-    var l = Math.floor(slot.l * q) - 2 * m, t = Math.floor(slot.t * q) - 2 * m;
-    var rw = Math.ceil(slot.w * q) + 4 * m, rh = Math.ceil(slot.h * q) + 4 * m;
-    var R = pic(); R.width = rw; R.height = rh;
-    var y = R.getContext("2d", PIC2D);
-    y.drawImage(veil.base, l, t, rw, rh, 0, 0, rw, rh);
-    y.drawImage(veil.raw, l + 2 * m, t + 2 * m, rw - 4 * m, rh - 4 * m, 2 * m, 2 * m, rw - 4 * m, rh - 4 * m);
-    var D = veilDark(R);
-    x.drawImage(D, m, m, rw - 2 * m, rh - 2 * m, l + m, t + m, rw - 2 * m, rh - 2 * m);
-    R.width = D.width = 0;
-    veil.patch = {x:l + m, y:t + m, pw:rw - 2 * m, ph:rh - 2 * m};
-  }
-  veil.used = veil.key;
-  sc.classList.add("pic");
-  sheetPic();
-  return true;
-}
-/* the open card's plate: the dark, frosted as its glass frosts what is behind it */
-function veilPlate(c, r){
-  if (skinNow() !== "glass" || !veil.used || !veil.plate) return;
-  c.style.setProperty("--gsat", (-r.l) + "px " + (-r.t) + "px");
-  var p = veil.patch, img = "none", at = "0 0", sz = "0 0";
-  if (p){
-    /* round the slot, the plate made again from the mended dark, small enough to write at once */
-    var cv = $("scrim").querySelector("canvas"), m = Math.ceil(MO.px("--glass-blur") * VEILQ * 3);
-    var sx = Math.max(0, p.x - 2 * m), sy = Math.max(0, p.y - 2 * m);
-    var sw = Math.min(cv.width - sx, p.pw + 4 * m), sh = Math.min(cv.height - sy, p.ph + 4 * m);
-    var R = pic(); R.width = Math.round(sw / 2); R.height = Math.round(sh / 2);
-    R.getContext("2d", PIC2D).drawImage(cv, sx, sy, sw, sh, 0, 0, R.width, R.height);
-    var F = frostOf(R, MO.px("--glass-blur") * VEILQ / 2, glassFilter()), e2 = m;
-    var C = pic(); C.width = Math.max(1, F.width - e2); C.height = Math.max(1, F.height - e2);
-    C.getContext("2d", PIC2D).drawImage(F, e2 / 2, e2 / 2, C.width, C.height, 0, 0, C.width, C.height);
-    img = 'url("' + C.toDataURL() + '")';
-    at = ((sx + m) / VEILQ - r.l) + "px " + ((sy + m) / VEILQ - r.t) + "px";
-    sz = (C.width * 2 / VEILQ) + "px " + (C.height * 2 / VEILQ) + "px";
-  }
-  c.style.setProperty("--gpatch", img); c.style.setProperty("--gppos", at); c.style.setProperty("--gpsize", sz);
-  c.classList.add("gshell");
-}
-/* open, the picture stays: nothing behind is blurred again. Closed: put away */
-function veilLive(){
-  $("scrim").classList.remove("pic"); sheetPic();
-  var c = detailKey && els[detailKey] && els[detailKey].card;
-  if (c && !c.classList.contains("growing")) c.classList.remove("gshell");
-}
-$("scrim").addEventListener("transitionend", function(ev){
-  if (ev.propertyName === "opacity" && !document.body.classList.contains("modal")) veilLive();
-});
-/* a picture taken at another size no longer fits */
-window.addEventListener("resize", function(){ if (document.body.classList.contains("modal") && $("scrim").classList.contains("pic")) veilLive(); });
-function scrim(on){
-  if (on){ if (!$("scrim").classList.contains("pic")) veilBuild(null); }
-  else if ($("scrim").classList.contains("pic") && veil.used === veilKey()) {}
-  else if (veil.used && veil.used === veilKey() && performance.now() - veil.at < 4000) $("scrim").classList.add("pic");
-  else $("scrim").classList.remove("pic");
-  sheetPic();
-  document.body.classList.toggle("modal", on);
-}
-/* taken a moment before anything opens */
-document.addEventListener("pointerover", function(ev){
-  var t = ev.target;
-  if (t.closest && t.closest("#cards > .card, .rail .ri, header .hicon, header .hsplit button")) veilTake();
-}, {passive:true});
+/* behind anything open the whole screen goes dark and soft, live (style.css, .scrim) */
+function scrim(on){ document.body.classList.toggle("modal", on); }
 function showPanel(id){
   var i = panels.indexOf(id);
   if (i >= 0 && i === panels.length - 1){ paintBack(); return; }
@@ -5229,7 +5095,6 @@ function openConns(){
     $("connSeg").querySelectorAll("button").forEach(function(x){ x.classList.toggle("on", x === b); });
     setConnFilter(b.dataset.f);
   });
-  indicator($("connSeg"), "button.on");
   if (lastData && lastData.conns) lastData.conns.updated = "";
   api("/conns", {});
 }
@@ -5815,182 +5680,6 @@ $("sfxSeg").addEventListener("click", function(ev){
 });
 $("sfxTry").addEventListener("click", function(){ sfx("expand", false, true); });
 
-/* ============ Live events, the one column ============
-   Live events stands as a tall column beside the boxes, on the left of them
-   or the right. It folds sideways to a strip that still says what is going
-   on inside, and opens again from it; it cannot be hidden. Held for a
-   moment, it lifts and can be carried to the other side; it only ever lands
-   to the left of every box or to the right of every box. */
-var PANES = {events:$("panelEvents")}, PKEYS = ["events"];
-var pstate = {events:{c:0, side:"right"}};
-try {
-  var ps0 = JSON.parse(localStorage.getItem("nit.panes") || "null");
-  if (ps0 && ps0.events) pstate = {events:{c:ps0.events.c ? 1 : 0, side:ps0.events.side === "left" ? "left" : "right"}};
-  localStorage.removeItem("nit.panels");
-} catch(e){}
-function savePanels(){ try { localStorage.setItem("nit.panes", JSON.stringify(pstate)); } catch(e){} }
-/* lay the column out as pstate says: on its side, open or folded */
-function placePanels(){
-  /* it is only moved when its side changes: moving it in the page, even to
-     where it already is, cuts its fold short and nothing reflows */
-  var p = PANES.events, s = pstate.events, dock = $(s.side === "left" ? "dockL" : "dockR");
-  if (p.parentNode !== dock) dock.appendChild(p);
-  p.classList.toggle("collapsed", !!s.c);
-  p.classList.toggle("side-left", s.side === "left");
-  p.classList.toggle("side-right", s.side !== "left");
-  paintFold("events");
-}
-/* the boxes take the room a column gives up or asks for: once it has
-   finished, they ease to the grid that suits their new size */
-function reflowBoard(before){
-  if (!built) return;
-  /* gathered: the grid changes under the pile, and the pile keeps its order */
-  if (piled || pileBack.length){
-    layout(order.length);
-    relayPiles();
-    return;
-  }
-  var b = before || cardRects();
-  layout(order.length);
-  morphCards(b, cardRects(), [], 0);
-}
-function paintFold(key){
-  var b = $("colEvents"), c = !!pstate[key].c, left = pstate[key].side === "left";
-  /* the chevron points the way the column will go */
-  b.innerHTML = icon(c === left ? "chevronRight" : "chevronLeft", 18);
-  iconLabel(b, c ? "Open Live Events" : "Fold this column to a strip");
-  b.setAttribute("aria-expanded", c ? "false" : "true");
-}
-function foldPanel(key, on, quiet){
-  if (!!pstate[key].c === !!on) return;
-  if (!quiet) sfx(on ? "collapse" : "expand");
-  pstate[key].c = on ? 1 : 0;
-  savePanels(); placePanels();
-  var p = PANES[key];
-  /* the grid is re-picked once the column has finished moving */
-  var done = function(ev){
-    if (ev && (ev.target !== p || ev.propertyName !== "width")) return;
-    p.removeEventListener("transitionend", done);
-    reflowBoard();
-  };
-  if (MO.still()) return reflowBoard();
-  p.addEventListener("transitionend", done);
-}
-/* folded: Live events says how many of each, then its newest moments */
-var EVGLYPH = {bad:"cross", good:"check", info:"dots"};
-function paintEvMini(){
-  var box = $("evStrip"), rows = Array.prototype.slice.call($("events").querySelectorAll("li:not(.empty)"));
-  var n = {bad:0, good:0, info:0};
-  rows.forEach(function(li){ var k = li.dataset.k || "info"; n[k] = (n[k] || 0) + (+li.dataset.n || 1); });
-  var word = {bad:["problem", "problems"], good:["recovery", "recoveries"], info:["note", "notes"]};
-  var h = '<div class="esum">' + ["bad", "good", "info"].map(function(k){
-    return '<span class="ek ' + k + (n[k] ? "" : " zero") + '" title="' + n[k] + " " + word[k][n[k] === 1 ? 0 : 1] + ' in the list">' +
-      ico(GLYPH[EVGLYPH[k]], 14) + '<b>' + n[k] + '</b></span>';
-  }).join("") + '</div><ol class="etl">' + rows.slice(0, 24).map(function(li){
-    var m = li.querySelector(".msg").textContent, t = li.querySelector("time").textContent, k = li.dataset.k || "info";
-    return '<li class="' + k + '" data-id="' + li.dataset.id + '" title="' + esc(t + "  " + m) + '">' + ico(GLYPH[EVGLYPH[k]], 14) +
-      '<time><span>' + esc(t.slice(0, 2)) + '</span><span>' + esc(t.slice(3, 5)) + '</span></time>' + ((+li.dataset.n || 1) > 1 ? '<em class="etn">×' + li.dataset.n + '</em>' : '') + '</li>';
-  }).join("") + '</ol>';
-  if (box.dataset.h === h) return;
-  /* folded, a new moment slides in at the top and the others slide down to make room */
-  var was = {}, moving = PANES.events.classList.contains("collapsed") && !MO.still() && box.dataset.h;
-  if (moving) box.querySelectorAll(".etl li").forEach(function(e){ was[e.dataset.id] = e.getBoundingClientRect().top; });
-  box.dataset.h = h; box.innerHTML = h;
-  if (!moving) return;
-  var o = {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")}, r = MO.px("--rise");
-  box.querySelectorAll(".etl li").forEach(function(e){
-    var y = was[e.dataset.id];
-    if (y == null) e.animate([{opacity:0, transform:"translate3d(0," + (-r) + "px,0)"}, {opacity:1, transform:"none"}], o);
-    else if (Math.abs(y - e.getBoundingClientRect().top) >= 1) e.animate([{transform:"translate3d(0," + (y - e.getBoundingClientRect().top) + "px,0)"}, {transform:"none"}], o);
-  });
-}
-
-/* ---- carrying a column ----
-   Held, it grows a little for a second and then lifts, as a box does; a
-   wobble of the hand does not stop it, a real pull does. Carried, it moves
-   sideways only, as a column, and the room for it opens wherever it would
-   land: to the left of every box or to the right of them. A short press is
-   still a click on whatever was pressed. */
-var pcarry = null;
-function panelPointer(key){
-  var p = PANES[key];
-  p.addEventListener("pointerdown", function(e){
-    if (e.button !== 0 || pcarry || carrying || piled) return;
-    if (onScrollbar(e) || (e.target.closest && e.target.closest("button,a,input,select,textarea,.copy"))) return;
-    var sx = e.clientX, sy = e.clientY, last = e;
-    var grow = MO.still() ? null : p.animate([{transform:"none"}, {transform:"scale(" + MO.tok("--pane-hold-grow") + ")"}],
-                                             {duration:MO.ms("--pane-hold"), easing:MO.tok("--ease-hold"), fill:"forwards"});
-    p.classList.add("held");
-    var hold = setTimeout(function(){ off(); liftPanel(key, e, grow, last); }, MO.ms("--pane-hold"));
-    function off(){
-      document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up);
-      document.removeEventListener("pointercancel", up);
-    }
-    function move(ev){
-      last = ev;
-      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < HOLDSLOP) return;
-      clearTimeout(hold); off(); if (grow) grow.cancel(); p.classList.remove("held");
-    }
-    function up(){ clearTimeout(hold); off(); if (grow) grow.cancel(); p.classList.remove("held"); }
-    document.addEventListener("pointermove", move); document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
-  });
-}
-function liftPanel(key, e, grow, at){
-  var p = PANES[key], app = document.querySelector(".app");
-  var big = "scale(" + MO.tok("--pane-lifted") + ")", s = parseFloat(MO.tok("--pane-lifted")) || 1;
-  var k0 = scaleOf(p), r0 = p.getBoundingClientRect();
-  /* where it was taken, across the column at its own size */
-  var gx = (e.clientX - r0.left) / k0;
-  pcarry = {key:key};
-  sfx("drag-start");
-  app.classList.add("carrying");
-  p.classList.remove("held"); p.classList.add("lifted");
-  if (grow) grow.cancel();
-  var shift = function(ev){
-    var base = p.offsetLeft + p.parentNode.getBoundingClientRect().left - p.parentNode.offsetLeft;
-    return ev.clientX - gx * s - base - p.offsetWidth / 2 * (1 - s);
-  };
-  var put = function(ev){ p.style.transform = "translate3d(" + shift(ev).toFixed(1) + "px,0,0) " + big; };
-  var to0 = "translate3d(" + shift(at || e).toFixed(1) + "px,0,0) " + big;
-  p.style.transform = to0;
-  if (!MO.still()) p.animate([{transform:"scale(" + k0.toFixed(4) + ")"}, {transform:to0}], {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")});
-  function move(ev){
-    if (ev.buttons === 0){ up(ev); return; }
-    var c = $("cards").getBoundingClientRect(), side = ev.clientX < c.left + c.width / 2 ? "left" : "right";
-    if (side !== pstate[key].side){
-      /* the room opens where it would land: the boxes ease across */
-      var before = c.left, cw = $("cards").offsetWidth;
-      pstate[key].side = side;
-      placePanels();
-      var after = $("cards").getBoundingClientRect().left;
-      if (!MO.still() && Math.abs(before - after) >= 1)
-        $("cards").animate([{transform:"translate3d(" + (before - after) + "px,0,0)"}, {transform:"none"}], {duration:MO.ms("--dur-move"), easing:MO.tok("--ease-out")});
-      if ($("cards").offsetWidth !== cw) layout(order.length);
-    }
-    put(ev);
-  }
-  function up(){
-    document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up);
-    document.removeEventListener("pointercancel", up); window.removeEventListener("blur", up);
-    /* the press that lifted it is not also a click on what was under it */
-    var eat = function(ce){ ce.stopPropagation(); ce.preventDefault(); };
-    document.addEventListener("click", eat, true); setTimeout(function(){ document.removeEventListener("click", eat, true); }, 0);
-    app.classList.remove("carrying");
-    var from = getComputedStyle(p).transform;
-    p.style.transform = ""; p.classList.remove("lifted");
-    if (!MO.still()) p.animate([{transform:from}, {transform:"none"}], {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
-    savePanels(); paintFold(key);
-    sfx("drop");
-    pcarry = null;
-  }
-  document.addEventListener("pointermove", move); document.addEventListener("pointerup", up);
-  document.addEventListener("pointercancel", up); window.addEventListener("blur", up);
-}
-PKEYS.forEach(panelPointer);
-$("colEvents").addEventListener("click", function(){ foldPanel("events", !pstate.events.c); });
-$("evStrip").addEventListener("click", function(){ foldPanel("events", false); });
-placePanels();
-
 /* ============ wiring ============ */
 var wasOffline = false;
 function engineOffline(off){
@@ -6006,9 +5695,14 @@ $("bReset").addEventListener("click", askResetHere);
 $("bMute").addEventListener("click", function(){ setMute(!muted); if ($("ovSet").classList.contains("show")) buildAlerts(); });
 $("bAdd").addEventListener("click", function(){ if (boxRoom()) openAdd(); else notify("The board is full.", "info", BOARDFULL, null, "nFull"); });
 function paintPin(){
-  /* a padlock: it shows what a click will do, and the real state once clicked (style.css, .rchev) */
-  if (!$("bPin").querySelector(".pk")) $("bPin").innerHTML = '<span class="pk pk-shut">' + icon("lock") + '</span><span class="pk pk-open">' + icon("unlock") + '</span>';
-  iconLabel($("bPin"), pinned ? "Unlock the sidebar" : "Lock the sidebar open");
+  /* a pin: pushed in and lit while the sidebar is kept open, tipped over while it folds away (style.css, .rchev) */
+  var b = $("bPin");
+  if (!b.querySelector(".pk")) b.innerHTML = '<span class="pk pk-shut">' + icon("tackOn") + '</span><span class="pk pk-open">' + icon("tack") + '</span>';
+  iconLabel(b, pinned ? "The sidebar is kept open. Click to let it fold away" : "The sidebar folds away. Click to keep it open");
+  b.setAttribute("aria-pressed", pinned ? "true" : "false");
+  b.dataset.lead = pinned ? "Kept open. Click to let it fold away." : "Folds away. Click to keep it open.";
+  b.dataset.tip = pinned ? "The sidebar stays open beside the board. Click and it folds into a thin strip that slides out when your mouse gets near it."
+                         : "The sidebar is a thin strip that slides out when your mouse gets near it. Click and it stays open beside the board.";
 }
 function setPinned(on){
   pinned = on; localStorage.setItem("nit.pin", pinned ? "1" : "0");
@@ -6016,8 +5710,7 @@ function setPinned(on){
   paintPin();
   Object.keys(els).forEach(function(k){ els[k].lastSample = -1; });
 }
-$("bPin").addEventListener("click", function(){ setPinned(!pinned); $("bPin").classList.add("settled"); });
-$("bPin").addEventListener("pointerleave", function(){ $("bPin").classList.remove("settled"); });
+$("bPin").addEventListener("click", function(){ setPinned(!pinned); });
 /* ---- the sidebar's edge ----
    Its right edge is a handle: held and pulled left, the sidebar follows the
    pointer, and let go it folds away the rest of the way. Let go after only a
@@ -6058,7 +5751,8 @@ $("bPin").addEventListener("pointerleave", function(){ $("bPin").classList.remov
 $("rail").addEventListener("click", function(ev){
   var btn = ev.target.closest ? ev.target.closest("[data-a]") : null; if (!btn) return;
   var a = btn.dataset.a;
-  if (a === "speed") openSpeed();
+  if (a === "events") openEvents();
+  else if (a === "speed") openSpeed();
   else if (a === "mtu") openMtu(true);
   else if (a === "heat") openHeat();
   else if (a === "conns") openConns();
@@ -6150,6 +5844,19 @@ $("setNav").addEventListener("click", function(ev){
   var b = ev.target.closest ? ev.target.closest("button[data-page]") : null;
   if (b) setPage(b.dataset.page);
 });
+$("lkForm").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  var v = $("lkPw").value;
+  crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)).then(function(d){
+    var hex = Array.prototype.map.call(new Uint8Array(d), function(x){ return ("0" + x.toString(16)).slice(-2); }).join("");
+    if (hex !== LOOKKEY){
+      $("lkErr").textContent = v ? "That is not the password." : "Type the password first.";
+      $("lkPw").select(); sfx("toggle-off");
+      return;
+    }
+    lookOpen = true; setPage("look");
+  });
+});
 $("sTry").addEventListener("click", function(){
   showNotice("Example: Steam is down (3 in a row)", "bad", "This is what an alert looks like.", "example", "nDown");
   beep("bad");
@@ -6221,10 +5928,6 @@ window.addEventListener("resize", function(){ whenSized("layout", function(){ Ob
 window.addEventListener("resize", function(){ whenSized("poster", bakePoster); });
 
 fillIcons(); enhanceNumbers(); enhanceSelects(); shapeModals(); fitScrolls(); scrollFades(); tips(); watchSheet();
-indicator($("tabs"), "button.on");
-var setNavInd = indicator($("setNav"), "button.on", true);
-indicator($("aTabs"), "button.on");
-indicator($("sfxSeg"), "button.on");
 loadSfx();
 document.documentElement.dataset.theme = "dark";
 try { ["nit.theme", "nit.down", "nit.idleorb", "nit.still", "nit.motion"].forEach(function(k){ localStorage.removeItem(k); }); } catch(e){}
