@@ -21,10 +21,13 @@
   <button class="ri" data-a="events" data-lead="Everything that changed, newest first." data-tip="Every moment something changed: a watch stopped answering, came back, or your address book gave a different answer, each with what it means and the way to its watch. Download the whole log as a file from here."><i class="icn" data-ic="pulse"></i><span class="rt"><b>Live Events</b><small>Every change, as it happens.</small></span><em class="evbadge" id="evBadge" aria-label="New problems and recoveries"></em></button>
   <button class="ri" data-a="speed" data-lead="How fast your line is, and what it is good for." data-tip="Download, upload and ping, measured against Cloudflare's free speed test, and whether your line stays usable while something else downloads. Or leave it watching quietly in the background."><i class="icn" data-ic="speed"></i><span class="rt"><b>Speed Test</b><small>How fast, and how steady.</small></span></button>
   <button class="ri" data-a="mtu" data-lead="Finds the biggest packet your line can carry." data-tip="Finds the biggest packet that can reach a server without being chopped up. Too small usually means a VPN or PPPoE is in the way."><i class="icn" data-ic="mtu"></i><span class="rt"><b>Packet Size</b><small>Find your packet limit.</small></span></button>
+  <button class="ri" data-a="route" data-lead="Finds which step along the way is failing." data-tip="Every router between your PC and a watch, each checked once a second, live. The first one that starts losing checks is where the trouble lives. Start it from an open watch with Watch Each Step Live."><i class="icn" data-ic="route"></i><span class="rt"><b>Route</b><small>Every step, live.</small></span></button>
   <button class="ri" data-a="heat" data-lead="A whole day, hour by hour." data-tip="Every hour of the last day, coloured by how your connection behaved. Great for proving to your ISP that it is always bad at 9pm."><i class="icn" data-ic="heat"></i><span class="rt"><b>Last 24 Hours</b><small>Today, hour by hour.</small></span></button>
   <button class="ri" data-a="world" data-lead="Are the big game services answering?" data-tip="Steam, Epic, Riot, Battle.net, Xbox, PlayStation and more, each asked from your PC right now, and Valve's game relays around the world with your ping to each."><i class="icn" data-ic="globe"></i><span class="rt"><b>Game Servers</b><small>Around the world, right now.</small></span></button>
   <button class="ri" data-a="conns" data-lead="Which programs on this PC are using the internet." data-tip="Every program on your PC that is connected to something on the internet right now, and what it is connected to. You can start watching any of those addresses."><i class="icn" data-ic="conns"></i><span class="rt"><b>What's Online</b><small>Programs using your line.</small></span></button>
-  <button class="ri" data-a="hood" data-lead="The parts of your line and your PC the watches cannot see." data-tip="Eight checks on what sits behind the watches: your address book, Steam's routes and answers, the route to a watch, the spikes, your frames, your PC and how it is connected. Open it when the board says something is wrong and you want to know why."><i class="icn" data-ic="hood"></i><span class="rt"><b>Under The Hood</b><small>Why, not just what.</small></span></button>
+  <button class="ri" data-a="fps" data-lead="Measures every frame your game draws." data-tip="How long each frame took, how much of it the graphics card was busy for, and how many stutters you had. Windows only: it reads Windows' own frame events through Intel PresentMon."><i class="icn" data-ic="frame"></i><span class="rt"><b>FPS</b><small>Every frame your game draws.</small></span></button>
+  <button class="ri" data-a="rig" data-lead="Checks your PC for the usual stutter causes." data-tip="Memory running below its rated speed, too many game overlays, power plan, shader cache and free space. Each row tells you what is wrong and exactly how to fix it yourself."><i class="icn" data-ic="chip"></i><span class="rt"><b>Your PC</b><small>The usual stutter causes.</small></span></button>
+  <button class="ri" data-a="hood" data-lead="The parts of your line and your PC the watches cannot see." data-tip="Four checks on what sits behind the watches: your address book, whether Steam answers you, the spikes, and how this PC is connected. Open it when the board says something is wrong and you want to know why."><i class="icn" data-ic="hood"></i><span class="rt"><b>Under The Hood</b><small>Why, not just what.</small></span></button>
   <div class="spacer"></div>
   <button class="ri rinew" data-a="notes" id="riNew" hidden data-lead="What is new in this version." data-tip="Nitpick updated itself. Click to read what changed; this goes away once you have."><i class="icn" data-ic="sparkle"></i><span class="rt"><b>What's New</b><small id="riNewTxt">What this version changed.</small></span><i class="newdot"></i></button>
   <button class="ri" data-a="about" data-lead="Which version this is, and what is new." data-tip="Your version and whether a newer one is out, every release's notes, and what Nitpick is built from."><i class="icn" data-ic="info"></i><span class="rt"><b>About</b><small>Version, news, credits.</small></span></button>
@@ -110,11 +113,6 @@
           aria-label="How far back the graph goes" aria-valuemin="1" aria-valuemax="240" aria-valuenow="1"></span></div>
         <div class="rticks" id="dRangeTicks"></div>
       </div>
-    </div>
-    <div class="drate">
-      <div class="sw2 dfast" id="dFast" role="switch" tabindex="0" aria-checked="false" aria-label="Check this watch every 200 ms instead of every second">
-        <span class="rl">1s</span><div class="tg"></div><span class="rl">200 ms</span></div>
-      <small class="drnote" id="dFastNote"></small>
     </div>
   </div>
 </div>
@@ -301,6 +299,7 @@
     <div class="abstack">
       <div class="abcard" data-lead="Which version you are on." data-tip="Nitpick asks the download site once, when it starts, whether there is a newer version. Never on a timer. You can also ask here whenever you like. Every release's notes, in plain words, newest first, are one click away.">
         <div class="abver" id="verRow"></div>
+        <p class="abmore">Every release, in plain words, newest first, all the way back.</p>
         <button class="btn" id="sNotes">Release Notes<em id="abRels"></em></button></div>
     </div>
     <dl class="abfacts">
@@ -353,18 +352,29 @@
 
 <div class="ov" id="ovHood"><div class="mo fixed side hoodwin">
   <h2><span class="ttl">Under The Hood</span><button class="x" id="hClose" title="Close" aria-label="Close"></button></h2>
-  <p class="hlead">The watches say whether something is wrong. These eight checks say why: the parts of your line and your PC the watches cannot see. Each tab shows how it is doing before you open it.</p>
+  <p class="hlead">The watches say whether something is wrong. These four checks say why: the parts of your line the watches cannot see. Each tab shows how it is doing before you open it.</p>
   <nav class="tabs htabs" id="tabs" aria-label="Under The Hood">
     <button class="on" data-t="dns" data-label="Address Book" data-lead="Checks whether your address book is telling the truth." data-tip="Watches which IP addresses your DNS hands out for Steam, and races five different DNS servers against each other. If they disagree, one of them is being tampered with or is out of date."></button>
-    <button data-t="relays" data-label="Steam Routes" data-lead="Ranks every Steam route by your ping to it." data-tip="Valve routes game traffic through its own relay network. This measures your ping to every Valve relay location worldwide and ranks them, so you can see which route Steam should be picking for you."></button>
     <button data-t="steam" data-label="Steam Answers" data-lead="Asks Steam directly whether it answers you." data-tip="Asks Steam's own web services for a response and reports what came back: a normal answer, a refusal (403 or a filter page, meaning you are being blocked), or nothing at all (meaning the route is broken)."></button>
-    <button data-t="path" data-label="Route" data-lead="Finds which step along the way is failing." data-tip="Pings every single router between your PC and a chosen address, continuously. The first hop that starts losing packets is where the fault actually lives - your house, your ISP, or further out."></button>
     <button data-t="spikes" data-label="Spikes" data-lead="The bad moments the averages hide." data-tip="P95 and P99 mean: 95% and 99% of your pings were faster than this. A spike is any reply over twice that target's own average. Averages look fine while spikes are what you actually feel in game."></button>
-    <button data-t="frames" data-label="FPS" data-lead="Measures every frame your game draws." data-tip="How long each one took, how much of it the graphics card was busy for, and how many stutters you had. Windows only - it reads Windows' own frame events through Intel PresentMon."></button>
-    <button data-t="rig" data-label="Your PC" data-lead="Checks your PC for the usual stutter causes." data-tip="Checks your PC itself for the things that cause stutter: memory running below its rated speed, too many game overlays, power plan, shader cache and free space. Each row tells you what is wrong and exactly how to fix it yourself."></button>
     <button data-t="link" data-label="Connection" data-lead="How your PC is connected." data-tip="What your PC is physically connected with: Wi-Fi or cable, how fast that link is, the signal if it is Wi-Fi, and whether a VPN is in the way. Wi-Fi is the single most common cause of random lag spikes."></button>
   </nav>
   <div class="tabbody" id="tabbody" data-fit></div>
+</div></div>
+
+<div class="ov" id="ovRoute"><div class="mo fixed side hoodwin solo">
+  <h2><span class="ttl">Route</span><button class="x" data-close="ovRoute" title="Close" aria-label="Close"></button></h2>
+  <div class="tabbody" id="rtBody" data-fit></div>
+</div></div>
+
+<div class="ov" id="ovFps"><div class="mo fixed side hoodwin solo">
+  <h2><span class="ttl">FPS</span><button class="x" data-close="ovFps" title="Close" aria-label="Close"></button></h2>
+  <div class="tabbody" id="fpBody" data-fit></div>
+</div></div>
+
+<div class="ov" id="ovRig"><div class="mo fixed side hoodwin solo">
+  <h2><span class="ttl">Your PC</span><button class="x" data-close="ovRig" title="Close" aria-label="Close"></button></h2>
+  <div class="tabbody" id="rgBody" data-fit></div>
 </div></div>
 
 <div class="ov" id="ovSpeed"><div class="mo fixed speed side">

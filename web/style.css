@@ -76,7 +76,8 @@ body.pinned .rail{background:var(--sk-cardbg,var(--panel))}
 body:not(.pinned) .rail:not(.nohover):hover{background:var(--sk-liftbg,var(--sk-cardopen,var(--elev)));box-shadow:var(--sk-cardshadow,var(--sk-noshadow)),var(--sk-lift,var(--lift))}
 /* each item: its icon, then a name and, open, one line on what it is. The
    icon and its words are a tight pair; the words never run past the item */
-.rail .ri{display:flex;align-items:center;gap:var(--sp-8);padding:calc(var(--sp-8) - var(--bw-1)) calc(var(--sp-4) - var(--bw-1));border-radius:var(--r-md);color:var(--mute);white-space:nowrap;width:100%;flex:none;border:var(--act-border)}
+/* the icon keeps to the middle of the folded strip, whatever size it is drawn at */
+.rail .ri{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) calc((var(--railw) - 2 * var(--bw-1) - 2 * var(--sp-8) - var(--ri-ic)) / 2);border-radius:var(--r-md);color:var(--mute);white-space:nowrap;width:100%;flex:none}
 /* the two lines sit close, as one block centred on the icon */
 .rail .rt{display:flex;flex-direction:column;min-width:0;flex:1;text-align:left;opacity:0;transition:opacity var(--dur-state) var(--ease)}
 .rail .rt b,.rail .rt small{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -85,7 +86,7 @@ body:not(.pinned) .rail:not(.nohover):hover{background:var(--sk-liftbg,var(--sk-
 .rail .ri > .ic{width:var(--ri-ic);height:var(--ri-ic);stroke-width:1.2}
 .rail:not(.nohover):hover .rt,body.pinned .rt{opacity:1}
 /* too short a window for two lines each: the names alone */
-@media (max-height:720px){ .rail .rt small{display:none} .rail{--ri-ic:calc(var(--t-body-size) * 1.07 * 1.25)} }
+@media (max-height:720px){ .rail .rt small{display:none} .rail{--ri-ic:calc(var(--t-body-size) * 1.07 * 1.25)} .rail .ri{padding-block:calc(var(--sp-8) * .75)} }
 /* the edge, held and pulled left, folds the sidebar away */
 .redge{position:absolute;top:0;bottom:0;right:0;width:var(--sp-8);cursor:ew-resize;z-index:2;display:none}
 body.pinned .redge{display:block}
@@ -107,16 +108,15 @@ body.raildrag,body.raildrag *{cursor:ew-resize !important}
 .rail .brandmini{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-4) 0 var(--sp-8) var(--sp-8);color:var(--txt);white-space:nowrap}
 .rail .brandmini span{opacity:0;transition:opacity var(--dur-state) var(--ease)}
 .rail:hover .brandmini span,body.pinned .brandmini span{opacity:1}
-/* the pin: upright and lit while the sidebar is kept open, an outline tipped
-   over while it folds away; its tooltip says which in words */
-.rchev{width:32px;height:32px;border-radius:var(--sk-icorad,var(--r-md));margin-left:auto;flex:none;color:var(--sk-icoink,var(--dim));
-  background:var(--sk-icobg,none);border:var(--sk-icoborder,var(--act-border));
+/* the pin: the bare icon, solid and upright while the sidebar is kept open,
+   an outline tipped over while it folds away; its tooltip says which in words */
+.rchev{width:32px;height:32px;margin-left:auto;flex:none;color:var(--dim);background:none;border:0;
   display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity var(--dur-state) var(--ease)}
 .rail:hover .rchev,body.pinned .rchev{opacity:1;pointer-events:auto}
 .rchev .pk{display:none}
 body:not(.pinned) .rchev .pk-open,body.pinned .rchev .pk-shut{display:contents}
 .rchev .pk-open .ic{transform:rotate(45deg)}
-body.pinned .rchev{color:var(--btnTxt);background:var(--btnFill)}
+body.pinned .rchev{color:var(--txt)}
 
 /* ---------------- layout ---------------- */
 /* A game theme is its poster, behind the main area only: it starts where the
@@ -236,7 +236,8 @@ body.framed .welcome .wtop{padding-right:calc(var(--sp-48) + var(--wctlw,0))}
   transition:opacity var(--dur-move) var(--ease)}
 body.posterview .wctl::after{opacity:1}
 body.posterview .wctl{color:var(--txt)}
-/* closing the window ends Nitpick, so it reds under the pointer, as Quit does */
+/* closing the window ends Nitpick, and a trash can removes a watch: both red under the pointer, as Quit does */
+.dacts .edit.rm:hover,.wrm:hover{color:var(--badInk);background-color:var(--badBg)}
 .wclose:hover,.wclose.hov{background-color:var(--badBg);color:var(--badInk)}
 /* every edge and corner resizes: the window has no frame of its own */
 .wedge{display:none}
@@ -263,8 +264,8 @@ body.winidle :is(.mon .m1,.mon .m2,.mtuszres.testing .mark,.sk,.mbub .caret),bod
 /* moved or resized (app.js, winSizing): what never ends holds still until the mouse is let go */
 body.sizing *,body.sizing *::before,body.sizing *::after{animation-play-state:paused !important}
 body.sizing .poster{right:auto;bottom:auto;width:var(--szw);height:var(--szh)}
-body.sizing .grid{overflow:clip}   /* the watches hold still while the window is dragged to size, cut at the board's edge */
-body.sizing :is(#cards > .card,header,.rail,#wctl){will-change:transform}   /* moved, not drawn again */
+/* each chart is stretched to its watch while the window is dragged to size, and drawn again once it is let go */
+body.sizing .spark canvas.line{width:100% !important;height:100% !important}
 
 /* Iris Valmont, over the desktop: the window's own glass is the only
    background (nitpick.py, frame_glass); the watches sit straight on it. Where
@@ -362,9 +363,6 @@ body.detail .spark{min-height:var(--sp-24)}
 /* the statistics under it: the chart stands on one hairline, the numbers sit below */
 body.detail .card:not(.open) .spark{margin-bottom:0;transition:margin-bottom var(--dur-open) var(--ease-open)}
 .spark canvas.line{position:absolute;left:0;top:0;display:block;will-change:transform}
-/* the 200 ms line, slid under a clip at the plot's edges */
-.flowclip{position:absolute;top:0;overflow:hidden;pointer-events:none}
-.flowclip canvas{display:block;will-change:transform}
 /* the extra statistics: label on the left in the muted step, the number on
    the right at full strength, one hairline between rows */
 /* the statistics open to their own height and the graph gives way in step */
@@ -508,14 +506,8 @@ body.detail .stats{opacity:1}
 /* once open, nothing in them is cut off at their edge: a glow spills over it */
 .card.open:not(.growing) .xtra{overflow:visible}
 .dwhat{margin:var(--sp-8) 0 0}
-.dtools .row{margin:var(--sp-16) 0 0}
-/* the open watch's check rate, right above its chart, and what the faster one costs */
-.drate{position:relative;z-index:1;display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-4) var(--sp-16);margin:var(--sp-8) 0 0}
-.drate .sw2{padding:0;gap:var(--sp-8);cursor:pointer;border-radius:var(--r-pill)}
-.drate .sw2 .rl{color:var(--dim);transition:color var(--dur-state) var(--ease)}
-.drate .sw2:not(.on) .rl:first-child,.drate .sw2.on .rl:last-child{color:var(--txt)}
-.drate .sw2.off{cursor:default;opacity:.5}
-.drnote{color:var(--dim)}
+/* the open watch's buttons: one row, one bottom edge, never wrapped */
+.dtools .row{margin:var(--sp-16) 0 0;flex-wrap:nowrap;align-items:flex-end}
 .card.open .tb{background:var(--sk-btaltbg,var(--panel));color:var(--txt)}
 
 .card.open.k-warn .tb{border-color:color-mix(in srgb,var(--slow) 30%,var(--line2))}
@@ -546,10 +538,11 @@ body.paused .grid{
 /* Under The Hood's tabs: one row across the top of its window, each its icon
    over its name, with how it is doing on the icon and how many things need a
    look beside the name */
-.htabs{position:relative;flex:none;display:flex;gap:var(--sp-4);margin:0 var(--sp-24)}
+/* tabs on one baseline: the picked one is underlined and lit, the rest quiet */
+.htabs{position:relative;flex:none;display:flex;gap:var(--sp-4);margin:0 var(--sp-24);box-shadow:inset 0 calc(var(--bw-1) * -1) 0 var(--line2)}
 .htabs button{flex:1 1 auto;position:relative;display:grid;grid-template-columns:1fr auto auto 1fr;grid-template-areas:". ic ic ." ". lab cnt .";align-items:center;justify-items:center;
-  column-gap:var(--sp-4);row-gap:var(--sp-4);min-width:0;padding:calc(var(--sp-8) - var(--bw-1)) calc(var(--sp-4) - var(--bw-1)) calc(var(--sp-8) - var(--bw-1));border-radius:var(--r-md);color:var(--dim);border:var(--act-border)}
-.htabs button.on{color:var(--txt)}
+  column-gap:var(--sp-4);row-gap:var(--sp-4);min-width:0;padding:var(--sp-8) var(--sp-4) var(--sp-16);border-radius:var(--r-md) var(--r-md) 0 0;color:var(--dim)}
+.htabs button.on{color:var(--txt);box-shadow:inset 0 calc(var(--bw-2) * -1) 0 var(--txt)}
 .htabs .tic{grid-area:ic;position:relative;display:flex;align-items:center;justify-content:center;height:24px}
 .htabs .tic .tdot{position:absolute;right:-6px;top:-1px}
 .htabs .tlab{grid-area:lab;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -587,7 +580,7 @@ body.ringed :focus-visible{outline:none}
    the rows, two to a line where they are short, and what it all means last. */
 .mo.hoodwin h2{padding-bottom:0}
 .hlead{flex:none;color:var(--mute);max-width:calc(72ch * var(--fontCh));padding:0 var(--sp-24) var(--sp-16)}
-.hoodwin .tabbody{flex:1;min-height:0;padding:var(--sp-24) var(--sp-16) var(--sp-24) var(--sp-16);margin:0 var(--sp-4)}
+.hoodwin .tabbody{flex:1;min-height:0;padding:var(--sp-24)}
 .hph{display:flex;align-items:flex-start;gap:var(--sp-16);flex:none}
 .hpic{flex:none;width:44px;height:44px;border-radius:var(--sk-tilerad,var(--r-md));display:flex;align-items:center;justify-content:center;color:var(--txt);
   background:var(--sk-tilebg,var(--ctl));border:var(--sk-tileborder,var(--bw-1) solid var(--line))}
@@ -877,7 +870,9 @@ canvas.chart{width:100%;height:230px;display:block;border-radius:var(--r-md);bac
 .rthumb{position:absolute;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:var(--r-circle);background:var(--txt);
   box-shadow:0 0 0 4px var(--elev)}
 .rticks{position:relative;height:var(--sp-24)}
-.rticks button{position:absolute;top:0;transform:translateX(-50%);padding:0 calc(var(--sp-4) - var(--bw-1));border-radius:var(--r-xs);color:var(--dim);border:var(--act-border)}
+.rticks button{position:absolute;top:0;transform:translateX(-50%);padding:0 var(--sp-4);border-radius:var(--r-xs);color:var(--dim)}
+/* each stop has its tick under the track, so the numbers read as places to jump to */
+.rticks button::before{content:"";position:absolute;left:50%;top:calc(var(--sp-4) * -1);width:var(--bw-1);height:var(--sp-4);background:var(--dim)}
 .rticks button.on{color:var(--txt)}
 
 /* the route: one line of steps, each named, with how long it takes to get there */
@@ -941,7 +936,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .mlist.selmenu .mopt{padding-left:var(--sp-4)}
 .dtools .row .dsave{margin-left:auto}
 /* the open watch's buttons: the height and label of every other button (.btn) */
-.dtools .row .tb{box-sizing:content-box;height:1lh;padding:var(--sp-8) var(--sp-16)}
+.dtools .row .tb{box-sizing:content-box;height:1lh;padding:var(--sp-8) var(--sp-16);flex:0 1 auto;min-width:0}
 .mlist.savemenu .mopt{flex-direction:column;align-items:flex-start;gap:var(--sp-4)}
 .mlist.savemenu .mopt b{color:var(--txt)}
 .mlist.savemenu .mopt small{color:var(--dim)}
@@ -955,6 +950,8 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 /* the sidebar's windows: one shape for all of them */
 .mo.side{width:var(--sidew);height:var(--sideh);max-height:none}
 .mo.side .mb{flex:1;min-height:0}
+/* every page a tool window shows sits the same distance in from its edges */
+#ovTool .mo .mb{padding:var(--sp-8) var(--sp-24) var(--sp-24)}
 /* a window that keeps one height: what is inside scrolls, the window never moves */
 .mo.fixedh .mb{flex:1;min-height:0}
 .setwrap{flex:1;min-height:0;display:grid;grid-template-columns:200px minmax(0,1fr);align-items:start}
@@ -1028,7 +1025,6 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .setnav{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) var(--sp-16) var(--sp-16) var(--sp-16)}
 .setnav button{text-align:left;padding:calc(var(--sp-8) - var(--bw-1)) calc(var(--sp-16) - var(--bw-1));border-radius:var(--r-md);color:var(--mute);border:var(--act-border)}
 .setnav button.on{color:var(--txt);background-image:linear-gradient(var(--hoverLayer),var(--hoverLayer))}
-.htabs button.on{background-image:linear-gradient(var(--hoverLayer),var(--hoverLayer))}
 
 .setpages{position:relative;min-height:0;padding:0 var(--sp-8) var(--sp-24)}
 .setpage{display:none}
@@ -1112,7 +1108,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .gtheme small{color:var(--dim)}
 
 /* ---- tools: a shape each, and a title row that holds their tabs ---- */
-/* a box's own pages open at exactly the box's size (openTool, size "box") */
+/* a tool's title row can hold tabs of its own */
 .mo h2 .thead2{display:flex;align-items:center;margin-left:var(--sp-16)}
 .mo h2 .thead2:empty{display:none}
 /* a placeholder the height of the line of text it stands for */
@@ -1123,7 +1119,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
    The answer first, large, with what it means and where it was tested; under
    it where that sits between squeezed and full size; then the four sizes a
    line usually has, each a control that sends one packet of that size. */
-.mtu{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:var(--sp-24);padding:var(--sp-8) var(--sp-16)}
+.mtu{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:var(--sp-24)}
 .mtuhero{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.6fr);gap:var(--sp-48);align-items:end}
 .mtures{display:flex;flex-direction:column;gap:var(--sp-8);min-width:0}
 .mtunum{display:flex;align-items:baseline;gap:var(--sp-8)}
@@ -1174,9 +1170,9 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .mtusz.near .mtunear{opacity:1}
 .mtuwhy{color:var(--dim)}
 /* the tool window's body fills its fixed shape, so a page can use the whole height */
-.mo.side .mbi,.mo.boxsize .mbi{min-height:100%;display:flex;flex-direction:column}
+.mo.side .mbi{min-height:100%;display:flex;flex-direction:column}
 /* every check: the terminal takes the room left, and scrolls inside itself */
-.mo.boxsize .mbi:has(.rawpage){height:100%}
+.mo.side .mbi:has(.rawpage){height:100%}
 #tBody{flex:1;display:flex;flex-direction:column;min-height:0}
 #tBody > .swap-new,#tBody > .swap-old{display:flex;flex-direction:column;flex:1 0 auto}
 .mtufacts dd{color:var(--txt)}
@@ -1234,6 +1230,15 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
   -webkit-mask-image:linear-gradient(to bottom,black 40%,transparent);mask-image:linear-gradient(to bottom,black 40%,transparent)}
 .abline{position:absolute;left:0;top:0}
 .mo.about > h2,.mo.about > .mb{position:relative;z-index:1}
+/* About lays itself out for the room it has: one-line facts when it is short, each fact over its value when there is room */
+.mo.about > .mb{container:abmb / size}
+.abmore{display:none;color:var(--mute)}
+@container abmb (min-height: 600px){
+  .mo.about .abfacts{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch}
+  .mo.about .abfacts div{display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-4)}
+  .mo.about .abfacts .abrow{flex-direction:row;align-items:center}
+  .abmore{display:block}
+}
 /* the hero keeps a strip of its own at its foot for the live line, so nothing above or below it ever sits on the chart */
 .abhero{position:relative;flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:var(--sp-24);min-height:124px;padding:var(--sp-8) var(--sp-16) calc(var(--sp-64) + var(--sp-8))}
 .abid{position:relative;display:flex;align-items:center;gap:var(--sp-24)}
@@ -1249,11 +1254,13 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 /* the columns take the rest of the window, so nothing is left bare at its foot */
 /* the group sits at the foot at its own height; what room is left goes between it and the hero.
    The three columns share one top and one bottom: each spreads to the tallest */
-.abcols{flex:none;margin-top:auto;padding-top:var(--sp-24);display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.15fr) minmax(0,1.35fr);align-items:stretch;gap:var(--sp-24);padding-inline:var(--sp-16)}
+/* the columns start right under the hero and share out what room is left, so nothing sits bare above them */
+.abcols{flex:1 1 auto;min-height:0;padding-top:var(--sp-24);display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.15fr) minmax(0,1.35fr);align-items:stretch;gap:var(--sp-24);padding-inline:var(--sp-16)}
 .abstack{display:flex;flex-direction:column;gap:var(--sp-24);min-width:0}
 .abstack .abcard{flex:1}
 .abver{display:flex;flex-direction:column;gap:var(--sp-8)}
 .abcard > .btn,.abact .btn{width:100%}
+.abcard > .btn{margin-top:auto}
 .abcard > .btn{display:flex;align-items:center;justify-content:center;gap:var(--sp-8)}
 .abcard > .btn em{font-style:normal;color:var(--dim)}
 .abmade{min-width:0;display:flex;flex-direction:column}
@@ -1270,9 +1277,9 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .abcard p .verbar{display:block}
 .abact{display:flex}
 .abweb{display:flex;align-items:center;gap:var(--sp-8)}
-.ablink{color:var(--txt)}
-.abcopy{flex:none;width:32px;height:32px;border-radius:var(--r-md);color:var(--dim);display:flex;align-items:center;justify-content:center;border:var(--act-border)}
-.abfacts{display:grid;grid-template-columns:max-content minmax(0,1fr);grid-auto-rows:minmax(var(--sp-48),auto);align-content:space-between;align-items:center;column-gap:var(--sp-16);min-width:0}
+.ablink{color:var(--txt);text-decoration-style:solid}
+.abcopy{flex:none;width:32px;height:32px;border-radius:var(--r-md);color:var(--mute);display:flex;align-items:center;justify-content:center}
+.abfacts{display:grid;grid-template-columns:max-content minmax(0,1fr);grid-auto-rows:minmax(var(--sp-48),1fr);align-items:center;column-gap:var(--sp-16);min-width:0}
 /* each fact on one line: what it is, then what it says, every value starting on one edge */
 .abfacts div{display:contents}
 .abfacts dt{color:var(--dim)}
@@ -1326,7 +1333,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 /* ---- your last 24 hours ----
    Three numbers and a sentence first, then the day: an hour to a column,
    oldest on the left, this hour on the right, each named by its time. */
-.hday{flex:1;display:flex;flex-direction:column;gap:var(--sp-16);min-height:0;padding:0 var(--sp-16) var(--sp-8)}
+.hday{flex:1;display:flex;flex-direction:column;gap:var(--sp-16);min-height:0}
 .hdtop{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-16);flex:none}
 .hdstat{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0;padding:var(--sp-16)}
 .hdstat b{color:var(--txt);display:flex;align-items:baseline;gap:var(--sp-8);white-space:nowrap}
@@ -1493,6 +1500,11 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .mtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--sp-4)}
 .mtx b{color:var(--txt)}
 .mtx small{color:var(--dim)}
+/* Keep Watching says what it watches and how it differs, in three short columns */
+.mwhat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-16);flex:none}
+.mwhat div{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-16);border-radius:var(--sk-tilerad,var(--r-md));background:var(--sk-tilebg,var(--rowBg));min-width:0}
+.mwhat dt{color:var(--dim)}
+.mwhat dd{color:var(--mute)}
 .mscore{display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--sp-24);flex:none;height:168px}
 .mnow{display:flex;flex-direction:column;gap:var(--sp-8);justify-content:center}
 .mnow p{color:var(--mute)}
@@ -2098,10 +2110,10 @@ body,.drum .dv b,.blame,.fnote,.wlead,.rel ul,.dbox span,.wsearch input,.cty,.mb
 .fnote.dim,.evts .evx,.rel h4 i,.edit,.tip,
 .whylink,.tverd,.verdict,.verrow,.kv b,.bigstats b,
 .ftverd,.ftcmd,table.t td,.about .credits li,.about .fine,
-.wsn,.wlive,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spstate span,.mwait span,.mtx small,.mnow p,.sprow span,.planet i,.gr span,.gr em,.wnone,.gname,
+.wsn,.wlive,.wcont,.abtag,.abcard p,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spstate span,.mwait span,.mtx small,.mwhat dd,.mnow p,.sprow span,.planet i,.gr span,.gr em,.wnone,.gname,
 .gtheme small,.sktile small,.skn,.evstat small,.evsess,.lkerr,.wspot span,.gstate,.wagain,.whave,.gmine .gname,.akind .atx small,.abval em,.pfoot span,.hname small,.asknote .aq span,.wchead span,.gthumb i,
 .mtuticks,.cgn,.cwho em,.ckind,.cnotes p,.cav i,.wlogo i,.egg p,.egg small,.egcount span,.abrow span,
-.wcount,.wwho span,.wcell,.wask span,.wlhead,.drnote,.hnow span{
+.wcount,.wwho span,.wcell,.wask span,.wlhead,.hnow span{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:calc(var(--t-body-sm-line) * var(--fontLine));letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 
@@ -2153,7 +2165,7 @@ body,.drum .dv b,.blame,.fnote,.wlead,.rel ul,.dbox span,.wsearch input,.cty,.mb
   font-variant-numeric:tabular-nums}
 
 /* Label (uppercase) */
-.panel h3,.sechead,.nsec,.acat,.kv span,.form label,.pill,
+.sechead,.nsec,.acat,.kv span,.form label,.pill,.mwhat dt,
 .mbub .roast,.mbub .qcap{
   font-size:calc(var(--t-label-size) * var(--fontSize));
   font-weight:var(--t-label-weight);line-height:calc(var(--t-label-line) * var(--fontLine));letter-spacing:calc(var(--t-label-track) + var(--fontTrack));
@@ -2223,7 +2235,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   .nrow.hot,.srow.hot,.evopen,.abcopy,.ablink,.whandle,.wbell,.wedit,.wrm,.mopt,.cty,.gpost,.wspot,.wpicked,.wmine:not(:disabled),.planet,.wbox,.wskip,.dbox,.mbub .asks button,
   .whylink,.asknote .aqlink,.evact):not([disabled],.off,.have,.got){cursor:pointer}
 .whandle{cursor:grab}
-:is(.rail .ri,.rchev,.hicon,.hsplit button,.edit,.tb,.rticks button,.mo .x,.dclose,.mo h2 .goback,.btn,.minibtn,.addbtn,.nadd,.aadd,.achip,.acatb,.lreg,
+:is(.rail .ri,.hicon,.hsplit button,.edit,.tb,.rticks button,.mo .x,.dclose,.mo h2 .goback,.btn,.minibtn,.addbtn,.nadd,.aadd,.achip,.acatb,.lreg,
   .seg button,.selbtn,.ndrum,.bxchip,.sktile,.gtheme,.setnav button,.htabs button,.mtusz,.egg,.relhead,.nrow.hot,.srow.hot,.evopen,.abcopy,.ablink,.cp,
   .whandle,.wbell,.wedit,.wrm,.mopt,.cty,.gpost,.wspot,.wpicked,.wmine:not(:disabled),.planet,.wbox,.wskip,.dbox,.mbub .asks button,.whylink,.asknote .aqlink,.evact,
   .form input,.form select,.asearch,.wsearch input,.sw2 .tg):not([disabled],.off,.have,.got):hover,
@@ -2275,7 +2287,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --sk-liftbg:var(--glass-body);
   --sk-cardborder:var(--act-border);
   /* no shadows: a surface has only its light along the top edge */
-  --sk-cardshadow:inset 0 var(--bw-1) 0 var(--glass-edge-top);
+  --sk-cardshadow:inset 0 var(--bw-1) 0 var(--glass-edge-top),var(--glass-raise);
   --sk-openshadow:inset 0 var(--bw-1) 0 var(--glass-edge-top);
   --sk-lift:inset 0 var(--bw-1) 0 var(--glass-edge-top);
   --sk-pile:var(--sk-noshadow);
@@ -2437,8 +2449,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
 }
 /* whatever is picked carries its own light, and so does selected text */
 :root[data-skin="neon"] ::selection{background:rgba(110,243,255,.2); color:#fff; text-shadow:0 0 2px #fff, 0 0 8px #6ef3ff, 0 0 16px #6ef3ff}
-:root[data-skin="neon"] :is(.htabs button.on,.setnav button.on,.seg button.on,.rticks button.on,.rail .ri.on,.gtheme.on b,.sktile.on .skname b,.away.on,.mopt.on,
-  .drate .sw2:not(.on) .rl:first-child,.drate .sw2.on .rl:last-child){color:#fff; text-shadow:0 0 2px #fff, 0 0 8px #6ef3ff, 0 0 16px rgba(110,243,255,.7)}
+:root[data-skin="neon"] :is(.htabs button.on,.setnav button.on,.seg button.on,.rticks button.on,.rail .ri.on,.gtheme.on b,.sktile.on .skname b,.away.on,.mopt.on){color:#fff; text-shadow:0 0 2px #fff, 0 0 8px #6ef3ff, 0 0 16px rgba(110,243,255,.7)}
 /* every word is lit in its own colour, a white-hot core in a halo */
 :root[data-skin="neon"] body{text-shadow:0 0 1px rgba(255,255,255,.4), 0 0 6px currentColor}
 :root[data-skin="neon"] :is(svg.ic,svg.ti,.logo){filter:drop-shadow(0 0 1.5px currentColor) drop-shadow(0 0 5px currentColor)}

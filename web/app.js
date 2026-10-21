@@ -65,6 +65,7 @@ var alertPrefs = loadAlertPrefs();
 var pinned = localStorage.getItem("nit.pin") !== "0";   /* open unless collapsed */
 var editingKey = null, detailKey = null, detailMins = 1, traceTimer = null, audio = null;
 var tab = localStorage.getItem("nit.tab") || "dns", toolMode = null;
+if (["dns", "steam", "spikes", "link"].indexOf(tab) < 0) tab = "dns";
 var uiPaused = false, waitingResume = false, resumeFrom = -1;
 
 function $(id){ return document.getElementById(id); }
@@ -123,6 +124,9 @@ var ICONPATH = {
   sound:    '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>',
   soundOff: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 10l4 4M20 10l-4 4"/>',
   pulse:    '<path d="M3.5 12h4l2.5-6 4 12 2.5-6h4"/>',
+  route:    '<circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.4 6h5.2a4 4 0 0 1 0 8H9.6a4 4 0 0 0 0 4h6"/>',
+  frame:    '<rect x="3.4" y="5" width="17.2" height="14" rx="2.2"/><path d="M3.4 9.4h17.2M8 5v4.4"/>',
+  chip:     '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3.6v3.4M14 3.6v3.4M10 17v3.4M14 17v3.4M3.6 10H7M3.6 14H7M17 10h3.4M17 14h3.4"/>',
   pin:      '<path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/>',
   info:     '<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2M12 7.8v.1"/>',
   sparkle:  '<path d="M12 4v4M12 16v4M4 12h4M16 12h4M7 7l2.2 2.2M14.8 14.8L17 17M17 7l-2.2 2.2M9.2 14.8L7 17"/>',
@@ -1564,11 +1568,10 @@ function drawLine(cv, vals, t, o){
   var dpr = window.devicePixelRatio || 1;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   var g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-  var a = o.axes || 0, hi = t ? t.highMs : 300, n = Math.max(2, o.n), sub = 1, real = null, kvl = null, pos = null, tms = null;
+  var a = o.axes || 0, hi = t ? t.highMs : 300, n = Math.max(2, o.n);
   vals = vals.slice(-n);
   var off = n - vals.length;
-  /* at 200 ms the scale is still the one-second readings', those in view, so nothing re-scales */
-  var sv = o.fv && o.fv.scale ? o.fv.scale : vals, S = chartScale(sv, hi), S1 = null;
+  var sv = vals, S = chartScale(sv, hi), S1 = null;
   /* open, the scale always reaches the slow line, so it is there to be dragged;
      it eases into that scale as the card opens. Held while the line is dragged. */
   if (o.fixS) S1 = o.fixS;
@@ -1581,32 +1584,13 @@ function drawLine(cv, vals, t, o){
   var lw = 0; ticks.forEach(function(v){ lw = Math.max(lw, g.measureText(msLabel(v)).width); });
   /* small, the plot runs edge to edge and down to the floor; open, it makes room for its labels */
   var pad = {l:(lw + 11) * a, r:5 * a, t:4 + 14 * a, b:1 + 20 * a}, iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
-  /* at 200 ms: five points a second where every second has its own pixels,
-     drawn as they are; at longer ranges each second is its worst reading,
-     so the chart buckets exactly as the one-second one does */
-  if (o.fv){
-    if (n <= Math.floor(iw)){
-      var n5 = 5 * (n - 1) + 1;
-      if (o.fv.pos){
-        /* flowing: every point at its own place, one either side of the window kept so the line runs off both edges */
-        var i0 = 0, i1 = o.fv.pos.length;
-        while (i0 < i1 - 1 && o.fv.pos[i0 + 1] < 0) i0++;
-        while (i1 > i0 + 1 && o.fv.pos[i1 - 2] > n5 - 1 + FLOWAHEAD) i1--;
-        vals = o.fv.vals.slice(i0, i1); real = o.fv.real.slice(i0, i1); kvl = o.fv.kv.slice(i0, i1);
-        pos = o.fv.pos.slice(i0, i1); tms = o.fv.tms.slice(i0, i1);
-      } else { vals = o.fv.vals.slice(-n5); real = o.fv.real.slice(-n5); kvl = o.fv.kv.slice(-n5); }
-      n = n5; sub = 5;
-    } else vals = o.fv.sec.slice(-n);
-    off = pos ? 0 : n - vals.length;
-  }
-  var sq = sub > 1 ? {vals:vals, k:1} : squeeze(vals, Math.max(2, Math.floor(iw)));
+  var sq = squeeze(vals, Math.max(2, Math.floor(iw)));
   var pts = sq.vals, m = pts.length, offp = off / sq.k, np = n / sq.k;
-  /* what colours each stretch: the readings themselves, or at 200 ms the second each point belongs to */
-  var kp = kvl || pts;
-  var kindAt = function(q){ return lineKind(Math.max(kp[q], kp[q - 1]), hi); };
+  /* what colours each stretch: the readings themselves */
+  var kindAt = function(q){ return lineKind(Math.max(pts[q], pts[q - 1]), hi); };
   /* after a reset the new line slides in from the right edge */
   var sh = o.reveal != null ? (1 - o.reveal) * (iw * (1 - offp / (np - 1)) + 2) : 0;
-  var xs = function(i){ return pad.l + ((pos ? pos[i] : i + offp) / (np - 1)) * iw + sh; }, ys = function(v){ return pad.t + ih - Y(v) * ih; };
+  var xs = function(i){ return pad.l + ((i + offp) / (np - 1)) * iw + sh; }, ys = function(v){ return pad.t + ih - Y(v) * ih; };
   var C = {fast:cssVar("--fast"), slow:cssVar("--slow"), bad:cssVar("--bad")}, cLine = cssVar("--line2"), cDim = cssVar("--dim"), SK = skinChart();
   var card = cv.closest ? cv.closest(".card") : null, kind = card && card.classList.contains("k-bad") ? "bad" : card && card.classList.contains("k-warn") ? "slow" : "fast";
   g.lineWidth = 1;
@@ -1640,27 +1624,18 @@ function drawLine(cv, vals, t, o){
     }
     if (a >= 1) cv._thr = {y:hy, l:pad.l, r:W - pad.r, t:pad.t, ih:ih, H:H, S:S1 || S};
   }
-  /* the readings behind the line, one a second (or five), the newest now; a
-     point drawn between two readings is not one, so it is never read out */
-  var at = Date.now(), nv = vals.length, isReal = function(q){ return !real || real[q]; };
+  /* the readings behind the line, one a second, the newest now */
+  var at = Date.now(), nv = vals.length;
   cv._find = !nv ? null : function(x){
     var j = Math.round(((x - sh - pad.l) / iw) * (np - 1) - offp);
-    var sx = pos ? (cv._shiftPx || 0) : 0;
-    if (pos){ var fx = (x - pad.l + sx) / iw * (np - 1), bd = Infinity; for (var q0 = 0; q0 < nv; q0++){ var dd = Math.abs(pos[q0] - fx); if (dd < bd && isReal(q0) && vals[q0] != null && pos[q0] <= np - 1){ bd = dd; j = q0; } } }
     if (sq.k > 1){ j = Math.max(0, Math.min(m - 1, j)); var from = Math.floor(j * sq.k), to = Math.min(nv, Math.floor((j + 1) * sq.k)), best = -1;
-      for (var q = from; q < to; q++){ var u = vals[q]; if (u != null && isReal(q) && (best < 0 || vals[best] == null || u > vals[best])) best = q; }
+      for (var q = from; q < to; q++){ var u = vals[q]; if (u != null && (best < 0 || vals[best] == null || u > vals[best])) best = q; }
       var bv = best < 0 ? null : vals[best];
       return bv == null ? null : {x:xs(j), y:bv < 0 ? pad.t + ih / 2 : ys(bv), v:bv < 0 ? "No reply" : msNum(bv) + " ms",
-                                    t:clockAt(at - (nv - 1 - best) * 1000 / sub), k:bv < 0 ? C.bad : C[lineKind(bv, hi)]}; }
+                                    t:clockAt(at - (nv - 1 - best) * 1000), k:bv < 0 ? C.bad : C[lineKind(bv, hi)]}; }
     j = Math.max(0, Math.min(nv - 1, j));
-    if (!isReal(j)){
-      var near = -1;
-      for (var d = 1; d < sub && near < 0; d++) near = j - d >= 0 && isReal(j - d) ? j - d : j + d < nv && isReal(j + d) ? j + d : -1;
-      if (near < 0) return null;
-      j = near;
-    }
     var v = vals[j]; if (v == null) return null;
-    return {x:xs(j) - sx, y:v < 0 ? pad.t + ih / 2 : ys(v), v:v < 0 ? "No reply" : msNum(v) + " ms", t:clockAt(tms ? tms[j] : at - (nv - 1 - j) * 1000 / sub),
+    return {x:xs(j), y:v < 0 ? pad.t + ih / 2 : ys(v), v:v < 0 ? "No reply" : msNum(v) + " ms", t:clockAt(at - (nv - 1 - j) * 1000),
             k:v < 0 ? C.bad : C[lineKind(v, hi)]};
   };
   chartHover(cv); chartFresh(cv);
@@ -1680,29 +1655,21 @@ function drawLine(cv, vals, t, o){
      keep a gap between them and each wears a solid cap, so a run of them reads
      as so many separate checks, never one blur. Open at a short range, each
      cluster says how many above itself. */
-  /* flowing, the readings go on a canvas of their own behind a clip at the
-     plot's edges, drawn a little past the clock; between redraws the
-     compositor slides it left, so the flow costs nothing a frame */
-  var G = g, X = xs, PC = cv;
-  if (pos){
-    var F = flowCanvas(cv, pad.l, iw, H, Math.ceil(FLOWAHEAD * iw / (np - 1)) + 2), fr = pad.l - Math.floor(pad.l);
-    G = F.g; PC = F.c; X = function(i){ return fr + (pos[i] / (np - 1)) * iw; };
-    cv._fh = o.fv.head; cv._slotPx = iw / (np - 1); cv._shiftPx = 0;
-  } else if (cv._fl) cv._fl.d.style.display = "none";
-  /* at 200 ms a lost second is still as wide as its second; a lost 200 ms check is its own width */
-  var stepW = iw / Math.max(1, np - 1), secW = Math.max(stepW, iw * sub / Math.max(1, n - 1));
+  var G = g, X = xs;
+  /* a lost second is as wide as its second */
+  var secW = Math.max(iw / Math.max(1, np - 1), iw / Math.max(1, n - 1));
   var gapOf = function(w){ return w >= 10 ? 2 : w >= 3 ? 1 : 0; };
-  var bw1 = Math.max(1, secW - gapOf(secW)), bw2 = Math.max(1, stepW - gapOf(stepW)), cap = Math.min(3, Math.max(1, ih * 0.03));
-  var label = a > 0.5 && (np - 1) / sub < 90, runs = [];
+  var bw = Math.max(1, secW - gapOf(secW)), cap = Math.min(3, Math.max(1, ih * 0.03));
+  var label = a > 0.5 && np - 1 < 90, runs = [];
   for (var j = 0; j < m; j++){
     if (pts[j] == null || pts[j] >= 0) continue;
-    var bw = pts[j] === -2 ? bw2 : bw1, x = X(j), x0 = Math.round(x - bw / 2);
+    var x = X(j), x0 = Math.round(x - bw / 2);
     G.fillStyle = C.bad; G.globalAlpha = .32; G.fillRect(x0, pad.t, Math.max(1, Math.round(bw)), ih);
     G.globalAlpha = .9; G.fillRect(x0, pad.t, Math.max(1, Math.round(bw)), cap);
     G.globalAlpha = 1;
     var last = runs[runs.length - 1], between = true;
     if (last) for (var q2 = last.to + 1; q2 < j; q2++) if (pts[q2] != null) between = false;
-    if (last && j - last.to <= sub && between){ last.to = j; last.n++; } else runs.push({from:j, to:j, n:1});
+    if (last && j - last.to <= 1 && between){ last.to = j; last.n++; } else runs.push({from:j, to:j, n:1});
   }
   if (label && runs.length){
     /* one label per cluster: runs whose labels would touch are counted together */
@@ -1720,26 +1687,15 @@ function drawLine(cv, vals, t, o){
     G.fillStyle = cssVar("--badInk");
     groups.forEach(function(gp){
       var x = (gp.x0 + gp.x1) / 2;
-      G.textAlign = x > (pos ? iw : W) - 80 ? "right" : x < (pos ? 0 : pad.l) + 40 ? "left" : "center";
+      G.textAlign = x > W - 80 ? "right" : x < pad.l + 40 ? "left" : "center";
       G.fillText(word(gp.n), x, pad.t - 4);
     });
   }
   /* the area under the line, then the line, coloured by how each stretch did */
   var ok = function(v){ return v != null && v >= 0; };
-  /* each point's height; at 200 ms a point between two seconds sits on the
-     straight line between them on screen, so the log band never bends it */
   var py = pts.map(function(v){ return ok(v) ? ys(v) : null; });
-  if (real && sq.k === 1){
-    var rl = real.slice(-m);
-    for (var i0 = 0, prv = -1; i0 < m; i0++){
-      if (rl[i0]){ prv = i0; continue; }
-      if (py[i0] == null || prv < 0) continue;
-      var nx = i0; while (nx < m && !rl[nx]) nx++;
-      if (nx < m && py[nx] != null) py[i0] = py[prv] + (py[nx] - py[prv]) * (pos ? (pos[i0] - pos[prv]) / (pos[nx] - pos[prv]) : (i0 - prv) / (nx - prv));
-    }
-  }
   var PY = function(q){ return py[q]; };
-  if (!pos && off > 0){
+  if (off > 0){
     var g0 = -1; for (var q3 = 0; q3 < m && g0 < 0; q3++) if (py[q3] != null) g0 = q3;
     ghost(X(0), g0 >= 0 ? py[g0] : GHOSTY);
   }
@@ -1798,25 +1754,6 @@ function drawLine(cv, vals, t, o){
   }
 }
 /* the sliding canvas over a chart's plot, made once per chart */
-var FLOWAHEAD = 10;                      /* 200 ms steps drawn past the clock */
-function flowCanvas(cv, l, w, h, ahead){
-  var f = cv._fl;
-  if (!f){
-    var d = document.createElement("div"); d.className = "flowclip";
-    var c = document.createElement("canvas"); d.appendChild(c); cv.parentNode.appendChild(d);
-    f = cv._fl = {d:d, c:c};
-  }
-  var dpr = window.devicePixelRatio || 1, cw = w + ahead;
-  /* on whole pixels, the fraction drawn into it, so it matches the chart under it exactly */
-  var l0 = Math.floor(l); w += l - l0;
-  f.d.style.display = ""; f.d.style.left = l0 + "px"; f.d.style.width = w + "px"; f.d.style.height = h + "px";
-  f.c.style.width = cw + "px"; f.c.style.height = h + "px"; f.c.style.transform = "none";
-  if (f.c.width !== Math.round(cw * dpr) || f.c.height !== Math.round(h * dpr)){ f.c.width = Math.round(cw * dpr); f.c.height = Math.round(h * dpr); }
-  var g = f.c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, h);
-  return {g:g, c:f.c};
-}
-/* the Doodle skin: the reading as one sketched stroke, hatched under it while
-   something is wrong. Each card keeps its own pen, so it never jitters */
 function roughLine(cv, pts, xs, ys, base, ok, hatch, ink){
   var rc = rough.canvas(cv), seed = cv._seed || (cv._seed = 7 + Math.floor(Math.random() * 90));
   var runs = [], cur = null;
@@ -1858,8 +1795,6 @@ function trendWord(vals){
 function paintLine(e, k){
   var t = cfg[e.card.dataset.key]; if (!t) return;
   if (e.card.classList.contains("open")){
-    /* flowing, readings land ahead of the clock: the next step's redraw takes them in */
-    if (fast.flow && fast.key === e.card.dataset.key) return;
     return drawDetail(e.card.dataset.key);
   }
   var W = e.spark.clientWidth; if (!W || !e.spark.clientHeight) return;
@@ -2218,6 +2153,8 @@ function rememberAdded(targets){
 }
 var booted = false;
 function render(d){
+  /* while the window is being resized, the watches wait */
+  if (sizing && built){ sizedData = d; return; }
   lastData = d;
   rememberAdded(d.targets);
   if (!booted){ booted = true; if (needWelcome(d)) openWelcome(false); else revealBoard(); }
@@ -2298,6 +2235,9 @@ function render(d){
   if ($("ovEvents").classList.contains("show")) paintEvents();
   if (detailKey) refreshDetailStats();
   if (toolMode === CONNTITLE && d.conns && d.conns.updated) renderConns(d.conns);
+  /* Steam's routes in Game Servers move as their scan does */
+  var wr = toolMode === WORLDTITLE && $("wRank");
+  if (wr){ var rh = relaysHtml(d); if (wr.dataset.k !== rh){ wr.dataset.k = rh; wr.innerHTML = rh; } }
 }
 
 /* "01:05:09" from the engine, as a person would say it */
@@ -2383,9 +2323,10 @@ var TABWHY = {
   link:"How this PC reaches your router: Wi-Fi or cable, how fast that link is, the signal, and whether a VPN is in the way. Wi-Fi is the most common cause of random spikes."
 };
 /* a page's head: what this check is and how it is doing, then what it sees right now */
+var PAGENAME = {dns:"Address Book", steam:"Steam Answers", spikes:"Spikes", link:"Connection", path:"Route", frames:"FPS", rig:"Your PC"};
+var pageNow = "dns";
 function thead(glyph, title, sub, right){
-  var b = $("tabs").querySelector('[data-t="' + tab + '"]'), name = b ? b.dataset.label : "";
-  return '<div class="hph"><span class="hpic">' + ico(glyph, 24) + '</span><div class="hptx"><b>' + esc(name) + '</b><p>' + esc(TABWHY[tab] || "") + '</p></div>' +
+  return '<div class="hph"><span class="hpic">' + ico(glyph, 24) + '</span><div class="hptx"><b>' + esc(PAGENAME[pageNow] || "") + '</b><p>' + esc(TABWHY[pageNow] || "") + '</p></div>' +
     '<div class="tright">' + tabState() + (right || '') + '</div></div>' +
     '<div class="hnow">' + (title ? '<b>' + title + '</b>' : '') + (sub ? '<span>' + sub + '</span>' : '') + '</div>';
 }
@@ -2482,7 +2423,7 @@ function tabLabel(b, s2){
 }
 /* the same dot, with its meaning written beside it, at the head of the open tab */
 function tabState(){
-  var s2 = tabSt[tab] || {level:"idle", n:0};
+  var s2 = tabSt[pageNow] || {level:"idle", n:0};
   return '<span class="tstate ' + s2.level + '"><i class="tdot ' + s2.level + '"></i>' + TABSAYS[s2.level] +
     (s2.n ? " \u00b7 " + s2.n + (s2.n === 1 ? " thing" : " things") : "") + '</span>';
 }
@@ -2494,10 +2435,38 @@ function renderTab(d){
     if (b.dataset.h !== h){ b.dataset.h = h; b.innerHTML = h; b.title = b.dataset.label + ": " + TABSAYS[s2.level].toLowerCase(); }
     b.classList.toggle("on", b.dataset.t === tab);
   });
-  /* the pages are drawn only while the window is open */
+  /* the pages are drawn only while their window is open */
+  Object.keys(SOLO).forEach(function(id){
+    if (!$(id).classList.contains("show")) return;
+    var body = $(SOLO[id][1]), h2 = hoodPage(SOLO[id][0], d);
+    if (body.dataset.k !== h2){ body.dataset.k = h2; body.innerHTML = h2; }
+  });
   if (!$("ovHood").classList.contains("show")) return;
-  var b = $("tabbody"), html = "";
-
+  var b = $("tabbody"), html = hoodPage(tab, d);
+  if (b.dataset.k === html) return;
+  b.dataset.k = html;
+  var TABS = ["dns","steam","spikes","link"];
+  if (b.dataset.tab && b.dataset.tab !== tab && b.firstChild){
+    var dir = TABS.indexOf(tab) > TABS.indexOf(b.dataset.tab) ? 1 : -1;
+    b.dataset.tab = tab;
+    swapContent(b, html, dir, "x", true);
+  } else {
+    b.dataset.tab = tab;
+    var live = b.querySelector(":scope > .swap-new");
+    (live || b).innerHTML = html;
+  }
+}
+/* the windows of their own that show one of these pages, and where */
+var SOLO = {ovRoute:["path", "rtBody"], ovFps:["frames", "fpBody"], ovRig:["rig", "rgBody"]};
+function openSolo(id){
+  showPanel(id);
+  $(SOLO[id][1]).dataset.k = "";
+  if (lastData) renderTab(lastData);
+}
+/* one page of checks, drawn for wherever it is shown */
+function hoodPage(tab, d){
+  pageNow = tab;
+  var html = "";
   if (tab === "dns"){
     var cur = d.dns.current || [], seen = (d.dns.seen || []).filter(function(o){ return cur.indexOf(o.ip) < 0; });
     html = thead(GLYPH.globe, esc(d.dns.host), cur.length ? "Your address book points it at " + cur.length + " address" + (cur.length > 1 ? "es" : "") + " right now." : "Your address book did not answer for it.");
@@ -2524,26 +2493,6 @@ function renderTab(d){
       html += d.dnsRace.disagree
         ? verdict("bad", "They do not agree. One of them is being tampered with, or is out of date. Prefer the one whose addresses you can actually reach.")
         : verdict("ok", "All five agree on the same addresses, so nothing is being tampered with.");
-    }
-  }
-
-  else if (tab === "relays"){
-    var rl = d.relays || {}, best = rl.best || [];
-    html = thead(GLYPH.relay, "",
-      rl.status === "scanning" ? ("Measuring " + rl.scanned + " of " + rl.total + "...") : rl.updated ? ("Your ping to each of Valve's relays, measured at " + esc(rl.updated) + ".") : "Your ping to each of Valve's relays.",
-      '<button class="minibtn" onclick="rescanRelays(this)">Rescan</button>');
-    if (rl.status === "scanning" || !best.length) html += skRows(Math.min(rl.total || 20, best.length || 20), {val:true, meter:true, act:true}) + skVerdict();
-    else {
-      var worst = 20; best.forEach(function(r){ if (r.ms > worst) worst = r.ms; });
-      html += nlist(best.map(function(r, i){
-        return nrow({lvl:r.ms < 0 ? "bad" : r.ms < 120 ? "ok" : r.ms < 260 ? "warn" : "bad", name:esc(r.desc),
-          val:r.ms < 0 ? "--" : r.ms + "ms", ink:msInk(r.ms), sub:i === 0 ? "The best route for you" : esc(r.code || ""),
-          meter:r.ms < 0 ? "" : meter((r.ms / worst) * 100, msFill(r.ms), true),
-          act:'<button class="nadd" title="Watch this relay on the board" aria-label="Watch ' + esc(r.desc) + '" onclick="addRelay(\'' + esc(r.code) + '\',\'' + esc(r.ip) + '\')">' + icon("add", 16) + '</button>'});
-      }));
-      html += verdict(best[0] && best[0].ms >= 0 && best[0].ms < 120 ? "ok" : "warn",
-        "Your game traffic rides this network. The top one is the route Steam should be picking for you: " +
-        esc(best[0] ? best[0].desc : "") + ", " + (best[0] && best[0].ms >= 0 ? best[0].ms + "ms" : "no answer") + ".");
     }
   }
 
@@ -2651,18 +2600,24 @@ function renderTab(d){
   else if (tab === "frames"){
     html = thead(GLYPH.frame, "", "Every frame your game draws, and how steady they are.") + renderFrames(d.frames || {});
   }
-  if (b.dataset.k === html) return;
-  b.dataset.k = html;
-  var TABS = ["dns","relays","steam","path","spikes","frames","rig","link"];
-  if (b.dataset.tab && b.dataset.tab !== tab && b.firstChild){
-    var dir = TABS.indexOf(tab) > TABS.indexOf(b.dataset.tab) ? 1 : -1;
-    b.dataset.tab = tab;
-    swapContent(b, html, dir, "x", true);
-  } else {
-    b.dataset.tab = tab;
-    var live = b.querySelector(":scope > .swap-new");
-    (live || b).innerHTML = html;
-  }
+  return html;
+}
+/* Steam's own relays, ranked by your ping to each: part of Game Servers */
+function relaysHtml(d){
+  var rl = d.relays || {}, best = rl.best || [], html = '<div class="sechead wrank">Steam\'s Routes For You, Best First' +
+    '<span class="wrsay">' + (rl.status === "scanning" ? "Measuring " + rl.scanned + " of " + rl.total + "..." : rl.updated ? "Measured at " + esc(rl.updated) + "." : "") + '</span>' +
+    '<button class="minibtn" onclick="rescanRelays(this)">Rescan</button></div>';
+  if (rl.status === "scanning" || !best.length) return html + skRows(Math.min(rl.total || 20, best.length || 20), {val:true, meter:true, act:true}) + skVerdict();
+  var worst = 20; best.forEach(function(r){ if (r.ms > worst) worst = r.ms; });
+  html += nlist(best.map(function(r, i){
+    return nrow({lvl:r.ms < 0 ? "bad" : r.ms < 120 ? "ok" : r.ms < 260 ? "warn" : "bad", name:esc(r.desc),
+      val:r.ms < 0 ? "--" : r.ms + "ms", ink:msInk(r.ms), sub:i === 0 ? "The best route for you" : esc(r.code || ""),
+      meter:r.ms < 0 ? "" : meter((r.ms / worst) * 100, msFill(r.ms), true),
+      act:'<button class="nadd" title="Watch this relay on the board" aria-label="Watch ' + esc(r.desc) + '" onclick="addRelay(\'' + esc(r.code) + '\',\'' + esc(r.ip) + '\')">' + icon("add", 16) + '</button>'});
+  }), false, "wranks");
+  return html + verdict(best[0] && best[0].ms >= 0 && best[0].ms < 120 ? "ok" : "warn",
+    "Your game traffic rides this network. The top one is the route Steam should be picking for you: " +
+    esc(best[0] ? best[0].desc : "") + ", " + (best[0] && best[0].ms >= 0 ? best[0].ms + "ms" : "no answer") + ".");
 }
 /* ============ the route ============
    Each step between this PC and an address, named in words, with how long
@@ -3660,7 +3615,7 @@ function stopFrames(){ api("/frames", {action:"stop"}).then(function(){ setTimeo
 function openReport(){
   /* the engine holds it: fetched first, the window opens with it in place */
   fetch("/report.json").then(function(r){ return r.json(); }).then(function(rp){
-    if (!rp || !rp.stats){ notify("Nothing captured yet.", "info", "Start measuring from the FPS tab in Under The Hood while a game is running, and the report fills itself in.", null, "info"); return; }
+    if (!rp || !rp.stats){ notify("Nothing captured yet.", "info", "Start measuring from FPS in the sidebar while a game is running, and the report fills itself in.", null, "info"); return; }
     var st = rp.stats;
     $("rpTitle").textContent = rp.game ? rp.game + " - Session Report" : "Session Report";
     $("rpBody").innerHTML =
@@ -3785,7 +3740,6 @@ function growCard(e, open, done){
 function openDetail(key){
   var e = els[key]; if (!e || detailKey) return;
   detailKey = key; detailHist = e.long || null; detailN = e.lastSample;
-  fastReset(); paintFast();
   paintBell(); sfx("expand");
   if (traceTimer){ clearInterval(traceTimer); traceTimer = null; }
   setRange(cardMins(key), false);
@@ -3800,7 +3754,6 @@ function closeDetail(instant){
   var key = detailKey, e = els[key], closedHist = detailHist;
   if (traceTimer){ clearInterval(traceTimer); traceTimer = null; }
   keepRange(key, detailMins);
-  fastStop();
   detailKey = null; closingKey = key;
   if (!instant) sfx("collapse");
   hidePanel("ovDetail");
@@ -3815,7 +3768,6 @@ function closeDetail(instant){
       e.long = cardMins(key) > 1 ? closedHist : null; e.longAt = Date.now();
     }
     detailSlot = null; closingKey = null;
-    if (!detailKey) fastReset();
     $("ovDetail").classList.remove("show");
     if (e) paintLine(e, 0);
   };
@@ -3835,11 +3787,8 @@ function drawDetail(key){
   /* closing, the axes go on the shrink's own clock, so the chart lands with the card */
   if (key === closingKey && e.shrink){ var sp = e.shrink.effect && e.shrink.effect.getComputedTiming().progress; a = sp == null ? 0 : 1 - sp; }
   e.cv.style.transition = "none"; e.cv.style.transform = "none"; e.cv.style.width = W + "px";
-  /* flowing, the clock is what draws it, every frame */
-  if (fast.flow && fast.key === key && !flowDraw){ fast.dirty = true; return; }
   var vals = detailHist || e.buf, n = Math.round(detailMins * 60);
   var o = {n:n, axes:Math.max(0, Math.min(1, a)), mins:detailMins, withHi:true, fixS:slowDrag ? slowDrag.S : null, thrHot:!!(slowHot || slowDrag)};
-  o.fv = fineVals(key, vals, lastSeq(e), n);
   drawLine(e.cv, vals, cfg[key], o);
   e.trend.textContent = trendWord(vals.slice(-n));
 }
@@ -3919,160 +3868,10 @@ function saveSlow(key, v){
     setTimeout(tick, 300);
   });
 }
-/* ---- 1s or 200 ms ----
-   Only the open watch can be checked every 200 ms, only while it is open,
-   and it opens at one second every time. History, numbers and alerts stay
-   at one a second: the faster checks are drawn, never stored or counted.
-   At 200 ms the chart runs on a clock, redrawn every frame: each reading is
-   placed by when it was sent and the line is drawn in up to the clock, so
-   it flows on evenly. The clock starts where the one-second chart stands
-   and, switched back, runs on until it meets the newest second again, so
-   neither way jumps. Connection watches stay at one second (the note says why). */
-var FASTCPU = "30%";       /* measured: one watch open, flowing, 60 s at each rate, three rounds: +29.7% of one core */
-var fast = null;
-function fastReset(){
-  if (fast){ clearInterval(fast.timer); cancelAnimationFrame(fast.raf); }
-  fast = {on:false, key:detailKey || "", at:0, m:{}, hi:-1, timer:0, busy:false, anchor:null, flow:false, dirty:false, off:0, late:[], raf:0, t0:0};
-}
-fastReset();
-function fastAllowed(key){ var t = cfg[key]; return !!t && t.probe !== "tcp"; }
-function paintFast(){
-  var sw = $("dFast"), ok = !!detailKey && fastAllowed(detailKey);
-  sw.classList.toggle("on", fast.on); sw.classList.toggle("off", !ok);
-  sw.setAttribute("aria-checked", fast.on ? "true" : "false"); sw.setAttribute("aria-disabled", ok ? "false" : "true");
-  $("dFastNote").textContent = ok ? "200 ms adds about " + FASTCPU + " of one CPU core while this watch is open."
-    : "Connection watches stay at one check a second: five connections a second can trip a server's rate limit and show losses that are not real.";
-}
-function setFast(on){
-  var key = detailKey;
-  if (!key || fast.on === on || (on && !fastAllowed(key))) return;
-  fast.on = on; fast.key = key;
-  clearInterval(fast.timer); fast.timer = 0;
-  api("/fast", {key:key, on:on});
-  if (on){ fast.timer = setInterval(fineFetch, 200); fineFetch(); }
-  paintFast(); sfx("select");
-}
-/* closing: back to one second at once; what was drawn stays until it has landed */
-function fastStop(){
-  fast.flow = false; cancelAnimationFrame(fast.raf);
-  if (!fast.on) return;
-  clearInterval(fast.timer); fast.timer = 0; fast.on = false;
-  api("/fast", {key:fast.key, on:false});
-}
-/* when a one-second check left, from the newest one the engine has settled */
-function sentAt(seq){ var a = fast.anchor; return a[1] + (seq - a[0]) * 1000; }
-function lastSeq(e){ return (detailHist ? detailN : e.lastSample) - 1; }
-/* the right edge of the one-second chart: its newest reading, 200 ms ones included */
-function edgeOf(e){
-  var m = fast.m, end = lastSeq(e), k = 0;
-  while (m[(end + 1) * 5] !== undefined) end++;
-  while (k < 4 && m[end * 5 + k + 1] !== undefined) k++;
-  return {seq:end, k:k};
-}
-function edgeTime(e){ var d = edgeOf(e); return sentAt(d.seq) + d.k * 200; }
-function clockNow(){ return performance.timeOrigin + performance.now(); }
-function fineFetch(){
-  if (fast.busy || !fast.on || detailKey !== fast.key) return;
-  var f0 = fast, key = f0.key;
-  f0.busy = true;
-  fetch("/fine.json?key=" + encodeURIComponent(key) + "&after=" + f0.at + "&t=" + Date.now(), {cache:"no-store"})
-    .then(function(r){ return r.json(); })
-    .then(function(f){
-      f0.busy = false;
-      if (fast !== f0) return;
-      if (f.main && f.main[0] >= 0) f0.anchor = f.main;
-      var now = clockNow(), first = !f0.at, e0 = els[key];
-      /* switching on, the chart as it stands is where the clock starts, and
-         readings from an earlier time at 200 ms are left out */
-      var pre = !f0.flow && e0 ? edgeOf(e0) : null;
-      (f.rows || []).forEach(function(r){
-        if (first && pre && (r[1] < pre.seq || (r[1] === pre.seq && r[2] <= pre.k))){ f0.at = Math.max(f0.at, r[0]); return; }
-        f0.at = Math.max(f0.at, r[0]); f0.hi = Math.max(f0.hi, r[1]);
-        f0.m[r[1] * 5 + r[2]] = r[3] < 0 ? (r[2] ? -2 : -1) : r[3];
-        /* how late a reading reaches the page: the clock runs that far behind */
-        if (f0.anchor && r[3] >= 0 && !first) f0.late.push(now - sentAt(r[1]) - r[2] * 200);
-      });
-      if (f0.late.length > 40) f0.late = f0.late.slice(-40);
-      if (!f.fast && f0.on) api("/fast", {key:key, on:true});      /* the engine restarted: ask again */
-      if (f0.on && !f0.flow && f0.anchor && pre) flowStart(pre);
-    }).catch(function(){ f0.busy = false; });
-}
-function flowStart(pre){
-  var e = els[fast.key]; if (!e) return;
-  fast.off = clockNow() - (sentAt(pre.seq) + pre.k * 200);
-  fast.flow = true; fast.t0 = performance.now();
-  cancelAnimationFrame(fast.raf);
-  fast.raf = requestAnimationFrame(flowFrame);
-}
-function flowFrame(now){
-  var f = fast, e = els[f.key];
-  if (!f.flow || !e || detailKey !== f.key){ f.flow = false; return; }
-  var dt = Math.min(100, now - f.t0); f.t0 = now;
-  /* at 200 ms the clock stays just behind the latest reading; switched back,
-     it catches up with the newest second and hands over to the one-second chart */
-  var want = 0;
-  if (f.on){ var l = f.late.slice().sort(function(a, b){ return a - b; }); want = Math.min(2000, Math.max(250, (l.length ? l[Math.floor(l.length * .95)] : 400) + 80)); }
-  f.off += Math.max(-dt * .12, Math.min(dt * .12, want - f.off));
-  if (!f.on && clockNow() - f.off >= edgeTime(e)){ f.flow = false; drawDetail(f.key); return; }
-  var cv = e.cv, px = cv._fl && cv._fh ? (clockNow() - f.off - cv._fh) / 200 * cv._slotPx : Infinity;
-  if (!f.dirty && px >= 0 && px < cv._slotPx){
-    /* moved a whole device pixel at a time, the smallest step a screen shows:
-       every move costs the window a whole new frame */
-    if (Math.abs(px - cv._shiftPx) * (window.devicePixelRatio || 1) >= 1){
-      cv._shiftPx = px; cv._fl.c.style.transform = "translate3d(" + (-px).toFixed(2) + "px,0,0)";
-      if (chOn === cv) chartRead(cv);
-    }
-  } else { f.dirty = false; flowDraw = true; drawDetail(f.key); flowDraw = false; }
-  f.raf = requestAnimationFrame(flowFrame);
-}
-var flowDraw = false;
-/* the open chart at five points a second: each second's own reading, the
-   200 ms ones after it where there are any, else the point on the straight
-   line to the next second, which is where the one-second chart draws it.
-   Flowing, each point also gets its place by when it was sent */
-function fineVals(key, vals, last, n){
-  var m = fast.m, nv = Math.min(vals.length, n), flow = fast.flow && fast.anchor;
-  if (fast.key !== key || (!flow && fast.hi < last - nv + 1) || !nv) return null;
-  var b0 = vals.length - nv, out = [], real = [], kv = [], sec = vals.slice(-nv), pos = flow ? [] : null, tms = flow ? [] : null;
-  var head = flow ? clockNow() - fast.off : 0, N = 5 * (n - 1) + 1;
-  var one = function(seq){ return seq <= last ? vals[b0 + nv - 1 - (last - seq)] : m[seq * 5]; };
-  var end = last; while (m[(end + 1) * 5] !== undefined) end++;
-  var put = function(v, r, k, seq, s){
-    out.push(v); real.push(r); kv.push(k);
-    if (flow){ var t = sentAt(seq) + s * 200; pos.push((N - 1) - (head - t) / 200); tms.push(t); }
-  };
-  for (var seq = last - nv + 1; seq <= end; seq++){
-    var a = one(seq), b = seq < end ? one(seq + 1) : undefined;
-    put(a, 1, a, seq, 0);
-    for (var s = 1; s <= 4; s++){
-      var f = m[seq * 5 + s];
-      if (f !== undefined){
-        put(f, 1, f, seq, s);
-        if (seq <= last && f >= 0){ var si = nv - 1 - (last - seq); if (!(sec[si] >= f)) sec[si] = f; }
-        continue;
-      }
-      if (b === undefined) break;
-      var both = a != null && a >= 0 && b != null && b >= 0;
-      /* a point on the straight line takes that second's colour, as the one-second line has it */
-      put(both ? a + (b - a) * s / 5 : null, 0, both ? Math.max(a, b) : null, seq, s);
-    }
-  }
-  /* flowing, the scale is the one-second readings in view at the clock */
-  var scale = null;
-  if (flow){
-    scale = [];
-    for (var q = last - nv + 1; q <= end; q++){ var tq = sentAt(q); if (tq <= head + 1 && tq >= head - (n - 1) * 1000 - 1) scale.push(one(q)); }
-  }
-  return {vals:out, real:real, kv:kv, sec:sec, pos:pos, tms:tms, head:head, scale:scale};
-}
-$("dFast").addEventListener("click", function(){ setFast(!fast.on); });
-$("dFast").addEventListener("keydown", function(ev){ if (ev.key === " " || ev.key === "Enter"){ ev.preventDefault(); setFast(!fast.on); } });
 /* one redraw a frame at most, however fast the range is asked to change */
 var drawQueued = 0;
 function drawSoon(){ if (!drawQueued) drawQueued = requestAnimationFrame(function(){ drawQueued = 0; if (detailKey) drawDetail(); }); }
 window.addEventListener("resize", function(){
-  var tm = $("ovTool").querySelector(".mo");
-  if (tm.classList.contains("boxsize")){ var r = detailRect(); tm.style.width = r.w + "px"; tm.style.height = r.h + "px"; }
   var e = detailKey && els[detailKey];
   if (e && e.card.classList.contains("open") && !detailGrow){ placeCard(e.card, detailRect()); }
 });
@@ -4229,7 +4028,7 @@ var ROUTETITLE = "The Route";
 function runTrace(){
   var t = cfg[detailKey]; if (!t) return;
   var host = t.host, dest = t.name;
-  openTool(ROUTETITLE, routeSkeleton("trace", host), 0, "route", "", "box");
+  openTool(ROUTETITLE, routeSkeleton("trace", host), 0, "route", "", "side");
   api("/trace", {host:host}).then(function(){
     if (traceTimer) clearInterval(traceTimer);
     traceTimer = setInterval(function(){
@@ -4262,7 +4061,6 @@ function routeHops(n, live){
 var traceHops = {};
 function routeSkeleton(kind, host){
   var n = traceHops[host] || traceHops[""] || 12;
-  if (kind === "path") return '<p class="fnote">' + PATHSAY + '</p>' + skVerdict(true) + routeHops(n, true);
   return skVerdict(true) + '<p class="fnote">Looked 1 of 3 times. Each step is checked three times, so a single slow answer does not mislead.</p>' + routeHops(n, false);
 }
 /* replace a body's content only when it changed. The first real content
@@ -4293,7 +4091,7 @@ function openRaw(){
   fetch("/raw.json?key=" + encodeURIComponent(key) + "&t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(x){
     if (detailKey !== key) return;
     rawKey = key; rawSeen = "";
-    openTool(RAWTITLE, "", 0, "raw", "", "box");
+    openTool(RAWTITLE, "", 0, "raw", "", "side");
     $("tBody").dataset.sk = "";
     rawPaint(x);
   }).catch(function(){});
@@ -4515,7 +4313,7 @@ function bumpNotice(who){
    Opening one on top of another remembers what was underneath, so closing the
    top one goes back to it instead of dumping you on the dashboard. */
 var panels = [];
-var PANELNAME = { ovEvents:"Live Events", ovSet:"Settings", ovAbout:"About", ovNotes:"Release Notes", ovWatches:"Watches", ovFrames:"Frametimes", ovReport:"Session Report",
+var PANELNAME = { ovEvents:"Live Events", ovRoute:"Route", ovFps:"FPS", ovRig:"Your PC", ovSet:"Settings", ovAbout:"About", ovNotes:"Release Notes", ovWatches:"Watches", ovFrames:"Frametimes", ovReport:"Session Report",
                   ovAdd:"Add Something To Watch", ovEdit:"Edit", ovSpeed:"Speed Test", ovHood:"Under The Hood" };
 function panelLabel(id){
   if (id === "ovTool") return $("tTitle").textContent || "back";
@@ -4722,6 +4520,7 @@ function showPanel(id){
 }
 function hidePanel(id){
   if (id === "ovAbout") stopAbout();
+  if (id === "ovRoute") api("/path", {host:"stop"});
   var i = panels.indexOf(id);
   if (i < 0){ panelOut(id, 0); paintBack(); return; }
   var wasTop = i === panels.length - 1;
@@ -4905,18 +4704,15 @@ function closeTopPanel(){
    so the window never moves when its results land */
 /* kind: the tool's own shape (its width, set in style.css). head: what stays
    fixed in the title row while the body scrolls, such as its tabs. */
-/* size: "side" for a window the sidebar opens, one shape for all of them;
-   "box" for a page an open box opens, exactly the box's own size, so the
-   window never changes size, only what is in it */
+/* size: "side" for one shape shared by every sidebar window and every page an
+   open watch opens, so the window never changes size, only what is in it */
 function openTool(title, html, h, kind, head, size){
   var b = $("tBody"), open = topPanel() === "ovTool", mo = $("ovTool").querySelector(".mo");
   mo.dataset.kind = kind || "";
   $("tHead").innerHTML = head || "";
   mo.classList.toggle("side", size === "side");
-  mo.classList.toggle("boxsize", size === "box");
   mo.classList.toggle("fixedh", !!h || !!size);
-  if (size === "box"){ var r = detailRect(); mo.style.width = r.w + "px"; mo.style.height = r.h + "px"; }
-  else { mo.style.width = ""; mo.style.height = h && !size ? Math.round(Math.min(h, window.innerHeight * 0.92)) + "px" : ""; }
+  mo.style.width = ""; mo.style.height = h && !size ? Math.round(Math.min(h, window.innerHeight * 0.92)) + "px" : "";
   if (!h && !size && mo._fit) mo._fit(true);
   toolMode = title; swapText($("tTitle"), titleCase(title));
   b.dataset.k = ""; b.dataset.sk = "";
@@ -4926,23 +4722,12 @@ function openTool(title, html, h, kind, head, size){
 }
 function closeTool(){
   hidePanel("ovTool");
-  if (toolMode === PATHTITLE) api("/path", {host:"stop"});
   toolMode = null;
 }
 function openPath(){
   var t = cfg[detailKey]; if (!t) return;
-  var host = t.host;
-  openTool(PATHTITLE, routeSkeleton("path", host), 0, "path", "", "box");
-  api("/path", {host:host});
-}
-function pathPoll(){
-  if (toolMode !== PATHTITLE) return;
-  fetch("/path.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(p){
-    if (toolMode !== PATHTITLE) return;
-    if (p.status === "discovering") return;
-    if ((p.hops || []).length) traceHops[p.host] = traceHops[""] = p.hops.length;
-    setBody($("tBody"), '<p class="fnote">' + PATHSAY + '</p>' + renderPath(p, false));
-  }).catch(function(){});
+  api("/path", {host:t.host}).then(function(){ setTimeout(tick, 300); });
+  openSolo("ovRoute");
 }
 /* ---- the packet size test ----
    What it found first: the biggest packet that gets through, large, with
@@ -5071,7 +4856,7 @@ function connShape(c){
   if (hidden > 0) notes.push(hidden + (hidden === 1 ? " connection" : " connections") + " from Windows and your browser " +
     (hidden === 1 ? "is" : "are") + " hidden; Everything On This PC shows them.");
   if (c && c.udp && c.udp.length) notes.push("Your games also use " + c.udp.length + " direct connections Windows does not name. That is normal for multiplayer.");
-  notes.push("Most multiplayer traffic goes through Valve's relays, so other players do not appear here. Steam Routes, Under The Hood, has those.");
+  notes.push("Most multiplayer traffic goes through Valve's relays, so other players do not appear here. Game Servers ranks those relays by your ping.");
   return {rows:rows, show:show, list:list, notes:notes};
 }
 /* a placeholder in the finished page's own shape: its line, the programs it
@@ -5148,8 +4933,7 @@ function addConn(ip, port){
    around the world with the ping to each. Live while the window is open:
    asked again a few seconds after each answer lands. Closed, nothing is
    asked at all. */
-var PATHTITLE = "Each Step, Live", MTUTITLE = "Packet Size Test";
-var PATHSAY = "Every step is checked once a second, live. A step that loses checks while the steps after it are fine is only ignoring them.";
+var MTUTITLE = "Packet Size Test";
 var WORLDTITLE = "Game Servers Worldwide", worldTimer = 0, WORLDEVERY = 4000;
 var CONTINENT = [
   ["Europe", /England|France|Germany|Netherlands|Spain|Sweden|Poland|Austria|Finland|Italy|Romania|Czech|Denmark|Ireland|Portugal|Norway|Switzerland|Belgium/],
@@ -5169,7 +4953,8 @@ function worldSkeleton(w){
       '<span><span class="sk skt" style="width:' + (30 + i * 11 % 25) + '%"></span></span></div></div>';
   return '<div class="wohead"><div class="tverd top">' + ico(GLYPH.dots, 16) + '<div>Asking each service from your PC now. This takes a few seconds.</div></div>' +
     '<p class="wlive">' + WORLDLIVE + 'Asking now.</p></div>' +
-    '<div class="wgrid">' + cells + '</div>' + worldRelays(w && w.relays, true);
+    '<div class="wgrid">' + cells + '</div>' + worldRelays(w && w.relays, true) +
+    '<div class="wrankbox" id="wRank">' + (lastData ? relaysHtml(lastData) : "") + '</div>';
 }
 /* Valve's relays, a column per part of the world; sk draws their places only */
 function worldRelays(all, sk){
@@ -5223,7 +5008,7 @@ function renderWorld(w){
                   : '<em class="wms" style="color:' + msInk(r.ms) + '">' + r.ms + '<i>ms</i></em>') +
         '<div class="wsn"><b>' + esc(r.name) + '</b><span>' + esc(r.who) + '</span></div></div>';
     }).join("") + '</div>';
-  html += worldRelays(w.relays, false);
+  html += worldRelays(w.relays, false) + '<div class="wrankbox" id="wRank">' + (lastData ? relaysHtml(lastData) : "") + '</div>';
   setBody($("tBody"), html);
 }
 /* ---- your last 24 hours ----
@@ -5758,6 +5543,9 @@ $("rail").addEventListener("click", function(ev){
   else if (a === "conns") openConns();
   else if (a === "world") openWorld();
   else if (a === "hood") openHood();
+  else if (a === "route") openSolo("ovRoute");
+  else if (a === "fps") openSolo("ovFps");
+  else if (a === "rig") openSolo("ovRig");
   else if (a === "settings") openSettings();
   else if (a === "about") openAbout();
   else if (a === "notes"){ showNotes(UPD && UPD.version); notesRead(); }
@@ -5829,6 +5617,11 @@ window.addEventListener("click", function(ev){
 }, true);
 $("nClose").addEventListener("click", function(){ hidePanel("ovNotes"); });
 $("hClose").addEventListener("click", function(){ hidePanel("ovHood"); });
+Object.keys(SOLO).forEach(function(id){
+  var close = function(){ hidePanel(id); };
+  $(id).querySelector("[data-close]").addEventListener("click", close);
+  $(id).addEventListener("click", function(ev){ if (ev.target === this) close(); });
+});
 $("ovHood").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovHood"); });
 $("ovNotes").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovNotes"); });
 $("abClose").addEventListener("click", function(){ hidePanel("ovAbout"); });
@@ -6121,11 +5914,12 @@ document.addEventListener("contextmenu", function(ev){
 }, true);
 /* ---- the window being moved or resized ----
    Windows says when its move or size loop starts and ends (nitpick.py). In
-   between, the never-ending animations hold still and the charts, the
-   board's layout and the background are not redrawn to every size on the
-   way: they catch up once, the moment the mouse is let go. */
-var sizing = false, sizedJobs = new Map(), sizedGrid = null;
-function whenSized(key, fn){ if (sizing) sizedJobs.set(key, fn); else fn(); }
+   between, the board and every panel lay out again at each size, live; the
+   never-ending animations hold still, the watches take no new readings and
+   their charts stretch rather than redraw: all of that catches up once, the
+   moment the mouse is let go. */
+var sizing = false, sizedJobs = new Map(), sizedData = null;
+function whenSized(key, fn){ if (sizing && key !== "layout") sizedJobs.set(key, fn); else fn(); }
 window.winSizing = function(on){
   on = !!on;
   if (on === sizing) return;
@@ -6134,19 +5928,12 @@ window.winSizing = function(on){
   document.documentElement.style.setProperty("--szw", innerWidth + "px");
   document.documentElement.style.setProperty("--szh", innerHeight + "px");
   document.body.classList.toggle("sizing", on);
-  /* the watches keep the size and place they have: resized at every step,
-     each one is drawn again, glow and frost and all */
-  var g = $("cards"), cs = getComputedStyle(g);
-  if (on){
-    sizedGrid = [g.style.gridTemplateColumns, g.style.gridTemplateRows];
-    g.style.gridTemplateColumns = cs.gridTemplateColumns;
-    g.style.gridTemplateRows = cs.gridTemplateRows;
-    return;
-  }
-  if (sizedGrid){ g.style.gridTemplateColumns = sizedGrid[0]; g.style.gridTemplateRows = sizedGrid[1]; sizedGrid = null; }
+  if (on) return;
   var jobs = sizedJobs; sizedJobs = new Map();
   jobs.forEach(function(fn){ try { fn(); } catch(e){} });
   glassPlace();
+  /* the readings held while the mouse was down land now, all at once */
+  if (sizedData){ var d = sizedData; sizedData = null; render(d); }
 };
 var winT = 0;
 window.addEventListener("resize", function(){ clearTimeout(winT); winT = setTimeout(function(){ winApi("state"); }, 60); });
@@ -6178,4 +5965,3 @@ document.addEventListener("visibilitychange", function(){
 });
 setInterval(tick, 1000); tick();
 setInterval(function(){ if (detailKey) loadHistory(); }, 5000);
-setInterval(pathPoll, 1000);
