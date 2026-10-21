@@ -3082,7 +3082,7 @@ function sfx(n, quiet, force, boost){
 /* Any click that changes something answers with a press, unless what it
    did already made a sound of its own. */
 document.addEventListener("click", function(ev){
-  var b = ev.target.closest ? ev.target.closest("button,[role=switch],.sw2,.cty,.gr") : null;
+  var b = ev.target.closest ? ev.target.closest("button,[role=switch],.sw2") : null;
   if (!b || b.disabled) return;
   var at = performance.now();
   setTimeout(function(){ if (sfxLast < at) sfx("press"); }, 0);
