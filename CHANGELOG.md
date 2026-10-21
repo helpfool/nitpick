@@ -7,6 +7,38 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.11.0 — Live Events in the sidebar, and what can be clicked is plain
+
+- What you can click has a visible edge, and the pointer turns into a
+  hand over it. What only shows information has no edge, and nothing
+  about it changes under the pointer, so the two are told apart before
+  you move the mouse.
+- One hover everywhere: whatever you can click lightens very slightly
+  under the pointer, at once. Settings' tabs no longer slide; the one
+  picked keeps that light.
+- Windows and an open watch are solid: nothing shows through them, and
+  they sit on a strong shadow. The screen behind them goes darker and
+  softer than before.
+- Opening a watch no longer flashes a picture behind it, and nothing is
+  left in the place it came from.
+- Live Events has left the board. It is a window of its own in the
+  sidebar: the session's problems, recoveries and other changes, a
+  filter, and every moment with what it means and the way to its watch.
+  A count on its entry says what came in since you last looked.
+- Download the whole log as a JSON file from Live Events, or one watch's
+  log from that watch, under Save This Watch.
+- A watch with little history shows a faint ghost of its chart where the
+  line will be, so nothing moves when the data arrives.
+- The light that follows the pointer across a window is much fainter.
+- Quit is a plain entry until the pointer is on it, then it turns red.
+- The padlock at the top of the sidebar is a pin: pushed in and lit
+  while the sidebar is kept open, tipped over while it folds away.
+- Starting a speed test no longer moves anything in its window.
+- About fits the smallest window without scrolling.
+- Appearance asks for a password while Nitpick is being tested.
+- Fixed a copy of Nitpick that restarted itself (after an update, or
+  when the PC was unplugged) sometimes failing with an error box.
+
 ## 2.10.2 — Moving the window keeps its content
 
 - Fixed the window going empty while you drag it around by its header.
