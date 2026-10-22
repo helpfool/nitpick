@@ -1811,7 +1811,8 @@ function paintLine(e, k){
 /* ============ updating ============
    The engine asks the download site at startup and every few hours after.
    Everything here reflects what it found. Each new version is offered once;
-   with Update By Itself on, the engine does it all and nothing is asked.
+   with Update By Itself on, the engine downloads it and puts it in when
+   Nitpick closes: nothing is asked and nothing reopens.
    updOffered and restartOffered hold the version already asked about. */
 var UPD = null, updOffered = "", restartOffered = "", notesOffered = false, failSaid = "";
 var dlWas = "", dlRetrySaid = false;
@@ -1820,7 +1821,7 @@ var bootAt = Date.now();   /* let the dashboard arrive before he says anything *
 function updSay(u){
   if (u.state === "downloading") return u.note || "Getting it, " + u.pct + "%";
   if (u.state === "installing") return "Restarting into version " + u.latest + "...";
-  if (u.state === "ready") return "Ready to install";
+  if (u.state === "ready") return u.auto ? "Ready. It goes in when you close Nitpick." : "Ready to install";
   if (u.state === "checking") return "Asking the site...";
   if (u.state === "error") return u.error || "Could not check.";
   if (u.newer) return "Version " + u.latest + " is out" + (u.size ? ", " + u.size : "");
@@ -1897,7 +1898,7 @@ function startDownload(){
 }
 
 /* Update By Itself: off as it ships. On, the engine gets each version and
-   restarts into it when no game is running; nothing is asked. */
+   puts it in when Nitpick closes; nothing is asked and nothing reopens. */
 $("swAuto").addEventListener("click", function(){
   if (!UPD || !UPD.can) return;
   var on = !UPD.auto;

@@ -62,7 +62,7 @@ input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number
    corners and shadow, the board's margin round it, and the folded surface
    while folded */
 .rail{position:fixed;left:var(--sk-pad,var(--sp-16));top:var(--sk-pad,var(--sp-16));bottom:var(--sk-pad,var(--sp-16));width:var(--railw);z-index:60;
-  background:var(--sk-railbg,var(--sk-cardbg,var(--panel)));border:var(--bw-1) solid transparent;border-radius:var(--sk-rad,var(--r-lg));
+  background:var(--sk-railface,var(--sk-railbg,var(--sk-cardbg,var(--panel))));border:var(--bw-1) solid transparent;border-radius:var(--sk-rad,var(--r-lg));
 
   box-shadow:var(--sk-cardshadow,var(--sk-noshadow));backdrop-filter:var(--sk-blur,none);
   display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8);overflow:hidden;transition:width var(--dur-move) var(--ease);
@@ -73,9 +73,9 @@ input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number
 .rail:not(.nohover):hover,body.pinned .rail{width:var(--railOpen)}
 /* the look's grain, over the sidebar's face as over every other surface */
 .rail::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:var(--sk-grain,none)}
-body.pinned .rail{background:var(--sk-cardbg,var(--panel))}
+body.pinned .rail{background:var(--sk-railface,var(--sk-cardbg,var(--panel)))}
 /* opened over the board it lifts, as a panel picked up does, on a surface of its own */
-body:not(.pinned) .rail:not(.nohover):hover{background:var(--sk-liftbg,var(--sk-cardopen,var(--elev)));box-shadow:var(--sk-cardshadow,var(--sk-noshadow)),var(--sk-lift,var(--lift))}
+body:not(.pinned) .rail:not(.nohover):hover{background:var(--sk-railface,var(--sk-liftbg,var(--sk-cardopen,var(--elev))));box-shadow:var(--sk-cardshadow,var(--sk-noshadow)),var(--sk-lift,var(--lift))}
 /* each item: its icon, then a name and, open, one line on what it is. The
    icon and its words are a tight pair; the words never run past the item */
 /* the icon keeps to the middle of the folded strip, whatever size it is drawn at */
@@ -266,6 +266,8 @@ body.sizing .spark canvas.line{width:100% !important;height:100% !important}
 body.gplate :is(.rail:not(.glive),#cards > .card:not(.lifted,.piled,.carried,.leaving)){
   backdrop-filter:none;background-image:var(--sk-cardbg),var(--gplate-glass);background-position:0 0,var(--gpos,0 0);
   background-size:auto,var(--gsize,100vw 100vh);background-repeat:repeat,no-repeat;background-origin:padding-box,border-box}
+/* a sidebar with a face of its own keeps it over the plate: nothing behind shows through */
+body.gplate #rail.rail:not(.glive){background-image:var(--sk-railface,var(--sk-cardbg)),var(--gplate-glass)}
 
 /* ---------------- cards ---------------- */
 .grid{display:grid;gap:var(--board-gap);min-height:0;position:relative}
@@ -2256,7 +2258,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --sk-fieldbg:initial; --sk-fieldborder:initial; --sk-fieldrad:initial; --sk-fieldshadow:initial; --sk-btshadow:initial;
   --sk-popbg:initial; --sk-popborder:initial; --sk-popshadow:initial; --sk-popblur:initial; --sk-poprad:initial;
   --sk-swrad:initial; --sk-swbg:initial; --sk-swborder:initial; --sk-swimg:initial; --sk-swshadow:initial; --sk-swin:initial;
-  --sk-swknob:initial; --sk-swknobrad:initial; --sk-swonbg:initial; --sk-swonknob:initial; --sk-liftbg:initial; --sk-grain:initial; --sk-grainon:initial}
+  --sk-swknob:initial; --sk-swknobrad:initial; --sk-swonbg:initial; --sk-swonknob:initial; --sk-liftbg:initial; --sk-grain:initial; --sk-grainon:initial; --sk-railface:initial}
 /* Glass's tile: the product's own boxes, frosted, over a poster */
 [data-skinprev="glass"]{--sk-bg:radial-gradient(130% 110% at 16% -10%,#2b1248,transparent 62%),linear-gradient(168deg,#3a1550,#8e2a52 54%,#f6b24a)}
 [data-skinprev="glass"] .skcards{container-type:size}
@@ -2271,6 +2273,8 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --sk-cardbg:var(--glass-face);
   --sk-cardopen:var(--glass-face);
   --sk-railbg:var(--glass-face);
+  /* the sidebar alone is opaque, in every state: the same colours, nothing of the desktop through it */
+  --sk-railface:var(--glass-body);
   --sk-liftbg:var(--glass-face);
   --sk-grain:var(--grain); --sk-grainon:1;
   /* a watch's edge is the glass's own faint ring, never a frame round a fill */

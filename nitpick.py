@@ -895,15 +895,33 @@ class Updater:
             time.sleep(20)
 
     def _by_itself(self):
-        """Update by itself: no question, no notice to act on. The restart
-        waits while a game is running, so it never lands mid-match."""
+        """Update by itself: no question, no notice, no restart. It downloads
+        now and goes in when Nitpick closes (at_exit); the next launch is it."""
         newer = bool(self.latest) and vkey(self.latest) > vkey(VERSION)
         if self.state == "available" or (self.state == "error" and newer and time.time() - self.asked >= self.RETRY):
             self.asked = time.time()
             self.download()
-        elif self.state == "ready" and not self.failed and FC.state != "live" and not running_games():
-            ulog("updating by itself to %s" % self.latest)
-            self.apply()
+
+    def at_exit(self):
+        if not (self.auto() and self.state == "ready" and self.file and os.path.isfile(self.file)):
+            return
+        cur = os.path.abspath(sys.executable)
+        f = _job_flags()
+        if f & 0x2000 and not f & 0x1800:
+            ulog("not installed at exit: our job closes everything we start (0x%x)" % f)
+            return
+        probe = os.path.join(os.path.dirname(cur), ".nitpick-write-test")
+        with open(probe, "w") as fh:
+            fh.write("x")
+        os.remove(probe)
+        _rm(STATUS)
+        _rm(RESULT)
+        _jwrite(JOB, {"cur": cur, "new": self.file, "pids": _my_pids(), "port": PORT, "from": VERSION,
+                      "to": self.latest, "args": sys.argv[1:], "quiet": True})
+        S.meta["seen"] = VERSION
+        S.save()
+        p = _spawn([self.file, "--finish-update", JOB], os.path.dirname(self.file))
+        ulog("Nitpick is closing: %s goes in quietly, pid %d; nothing starts after it" % (self.latest, p.pid))
 
     def _after_swap(self):
         """Reads how the last swap ended, then clears what it left behind."""
@@ -1222,7 +1240,7 @@ class Updater:
         _rm(STATUS)
         _rm(RESULT)
         job = {"cur": cur, "new": new, "pids": _my_pids(), "port": PORT, "from": VERSION,
-               "to": self.latest, "args": sys.argv[1:]}
+               "to": self.latest, "args": sys.argv[1:], "asked": True}
         try:
             _jwrite(JOB, job)
             if not IS_WIN:
@@ -1360,7 +1378,10 @@ def finish_update(path):
     me = os.path.abspath(sys.executable)
     cur, frm = job.get("cur", ""), job.get("from", "?")
     args = job.get("args") or []
-    ulog("swap helper running from %s: %s -> %s, target %s" % (me, frm, VERSION, cur))
+    # Update By Itself: nothing is started afterwards. 2.14.0 sends no "quiet",
+    # so a swap it did not ask the user about counts as quiet too.
+    quiet = bool(job.get("quiet")) or (bool(S.meta.get("autoupdate")) and not job.get("asked"))
+    ulog("swap helper running from %s: %s -> %s, target %s%s" % (me, frm, VERSION, cur, ", quietly" if quiet else ""))
     if not cur or not getattr(sys, "frozen", False):
         ulog("nothing to do: no target, or not a packed exe")
         return
@@ -1368,7 +1389,7 @@ def finish_update(path):
     _jwrite(STATUS, {"ready": True, "pid": os.getpid()})
     bak = cur + ".old"
     try:
-        ok, msg, start = _swap(old, me, cur, bak, job.get("port", PORT), frm, args)
+        ok, msg, start = _swap(old, me, cur, bak, job.get("port", PORT), frm, args, quiet)
     except Exception as e:
         ulog("swap helper crashed: %r" % e)
         if os.path.exists(bak):
@@ -1378,7 +1399,7 @@ def finish_update(path):
     _rm(STATUS)
     _rm(JOB)
     ulog(("swap done: %s" % msg) if ok else ("swap failed: %s" % msg))
-    if start:
+    if start and not quiet:
         try:
             p = _spawn([start] + args, os.path.dirname(start))
             ulog("started %s as pid %d" % (start, p.pid))
@@ -1386,8 +1407,9 @@ def finish_update(path):
             ulog("could not start %s: %s" % (start, e))
 
 
-def _swap(old, me, cur, bak, port, frm, args):
-    """(ok, message, exe to start afterwards)"""
+def _swap(old, me, cur, bak, port, frm, args, quiet=False):
+    """(ok, message, exe to start afterwards). Quiet, the new version is
+    checked without a window and closed again."""
     to = VERSION
     if not old.gone(60):
         return False, "Version %s did not close within a minute, so nothing was changed." % frm, None
@@ -1408,12 +1430,14 @@ def _swap(old, me, cur, bak, port, frm, args):
     ulog("copied %s over %s (%d bytes)" % (me, cur, os.path.getsize(cur)))
     p = None
     try:
-        p = _spawn([cur] + args, os.path.dirname(cur))
-        ulog("started %s as pid %d" % (cur, p.pid))
+        p = _spawn([cur] + (["--no-window", "--port", str(port)] if quiet else args), os.path.dirname(cur))
+        ulog("started %s as pid %d%s" % (cur, p.pid, " without a window, to check it" if quiet else ""))
         why = _came_up(p, port, to, cur, 60)
     except OSError as e:
         why = "it could not be started (%s)" % e
     if not why:
+        if quiet:
+            end(p)
         _retry("removing the old copy", lambda: _rm(bak) or os.remove(bak), 10)
         return True, "now on %s" % to, None
     ulog("version %s is not working: %s" % (to, why))
@@ -3011,15 +3035,21 @@ def stop_capture():
     FC.elevated = False
 
 
-def shutdown(code=0):
+def shutdown(code=0, install=True):
     """The one way out. Stops every child process we started, then leaves -
-       nothing on screen, nothing in Task Manager."""
+       nothing on screen, nothing in Task Manager. With Update By Itself on, a
+       version that is ready goes in now, and nothing is started after it."""
     try:
         stop_capture()
     except Exception:
         pass
     for pr in list(CHILDREN):
         end(pr, wait=2)
+    if install:
+        try:
+            UP.at_exit()
+        except Exception as e:
+            ulog("not installed at exit: %s" % e)
     os._exit(code)
 
 
@@ -4938,7 +4968,7 @@ def respawn():
     except Exception as e:
         log("could not restart onto the built-in chip: %s" % e)
         return
-    shutdown(0)
+    shutdown(0, install=False)                             # the fresh copy holds the exe
 
 
 def respawned():
