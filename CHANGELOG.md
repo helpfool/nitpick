@@ -7,6 +7,32 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.14.0 — Updates that tell you, one glass, and tabs in an open watch
+
+- A new version now tells you by itself, at the top of the window. Nitpick
+  asks for one when it starts and every few hours after, so a copy left
+  running for days still hears of it.
+- Update By Itself, in About, starts off. Turned on, Nitpick gets each new
+  version and restarts into it by itself, never while a game is running.
+- Every surface wears one glass and one colour: the watches, the sidebar,
+  every window and an open watch, lighter at the top, with its grain back
+  and a faint edge instead of a frame. The sidebar no longer changes colour
+  when the pointer reaches it.
+- The window keeps its background in the taskbar's preview, and growing
+  the window by a corner no longer shows a darker box behind everything.
+- An open watch has tabs: Chart, Each Step Live, Route, Packet Size and
+  Every Check. The window stays the same size and needs no back button.
+- Keep Watching in Speed Test is off whenever Nitpick opens.
+- The readings at the top right are a little smaller, not bold, and have
+  more room between them.
+- In poster view the icons at the top no longer sit in a container.
+- About is laid out again: your version, Nitpick and its easter egg, and
+  what it is made with. It still fits the smallest window.
+- There is one easter egg now, and it lives in About. Settings no longer
+  has an Easter Eggs page.
+- Settings' page titles no longer wear a button's edge.
+- In the row layout the chart fades out over a longer distance.
+
 ## 2.13.1 — A new password for Appearance
 
 - The Appearance tab has a new password, and it is accepted in any
