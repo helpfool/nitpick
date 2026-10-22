@@ -7,6 +7,11 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.13.1 — A new password for Appearance
+
+- The Appearance tab has a new password, and it is accepted in any
+  mix of upper and lower case.
+
 ## 2.13.0 — Route, FPS and Your PC in the sidebar, and a resize that follows you
 
 - Route, FPS and Your PC each have their own place in the sidebar and
