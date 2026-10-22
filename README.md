@@ -212,8 +212,9 @@ sizes, stamped into the executable by the release build (a copy of
 Nitpick asks the download site when it starts and every few hours after,
 whether there is a newer version. If there is one, it asks you at the top of
 the window whether you want it, and nothing installs or restarts without you
-saying so. Turn on Update By Itself in About and it gets each new version and
-restarts into it by itself, never while a game is running. It starts off.
+saying so. Turn on Update By Itself in About and it gets each new version by
+itself and puts it in when you close Nitpick; nothing reopens, and the next
+time you start it, it is the new version. It starts off.
 
 Skip a version and it is never mentioned again; the next one still is. About
 always has your version, the latest version, a button when there is something

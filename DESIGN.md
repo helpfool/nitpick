@@ -875,9 +875,10 @@ every state, every popover, every window and an open watch. The face
 (`--glass-face`) is lighter at the top than the bottom, at 0.80 and 0.70, so
 over a dark backdrop it reads as exactly #111720 to #0a0e14 and what is behind
 shows through a little. Over it, the 4% grain (`--grain`); for an edge, only
-the faint ring (`--glass-ring`, 0.07), never a frame round a fill. Folded,
-open, pinned or picked up, the sidebar keeps the same face: nothing changes
-colour under the pointer. A window adds a strong black shadow
+the faint ring (`--glass-ring`, 0.07), never a frame round a fill. The
+sidebar alone is opaque (`--sk-railface`, `--glass-body`): the same colours,
+with nothing of the desktop through it. Folded, open or pinned it keeps that
+one face: nothing changes colour under the pointer. A window adds a strong black shadow
 (`--glass-shadow`), a sheen of 0.015 that follows the pointer, a top edge
 light of 0.14 and a bounce of 0.10 along the bottom edge, and 28px corners
 (`--r-win`). `--glass-body` is the solid fallback, kept for where nothing may
