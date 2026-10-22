@@ -4195,8 +4195,8 @@ function rawPaint(x){
 /* ============ settings pages ============ */
 var setPageId = "alerts";
 var SETORDER = ["alerts", "look", "eggs"];
-/* Appearance, while friends test Nitpick: the password first, once a session */
-var LOOKKEY = "0000000000000000000000000000000000000000000000000000000000000000", lookOpen = false;
+/* Appearance, while friends test Nitpick: the password first (any case), once a session */
+var LOOKKEY = "6953d287bfbfbccdfc5506fa6792336ad9c81a86f0384e1d18edf1b3ebd6b9bc", lookOpen = false;
 function pageFor(id){ return id === "look" && !lookOpen ? "lock" : id; }
 function setPage(id){
   var show = pageFor(id);
@@ -5639,7 +5639,7 @@ $("setNav").addEventListener("click", function(ev){
 });
 $("lkForm").addEventListener("submit", function(ev){
   ev.preventDefault();
-  var v = $("lkPw").value;
+  var v = $("lkPw").value.toLowerCase();
   crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)).then(function(d){
     var hex = Array.prototype.map.call(new Uint8Array(d), function(x){ return ("0" + x.toString(16)).slice(-2); }).join("");
     if (hex !== LOOKKEY){
