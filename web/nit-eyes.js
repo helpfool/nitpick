@@ -2,9 +2,10 @@
    NIT'S EYES, LOOKING
    The download page's own eyes (worker/public/index.html, "Nit's eyes"):
    the same springs, the same shape from the rig in nit-core.js, the same
-   wander and blink. Only what belongs to that page is left out: its
-   zoom, its temper and its download button. A host gives a canvas; the eyes
-   follow the pointer across the whole window and blink every few seconds.
+   wander and blink, and the same temper when a host gives one. Only what
+   belongs to that page is left out: its zoom and its download button. A host
+   gives a canvas; the eyes follow the pointer across the whole window and
+   blink every few seconds.
    =========================================================================== */
 var NITEYES = (function(){
   var lerp  = function(a,b,t){ return a + (b-a)*t; };
@@ -80,7 +81,7 @@ var NITEYES = (function(){
     // he does not stare. a slow wander runs underneath, and takes over when you stop moving.
     wx: 0, wy: 0, wtx: 0, wty: 0, nextWander: 0
   };
-  function shape(dt, box, still){
+  function shape(dt, box, still, fr){
     var VW = innerWidth, VH = innerHeight;
     var cx = box.left + box.width/2, cy = box.top + box.height/2;
     var dx = clamp((P.x-cx)/ (VW/2), -1, 1);
@@ -118,14 +119,20 @@ var NITEYES = (function(){
     // the near eye tracks a touch further — reads as depth
     var ox = eye.lookX.v * 0.42, oy = eye.lookY.v * 0.40;
     var E = { r0: ROUND, r1: ROUND, r2: ROUND, r3: ROUND, bT: eye.press.v*0.10, bB: eye.press.v*0.06 };
+    // a temper, as on the page: each inner top corner drops a little and sharpens, a mild frown
+    var EL = {}, ER = {}, k;
+    for (k in E){ EL[k] = E[k]; ER[k] = E[k]; }
+    EL.c1y = fr*0.13; EL.r1 = ROUND*(1 - fr*0.35);
+    ER.c0y = fr*0.13; ER.r0 = ROUND*(1 - fr*0.35);
     var both = new Path2D();
-    both.addPath(eyePath(lx + ox*(1 + (dx<0?0.35:0)), y + oy, EYE.w, h, E));
-    both.addPath(eyePath(rx + ox*(1 + (dx>0?0.35:0)), y + oy, EYE.w, h, E));
+    both.addPath(eyePath(lx + ox*(1 + (dx<0?0.35:0)), y + oy, EYE.w, h, EL));
+    both.addPath(eyePath(rx + ox*(1 + (dx>0?0.35:0)), y + oy, EYE.w, h, ER));
     return both;
   }
   /* draw into a canvas, every frame, until stop(). pad is room round the
-     eyes, in the logo's own units, so they are never cut off as they look about */
-  function run(cv, ink, pad){
+     eyes, in the logo's own units, so they are never cut off as they look about.
+     temper, if given, is called each frame for how cross he is, 0 to 1 */
+  function run(cv, ink, pad, temper){
     pad = pad || {x:0, y:0};
     var raf = 0, last = performance.now(), still = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
     function frame(now){
@@ -141,7 +148,8 @@ var NITEYES = (function(){
         var g = cv.getContext("2d"), k = Math.min(W / (EYE.bw + 2*pad.x), H / (EYE.bh + 2*pad.y));
         g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
         g.translate((W - EYE.bw*k) / 2, (H - EYE.bh*k) / 2); g.scale(k, k);
-        g.fillStyle = ink(); g.fill(shape(dt, box, still));
+        var fr = temper ? temper(dt, now) : 0;
+        g.fillStyle = ink(fr); g.fill(shape(dt, box, still, fr > 0.004 ? fr : 0));
       }
       raf = requestAnimationFrame(frame);
     }

@@ -30,8 +30,8 @@
   <button class="ri" data-a="hood" data-lead="The parts of your line and your PC the watches cannot see." data-tip="Four checks on what sits behind the watches: your address book, whether Steam answers you, the spikes, and how this PC is connected. Open it when the board says something is wrong and you want to know why."><i class="icn" data-ic="hood"></i><span class="rt"><b>Under The Hood</b><small>Why, not just what.</small></span></button>
   <div class="spacer"></div>
   <button class="ri rinew" data-a="notes" id="riNew" hidden data-lead="What is new in this version." data-tip="Nitpick updated itself. Click to read what changed; this goes away once you have."><i class="icn" data-ic="sparkle"></i><span class="rt"><b>What's New</b><small id="riNewTxt">What this version changed.</small></span><i class="newdot"></i></button>
-  <button class="ri" data-a="about" data-lead="Which version this is, and what is new." data-tip="Your version and whether a newer one is out, every release's notes, and what Nitpick is built from."><i class="icn" data-ic="info"></i><span class="rt"><b>About</b><small>Version, news, credits.</small></span></button>
-  <button class="ri" data-a="settings" data-lead="Settings." data-tip="Alerts and their sounds, how it looks, and the easter eggs you have found."><i class="icn" data-ic="settings"></i><span class="rt"><b>Settings</b><small>Alerts, look, easter eggs.</small></span></button>
+  <button class="ri" data-a="about" data-lead="Which version this is, and what is new." data-tip="Your version and whether a newer one is out, every release's notes, what Nitpick is built from, and an easter egg."><i class="icn" data-ic="info"></i><span class="rt"><b>About</b><small>Version, news, credits.</small></span></button>
+  <button class="ri" data-a="settings" data-lead="Settings." data-tip="Alerts and their sounds, and how it looks."><i class="icn" data-ic="settings"></i><span class="rt"><b>Settings</b><small>Alerts and how it looks.</small></span></button>
   <button class="ri danger" data-a="quit" data-lead="Shuts Nitpick down completely." data-tip="Stops the background engine completely and closes the dashboard. Nothing keeps running after this."><i class="icn" data-ic="power"></i><span class="rt"><b>Quit</b><small>Stop and close.</small></span></button>
   <div class="redge" id="railEdge" title="Drag left to fold the sidebar" aria-hidden="true"></div>
 </aside>
@@ -99,22 +99,25 @@
     <button class="edit rm" id="dRm" title="Remove this watch" aria-label="Remove this watch"><i class="icn" data-ic="trash"></i></button>
   </div>
   <div class="note dwhat" id="dWhat"></div>
+  <!-- the open watch's tabs: everything above them stays put, only what is under them changes -->
   <div class="dtools" id="dTools">
-    <div class="row">
-      <button class="tb" id="dPath">Watch Each Step Live</button>
-      <button class="tb" id="dTrace">Show The Route</button>
-      <button class="tb" id="dMtu">Packet Size Test</button>
-      <button class="tb" id="dRaw">See Every Check</button>
-      <button class="tb dsave" id="dSave" aria-haspopup="listbox" data-lead="Saves this watch as a file." data-tip="The chart at the range you picked, as a picture or a PDF that explains itself: what was measured, when, and what the numbers mean. Made for sending to your internet provider when something keeps going wrong. Or this watch's whole log as JSON: every second of the last four hours, its last checks and its events."><i class="icn" data-ic="download"></i>Save This Watch</button>
-    </div>
+    <nav class="dtabs" id="dTabs" role="tablist" aria-label="This watch">
+      <button class="on" data-dt="chart" role="tab" aria-selected="true">Chart</button>
+      <button data-dt="path" role="tab" data-lead="Every router on the way, checked once a second." data-tip="Every router between your PC and this watch, each checked once a second, live. The first one that starts losing checks is where the trouble lives.">Each Step Live</button>
+      <button data-dt="trace" role="tab" data-lead="The way to this watch, looked at three times." data-tip="Every router between your PC and this watch, each asked three times, so one slow answer does not mislead.">Route</button>
+      <button data-dt="mtu" role="tab" data-lead="The biggest packet that gets through." data-tip="Finds the biggest packet that can reach this watch without being chopped up. Too small usually means a VPN or PPPoE is in the way.">Packet Size</button>
+      <button data-dt="raw" role="tab" data-lead="Every check, as a terminal would print it." data-tip="The checks this watch's numbers are built from, oldest at the top, exactly as ping or tcping would print them.">Every Check</button>
+    </nav>
     <div class="range" id="dRange">
       <div class="rbody">
         <div class="rtrack" id="dRangeTrack"><i class="rfill" id="dRangeFill"></i><span class="rthumb" id="dRangeThumb" role="slider" tabindex="0"
           aria-label="How far back the graph goes" aria-valuemin="1" aria-valuemax="240" aria-valuenow="1"></span></div>
         <div class="rticks" id="dRangeTicks"></div>
       </div>
+      <button class="tb dsave" id="dSave" aria-haspopup="listbox" data-lead="Saves this watch as a file." data-tip="The chart at the range you picked, as a picture or a PDF that explains itself: what was measured, when, and what the numbers mean. Made for sending to your internet provider when something keeps going wrong. Or this watch's whole log as JSON: every second of the last four hours, its last checks and its events."><i class="icn" data-ic="download"></i>Save This Watch</button>
     </div>
   </div>
+  <div class="dpane" id="dPane" role="tabpanel"></div>
 </div>
 
 <div class="ov" id="ovEdit"><div class="mo novf" style="width:min(620px,93vw)">
@@ -217,7 +220,6 @@
     <nav class="setnav" id="setNav">
       <button data-page="alerts" class="on">Alerts</button>
       <button data-page="look">Appearance</button>
-      <button data-page="eggs">Easter Eggs</button>
     </nav>
     <div class="setpages" id="setPages" data-fit><div class="setinner" id="setInner">
 
@@ -274,15 +276,6 @@
       </section>
 
 
-      <section class="setpage" data-page="eggs">
-        <div class="ahead"><div class="sechead" data-lead="Small surprises hidden in Nitpick." data-tip="Each one you find is kept here, with what it is and how to do it again. The ones you have not found stay locked, with a riddle that points at them.">Easter Eggs</div>
-          <button class="minibtn" id="egReset">Start The Hunt Again</button></div>
-        <div class="eghead"><div class="egcount" id="egCount"></div>
-          <p class="fnote dim">Small surprises are hidden in Nitpick. Pick a locked one for its riddle; find it and it opens here, with what it is and how to do it again.</p></div>
-        <div class="egsteps" id="egSteps" aria-hidden="true"></div>
-        <div class="egbody"><ol class="eglist" id="egList"></ol><div class="egsel" id="egSel" aria-live="polite"></div></div>
-      </section>
-
     </div></div>
   </div>
 </div></div>
@@ -295,24 +288,30 @@
       <div><div class="abname">Nitpick</div><p class="abtag">Is it you, or is it the game?</p></div></div>
     <div class="abnow" id="abNow"></div>
   </div>
+  <!-- under the hero, three stacks on one top line: each a heading, then what it holds, close under it -->
   <div class="abcols">
-    <div class="abstack">
-      <div class="abcard" data-lead="Which version you are on." data-tip="Nitpick asks the download site once, when it starts, whether there is a newer version. Never on a timer. You can also ask here whenever you like. Every release's notes, in plain words, newest first, are one click away.">
-        <div class="abver" id="verRow"></div>
-        <p class="abmore">Every release, in plain words, newest first, all the way back.</p>
-        <button class="btn" id="sNotes">Release Notes<em id="abRels"></em></button></div>
-    </div>
-    <dl class="abfacts">
-      <div><dt>Website</dt><dd class="abweb"><span class="ablink cp" data-copy="https://helpfool.dev/nitpick" title="Click to copy">helpfool.dev/nitpick</span>
-        <a class="abcopy" href="https://helpfool.dev/nitpick" target="_blank" rel="noopener" title="Open the website" aria-label="Open the website"><i class="icn" data-ic="open"></i></a></dd></div>
-      <div><dt>Source Code</dt><dd class="abweb"><span class="ablink cp" data-copy="https://github.com/helpfool/nitpick" title="Click to copy">github.com/helpfool/nitpick</span>
-        <a class="abcopy" href="https://github.com/helpfool/nitpick" target="_blank" rel="noopener" title="Open the source code" aria-label="Open the source code"><i class="icn" data-ic="open"></i></a></dd></div>
-      <div><dt>Licence</dt><dd>GPL-3.0, free and open source</dd></div>
-      <div><dt>Logs</dt><dd>In the Nitpick folder in your app data</dd></div>
-      <div data-lead="The first-run questions, again." data-tip="Answer the welcome's questions again and add watches for what you play. The watches you already have stay where they are."><dt>The Welcome</dt>
-        <dd class="abrow"><span>Its questions again</span><button class="minibtn" id="sWelcome">See It Again</button></dd></div>
-    </dl>
-    <div class="abmade">
+    <section class="abcol">
+      <div class="sechead" data-lead="Which version you are on." data-tip="Nitpick asks the download site when it starts and every few hours after it whether there is a newer version, and says so at the top of the window. You can also ask here whenever you like.">Your Version</div>
+      <div class="abver" id="verRow"></div>
+      <div class="abact"><span class="abgo" id="abGo"></span><button class="btn" id="sNotes">Release Notes<em id="abRels"></em></button></div>
+      <div class="sw2 abauto" id="swAuto" role="switch" aria-checked="false"><div class="atx"><b>Update By Itself</b><small>Gets each new version and restarts into it, never during a game.</small></div><div class="tg"></div></div>
+    </section>
+    <section class="abcol">
+      <div class="sechead">Nitpick</div>
+      <dl class="abfacts">
+        <div><dt>Website</dt><dd class="abweb"><span class="ablink cp" data-copy="https://helpfool.dev/nitpick" title="Click to copy">helpfool.dev/nitpick</span>
+          <a class="abcopy" href="https://helpfool.dev/nitpick" target="_blank" rel="noopener" title="Open the website" aria-label="Open the website"><i class="icn" data-ic="open"></i></a></dd></div>
+        <div><dt>Source Code</dt><dd class="abweb"><span class="ablink cp" data-copy="https://github.com/helpfool/nitpick" title="Click to copy">github.com/helpfool/nitpick</span>
+          <a class="abcopy" href="https://github.com/helpfool/nitpick" target="_blank" rel="noopener" title="Open the source code" aria-label="Open the source code"><i class="icn" data-ic="open"></i></a></dd></div>
+        <div><dt>Licence</dt><dd>GPL-3.0, free and open source</dd></div>
+        <div><dt>Logs</dt><dd>In Nitpick's app data folder</dd></div>
+        <div data-lead="The first-run questions, again." data-tip="Answer the welcome's questions again and add watches for what you play. The watches you already have stay where they are."><dt>The Welcome</dt>
+          <dd class="abrow"><span>Its questions again</span><button class="minibtn" id="sWelcome">See It Again</button></dd></div>
+      </dl>
+      <div class="sechead" data-lead="A small surprise hidden in About." data-tip="Locked, it gives only a riddle that points at it. Found, it says what it is and how to do it again.">Easter Egg<span class="abegact" id="abEggAct"></span></div>
+      <div class="abegg" id="abEgg" aria-live="polite"></div>
+    </section>
+    <section class="abcol">
       <div class="sechead" data-lead="What Nitpick is built from." data-tip="Nitpick is free and open source under the GPL-3.0. The typefaces are under the SIL Open Font License 1.1, and the sounds under CC BY 4.0; both ask to be credited. Same list as CREDITS.md at the root of the repository.">Made With</div>
       <div class="about">
         <ul class="credits">
@@ -328,7 +327,7 @@
         </ul>
         <p class="fine">All of it ships inside the app; nothing is fetched. The sounds are set 11, made mono, as Ogg. Licences in <code>CREDITS.md</code>.</p>
       </div>
-    </div>
+    </section>
   </div>
 </div></div>
 

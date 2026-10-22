@@ -870,18 +870,22 @@ product. A dialog opened from another one gets a 32px back control on its
 title line, and the name of where it goes back to sits above the title as a
 label.
 
-Every window over the app, and an open watch, is glass that nothing shows
-through. The sheet is built from layers, back to front: a strong black shadow
-(`--glass-shadow`); a solid body (`--glass-body`), so what is behind never
-shows, right or wrong; a tint denser at the top (0.62 to 0.40); a plate behind
-the bottom 58% so small text stays readable; a sheen of 0.015 that follows the
-pointer; a top edge light of 0.14, a bounce of 0.10 along the bottom edge and
-an outer ring of 0.07; grain from a 150px noise tile made once on a canvas, at
-0.40; 28px corners (`--r-win`). There is no chromatic rim and no coloured
-glow. Nothing in it clips: each layer rounds itself, and the window fades by
-its layers at a fixed size. Behind anything open the whole screen goes dark
-(`--ovBg`, black at 85%) and soft (`--ov-blur`), live: no picture of the page
-stands in for it. The download page's own window still frosts, with the blur
+One glass and one colour cover every surface: the watches, the sidebar in
+every state, every popover, every window and an open watch. The face
+(`--glass-face`) is lighter at the top than the bottom, at 0.80 and 0.70, so
+over a dark backdrop it reads as exactly #111720 to #0a0e14 and what is behind
+shows through a little. Over it, the 4% grain (`--grain`); for an edge, only
+the faint ring (`--glass-ring`, 0.07), never a frame round a fill. Folded,
+open, pinned or picked up, the sidebar keeps the same face: nothing changes
+colour under the pointer. A window adds a strong black shadow
+(`--glass-shadow`), a sheen of 0.015 that follows the pointer, a top edge
+light of 0.14 and a bounce of 0.10 along the bottom edge, and 28px corners
+(`--r-win`). `--glass-body` is the solid fallback, kept for where nothing may
+show through. There is no chromatic rim and no coloured glow. Nothing in it
+clips: each layer rounds itself, and the window fades by its layers at a fixed
+size. Behind anything open the whole screen goes dark (`--ovBg`, black at 85%)
+and soft (`--ov-blur`), live: no picture of the page stands in for it. The
+download page's own window still frosts, with the blur
 and the two masked passes (`--glass-frost`, `--glass-mask-1`, `--glass-mask-2`).
 
 ## Alerts
@@ -926,8 +930,8 @@ new order and the board follows; an add button; and, at its foot, what acts
 on every watch at once (reset stats, remove several). The window's header
 and its rows share one column grid (a subgrid), and the header is set in
 exactly as far as a row is, so every heading sits over its column at any
-size and in every skin. Settings has three pages, Alerts, Appearance and
-Easter eggs, and always opens on the first.
+size and in every skin. Settings has two pages, Alerts and Appearance, and
+always opens on the first.
 
 **The header gives way in order.** As the window narrows, the small print
 goes first (how long it has run, then the connection, then the last
@@ -936,9 +940,22 @@ the line beside it would be cut to less than they take. That line is cut
 with an ellipsis and shows its whole text on hover. The icons, Watches and
 mute at the end are never pushed out.
 
-The easter eggs have that page of their own. Every egg is a slot; a locked
-slot shows only a riddle that points at it in a riddling voice, never the
-answer, and a found one says what it is and how to do it again.
+There is one easter egg, and it lives in About, with a section of its own
+there: locked, it shows only a riddle that points at it in a riddling voice,
+never the answer; found, it says what it is and how to do it again. It is the
+download page's temper: clicking About without a break, five seconds in, Nit's
+eyes narrow and turn red and the whole window shakes. About's lower half is
+three stacks on one top line (your version, with its button beside Release
+Notes and Update By Itself under both; Nitpick's facts and the easter egg;
+what it is made with), each a heading with its parts close under it, never
+spread to fill the height, and it fits the smallest window without scrolling.
+
+**An open watch has tabs**: Chart, Each Step Live, Route, Packet Size and
+Every Check, on one baseline as Under The Hood's are. Everything above them
+(the watch's name, address, ping, what it is, and its controls) stays put on
+every tab, so the window never changes size and needs no back button; only
+the part under the tabs changes. Save This Watch sits at the end of the
+chart's range.
 
 **The board has two layouts**, switched by an icon among the header's: a
 grid, or one watch to a row at full width. A row reads left to right (its
@@ -1084,8 +1101,7 @@ only while its content is taller than it; a dialog a few pixels over grows
 past its cap while the window has room. Nothing ever shows a scrollbar (see
 No scrollbars, below).
 
-**The sidebar's windows share one size**, `--sidew` by `--sideh`, and the
-packet size test keeps it when it is opened from a watch. **Windows with
+**The sidebar's windows share one size**, `--sidew` by `--sideh`. **Windows with
 content that arrives later keep one height.** Settings is as
 tall as its tallest group; the speed test, the packet size test, the last
 24 hours and the connections each open at the height of their finished
