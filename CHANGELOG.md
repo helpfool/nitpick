@@ -7,6 +7,14 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.14.1 — A solid sidebar, and updates that wait for you
+
+- The sidebar is solid again: the same colours, with nothing of the
+  desktop showing through it.
+- With Update By Itself on, a new version no longer reopens Nitpick.
+  It downloads quietly and goes in when you close Nitpick; the next time
+  you start it, it is the new version.
+
 ## 2.14.0 — Updates that tell you, one glass, and tabs in an open watch
 
 - A new version now tells you by itself, at the top of the window. Nitpick
