@@ -621,14 +621,13 @@ function pileBoxes(){
   sfx("collapse");
   if (rowsOn){
     rowsCut(cards); measurePile();
-    document.body.classList.add("posterview"); eggFound("poster");
+    document.body.classList.add("posterview");
     return;
   }
   cards.forEach(function(c){ c._pa = null; c._pv = homeOf(c); c.classList.add("piled", "pilecut"); });
   measurePile();
   placePile(false, true);
   document.body.classList.add("posterview");
-  eggFound("poster");
 }
 /* three clicks while gathered: back to how poster view starts, the pile closed up */
 function regather(){
@@ -1810,10 +1809,11 @@ function paintLine(e, k){
 }
 
 /* ============ updating ============
-   The engine asks the download site once, at startup. Everything here just
-   reflects what it found. Nothing installs, restarts or nags on its own: it
-   asks once per launch, and the About row is always there either way. */
-var UPD = null, updOffered = false, restartOffered = false, notesOffered = false, failSaid = "";
+   The engine asks the download site at startup and every few hours after.
+   Everything here reflects what it found. Each new version is offered once;
+   with Update By Itself on, the engine does it all and nothing is asked.
+   updOffered and restartOffered hold the version already asked about. */
+var UPD = null, updOffered = "", restartOffered = "", notesOffered = false, failSaid = "";
 var dlWas = "", dlRetrySaid = false;
 var bootAt = Date.now();   /* let the dashboard arrive before he says anything */
 
@@ -1851,7 +1851,7 @@ function paintUpdate(u){
     dlRetrySaid = true;
     notify("The download dropped. Trying again.", "info", "What arrived so far is kept, so it carries on from there.", null, "download");
   }
-  if (was === "downloading" && u.state === "error"){
+  if (was === "downloading" && u.state === "error" && !u.auto){
     ask("The update did not download.", [{label:"Try Again", value:"go", go:true}, {label:"Later", value:"no"}], u.error)
       .then(function(v){ if (v === "go") startDownload(); });
   }
@@ -1859,24 +1859,28 @@ function paintUpdate(u){
   if (Date.now() - bootAt < 2500) return;
   if (!u.failed) failSaid = "";
   else if (u.failed !== failSaid) return sayFailed(u);
-  if (u.newer && !u.hidden && !updOffered && u.state === "available") offerUpdate(u);
-  if (u.state === "ready" && !restartOffered) offerRestart(u);
+  /* updating by itself, there is nothing to answer: it happens */
+  if (u.auto) return;
+  if (u.newer && !u.hidden && updOffered !== u.latest && u.state === "available") offerUpdate(u);
+  if (u.state === "ready" && restartOffered !== u.latest) offerRestart(u);
 }
 
 function paintVerRow(u){
   var r = $("verRow"); if (!r) return;
   var busy = u.state === "downloading" || u.state === "installing", ready = u.state === "ready";
   var btn = "";
-  if (ready) btn = '<button class="btn new" id="vGo">Restart Into It</button>';
+  if (ready) btn = '<button class="btn primary" id="vGo">Restart Into It</button>';
   else if (busy) btn = "";
-  else if (u.newer) btn = '<button class="btn new" id="vGo">Get Version ' + esc(u.latest) + '</button>';
+  else if (u.newer) btn = '<button class="btn primary" id="vGo" title="Get version ' + esc(u.latest) + '">Get ' + esc(u.latest) + '</button>';
   else btn = '<button class="btn" id="vGo">Check Again</button>';
-  /* a label, a number, one line, its button, and the release notes' under it */
-  r.innerHTML = '<span class="splab">Your Version</span>' +
-    '<div class="abval"><b>' + esc(u.version) + '</b><em class="' + (u.newer ? "up" : "") + '">' +
+  /* a number and one line; its button sits beside Release Notes, and the switch under both */
+  r.innerHTML = '<div class="abval"><b>' + esc(u.version) + '</b><em class="' + (u.newer ? "up" : "") + '">' +
       (u.newer ? esc(u.latest) + " is out" : u.state === "error" ? "the check failed" : u.latest ? "the newest" : "not checked yet") + '</em></div>' +
-    '<p>' + esc(updSay(u)) + (busy ? '<span class="verbar"><i style="width:' + u.pct + '%"></i></span>' : "") + '</p>' +
-    '<div class="abact">' + btn + '</div>';
+    '<p>' + esc(updSay(u)) + (busy ? '<span class="verbar"><i style="width:' + u.pct + '%"></i></span>' : "") + '</p>';
+  $("abGo").innerHTML = btn;
+  $("swAuto").classList.toggle("on", !!u.auto);
+  $("swAuto").setAttribute("aria-checked", u.auto ? "true" : "false");
+  $("swAuto").classList.toggle("off", !u.can);
   var b = $("vGo");
   if (b) b.addEventListener("click", function(){
     if (ready) updApi("apply");
@@ -1886,15 +1890,24 @@ function paintVerRow(u){
 }
 
 function startDownload(){
-  updOffered = true;
+  updOffered = UPD ? UPD.latest : "";
   updApi("download");
   notifyConfirm("Getting version " + (UPD ? UPD.latest : "") + ".",
                 "It downloads in the background. Carry on - nothing restarts until you say so.", "download");
 }
 
-/* asked once, at the top of the window. No banner, no modal. */
+/* Update By Itself: off as it ships. On, the engine gets each version and
+   restarts into it when no game is running; nothing is asked. */
+$("swAuto").addEventListener("click", function(){
+  if (!UPD || !UPD.can) return;
+  var on = !UPD.auto;
+  UPD.auto = on; paintVerRow(UPD);
+  sfx(on ? "toggle-on" : "toggle-off");
+  api("/update", {action:"auto", on:on}).then(function(r){ if (r && r.update){ UPD = r.update; paintUpdate(UPD); } });
+});
+/* asked once for each version, at the top of the window. No banner, no modal. */
 function offerUpdate(u){
-  updOffered = true;
+  updOffered = u.latest;
   ask("Version " + u.latest + " is out. Want it?",
          [{label:"Update Now", value:"go", go:true}, {label:"Skip This One", value:"skip"}],
          "You are on " + u.version + ". It is " + (u.size || "a small download") +
@@ -1910,7 +1923,7 @@ function offerUpdate(u){
     });
 }
 function offerRestart(u){
-  restartOffered = true;
+  restartOffered = u.latest;
   ask("Version " + u.latest + " is ready. Restart into it?",
          [{label:"Restart Now", value:"go", go:true}, {label:"Later", value:"no"}],
          "It takes a couple of seconds. Nothing you have set up is touched.")
@@ -1919,7 +1932,7 @@ function offerRestart(u){
 /* the swap did not happen: say why, once, and that this version still works */
 function sayFailed(u){
   failSaid = u.failed;
-  updOffered = restartOffered = true;
+  updOffered = restartOffered = u.latest;
   ask("The update did not go through.", [{label:"OK", value:"ok", go:true}],
          u.failed + " Each step is written to update.log in the Nitpick folder in your app data.")
     .then(function(){ updApi("failseen"); });
@@ -1990,6 +2003,7 @@ function openAbout(){
     $("abRels").textContent = n || " ";
   }).catch(function(){});
   paintAbNow();
+  paintEgg();
   showPanel("ovAbout");
   startAbout();
 }
@@ -2007,11 +2021,45 @@ function paintAbNow(){
     '<div><b>' + (d.sample * n).toLocaleString() + '</b><span>checks so far</span></div>' +
     (t ? '<div><b style="color:' + (t.now == null ? "var(--dim)" : msInk(t.now)) + '">' + (t.now == null ? "--" : t.now + "ms") + '</b><span>' + esc(t.name) + ', now</span></div>' : '') : "";
 }
+/* The website's temper, in About: a click is a blink, and clicking on without
+   a break for five seconds makes him cross. His eyes narrow and turn red and
+   the whole window shakes, climbing quickly and coming down over a few seconds. */
+var TEMPER_GAP = 1700, TEMPER_AFTER = 5000;
 function startAbout(){
   stopAbout();
-  var eyes = NITEYES.run($("abEyes"), function(){ return cssVar("--logoInk"); }, {x:48, y:36});
+  var T = {v:0, hits:[], since:0, sx:0, sy:0}, calm = rgbOf(cssVar("--logoInk")), red = rgbOf(cssVar("--bad"));
+  var win = $("ovAbout").querySelector(".mo");
+  var temper = function(dt, now){
+    while (T.hits.length && now - T.hits[0] > TEMPER_GAP) T.hits.shift();
+    var want = T.hits.length && now - T.since >= TEMPER_AFTER ? Math.max(0, Math.min(1, (T.hits.length - 2) / 5)) : 0;
+    T.v += (want - T.v) * Math.min(1, dt * (want > T.v ? 7 : 0.62));
+    if (T.v > 0.95) eggFound("temper");
+    var amp = Math.max(0, Math.min(1, (T.v - 0.58) / 0.42)), shake = MO.still() ? 0 : amp * amp * 13, sx = 0, sy = 0;
+    if (shake > 0.02){
+      sx = (Math.sin(now / 1000 * 47) + Math.sin(now / 1000 * 29) * 0.6) * shake * 0.62;
+      sy = (Math.sin(now / 1000 * 61) + Math.sin(now / 1000 * 37) * 0.6) * shake * 0.42;
+    }
+    if (sx !== T.sx || sy !== T.sy){
+      T.sx = sx; T.sy = sy;
+      var tr = sx || sy ? "translate3d(" + sx.toFixed(2) + "px," + sy.toFixed(2) + "px,0)" : "";
+      win.style.transform = tr;
+      if (topPanel() === "ovAbout") sheet.style.transform = tr;
+    }
+    return T.v;
+  };
+  var ink = function(fr){
+    var k = Math.max(0, Math.min(1, fr || 0)), c = [0, 1, 2].map(function(i){ return Math.round(calm[i] + (red[i] - calm[i]) * k); });
+    return "rgb(" + c.join(",") + ")";
+  };
+  var eyes = NITEYES.run($("abEyes"), ink, {x:48, y:36}, temper);
   /* a click in the window is a blink, as on the website; its controls are only what they are */
-  var blink = function(ev){ if (!(ev.target.closest && ev.target.closest("button,a,.cp,[data-copy]"))) eyes.blink(); };
+  var blink = function(ev){
+    if (ev.target.closest && ev.target.closest("button,a,.cp,[data-copy],.sw2")) return;
+    eyes.blink();
+    var now = performance.now();
+    if (!T.hits.length || now - T.hits[T.hits.length - 1] > TEMPER_GAP) T.since = now;
+    T.hits.push(now);
+  };
   $("ovAbout").addEventListener("pointerdown", blink);
   /* the background scrolls with the page it belongs to */
   var mb = $("ovAbout").querySelector(".mb");
@@ -2024,94 +2072,48 @@ function startAbout(){
     aboutLine(vals, t, MO.still() ? 1 : Math.min(1, (now - at) / 1000));
     raf = requestAnimationFrame(frame);
   })(at);
-  abLive = {stop:function(){ eyes.stop(); cancelAnimationFrame(raf); $("ovAbout").removeEventListener("pointerdown", blink); }};
+  abLive = {stop:function(){
+    eyes.stop(); cancelAnimationFrame(raf); $("ovAbout").removeEventListener("pointerdown", blink);
+    win.style.transform = ""; sheet.style.transform = "";
+  }};
 }
 function stopAbout(){ if (abLive){ abLive.stop(); abLive = null; } }
-/* ---- easter eggs ----
-   A few small surprises hide in Nitpick. They have a page of their own in
-   Settings: every one a slot, and a locked slot gives only a riddle that
-   points at it, never the answer. Found, it says what it is and how to do it
-   again. What was found is kept with the rest of the app's settings, so an
-   update or a reinstall keeps it. */
+/* ---- the easter egg ----
+   One small surprise hides in About, with a section of its own there: locked,
+   it gives only a riddle that points at it, never the answer; found, it says
+   what it is and how to do it again. What was found is kept with the rest of
+   the app's settings, so an update or a reinstall keeps it. */
 var EGGS = [
-  {id:"poster", name:"Poster View", glyph:"image",
-   hint:"Knock three times on nothing, and the picture behind it all steps forward.",
-   what:"Every watch steps aside, so the whole picture behind the board shows.",
-   how:"Click three times quickly on an empty part of the board, in any character. Click the watches, or double click the picture, to bring everything back."},
-  {id:"startle", name:"Startle Nit", glyph:"bolt",
-   hint:"Where the makers sign their names, someone is watching. Wave too fast and see who flinches.",
-   what:"Nit's frown softens and his eyes open wide, as if you made him jump.",
-   how:"Open About and flick the pointer quickly back and forth across the window."},
-  {id:"wander", name:"Nit's Mind Wanders", glyph:"eye",
-   hint:"In the same place, be still as a stone. Even the watcher grows bored of watching.",
-   what:"Left alone, Nit stops watching the pointer and looks around by himself.",
-   how:"Open About and keep the pointer perfectly still for a few seconds."}
+  {id:"temper", name:"Nit Loses His Temper", glyph:"bolt",
+   hint:"He blinks at every poke. Keep poking, right here, and find out how long his patience lasts.",
+   what:"Poked for long enough, Nit's eyes narrow and burn red, and the whole of About shakes with him.",
+   how:"Keep clicking here in About without a break. Five seconds in, he has had enough."}
 ];
 var eggsGot = {};
 try { eggsGot = JSON.parse(localStorage.getItem("nit.eggs") || "{}") || {}; } catch(e){ eggsGot = {}; }
-function eggCount(){ return EGGS.filter(function(g){ return eggsGot[g.id]; }).length; }
 function eggFound(id){
   if (eggsGot[id] || !EGGS.some(function(g){ return g.id === id; })) return;
   eggsGot[id] = Date.now();
   try { localStorage.setItem("nit.eggs", JSON.stringify(eggsGot)); } catch(e){}
   var g = EGGS.filter(function(x){ return x.id === id; })[0];
-  notify("You found an easter egg: " + g.name + ".", "good", eggCount() + " of " + EGGS.length + " found. They are all in Settings, under Easter eggs.", "egg", "sparkle");
-  if (topPanel() === "ovSet" && setPageId === "eggs") paintEggs(id);
+  notify("You found the easter egg: " + g.name + ".", "good", "It is in About, under Easter Egg, with how to do it again.", "egg", "sparkle");
+  if (topPanel() === "ovAbout") paintEgg(true);
 }
-/* every slot, numbered, found or locked, as a grid that holds twenty as well
-   as three; the one picked says what it is, or gives its riddle */
-var egPick = null;
-function paintEggs(fresh){
-  var n = eggCount();
-  $("egCount").innerHTML = '<b>' + n + '</b><span>of ' + EGGS.length + ' found</span>';
-  $("egSteps").innerHTML = EGGS.map(function(g){ return '<i' + (eggsGot[g.id] ? ' class="on"' : '') + '></i>'; }).join("");
-  if (fresh) egPick = fresh;
-  if (!egPick || !EGGS.some(function(g){ return g.id === egPick; }))
-    egPick = (EGGS.filter(function(g){ return !eggsGot[g.id]; })[0] || EGGS[0]).id;
-  $("egList").innerHTML = EGGS.map(function(g, i){
-    var at = eggsGot[g.id], num = (i < 9 ? "0" : "") + (i + 1);
-    return '<li><button class="egg' + (at ? "" : " locked") + (g.id === egPick ? " on" : "") + '" data-id="' + g.id + '" aria-pressed="' + (g.id === egPick) + '">' +
-      '<span class="egno">' + num + '</span><span class="egic">' + icon(at ? g.glyph : "lock", 20) + '</span>' +
-      '<b>' + (at ? esc(g.name) : "Locked") + '</b></button></li>';
-  }).join("");
-  $("egList").querySelectorAll(".egg").forEach(function(b){
-    b.addEventListener("click", function(){ egPick = b.dataset.id; paintEggs(); sfx("select"); });
-  });
-  var g = EGGS.filter(function(x){ return x.id === egPick; })[0], at = eggsGot[g.id], i = EGGS.indexOf(g);
-  $("egSel").className = "egsel" + (at ? "" : " locked");
-  $("egSel").innerHTML = '<span class="egic">' + icon(at ? g.glyph : "lock", 24) + '</span>' +
-    '<span class="splab">Number ' + (i + 1) + (at ? ", found " + new Date(at).toLocaleDateString(undefined, {day:"numeric", month:"long", year:"numeric"}) : ", not found yet") + '</span>' +
-    (at ? '<b>' + esc(g.name) + '</b><p>' + esc(g.what) + '</p><p class="eghow"><span>How to do it again</span>' + esc(g.how) + '</p>'
-        : '<b>A Riddle</b><p class="eghint">' + esc(g.hint) + '</p>');
-  $("egReset").hidden = !n;
-  var li = fresh && $("egList").querySelector('[data-id="' + fresh + '"]');
-  if (li && !MO.still()) li.animate([{opacity:0, transform:"scale(" + MO.tok("--press") + ")"}, {opacity:1, transform:"none"}],
-                                    {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
-}
-/* every egg back to unfound, as a new user has them, and nothing else */
-$("egReset").addEventListener("click", function(){
-  ask("Start the hunt again?", [{label:"Lock Every Egg", value:true, go:true}, {label:"Keep Them", value:false}],
-      "Every easter egg goes back to locked, with its riddle. Nothing else in Nitpick changes.").then(function(yes){
-    if (!yes) return;
-    eggsGot = {}; egPick = null;
+/* the egg's own section in About: its riddle, or what it is and how, and the way to lock it again */
+function paintEgg(fresh){
+  var g = EGGS[0], at = eggsGot[g.id], box = $("abEgg");
+  box.className = "abegg" + (at ? "" : " locked");
+  box.innerHTML = '<span class="egic">' + icon(at ? g.glyph : "lock", 20) + '</span>' +
+    '<div class="atx"><b>' + (at ? esc(g.name) : "Locked") + '</b><small>' + esc(at ? g.how : g.hint) + '</small></div>';
+  $("abEggAct").innerHTML = at ? '<button class="minibtn" id="egReset">Lock It Again</button>' : '';
+  if (at) $("egReset").addEventListener("click", function(){
+    eggsGot = {};
     try { localStorage.setItem("nit.eggs", "{}"); } catch(e){}
-    paintEggs(); sfx("toggle-off");
+    paintEgg(); sfx("toggle-off");
   });
-});
-/* the two of them that are Nit's own, watched for while About is in front */
-(function(){
-  var last = 0, quick = 0, lx = 0, ly = 0;
-  document.addEventListener("pointermove", function(e){
-    last = performance.now();
-    if (topPanel() !== "ovAbout"){ quick = 0; return; }
-    var v = Math.hypot(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY;
-    quick = v >= 40 ? quick + 1 : Math.max(0, quick - 1);
-    if (quick >= 6) eggFound("startle");
-  }, {passive:true});
-  setInterval(function(){
-    if (topPanel() === "ovAbout" && !document.hidden && last && performance.now() - last > 5500) eggFound("wander");
-  }, 1000);
-})();
+  if (fresh && !MO.still()) box.animate([{opacity:0, transform:"scale(" + MO.tok("--press") + ")"}, {opacity:1, transform:"none"}],
+                                        {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
+}
 function aboutLine(vals, t, k){
   var cv = $("abLine"), box = cv.parentNode, hero = document.querySelector(".abhero");
   /* the band ends at the hero's foot, and the line keeps to the strip left for it there */
@@ -2186,11 +2188,12 @@ function render(d){
   $("sessTxt").textContent = d.session && d.session.active && d.session.game ? ("Playing " + d.session.game) : "";
   paintPause(showPaused);
   queueEvents(d.events);
+  /* before the pause: a paused board still hears of a new version */
+  if (d.update) paintUpdate(d.update);
   if (showPaused) return;
 
 
   watchFrameState(d.frames);
-  if (d.update) paintUpdate(d.update);
 
   d.targets.forEach(function(t){
     var e = els[t.key]; if (!e || e.burn) return;
@@ -2435,6 +2438,10 @@ function renderTab(d){
     if (b.dataset.h !== h){ b.dataset.h = h; b.innerHTML = h; b.title = b.dataset.label + ": " + TABSAYS[s2.level].toLowerCase(); }
     b.classList.toggle("on", b.dataset.t === tab);
   });
+  if (detailKey && dTab === "path" && cfg[detailKey]){
+    var pb = $("dPane"), ph = pathPane(d, cfg[detailKey].host);
+    if (pb.dataset.k !== ph){ pb.dataset.k = ph; pb.innerHTML = ph; }
+  }
   /* the pages are drawn only while their window is open */
   Object.keys(SOLO).forEach(function(id){
     if (!$(id).classList.contains("show")) return;
@@ -2517,7 +2524,7 @@ function hoodPage(tab, d){
   else if (tab === "path"){
     var pp = d.path || {};
     if (!pp.host) html = thead(GLYPH.route, "", "Nothing is being followed right now.") +
-      tempty(GLYPH.route, "Follow The Route To Any Watch", "Open a watch and press Watch each step live. Every router between you and it shows here, checked once a second. The first one that starts losing checks is where the trouble is.");
+      tempty(GLYPH.route, "Follow The Route To Any Watch", "Open a watch and pick its Each Step Live tab. Every router between you and it shows here, checked once a second. The first one that starts losing checks is where the trouble is.");
     else if (pp.status === "discovering")
       html = thead(GLYPH.route, esc(cfgName(pp.host)), "Finding the routers on the way... " + (pp.hops ? pp.hops.length : 0) + " found") + skVerdict(true) + routeHops(10, true);
     else html = thead(GLYPH.route, esc(cfgName(pp.host)), (pp.hops || []).length + " steps, each checked once a second") + renderPath(pp, true);
@@ -2637,7 +2644,7 @@ function routeStory(hops, dest, live){
   var last = hops[hops.length - 1], reached = hops.some(function(h){ return h.reached; });
   var out = [], level = "ok";
   if (!hops.length) return {level:"idle", text:"No steps found yet."};
-  out.push(reached ? "Your traffic takes " + hops.length + " steps to reach " + dest + "."
+  out.push(reached ? "Your traffic takes " + hops.length + (hops.length === 1 ? " step" : " steps") + " to reach " + dest + "."
                    : "The route stops answering after step " + last.ttl + ". Some servers never answer this kind of check, so on its own that is not a fault.");
   var jump = null;
   for (var i = 1; i < ans.length; i++){
@@ -3688,6 +3695,7 @@ function growCard(e, open, done){
     lay.classList.add("show");
     c.querySelector(".x-what").appendChild($("dWhat"));
     c.querySelector(".x-tools").appendChild($("dTools"));
+    c.appendChild($("dPane"));
     c.appendChild($("dActs"));
     lay.appendChild(c);
     if (!c.querySelector(":scope > .gl")) c.insertAdjacentHTML("afterbegin", glassLayers());
@@ -3698,7 +3706,7 @@ function growCard(e, open, done){
     to = slotRect();
     /* the small card, laid out on its own from a copy, its chart drawn fresh into the copy */
     ghost = cardGhost(c, to);
-    ghost.querySelectorAll(".dacts, .x-what > *, .x-tools > *").forEach(function(x){ x.remove(); });
+    ghost.querySelectorAll(".dacts, .dpane, .x-what > *, .x-tools > *").forEach(function(x){ x.remove(); });
     ghost.querySelectorAll("[id]").forEach(function(x){ x.removeAttribute("id"); });
     var gs = ghost.querySelector(".spark"), gc = ghost.querySelector("canvas.line");
     if (gs && gc) paintLine(Object.assign({}, e, {spark:gs, cv:gc, card:ghost, lastSample:-1}), 0);
@@ -3737,6 +3745,61 @@ function growCard(e, open, done){
   };
 }
 
+/* ---- an open watch's tabs ----
+   Everything above the tabs is the watch and stays exactly where it is; only
+   the part under them changes, inside the same window, at the same size. */
+var dTab = "chart";
+var DTABS = ["chart", "path", "trace", "mtu", "raw"];
+/* where a tool draws: the open watch's pane while one of its tabs is showing, else its own window */
+function toolEl(){ return detailKey && dTab !== "chart" ? $("dPane") : $("tBody"); }
+function dTabShow(t){
+  dTab = t;
+  $("dTabs").querySelectorAll("button[data-dt]").forEach(function(b){
+    var on = b.dataset.dt === t;
+    b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  var e = detailKey && els[detailKey];
+  if (e) e.card.dataset.dt = t;
+}
+/* whatever the tab was keeping alive stops */
+function dTabLeave(){
+  if (dTab === "path") api("/path", {host:"stop"});
+  if (traceTimer){ clearInterval(traceTimer); traceTimer = null; }
+  if (mtuPoll){ clearInterval(mtuPoll); mtuPoll = 0; }
+  if (dTab !== "chart") toolMode = null;
+  rawKey = null;
+  var p = $("dPane"); p.innerHTML = ""; p.dataset.k = ""; p.dataset.sk = "";
+  dTab = "chart";
+}
+function dTabGo(t){
+  if (!detailKey || t === dTab || DTABS.indexOf(t) < 0) return;
+  var dir = DTABS.indexOf(t) > DTABS.indexOf(dTab) ? 1 : -1;
+  sfx("select");
+  dTabLeave();
+  dTabShow(t);
+  var low = els[detailKey].card.querySelectorAll(t === "chart" ? ".x-tools .range, .spark, .statwrap" : ".dpane");
+  if (!MO.still()) low.forEach(function(x){
+    x.animate([{opacity:0, transform:"translateX(" + dir * MO.px("--sp-8") + "px)"}, {opacity:1, transform:"none"}],
+              {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
+  });
+  if (t === "chart"){ drawDetail(); return; }
+  if (t === "path") openPath();
+  else if (t === "trace") runTrace();
+  else if (t === "mtu") openMtu(false);
+  else if (t === "raw") openRaw();
+}
+$("dTabs").addEventListener("click", function(ev){
+  var b = ev.target.closest ? ev.target.closest("button[data-dt]") : null;
+  if (b) dTabGo(b.dataset.dt);
+});
+$("dTabs").addEventListener("keydown", function(ev){
+  if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
+  var i = DTABS.indexOf(dTab) + (ev.key === "ArrowRight" ? 1 : -1);
+  if (i < 0 || i >= DTABS.length) return;
+  ev.preventDefault(); dTabGo(DTABS[i]);
+  var b = $("dTabs").querySelector('[data-dt="' + DTABS[i] + '"]'); if (b) b.focus();
+});
+
 function openDetail(key){
   var e = els[key]; if (!e || detailKey) return;
   detailKey = key; detailHist = e.long || null; detailN = e.lastSample;
@@ -3744,6 +3807,7 @@ function openDetail(key){
   if (traceTimer){ clearInterval(traceTimer); traceTimer = null; }
   setRange(cardMins(key), false);
   refreshDetailStats();
+  dTabShow("chart");
   growCard(e, true);
   showPanel("ovDetail");
   loadHistory();
@@ -3752,7 +3816,7 @@ function openDetail(key){
 function closeDetail(instant){
   if (!detailKey) return;
   var key = detailKey, e = els[key], closedHist = detailHist;
-  if (traceTimer){ clearInterval(traceTimer); traceTimer = null; }
+  dTabLeave();
   keepRange(key, detailMins);
   detailKey = null; closingKey = key;
   if (!instant) sfx("collapse");
@@ -3762,7 +3826,8 @@ function closeDetail(instant){
     if (c){
       c.classList.remove("open", "growing");
       c.style.left = c.style.top = c.style.width = c.style.height = "";
-      $("dParts").appendChild($("dWhat")); $("dParts").appendChild($("dTools")); $("dParts").appendChild($("dActs"));
+      $("dParts").appendChild($("dWhat")); $("dParts").appendChild($("dTools")); $("dParts").appendChild($("dPane")); $("dParts").appendChild($("dActs"));
+      c.removeAttribute("data-dt");
       if (detailSlot && detailSlot.parentNode) detailSlot.parentNode.replaceChild(c, detailSlot);
       e.buf = (cfg[key] && cfg[key].history || []).slice(); e.lastSample = -1;
       e.long = cardMins(key) > 1 ? closedHist : null; e.longAt = Date.now();
@@ -4028,21 +4093,22 @@ var ROUTETITLE = "The Route";
 function runTrace(){
   var t = cfg[detailKey]; if (!t) return;
   var host = t.host, dest = t.name;
-  openTool(ROUTETITLE, routeSkeleton("trace", host), 0, "route", "", "side");
+  toolMode = ROUTETITLE;
+  var pane = $("dPane"); pane.dataset.k = ""; pane.innerHTML = routeSkeleton("trace", host); pane.dataset.sk = "1";
   api("/trace", {host:host}).then(function(){
     if (traceTimer) clearInterval(traceTimer);
     traceTimer = setInterval(function(){
       if (toolMode !== ROUTETITLE){ clearInterval(traceTimer); traceTimer = null; return; }
       fetch("/trace.json?host=" + encodeURIComponent(host) + "&t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(x){
         if (toolMode !== ROUTETITLE) return;
-        if (x.error){ setBody($("tBody"), '<p class="fnote">' + esc(x.error) + '</p>'); clearInterval(traceTimer); traceTimer = null; return; }
+        if (x.error){ setBody(toolEl(), '<p class="fnote">' + esc(x.error) + '</p>'); clearInterval(traceTimer); traceTimer = null; return; }
         if (!x.hops || !x.hops.length) return;
         traceHops[host] = traceHops[""] = x.hops.length;
         var st = routeStory(x.hops, dest, false);
         var head = '<p class="fnote">' + (x.running
           ? "Looked " + x.round + " of " + x.rounds + " times. Each step is checked three times, so a single slow answer does not mislead."
           : "Each step was checked three times. The time is how long it takes to get that far and back.") + '</p>';
-        setBody($("tBody"), verdict(st.level, esc(st.text)).replace('class="tverd', 'class="tverd top') + head + routeRows(x.hops, dest, false) +
+        setBody(toolEl(), verdict(st.level, esc(st.text)).replace('class="tverd', 'class="tverd top') + head + routeRows(x.hops, dest, false) +
           (x.running ? "" : '<div class="actions"><button class="btn" id="rtAgain">Look Again</button></div>'));
         var again = $("rtAgain"); if (again) again.addEventListener("click", function(){ runTrace(); });
         if (!x.running){ clearInterval(traceTimer); traceTimer = null; }
@@ -4089,10 +4155,10 @@ function openRaw(){
   var t = cfg[detailKey]; if (!t) return;
   var key = t.key;
   fetch("/raw.json?key=" + encodeURIComponent(key) + "&t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(x){
-    if (detailKey !== key) return;
+    if (detailKey !== key || dTab !== "raw") return;
     rawKey = key; rawSeen = "";
-    openTool(RAWTITLE, "", 0, "raw", "", "side");
-    $("tBody").dataset.sk = "";
+    toolMode = RAWTITLE;
+    var pane = $("dPane"); pane.dataset.sk = ""; pane.dataset.k = ""; pane.innerHTML = "";
     rawPaint(x);
   }).catch(function(){});
 }
@@ -4102,7 +4168,7 @@ var rawKey = null, rawSeen = "";
    drop off the top, until it is scrolled back down. */
 function termAtEnd(tb){ return tb.scrollTop + tb.clientHeight >= tb.scrollHeight - 4; }
 function termFollow(){
-  $("tBody").querySelectorAll(".termbody").forEach(function(tb){
+  toolEl().querySelectorAll(".termbody").forEach(function(tb){
     if (tb._wired) return;
     tb._wired = true; tb._follow = true;
     tb.scrollTop = tb.scrollHeight;
@@ -4177,14 +4243,14 @@ function rawPaint(x){
         (x.waiting > 1 ? ' ' + (x.waiting - 1) + ' check' + (x.waiting > 2 ? "s are" : " is") + ' still waiting for an answer right now.' : '') + '</p>' +
         '<p class="fnote dim">Below is exactly what you would see if you ran this yourself in a terminal: the last ' + rows.length + ' checks, oldest first. ' + lost + ' lost.</p>';
       var lines = termLines(t, x, rows) + '<span class="tcur"></span>';
-      var host = $("tBody").querySelector(":scope > .swap-new") || $("tBody");
+      var body = toolEl(), host = body.querySelector(":scope > .swap-new") || body;
       var tb = host.querySelector(".termbody");
       if (!tb){
-        setBody($("tBody"), '<div class="rawpage"><div class="rawtext">' + words + '</div>' +
+        setBody(body, '<div class="rawpage"><div class="rawtext">' + words + '</div>' +
           '<div class="term"><div class="termbar"><span>' + (t.probe === "tcp" ? "tcping" : "Command Prompt") + '</span><i></i><i></i><i></i></div>' +
           '<pre class="termbody copy">' + lines + '</pre></div></div>');
         termFollow();
-        $("tBody").querySelectorAll(".termbody").forEach(function(e){ e.scrollTop = e.scrollHeight; });
+        body.querySelectorAll(".termbody").forEach(function(e){ e.scrollTop = e.scrollHeight; });
         return;
       }
       /* updated in place, so the terminal keeps its own scroll */
@@ -4194,7 +4260,7 @@ function rawPaint(x){
 
 /* ============ settings pages ============ */
 var setPageId = "alerts";
-var SETORDER = ["alerts", "look", "eggs"];
+var SETORDER = ["alerts", "look"];
 /* Appearance, while friends test Nitpick: the password first (any case), once a session */
 var LOOKKEY = "6953d287bfbfbccdfc5506fa6792336ad9c81a86f0384e1d18edf1b3ebd6b9bc", lookOpen = false;
 function pageFor(id){ return id === "look" && !lookOpen ? "lock" : id; }
@@ -4727,7 +4793,14 @@ function closeTool(){
 function openPath(){
   var t = cfg[detailKey]; if (!t) return;
   api("/path", {host:t.host}).then(function(){ setTimeout(tick, 300); });
-  openSolo("ovRoute");
+  var pane = $("dPane"); pane.dataset.k = ""; pane.innerHTML = pathPane(lastData, t.host);
+}
+/* the live route in an open watch: its name is already above, so only the steps */
+function pathPane(d, host){
+  var pp = (d && d.path) || {};
+  if (pp.host !== host || pp.status === "discovering")
+    return '<p class="fnote">Finding the routers on the way... ' + (pp.host === host && pp.hops ? pp.hops.length : 0) + ' found</p>' + skVerdict(true) + routeHops(10, true);
+  return renderPath(pp, true);
 }
 /* ---- the packet size test ----
    What it found first: the biggest packet that gets through, large, with
@@ -4742,13 +4815,13 @@ var MTUSIZES = [[1500, "Full Size", "Nothing in the way. The normal size for a c
                 [1280, "Squeezed Hard", "Something in the way cuts packets down a lot. Games can stutter, or fail to connect."]];
 var MTULO = 1200, mtuHost = "", mtuPoll = 0;
 function mtuPos(v){ return Math.max(0, Math.min(100, (v - MTULO) / (1500 - MTULO) * 100)); }
-function mtuView(host){
+function mtuView(host, inWatch){
   return '<div class="mtu" id="mtuPage">' +
     '<div class="mtuhero">' +
       '<div class="mtures"><span class="splab">Biggest Packet That Gets Through</span>' +
         '<div class="mtunum"><b id="mtuNum">—</b><i>bytes</i></div>' +
         '<p class="mtusay" id="mtuSay">Trying packet sizes on the way to ' + esc(host) + '.</p></div>' +
-      '<div class="mtuside"><dl class="mtufacts"><div><dt>Tested Against</dt><dd class="copy"><span class="cp">' + esc(host) + '</span></dd></div>' +
+      '<div class="mtuside"><dl class="mtufacts">' + (inWatch ? '' : '<div><dt>Tested Against</dt><dd class="copy"><span class="cp">' + esc(host) + '</span></dd></div>') +
         '<div><dt>How</dt><dd>Packets marked never to be split, from 1200 bytes up</dd></div></dl>' +
         '<button class="btn" id="mtuAgain" disabled>Test Again</button></div>' +
     '</div>' +
@@ -4815,9 +4888,10 @@ function openMtu(fromSide){
   var t = (!fromSide && cfg[detailKey]) || (lastData && lastData.targets.length ? lastData.targets[0] : null);
   if (!t) return;
   mtuHost = t.host;
-  openTool(MTUTITLE, mtuView(mtuHost), 0, "mtu", "", "side");
+  if (fromSide) openTool(MTUTITLE, mtuView(mtuHost), 0, "mtu", "", "side");
+  else { toolMode = MTUTITLE; var pane = $("dPane"); pane.dataset.k = ""; pane.innerHTML = mtuView(mtuHost, true); }
   mtuStart();
-  if (!$("tBody")._mtu){ $("tBody")._mtu = true; $("tBody").addEventListener("click", mtuClick); }
+  [$("tBody"), $("dPane")].forEach(function(b){ if (!b._mtu){ b._mtu = true; b.addEventListener("click", mtuClick); } });
 }
 function mtuStart(){
   api("/mtu", {host:mtuHost});
@@ -4828,7 +4902,7 @@ function mtuClick(ev){
   if (toolMode !== MTUTITLE) return;
   var b = ev.target.closest && ev.target.closest(".mtusz, #mtuAgain"); if (!b || b.disabled) return;
   sfx("select");
-  if (b.id === "mtuAgain"){ $("tBody").querySelectorAll(".mtusz").forEach(function(x){ x._want = 0; mtuSz(x, ""); }); mtuStart(); return; }
+  if (b.id === "mtuAgain"){ toolEl().querySelectorAll(".mtusz").forEach(function(x){ x._want = 0; mtuSz(x, ""); }); mtuStart(); return; }
   if (b.dataset.st === "testing") return;
   b._want = Date.now(); mtuSz(b, "testing");
   api("/mtu", {host:mtuHost, size:+b.dataset.size}).then(mtuFetch);
@@ -5443,7 +5517,6 @@ function buildSettings(){
   buildAlerts();
   buildBoxAlerts();
   paintSound();
-  paintEggs();
 }
 
 function paintSound(){
@@ -5676,8 +5749,6 @@ $("dEdit").addEventListener("click", function(ev){ ev.stopPropagation(); if (det
 $("dBell").addEventListener("click", function(ev){ ev.stopPropagation(); if (detailKey) setBoxAlerts(detailKey, !boxAlerts(detailKey)); });
 $("dRm").addEventListener("click", function(ev){ ev.stopPropagation(); if (detailKey && els[detailKey]) askRemove(els[detailKey].card, detailKey); }); $("eClose").addEventListener("click", closeEdit); $("eCancel").addEventListener("click", closeEdit);
 $("eSave").addEventListener("click", saveEdit); $("eDelete").addEventListener("click", deleteEdit);
-$("dRaw").addEventListener("click", openRaw);
-$("dTrace").addEventListener("click", runTrace); $("dPath").addEventListener("click", openPath); $("dMtu").addEventListener("click", function(){ openMtu(false); });
 $("tClose").addEventListener("click", closeTool);
 $("spClose").addEventListener("click", function(){ closeSpeed(); });
 $("ovSpeed").addEventListener("click", function(ev){ if (ev.target === this) closeSpeed(); });

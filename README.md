@@ -209,14 +209,15 @@ sizes, stamped into the executable by the release build (a copy of
 
 ## Updating
 
-Nitpick asks the download site once, when it starts, whether there is a newer
-version. Never on a timer, never more than once a launch, and never in the
-foreground. If there is one, Nit asks you himself whether you want it - nothing
-else announces it, and nothing installs or restarts without you saying so.
+Nitpick asks the download site when it starts and every few hours after,
+whether there is a newer version. If there is one, it asks you at the top of
+the window whether you want it, and nothing installs or restarts without you
+saying so. Turn on Update By Itself in About and it gets each new version and
+restarts into it by itself, never while a game is running. It starts off.
 
-Skip a version and it is never mentioned again; the next one still is. Settings
-always has a row with your version, the latest version, a button when there is
-something to install, and the release notes.
+Skip a version and it is never mentioned again; the next one still is. About
+always has your version, the latest version, a button when there is something
+to install, and the release notes.
 
 Release notes come from `CHANGELOG.md`. `worker/build.py` turns it into
 `notes.json` beside the download page, so publishing a version publishes its

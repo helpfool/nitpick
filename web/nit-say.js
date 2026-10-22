@@ -197,9 +197,9 @@ var NITMAP = [
 
   /* --- the box detail --- */
   [".bigstats div", "One counted number for this box.", "The small grey word is what it is. Right click it on its own and I will say what it means."],
-  ["#dPath", "Watch every step on the way.", "Pings each router between you and this address, continuously, so you can see exactly which step starts failing."],
-  ["#dTrace", "List the route once.", "A single pass that names every step between here and there. Slower than the live version, and easier to read."],
-  ["#dMtu", "Find the biggest packet that fits.", "If something in the way is chopping your traffic up, this finds it. A small answer usually means a VPN."],
+  ["[data-dt=\"path\"]", "Watch every step on the way.", "Pings each router between you and this address, continuously, so you can see exactly which step starts failing."],
+  ["[data-dt=\"trace\"]", "List the route once.", "A single pass that names every step between here and there. Slower than the live version, and easier to read."],
+  ["[data-dt=\"mtu\"]", "Find the biggest packet that fits.", "If something in the way is chopping your traffic up, this finds it. A small answer usually means a VPN."],
   ["#dTraceOut", "The route, step by step.", "Each line is one machine your message passed through on its way out."],
   ["#dRange", "How far back to look.", "Ten minutes catches what just happened. An hour shows whether it has been going on all evening."],
 

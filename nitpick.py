@@ -837,6 +837,7 @@ class Updater:
         self.retry_at = 0
         self.last = 0                     # when the last bytes arrived
         self.checked = False
+        self.asked = 0                    # when the site was last asked
         self.failed = ""                  # why the last swap did not happen, said once
         self.notes = self._cached_notes()
 
@@ -858,15 +859,51 @@ class Updater:
             "can": bool(getattr(sys, "frozen", False)),
             "fresh": S.meta.get("seen") not in ("", None, VERSION),
             "failed": self.failed,
+            "auto": self.auto(),
         }
 
-    # ---- once, at startup ----
+    # ---- at startup, then every few hours while it runs ----
+    # Asked once at launch only, a copy left open for days never heard of a release.
+    EVERY = 3 * 3600
+    RETRY = 15 * 60                       # after a failed check or download
+
     def start(self):
         if self.checked:
             return
         self.checked = True
         self._after_swap()
-        threading.Thread(target=self._check, daemon=True).start()
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def auto(self):
+        return bool(S.meta.get("autoupdate")) and bool(getattr(sys, "frozen", False))
+
+    def set_auto(self, on):
+        S.meta["autoupdate"] = bool(on)
+        S.save()
+        ulog("update by itself: %s" % ("on" if on else "off"))
+        self.asked = 0                    # the loop looks again now
+
+    def _loop(self):
+        while True:
+            now = time.time()
+            if self.state in ("idle", "current", "error", "available") and now - self.asked >= (
+                    self.RETRY if self.state == "error" else self.EVERY):
+                self.asked = now
+                self._check()
+            if self.auto():
+                self._by_itself()
+            time.sleep(20)
+
+    def _by_itself(self):
+        """Update by itself: no question, no notice to act on. The restart
+        waits while a game is running, so it never lands mid-match."""
+        newer = bool(self.latest) and vkey(self.latest) > vkey(VERSION)
+        if self.state == "available" or (self.state == "error" and newer and time.time() - self.asked >= self.RETRY):
+            self.asked = time.time()
+            self.download()
+        elif self.state == "ready" and not self.failed and FC.state != "live" and not running_games():
+            ulog("updating by itself to %s" % self.latest)
+            self.apply()
 
     def _after_swap(self):
         """Reads how the last swap ended, then clears what it left behind."""
@@ -1219,7 +1256,8 @@ class Updater:
             S.save()
 
     def recheck(self):
-        """Settings asked directly. Still not a schedule - only when clicked."""
+        """Asked from About."""
+        self.asked = time.time()
         self.state = "checking"
         self.error = ""
         threading.Thread(target=self._check, daemon=True).start()
@@ -3451,8 +3489,6 @@ class Monitor:
                 self.th.start()
             elif not on:
                 self.on = False
-        S.meta["monitor"] = bool(on)
-        S.save()
 
     def _bucket(self, t):
         k = int(t // 10) * 10
@@ -3867,6 +3903,8 @@ class Handler(BaseHTTPRequestHandler):
                 S.save()
             elif a == "failseen":
                 UP.failed = ""
+            elif a == "auto":
+                UP.set_auto(body.get("on"))
             return self.send(json.dumps({"ok": True, "update": UP.payload()}))
         if p == "/speed":
             if body.get("action") == "start":
@@ -4199,7 +4237,11 @@ def _frame_proc(hwnd, msg, wp, lp):
             _u32.SetWindowPos(hwnd, None, r.left + pt.x - at.x, r.top + pt.y - at.y, 0, 0, 0x0001 | 0x0004 | 0x0010)
         _u32.SendMessageW(hwnd, 0x00A1, wp, (pt.y & 0xFFFF) << 16 | (pt.x & 0xFFFF))   # WM_NCLBUTTONDOWN
         return 0
+    if msg == 0x0112 and (wp & 0xFFF0) == 0xF020 and FRAME["glass"]:   # WM_SYSCOMMAND, SC_MINIMIZE
+        _iconic_keep(hwnd, True)
     if msg == 0x0005:                                          # WM_SIZE
+        if wp != 1 and FRAME.get("iconic"):
+            _iconic_keep(hwnd, False)
         if wp in (1, 2):                                       # minimised or maximised: what it comes back to
             r = _normal_rect(hwnd)
             FRAME["normal"] = (r.right - r.left, r.bottom - r.top)
@@ -4208,12 +4250,22 @@ def _frame_proc(hwnd, msg, wp, lp):
         _memory_low(bool(_u32.IsIconic(hwnd)))
         if FRAME.get("sizing"):
             _page_follow(hwnd)
+            _acrylic_follow(hwnd)
     if msg == 0x0113 and wp == FIT_TIMER:                      # WM_TIMER: the last size of a drag
         _u32.KillTimer(hwnd, FIT_TIMER)
         _page_fit()
         return 0
     if msg == 0x0113 and wp == SETTLE_TIMER:
         _page_settle(hwnd)
+        return 0
+    if msg == 0x0113 and wp == ICONIC_TIMER:
+        _c.windll.dwmapi.DwmInvalidateIconicBitmaps(_w.HWND(hwnd))
+        return 0
+    if msg == 0x0323:                                          # WM_DWMSENDICONICTHUMBNAIL
+        _iconic_send(hwnd, False, (lp >> 16) & 0xFFFF, lp & 0xFFFF)
+        return 0
+    if msg == 0x0326:                                          # WM_DWMSENDICONICLIVEPREVIEWBITMAP
+        _iconic_send(hwnd, True)
         return 0
     if msg in (0x0231, 0x0232):                               # WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE
         _page_drag(hwnd, msg == 0x0231)
@@ -4263,8 +4315,11 @@ def _page_drag(hwnd, on):
         FRAME["sizing"] = on
         if on:
             cs = form.ClientSize
-            FRAME.update(fit=0.0, grown=False, held=False, size0=(cs.Width, cs.Height), emu=None)
+            FRAME.update(fit=0.0, grown=False, held=False, size0=(cs.Width, cs.Height), emu=None,
+                         acrylic=(cs.Width, cs.Height), acrylic_at=0.0)
         else:
+            if FRAME["glass"] and FRAME.get("acrylic_at"):
+                frame_backdrop()
             _u32.KillTimer(hwnd, FIT_TIMER)
             if FRAME.get("held"):
                 FRAME["held"] = False
@@ -4347,6 +4402,21 @@ def _page_follow(hwnd):
         _page_fit()
     else:
         _u32.SetTimer(hwnd, FIT_TIMER, max(1, int(wait * 1000)), None)
+
+
+def _acrylic_follow(hwnd):
+    """Grown by a drag, the acrylic kept the size the drag began at until the
+    mouse was let go: a darker box behind the page. Set again each time the
+    window outgrows it, it covers the whole window all the way."""
+    if not FRAME["glass"]:
+        return
+    r = _w.RECT()
+    _u32.GetWindowRect(hwnd, _c.byref(r))
+    w, h = r.right - r.left, r.bottom - r.top
+    big, now = FRAME.get("acrylic") or (0, 0), time.perf_counter()
+    if (w > big[0] or h > big[1]) and now - FRAME.get("acrylic_at", 0.0) >= 0.05:
+        FRAME["acrylic"], FRAME["acrylic_at"] = (max(w, big[0]), max(h, big[1])), now
+        frame_backdrop()
 
 
 def _page_sizing(on):
@@ -4436,6 +4506,104 @@ def frame_backdrop():
     tint = GLASS_TINT << 24 | int(bg[5:7], 16) << 16 | int(bg[3:5], 16) << 8 | int(bg[1:3], 16)
     _accent(hwnd, 4 if on else 0, tint)                # ACCENT_ENABLE_ACRYLICBLURBEHIND, in the page's own dark
     _dwm_set(hwnd, 20, 1)                              # dark: the backdrop's own tint
+    _iconic_on(hwnd, on)
+
+
+# Windows draws no acrylic in the taskbar preview or in Peek, so the see-through
+# page left only its watches and a shadow there. While the window is glass,
+# Windows asks for those pictures instead, and they carry the backdrop's dark.
+ICONIC_TIMER = 9
+
+
+def _iconic_on(hwnd, on):
+    _dwm_set(hwnd, 7, 1 if on else 0)                  # DWMWA_FORCE_ICONIC_REPRESENTATION
+    _dwm_set(hwnd, 10, 1 if on else 0)                 # DWMWA_HAS_ICONIC_BITMAP
+    if on:
+        _u32.SetTimer(hwnd, ICONIC_TIMER, 1000, None)  # a preview being shown keeps up, once a second
+    else:
+        _u32.KillTimer(hwnd, ICONIC_TIMER)
+
+
+def _gdi():
+    gdi = _c.windll.gdi32
+    gdi.CreateDIBSection.restype = gdi.CreateCompatibleDC.restype = gdi.SelectObject.restype = _c.c_void_p
+    gdi.SelectObject.argtypes = [_c.c_void_p, _c.c_void_p]
+    gdi.DeleteObject.argtypes = gdi.DeleteDC.argtypes = [_c.c_void_p]
+    gdi.StretchBlt.argtypes = [_c.c_void_p] + [_c.c_int] * 4 + [_c.c_void_p] + [_c.c_int] * 4 + [_w.DWORD]
+    gdi.SetStretchBltMode.argtypes = [_c.c_void_p, _c.c_int]
+    _u32.PrintWindow.argtypes = [_w.HWND, _c.c_void_p, _w.UINT]
+    return gdi
+
+
+def _dib(gdi, bw, bh):
+    """A 32-bit top-down bitmap selected into a memory DC of its own."""
+    dc = gdi.CreateCompatibleDC(None)
+    bmi = (_c.c_uint32 * 10)(40, bw & 0xFFFFFFFF, (-bh) & 0xFFFFFFFF, 1 | 32 << 16, 0, 0, 0, 0, 0, 0)
+    bits = _c.c_void_p()
+    bm = gdi.CreateDIBSection(dc, bmi, 0, _c.byref(bits), None, 0)
+    gdi.SelectObject(dc, bm)
+    return {"dc": dc, "bm": bm, "bits": bits, "w": bw, "h": bh}
+
+
+def _dib_free(gdi, d):
+    if d:
+        gdi.DeleteDC(d["dc"])
+        gdi.DeleteObject(d["bm"])
+
+
+def _iconic_take(hwnd):
+    """The window as it is now, its round corners cut out."""
+    gdi = _gdi()
+    r = _w.RECT()
+    _u32.GetWindowRect(hwnd, _c.byref(r))
+    w, h = r.right - r.left, r.bottom - r.top
+    if w <= 0 or h <= 0:
+        return None
+    d = _dib(gdi, w, h)
+    if not _u32.PrintWindow(hwnd, d["dc"], 2):          # PW_RENDERFULLCONTENT
+        _dib_free(gdi, d)
+        return None
+    if not _u32.IsZoomed(hwnd):
+        rad = 8 * (_u32.GetDpiForWindow(hwnd) or 96) // 96
+        px = _c.cast(d["bits"], _c.POINTER(_c.c_uint32))
+        for y in range(rad):
+            for x in range(rad):
+                if (rad - x - .5) ** 2 + (rad - y - .5) ** 2 > rad * rad:
+                    for cx, cy in ((x, y), (w - 1 - x, y), (x, h - 1 - y), (w - 1 - x, h - 1 - y)):
+                        px[cy * w + cx] = 0                # premultiplied: nothing at all
+    return d
+
+
+def _iconic_keep(hwnd, on):
+    """Minimised, there is nothing to capture: the picture is taken on the way down."""
+    gdi = _gdi()
+    _dib_free(gdi, FRAME.pop("iconic", None))
+    if on:
+        FRAME["iconic"] = _iconic_take(hwnd)
+
+
+def _iconic_send(hwnd, live, mw=0, mh=0):
+    gdi, dwm = _gdi(), _c.windll.dwmapi
+    kept = _u32.IsIconic(hwnd)
+    src = FRAME.get("iconic") if kept else _iconic_take(hwnd)
+    if not src:
+        return
+    out = None
+    try:
+        if live:
+            dwm.DwmSetIconicLivePreviewBitmap(_w.HWND(hwnd), _c.c_void_p(src["bm"]), None, 0)
+        else:
+            k = min(mw / float(src["w"]), mh / float(src["h"]), 1.0)
+            out = _dib(gdi, max(1, int(src["w"] * k)), max(1, int(src["h"] * k)))
+            gdi.SetStretchBltMode(out["dc"], 4)            # HALFTONE
+            gdi.StretchBlt(out["dc"], 0, 0, out["w"], out["h"], src["dc"], 0, 0, src["w"], src["h"], 0x00CC0020)
+            dwm.DwmSetIconicThumbnail(_w.HWND(hwnd), _c.c_void_p(out["bm"]), 0)
+    except Exception as e:
+        log("taskbar preview: %s" % e)
+    finally:
+        _dib_free(gdi, out)
+        if not kept:
+            _dib_free(gdi, src)
 
 
 def frame_glass(on, bg=None):
@@ -5085,9 +5253,8 @@ def main():
             print("  replay    : %s" % REPLAY)
     threading.Thread(target=ping_loop, daemon=True).start()
     threading.Thread(target=worker, daemon=True).start()
-    UP.start()                       # once, now, in the background. never again
-    if S.meta.get("monitor"):        # it was left watching: carry on
-        MON.set(True)
+    UP.start()                       # now, in the background, then every few hours
+    S.meta.pop("monitor", None)      # Keep Watching starts off every launch; only Start Watching turns it on
     respawned()
     try:
         srv = Server(("127.0.0.1", PORT), Handler)
