@@ -2306,6 +2306,14 @@ function renderTab(d){
     (live || b).innerHTML = html;
   }
 }
+/* Route's screen starts following the watch picked on it */
+$("rtBody").addEventListener("click", function(ev){
+  var b = ev.target.closest ? ev.target.closest(".rtw[data-host]") : null;
+  if (!b || b.classList.contains("on")) return;
+  sfx("select");
+  api("/path", {host:b.dataset.host}).then(function(){ setTimeout(tick, 300); });
+  $("rtBody").querySelectorAll(".rtw").forEach(function(x){ x.classList.toggle("on", x === b); });
+});
 /* the windows of their own that show one of these pages, and where */
 var SOLO = {ovRoute:["path", "rtBody"], ovFps:["frames", "fpBody"], ovRig:["rig", "rgBody"]};
 function openSolo(id){
@@ -2365,12 +2373,18 @@ function hoodPage(tab, d){
   }
 
   else if (tab === "path"){
-    var pp = d.path || {};
-    if (!pp.host) html = thead(GLYPH.route, "", "Nothing is being followed right now.") +
-      tempty(GLYPH.route, "Follow The Route To Any Watch", "Open a watch and pick its Each Step Live tab. Every router between you and it shows here, checked once a second. The first one that starts losing checks is where the trouble is.");
+    var pp = d.path || {}, main;
+    if (!pp.host) main = thead(GLYPH.route, "", "Nothing is being followed right now.") +
+      tempty(GLYPH.route, "Follow The Route To Any Watch", "Pick a watch and every router between you and it shows here, checked once a second. The first one that starts losing checks is where the trouble is. An open watch's Each Step Live tab does the same.");
     else if (pp.status === "discovering")
-      html = thead(GLYPH.route, esc(cfgName(pp.host)), "Finding the routers on the way... " + (pp.hops ? pp.hops.length : 0) + " found") + skVerdict(true) + routeHops(10, true);
-    else html = thead(GLYPH.route, esc(cfgName(pp.host)), (pp.hops || []).length + " steps, each checked once a second") + renderPath(pp, true);
+      main = thead(GLYPH.route, esc(cfgName(pp.host)), "Finding the routers on the way... " + (pp.hops ? pp.hops.length : 0) + " found") + skVerdict(true) + routeHops(10, true);
+    else main = thead(GLYPH.route, esc(cfgName(pp.host)), (pp.hops || []).length + " steps, each checked once a second") + renderPath(pp, true);
+    /* the route's own screen picks its watch: every watch on the board, the one followed marked */
+    html = '<div class="rtwrap"><div class="rtpick"><span class="splab">Follow The Route To</span><div class="rtws">' +
+      d.targets.map(function(t){
+        return '<button class="rtw' + (t.host === pp.host ? " on" : "") + '" type="button" data-host="' + esc(t.host) + '" aria-pressed="' + (t.host === pp.host) + '">' +
+          '<b>' + esc(t.name) + '</b><small>' + esc(t.host) + '</small></button>';
+      }).join("") + '</div></div><div class="rtmain">' + main + '</div></div>';
   }
 
   else if (tab === "spikes"){
@@ -2403,15 +2417,17 @@ function hoodPage(tab, d){
         '<div class="tile"><span>Checked</span><b>' + ck.length + '</b></div>' +
         '<div class="tile"><span>Problems</span><b style="color:' + (bad ? "var(--badInk)" : "var(--mute)") + '">' + bad + '</b></div>' +
         '<div class="tile"><span>Worth A Look</span><b style="color:' + (warn ? "var(--slowInk)" : "var(--mute)") + '">' + warn + '</b></div></div>';
-      html += nlist(ck.map(function(k, idx){
+      /* on its own screen each check has the room to say why, and exactly what to do */
+      html += nlist(ck.map(function(k){
         var lvl = k.state === "bad" ? "bad" : k.state === "warn" ? "warn" : "ok";
         var word = k.state === "bad" ? "Problem" : k.state === "warn" ? "Worth a look" : "Fine";
-        return nrow({lvl:lvl, hot:true, click:"openRig(" + idx + ")", name:esc(titleCase(k.name)), sub:esc(k.value),
-          val:word + (k.fix && k.fix.length ? ' ' + ico(GLYPH.arrow, 12) : ''), ink:lvl === "ok" ? "var(--dim)" : lvl === "bad" ? "var(--badInk)" : "var(--slowInk)"});
-      }));
+        return nrow({lvl:lvl, name:esc(titleCase(k.name)), sub:esc(k.value), val:word,
+          ink:lvl === "ok" ? "var(--dim)" : lvl === "bad" ? "var(--badInk)" : "var(--slowInk)",
+          extra:'<p class="rgwhy">' + esc(k.why || "") + '</p>' + rigSteps(k)});
+      }), false, "rgcards");
       html += verdict(bad ? "bad" : warn ? "warn" : "ok",
-        bad || warn ? "Click any row for the reason and the exact steps. Nothing is changed for you."
-                    : "Nothing here is causing stutter. Click any row to see what was checked.");
+        bad || warn ? "Each check says why, and exactly what to do. Nothing is changed for you."
+                    : "Nothing here is causing stutter.");
     }
   }
 
@@ -2549,22 +2565,14 @@ function cfgName(host){
   return n;
 }
 function rescanRig(btn){ btn.innerHTML = 'checking'; api("/rig", {}); }
-function openRig(idx){
-  var rg = lastData && lastData.rig ? lastData.rig : null;
-  if (!rg || !rg.checks[idx]) return;
-  var k = rg.checks[idx];
-  var col = kindColor(k.state === "bad" ? "bad" : k.state === "warn" ? "warn" : "ok");
-  var steps = (k.fix || []).map(function(line){
-    if (!line) return '<div style="height:10px"></div>';
-    if (/^(OPTION|Important|Keep one|On a laptop|Aim to|Then let|You will have|If the PC)/.test(line))
-      return '<div style="margin:var(--sp-8) 0 var(--sp-4);font-weight:600;color:var(--txt)">' + esc(line) + '</div>';
-    return '<div style="margin:var(--sp-4) 0;color:var(--mute);line-height:1.6">' + esc(line) + '</div>';
-  }).join("");
-  openTool(k.name,
-    '<div class="bigstats"><div><span>Status</span><b style="color:' + col + '">' + esc(k.value) + '</b></div></div>' +
-    '<div class="note" style="margin-top:var(--sp-8)">' + esc(k.why) + '</div>' +
-    (steps ? '<div class="sechead" style="margin-top:var(--sp-16)">What To Do</div>' + steps : '') +
-    '<div class="note" style="margin-top:var(--sp-16);color:var(--dim)">This app has not changed anything on your PC and never will. Every step above is yours to do or skip.</div>');
+/* a check's steps, its headings set apart from the steps under them */
+function rigSteps(k){
+  var lines = (k.fix || []).filter(function(l){ return l; });
+  if (!lines.length) return "";
+  return '<div class="rgfix"><span class="splab">What To Do</span>' + lines.map(function(line){
+    return /^(OPTION|Important|Keep one|On a laptop|Aim to|Then let|You will have|If the PC)/.test(line)
+      ? '<b>' + esc(line) + '</b>' : '<p>' + esc(line) + '</p>';
+  }).join("") + '</div>';
 }
 function rescanRelays(btn){ btn.innerHTML = 'scanning'; api("/relayscan", {}); }
 function addRelay(code, ip){
@@ -2620,8 +2628,7 @@ function addEventRow(item){
     e.stopPropagation();
     var k = ob.dataset.open, c = els[k];
     if (!cfg[k] || !c){ notify("That watch is not on the board any more.", "info", "It was removed after this happened.", null, "nLost"); return; }
-    hidePanel("ovEvents");
-    setTimeout(function(){ openDetail(k); }, MO.ms("--dur-exit"));
+    openDetail(k);
   });
   ul.insertBefore(li, ul.firstChild);
   while (ul.querySelectorAll("li[data-k]").length > EVKEEP) ul.querySelector("li[data-k]:last-of-type").remove();
@@ -3555,7 +3562,7 @@ function growCard(e, open, done){
     if (gs && gc) paintLine(Object.assign({}, e, {spark:gs, cv:gc, card:ghost, lastSample:-1}), 0);
   }
   e.chartFrom = e.chartTo = 0;
-  if (MO.still()){
+  if (MO.still() || screenId){
     ghost.remove();
     var a0 = c.animate([{opacity:open ? 0 : 1}, {opacity:open ? 1 : 0}], {duration:dur, easing:ease});
     a0.onfinish = function(){ detailGrow = null; c.classList.remove("growing"); if (done) done(); };
@@ -4411,7 +4418,54 @@ function panelOut(id, dir){
 }
 /* behind anything open the whole screen goes dark and soft, live (style.css, .scrim) */
 function scrim(on){ document.body.classList.toggle("modal", on); }
+/* ---- screens ----
+   The board is the first screen. Every sidebar item above What's New is a
+   screen of its own: it takes the board's place beside the sidebar, its
+   data filling it, one at a time. About, Settings and an open watch still
+   open over whatever screen is showing. A screen is its old window's own
+   element, put into the app's layout in the board's place. */
+var SCREENS = ["ovEvents", "ovSpeed", "ovTool", "ovHood", "ovRoute", "ovFps", "ovRig"];
+var SCREENITEM = {ovEvents:"events", ovSpeed:"speed", ovHood:"hood", ovRoute:"route", ovFps:"fps", ovRig:"rig"};
+var screenId = "", screenTool = "", screenSpot = {};
+function screenMark(a){
+  document.querySelectorAll("#rail .ri[data-a]").forEach(function(b){ b.classList.toggle("on", b.dataset.a === a); });
+}
+function screenLeave(){
+  var id = screenId; if (!id) return;
+  screenId = "";
+  if (id === "ovRoute") api("/path", {host:"stop"});
+  if (id === "ovTool") toolMode = null;
+  if (id === "ovSpeed" && window.SPD){ clearTimeout(SPD.poll); clearTimeout(SPD.mpoll); }
+  var ov = $(id);
+  ov.classList.remove("show", "screen");
+  screenSpot[id].parentNode.insertBefore(ov, screenSpot[id]);
+}
+function screenShow(id){
+  screenMark(id === "ovTool" ? screenTool : SCREENITEM[id]);
+  if (screenId === id) return;
+  var from = screenId || "board";
+  screenLeave();
+  var ov = $(id);
+  if (!screenSpot[id]){ screenSpot[id] = document.createComment(id); ov.parentNode.insertBefore(screenSpot[id], ov); }
+  document.querySelector(".app").appendChild(ov);
+  ov.classList.add("screen", "show");
+  screenId = id;
+  document.body.classList.add("onscreen");
+  sfx("select");
+  if (!MO.still() && from !== id) ov.firstElementChild.animate([{opacity:0, transform:"translateY(" + MO.px("--sp-8") + "px)"}, {opacity:1, transform:"none"}],
+                                                {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
+}
+function screenBoard(){
+  screenMark("board");
+  if (!screenId) return;
+  screenLeave();
+  document.body.classList.remove("onscreen");
+  sfx("select");
+  if (!MO.still()) $("stage").animate([{opacity:0}, {opacity:1}], {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
+  if (built) layout(order.length);
+}
 function showPanel(id){
+  if (SCREENS.indexOf(id) >= 0) return screenShow(id);
   var i = panels.indexOf(id);
   if (i >= 0 && i === panels.length - 1){ paintBack(); return; }
   if (i >= 0) panels.length = i;
@@ -4428,6 +4482,7 @@ function showPanel(id){
   }
 }
 function hidePanel(id){
+  if (id && id === screenId) return screenBoard();
   if (id === "ovAbout") stopAbout();
   if (id === "ovRoute") api("/path", {host:"stop"});
   var i = panels.indexOf(id);
@@ -4447,7 +4502,7 @@ function hidePanel(id){
     panelOut(id, 0);
   }
 }
-function topPanel(){ return panels[panels.length - 1] || ""; }
+function topPanel(){ return panels[panels.length - 1] || screenId || ""; }
 function paintBack(){
   document.querySelectorAll(".mo .goback").forEach(function(b){ b.remove(); });
   document.querySelectorAll(".mo h2.layered").forEach(function(h){ h.classList.remove("layered"); });
@@ -4616,6 +4671,7 @@ function closeTopPanel(){
 /* size: "side" for one shape shared by every sidebar window and every page an
    open watch opens, so the window never changes size, only what is in it */
 function openTool(title, html, h, kind, head, size){
+  screenTool = kind || "";
   var b = $("tBody"), open = topPanel() === "ovTool", mo = $("ovTool").querySelector(".mo");
   mo.dataset.kind = kind || "";
   $("tHead").innerHTML = head || "";
@@ -4633,6 +4689,13 @@ function closeTool(){
   hidePanel("ovTool");
   toolMode = null;
 }
+/* a small window of its own, so a screen stays exactly as it was under it */
+function openDialog(title, html){
+  swapText($("gTitle"), titleCase(title));
+  $("gBody").innerHTML = html;
+  showPanel("ovDlg");
+}
+function closeDialog(){ hidePanel("ovDlg"); }
 function openPath(){
   var t = cfg[detailKey]; if (!t) return;
   api("/path", {host:t.host}).then(function(){ setTimeout(tick, 300); });
@@ -5200,17 +5263,17 @@ function openDanger(row, d){
 
 var quitting = false;
 function askQuit(){
-  openTool("Quit Nitpick",
+  openDialog("Quit Nitpick",
     '<p class="fnote">This stops the background engine and closes this window. ' +
     'Nothing keeps running afterwards.</p>' +
     '<div class="actions"><button class="btn danger" id="qYes">Quit Nitpick</button>' +
     '<button class="btn" id="qNo">Cancel</button></div>');
   $("qYes").addEventListener("click", doQuit);
-  $("qNo").addEventListener("click", closeTool);
+  $("qNo").addEventListener("click", closeDialog);
 }
 function doQuit(){
   quitting = true;
-  setBody($("tBody"), '<p class="fnote">Stopping...</p>');
+  $("gBody").innerHTML = '<p class="fnote">Stopping...</p>';
   api("/control", {action:"quit"}).catch(function(){});
   /* The engine launched this window and holds its process handle, so it closes
      it from that side. This only shows if it could not - an ordinary browser
@@ -5452,7 +5515,8 @@ $("bPin").addEventListener("click", function(){ setPinned(!pinned); });
 $("rail").addEventListener("click", function(ev){
   var btn = ev.target.closest ? ev.target.closest("[data-a]") : null; if (!btn) return;
   var a = btn.dataset.a;
-  if (a === "events") openEvents();
+  if (a === "board") screenBoard();
+  else if (a === "events") openEvents();
   else if (a === "speed") openSpeed();
   else if (a === "mtu") openMtu(true);
   else if (a === "heat") openHeat();
@@ -5571,6 +5635,8 @@ $("sTry").addEventListener("click", function(){
   beep("bad");
 });
 $("ovSet").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovSet"); });
+$("gClose").addEventListener("click", closeDialog);
+$("ovDlg").addEventListener("click", function(ev){ if (ev.target === this) closeDialog(); });
 /* Under The Hood: a window of its own, opened from the sidebar like the others */
 function openHood(){
   showPanel("ovHood");

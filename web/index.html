@@ -18,10 +18,11 @@
     <button class="rchev" id="bPin" title="Lock the sidebar open" aria-label="Lock the sidebar open" data-lead="Keeps the sidebar open." data-tip="Pins the sidebar open. Otherwise it stays as a thin strip and slides out when your mouse gets near it."></button>
   </div>
   <hr>
+  <button class="ri on" data-a="board" data-lead="Every watch, live." data-tip="The board: every address you watch, tested every second, each with its live chart. Nitpick opens on it."><i class="icn" data-ic="grid"></i><span class="rt"><b>Board</b><small>Every watch, live.</small></span></button>
   <button class="ri" data-a="events" data-lead="Everything that changed, newest first." data-tip="Every moment something changed: a watch stopped answering, came back, or your address book gave a different answer, each with what it means and the way to its watch. Download the whole log as a file from here."><i class="icn" data-ic="pulse"></i><span class="rt"><b>Live Events</b><small>Every change, as it happens.</small></span><em class="evbadge" id="evBadge" aria-label="New problems and recoveries"></em></button>
   <button class="ri" data-a="speed" data-lead="How fast your line is, and what it is good for." data-tip="Download, upload and ping, measured against Cloudflare's free speed test, and whether your line stays usable while something else downloads. Or leave it watching quietly in the background."><i class="icn" data-ic="speed"></i><span class="rt"><b>Speed Test</b><small>How fast, and how steady.</small></span></button>
   <button class="ri" data-a="mtu" data-lead="Finds the biggest packet your line can carry." data-tip="Finds the biggest packet that can reach a server without being chopped up. Too small usually means a VPN or PPPoE is in the way."><i class="icn" data-ic="mtu"></i><span class="rt"><b>Packet Size</b><small>Find your packet limit.</small></span></button>
-  <button class="ri" data-a="route" data-lead="Finds which step along the way is failing." data-tip="Every router between your PC and a watch, each checked once a second, live. The first one that starts losing checks is where the trouble lives. Start it from an open watch with Watch Each Step Live."><i class="icn" data-ic="route"></i><span class="rt"><b>Route</b><small>Every step, live.</small></span></button>
+  <button class="ri" data-a="route" data-lead="Finds which step along the way is failing." data-tip="Every router between your PC and a watch, each checked once a second, live. The first one that starts losing checks is where the trouble lives. Pick the watch on its own screen, or from an open watch's Each Step Live tab."><i class="icn" data-ic="route"></i><span class="rt"><b>Route</b><small>Every step, live.</small></span></button>
   <button class="ri" data-a="heat" data-lead="A whole day, hour by hour." data-tip="Every hour of the last day, coloured by how your connection behaved. Great for proving to your ISP that it is always bad at 9pm."><i class="icn" data-ic="heat"></i><span class="rt"><b>Last 24 Hours</b><small>Today, hour by hour.</small></span></button>
   <button class="ri" data-a="world" data-lead="Are the big game services answering?" data-tip="Steam, Epic, Riot, Battle.net, Xbox, PlayStation and more, each asked from your PC right now, and Valve's game relays around the world with your ping to each."><i class="icn" data-ic="globe"></i><span class="rt"><b>Game Servers</b><small>Around the world, right now.</small></span></button>
   <button class="ri" data-a="conns" data-lead="Which programs on this PC are using the internet." data-tip="Every program on your PC that is connected to something on the internet right now, and what it is connected to. You can start watching any of those addresses."><i class="icn" data-ic="conns"></i><span class="rt"><b>What's Online</b><small>Programs using your line.</small></span></button>
@@ -390,6 +391,12 @@
 <div class="ov" id="ovTool"><div class="mo">
   <h2><span class="ttl" id="tTitle"></span><div class="thead2" id="tHead"></div><button class="x" id="tClose" title="Close" aria-label="Close"></button></h2>
   <div id="tBody"></div>
+</div></div>
+
+<!-- a small window over whatever screen is showing: a check's details, or quitting -->
+<div class="ov" id="ovDlg"><div class="mo" style="width:min(640px,94vw)">
+  <h2><span class="ttl" id="gTitle"></span><button class="x" id="gClose" title="Close" aria-label="Close"></button></h2>
+  <div id="gBody"></div>
 </div></div>
 
 <script src="nit-shape.js"></script>

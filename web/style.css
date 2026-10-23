@@ -74,7 +74,7 @@ input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number
 .rail::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:var(--sk-grain,none)}
 /* the look's rim: a thin band of light inside the edge of the sidebar, every
    watch and every window, in place of a border (--sk-rim; none in most looks) */
-:is(.rail,#cards > .card:not(.open),.card.cghost)::after,:is(.sheet,.card.open) > .g-edge{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+:is(.rail,#cards > .card:not(.open),.card.cghost,.app > .ov.screen > .mo)::after,:is(.sheet,.card.open) > .g-edge{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
   padding:var(--glass-rim-w);background:var(--sk-rim,none);box-shadow:var(--sk-rimline,none);
   mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude} /* raw-ok: a mask, only its alpha counts */
 body.pinned .rail{background:var(--sk-railface,var(--sk-cardbg,var(--panel)))}
@@ -163,6 +163,69 @@ body.posterview .poster::after{opacity:0}
   padding:var(--sk-pad,var(--sp-16));transition:margin-left var(--dur-move) var(--ease)}
 /* the boxes, the whole width of the board */
 .stage{flex:1;min-height:0;display:flex;gap:var(--board-gap)}
+/* ---- a screen (app.js, "screens") ----
+   It takes the board's place beside the sidebar, at the board's own edges:
+   one solid surface, the look's face, rim and grain, its window's title row
+   at its top and no way to close it, since the sidebar is the way out. The
+   board's own controls in the header wait until the board is back. */
+body.onscreen .stage{display:none}
+body.onscreen header .hacts{visibility:hidden}
+.app > .ov.screen{position:relative;inset:auto;z-index:auto;display:flex;flex:1;min-height:0;align-items:stretch;justify-content:stretch}
+.app > .ov.screen > .mo{position:relative;flex:1;min-width:0;width:auto !important;height:auto !important;max-height:none;
+  border-radius:var(--sk-rad,var(--r-lg));background:var(--sk-grain,none),var(--sk-cardbg,var(--panel));border:var(--sk-cardborder,var(--act-border));
+  box-shadow:var(--sk-cardshadow,var(--sk-noshadow))}
+.app > .ov.screen > .mo h2 .x{display:none}
+/* each screen laid out for the room it has: side by side when the screen
+   is wide, one column when it is not (the screen is the container) */
+.app > .ov.screen{container:scr / inline-size}
+.app > .ov.screen .mo .mbi{min-height:100%}
+@container scr (min-width:900px){
+  /* Live Events: its totals and filters down the left, every event filling the right */
+  .ov.screen > .mo.evwin{display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,3fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:var(--sp-32)}
+  .ov.screen > .mo.evwin > h2{grid-column:1 / -1}
+  .ov.screen .evstats{grid-column:1;grid-row:2;grid-template-columns:minmax(0,1fr)}
+  .ov.screen .evbar{grid-column:1;grid-row:3;align-self:start;flex-direction:column;align-items:stretch;gap:var(--sp-16);margin:var(--sp-24) 0 0}
+  .ov.screen .evbar .seg{align-self:flex-start}
+  .ov.screen .evlist{grid-column:2;grid-row:2 / 4;margin-top:var(--sp-8)}
+  /* Packet Size: what it found down the left, the four sizes filling the right */
+  .ov.screen .mtu{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);gap:var(--sp-32) var(--sp-48)}
+  .ov.screen .mtuhero{grid-column:1;grid-row:1;grid-template-columns:minmax(0,1fr);gap:var(--sp-24)}
+  .ov.screen .mtuscale{grid-column:1;grid-row:2}
+  .ov.screen .mtuwhy{grid-column:1;grid-row:3;align-self:end}
+  .ov.screen .mtupick{grid-column:2;grid-row:1 / 4}
+  .ov.screen .mtusizes{flex:1;grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* What's Online: the programs in as many columns as fit */
+  .ov.screen .mo[data-kind="conns"] :is(#tBody:not(:has(> .swap-new)),#tBody > .swap-new){display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));align-content:start;column-gap:var(--sp-24)}
+  .ov.screen .mo[data-kind="conns"] :is(.fnote,.cnotes){grid-column:1 / -1}
+  /* Route: every watch to pick from down the left, its route filling the right */
+  .ov.screen .rtwrap{grid-template-columns:minmax(220px,1fr) minmax(0,3fr)}
+  .ov.screen .rtws{flex-direction:column;flex-wrap:nowrap}
+}
+/* narrow, a speed test's four uses go two by two */
+@container scr (max-width:820px){ .ov.screen .spgrades{grid-template-columns:repeat(2,minmax(0,1fr))} }
+/* a screen whose page heads itself: no second title over it */
+.app > .ov.screen > .mo.solo > h2{display:none}
+/* the rest fill whatever width they have */
+.ov.screen .wgrid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.ov.screen .wrelays{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.ov.screen .tiles{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.ov.screen .hdrow{max-height:none}
+/* Route's own picker: every watch on the board, the one followed marked */
+.rtwrap{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-24) var(--sp-32);flex:1;min-height:0;align-items:start}
+.rtpick{display:flex;flex-direction:column;gap:var(--sp-8);min-width:0}
+.rtws{display:flex;flex-wrap:wrap;gap:var(--sp-4)}
+.rtw{display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--sp-4) / 2);min-width:0;padding:calc(var(--sp-8) - var(--bw-1)) calc(var(--sp-16) - var(--bw-1));
+  border-radius:var(--r-md);border:var(--act-border);text-align:left;color:var(--mute)}
+.rtw b{color:var(--txt);font-weight:inherit;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtw small{color:var(--dim);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtw.on{background-image:linear-gradient(var(--hoverLayer),var(--hoverLayer));box-shadow:inset var(--bw-2) 0 0 var(--txt)}
+.rtmain{min-width:0;display:flex;flex-direction:column}
+/* Your PC: every check a card with its reason and its steps, as many across as fit */
+.nlist.rgcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:var(--sp-8);align-items:start}
+.rgcards .rgwhy{color:var(--mute);margin-top:var(--sp-8)}
+.rgfix{display:flex;flex-direction:column;gap:var(--sp-4);margin-top:var(--sp-16)}
+.rgfix b{color:var(--txt);font-weight:var(--t-subheading-weight);margin-top:var(--sp-8)}
+.rgfix p{color:var(--mute)}
 .stage > .grid{flex:1;min-width:0}
 body.pinned .app{margin-left:calc(var(--railOpen) + var(--board-gap))}
 header{flex:none;display:flex;align-items:center;gap:0;min-height:0;min-width:0;container:hdr / inline-size}
@@ -2218,12 +2281,12 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
    else. Anything that only shows has no edge at all, and nothing about it
    changes under the pointer. */
 :is(.rail .ri,.rchev,.hicon,.hsplit button,#cards > .card:not(.open),.edit,.tb,.rtrack,.rticks button,.sw2,.mo .x,.dclose,.mo h2 .goback,.btn,.minibtn,
-  .addbtn,.nadd,.aadd,.achip,.acatb,.lreg,.seg button,.selbtn,.bxchip,.sktile,.gtheme,.setnav button,.htabs button,.dtabs button,.mtusz,.relhead,
+  .addbtn,.nadd,.aadd,.achip,.acatb,.lreg,.seg button,.selbtn,.bxchip,.sktile,.gtheme,.setnav button,.htabs button,.dtabs button,.mtusz,.relhead,.rtw,
   .nrow.hot,.srow.hot,.evopen,.abcopy,.ablink,.whandle,.wbell,.wedit,.wrm,.mopt,.cty,.gpost,.wspot,.wpicked,.wmine:not(:disabled),.planet,.wbox,.wskip,.dbox,.mbub .asks button,
   .whylink,.asknote .aqlink,.evact):not([disabled],.off,.have,.got){cursor:pointer}
 .whandle{cursor:grab}
 :is(.rail .ri,.hicon,.hsplit button,.edit,.tb,.rticks button,.mo .x,.dclose,.mo h2 .goback,.btn,.minibtn,.addbtn,.nadd,.aadd,.achip,.acatb,.lreg,
-  .seg button,.selbtn,.ndrum,.bxchip,.sktile,.gtheme,.setnav button,.htabs button,.dtabs button,.mtusz,.relhead,.nrow.hot,.srow.hot,.evopen,.abcopy,.ablink,.cp,
+  .seg button,.selbtn,.ndrum,.bxchip,.sktile,.gtheme,.setnav button,.htabs button,.dtabs button,.mtusz,.relhead,.rtw,.nrow.hot,.srow.hot,.evopen,.abcopy,.ablink,.cp,
   .whandle,.wbell,.wedit,.wrm,.mopt,.cty,.gpost,.wspot,.wpicked,.wmine:not(:disabled),.planet,.wbox,.wskip,.dbox,.mbub .asks button,.whylink,.asknote .aqlink,.evact,
   .form input,.form select,.asearch,.wsearch input,.sw2 .tg):not([disabled],.off,.have,.got):hover,
 .sw2:not(.off):hover .tg{background-image:linear-gradient(var(--hoverLayer),var(--hoverLayer)) !important}
@@ -2297,7 +2360,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
 :root:not([data-skin]) header{text-shadow:0 1px 2px rgba(1,4,9,.55)}
 :root:not([data-skin]) .hoodwin .nlist{row-gap:0}
 /* its watches' corners: the sample's, at any size of watch */
-:root:not([data-skin]) :is(#cards > .card,.card.cghost),[data-skinprev="glass"] .skcard{border-radius:var(--r-win)}
+:root:not([data-skin]) :is(#cards > .card,.card.cghost,.app > .ov.screen > .mo),[data-skinprev="glass"] .skcard{border-radius:var(--r-win)}
 
 :root:not([data-skin]) .card.open .tag{background:var(--panel)}
 :root:not([data-skin]) .hop .node{background:var(--elev)}
