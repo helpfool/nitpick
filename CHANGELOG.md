@@ -7,6 +7,22 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.15.0 — Solid glass, a rim for an edge, and a preview that shows the window
+
+- Only your desktop shows through Nitpick, and only behind the whole
+  window, as a hint. The sidebar, the watches, every window and an open
+  watch are solid and never show the rest of Nitpick through themselves,
+  so nothing flashes behind a watch as it opens.
+- The sidebar is solid whether it is folded, slid out or pinned.
+- Watches, windows and the sidebar have no border any more. A thin rim of
+  light inside the edge marks it instead. Hovering a watch only changes its
+  colour. Buttons keep their edge.
+- Hovering Nitpick in the taskbar shows the window as it looks, whether or
+  not it is in front, with no loading picture.
+- Growing the window by a corner no longer draws a line or a box across
+  the watches.
+- Nothing behind an open window is blurred any more; it only goes dark.
+
 ## 2.14.1 — A solid sidebar, and updates that wait for you
 
 - The sidebar is solid again: the same colours, with nothing of the
