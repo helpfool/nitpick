@@ -919,12 +919,27 @@ line of its own just under it, with its answers, and stays until answered.
 
 The things on the board are **watches**: what they watch today is an address,
 and the word holds when they watch a program too. They have the board to
-themselves. Live Events is a window the sidebar opens, like every other: what
-the session adds up to, a filter, then every moment newest first as a strip
-of its own, with the way to its watch; it downloads the whole log as JSON, and
-an open watch saves its own log the same way. A count on its sidebar entry
-says how many problems and recoveries came in since it was last open. Under
-Route, FPS and Your PC are windows of their own in the sidebar; Steam's relays, ranked by your ping, are part of Game Servers. Under The Hood is a window the sidebar opens, like the speed test, with its four checks (Address Book, Steam Answers, Spikes, Connection) as a row of
+themselves, on the board, the first screen and the one Nitpick opens on.
+**Every sidebar item above What's New is a screen of its own**: chosen, it
+takes the board's place beside the sidebar, one solid surface at the board's
+own edges, and its data fills it; one screen shows at a time and the sidebar
+stays on every one, with Board at its top to come back. The header keeps the
+readings and mute; the board's own controls wait for the board. About,
+Settings and What's New still open as windows over whatever screen is
+showing, and so does an open watch, with its tabs and its fixed size. Each
+screen is laid out for its room, side by side when it is wide and in one
+column when it is not: Live Events has what the session adds up to and its
+filter down the left and every moment, newest first, filling the right, with
+the way to its watch; it downloads the whole log as JSON, and an open watch
+saves its own log the same way. A count on its sidebar entry says how many
+problems and recoveries came in since it was last open. Packet Size has what
+it found down the left and the four sizes filling the right; Route picks its
+own watch from a list of every watch on the board and follows it; What's
+Online flows its programs into as many columns as fit; Your PC shows every
+check with its reason and its steps; Last 24 Hours stretches its hours to
+the whole screen. Steam's relays, ranked by your ping, are part of Game
+Servers. Under The Hood keeps its four checks (Address Book, Steam Answers,
+Spikes, Connection) as a row of
 tabs, each page saying first what that check is and when to look at it. The
 header's main button is one surface in two halves split by a hairline:
 **Watches** opens the Watches window, and its **plus** adds one at once. In
@@ -1107,7 +1122,7 @@ only while its content is taller than it; a dialog a few pixels over grows
 past its cap while the window has room. Nothing ever shows a scrollbar (see
 No scrollbars, below).
 
-**The sidebar's windows share one size**, `--sidew` by `--sideh`. **Windows with
+**Windows with
 content that arrives later keep one height.** Settings is as
 tall as its tallest group; the speed test, the packet size test, the last
 24 hours and the connections each open at the height of their finished
