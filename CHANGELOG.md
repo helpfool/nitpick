@@ -7,6 +7,20 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.16.0 — Every sidebar item is a screen of its own
+
+- Live Events, Speed Test, Packet Size, Route, Last 24 Hours, Game Servers,
+  What's Online, FPS, Your PC and Under The Hood each open as a full screen
+  in the board's place, beside the sidebar. One shows at a time. Board, at
+  the top of the sidebar, brings your watches back; Nitpick opens on them.
+- Each screen is laid out for the room it has: side by side when the window
+  is wide, one column when it is not.
+- Route has its own list of your watches: pick one and it follows the way
+  to it. An open watch's Each Step Live tab still does the same.
+- Your PC shows every check with its reason and exactly what to do.
+- About, Settings and What's New still open as windows, and an open watch
+  still opens over whatever screen is showing.
+
 ## 2.15.0 — Solid glass, a rim for an edge, and a preview that shows the window
 
 - Only your desktop shows through Nitpick, and only behind the whole
