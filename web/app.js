@@ -226,7 +226,7 @@ function paintPoster(){
       if (el._want !== url) return;
       el.style.setProperty("--poster", 'url("' + src + '")');
       posterImg = img; img._url = url;
-      requestAnimationFrame(function(){ el.classList.add("ready"); glassRest(MO.ms("--dur-enter")); bakePoster(); });
+      requestAnimationFrame(function(){ el.classList.add("ready"); bakePoster(); });
     };
     if (fallback) img.onerror = function(){ if (el._want === url) load(fallback); };
     img.src = src;
@@ -250,12 +250,6 @@ var DRIFTMS = 500;
     var x = Math.sin(t * TAU / 240) * w * 0.012, y = Math.sin(t * TAU / 170) * w * 0.006, k = 1.035 + 0.012 * Math.sin(t * TAU / 310);
     posterDrift = {x:+x.toFixed(2), y:+y.toFixed(2), k:+k.toFixed(4)};
     el.style.setProperty("--drift", "translate(" + posterDrift.x + "px," + posterDrift.y + "px) scale(" + posterDrift.k + ")");
-    /* the glass follows once the background has moved a pixel under it */
-    var g = glassAt0, far = Math.abs(posterDrift.x - g.x) + Math.abs(posterDrift.y - g.y) + Math.abs(posterDrift.k - g.k) * innerWidth / 2;
-    if (far >= 1){ glassAt0 = posterDrift; glassPlace(); }
-    /* well away from where it was frosted, it is frosted again, so the fade over the picture stays where it is */
-    var b = glassDrift;
-    if (Math.abs(posterDrift.x - b.x) + Math.abs(posterDrift.y - b.y) > 12 || Math.abs(posterDrift.k - b.k) > 0.008) glassBake();
   }, DRIFTMS);
 })();
 
@@ -297,19 +291,14 @@ function bakeDone(el, img, c){
       if (!el.querySelector(".pbake")){ var i = document.createElement("i"); i.className = "pbake"; el.insertBefore(i, el.firstChild); }
       el.classList.add("baked");
       if (was) setTimeout(function(){ URL.revokeObjectURL(was); }, 2000);
-      glassBake();
     });
   } catch(e){}
 }
 
-/* ---- Iris Valmont's glass, frosted once ----
-   What a glass surface shows through itself is the background, frosted. That
-   is drawn once into a plate, the background composed as the page composes
-   it and put through the glass's own filter, and each surface shows the part
-   of the plate it sits on. The plate is redrawn only when the background
-   moves (its drift, twice a second) or changes. A surface over something that
-   moves, a watch picked up or the sidebar opened over the board, and every
-   surface in poster view, frost live as before. */
+/* ---- the glass ----
+   Only the desktop shows through, behind the whole window, and Windows draws
+   that blur. Every surface inside the window is solid: nothing of Nitpick is
+   frosted or shown through another part of it. */
 /* any CSS colour as [r, g, b, a], whatever form the browser writes it in */
 var rgbCtx = Object.assign(pic(), {width:1, height:1}).getContext("2d", {willReadFrequently:true});
 function rgbOf(css){
@@ -317,148 +306,7 @@ function rgbOf(css){
   var d = px("rgb(from " + css + " r g b / 1)"), a = px("rgb(from " + css + " calc(alpha * 255) 0 0)")[0];
   return [d[0], d[1], d[2], a / 255];
 }
-var GLASSQ = 0.25, GLASSEL = ".rail, #cards > .card", glassUrl = {}, glassGrain = null, glassAt = 0, glassBusy = false, glassDrift = {x:0, y:0, k:1}, glassAt0 = {x:0, y:0, k:1}, GLASSPAD = 64;
 (function(){
-  var g = MO.tok("--grain").match(/url\("?(.*?)"?\)$/);
-  if (g){ glassGrain = new Image(); glassGrain.src = g[1]; }
-})();
-/* poster view, or the background fading: live until it has settled */
-function glassRest(ms){ glassAt = Math.max(glassAt, performance.now() + ms); setTimeout(glassMode, ms + 30); }
-function glassWanted(){ return skinNow() === "glass" && !document.body.classList.contains("posterview"); }
-function glassMode(){
-  var on = glassWanted() && !!glassUrl.glass && performance.now() >= glassAt;
-  document.body.classList.toggle("gplate", on);
-  if (on) glassPlace();
-}
-/* the background as the page composes it, at q of the layout's pixels */
-function backRaw(q){
-  var W = innerWidth, H = innerHeight, w = Math.round(W * q), h = Math.round(H * q);
-  var po = $("poster"), pb = posterCanvas, cs = getComputedStyle(po);
-  var raw = pic(); raw.width = w; raw.height = h;
-  var r = raw.getContext("2d", PICFINE);
-  r.fillStyle = getComputedStyle(document.body).backgroundColor; r.fillRect(0, 0, w, h);
-  if (pb && po.classList.contains("baked") && po.classList.contains("ready")){
-    /* the poster as a group: its picture where the drift has it, then the fade over it */
-    var grp = pic(); grp.width = w; grp.height = h;
-    var g = grp.getContext("2d", PICFINE), pad = MO.px("--sp-64"), d = posterDrift;
-    g.setTransform(q * d.k, 0, 0, q * d.k, q * (W / 2 + d.x - d.k * W / 2), q * (H / 2 + d.y - d.k * H / 2));
-    g.drawImage(pb, -pad, -pad, W + 2 * pad, H + 2 * pad);
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    var pr = document.createElement("i"); po.appendChild(pr); pr.style.color = "var(--fade)";
-    var fc = rgbOf(getComputedStyle(pr).color), f = fc.slice(0, 3).join(","); pr.remove();
-    var veil = parseFloat(cs.getPropertyValue("--veil")) / 100 || 0;
-    var ramp = function(x0, y0, x1, y1, stops){
-      var gr = g.createLinearGradient(x0, y0, x1, y1);
-      stops.forEach(function(s){ gr.addColorStop(s[0], "rgba(" + f + "," + s[1] * fc[3] + ")"); });
-      g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    };
-    /* the stops of .poster::after, bottom layer first */
-    ramp(0, 0, w, 0, [[0, .72], [.30, 0], [.70, 0], [1, .72]]);
-    ramp(0, 0, 0, h, [[0, .84], [.24, .66], [.55, .80], [.92, 1], [1, 1]]);
-    if (veil){ g.fillStyle = "rgba(" + f + "," + veil * fc[3] + ")"; g.fillRect(0, 0, w, h); }
-    if (glassGrain && glassGrain.complete && glassGrain.naturalWidth){
-      var gt = pic(), n = Math.max(1, Math.round(128 * q));
-      gt.width = gt.height = n; gt.getContext("2d", PIC2D).drawImage(glassGrain, 0, 0, n, n);
-      g.fillStyle = g.createPattern(gt, "repeat"); g.fillRect(0, 0, w, h);
-    }
-    r.drawImage(grp, 0, 0);
-    grp.width = 0;
-  }
-  return raw;
-}
-/* a picture put through a glass filter, its edges carried on past the window as the backdrop's own blur reads them */
-function frostOf(raw, blur, extra){
-  var w = raw.width, h = raw.height, b = blur, m = Math.ceil(b * 3), P = pic(); P.width = w + 2 * m; P.height = h + 2 * m;
-  var p = P.getContext("2d", PIC2D);
-  p.drawImage(raw, m, m);
-  p.drawImage(raw, 0, 0, 1, h, 0, m, m, h); p.drawImage(raw, w - 1, 0, 1, h, w + m, m, m, h);
-  p.drawImage(P, 0, m, w + 2 * m, 1, 0, 0, w + 2 * m, m); p.drawImage(P, 0, h + m - 1, w + 2 * m, 1, 0, h + m, w + 2 * m, m);
-  var O = pic(); O.width = P.width; O.height = P.height;
-  var o = O.getContext("2d", PIC2D);
-  o.filter = "blur(" + b + "px)" + (extra || "");
-  o.drawImage(P, 0, 0);
-  var out = pic(); out.width = w; out.height = h;
-  out.getContext("2d", PIC2D).drawImage(O, m, m, w, h, 0, 0, w, h);
-  P.width = O.width = 0;   /* scratch pictures give their memory back now, not at the next collection */
-  return out;
-}
-function glassFilter(){ return " saturate(" + MO.tok("--glass-sat") + ") brightness(" + MO.tok("--glass-bright") + ") contrast(" + MO.tok("--glass-contrast") + ")"; }
-function glassBake(){
-  if (!glassWanted() || sizing || glassBusy) return;
-  var q = GLASSQ;
-  glassDrift = glassAt0 = posterDrift;
-  var raw = backRaw(q);
-  var kinds = {glass:MO.px("--glass-blur")}, left = 0;
-  glassBusy = true;
-  Object.keys(kinds).forEach(function(k){
-    var f = frostOf(raw, kinds[k] * q, glassFilter()), m = Math.round(GLASSPAD * q), w = f.width, h = f.height;
-    /* a margin round it, the edges carried on, so the plate still covers the window as the drift moves it */
-    var out = pic(); out.width = w + 2 * m; out.height = h + 2 * m;
-    var o = out.getContext("2d", PIC2D);
-    o.drawImage(f, m, m);
-    o.drawImage(f, 0, 0, 1, h, 0, m, m, h); o.drawImage(f, w - 1, 0, 1, h, w + m, m, m, h);
-    o.drawImage(out, 0, m, w + 2 * m, 1, 0, 0, w + 2 * m, m); o.drawImage(out, 0, h + m - 1, w + 2 * m, 1, 0, h + m, w + 2 * m, m);
-    f.width = 0;
-    left++;
-    try {
-      out.toBlob(function(bl){
-        out.width = 0;
-        if (bl){
-          var was = glassUrl[k]; glassUrl[k] = URL.createObjectURL(bl);
-          document.documentElement.style.setProperty("--gplate-" + k, 'url("' + glassUrl[k] + '")');
-          if (was) setTimeout(function(){ URL.revokeObjectURL(was); }, 2000);
-        }
-        if (!--left){ glassBusy = false; glassMode(); glassPlace(true); }
-      });
-    } catch(e){ if (!--left) glassBusy = false; }
-  });
-}
-/* where the plate lies on screen: frosted with the background where glassDrift had it, moved and scaled by the drift since */
-function glassBox(){
-  var d0 = glassDrift, d = posterDrift, k = d.k / d0.k, cx = innerWidth / 2, cy = innerHeight / 2, P = GLASSPAD;
-  return {x:cx + d.x - k * (cx + d0.x + P), y:cy + d.y - k * (cy + d0.y + P), w:k * (innerWidth + 2 * P), h:k * (innerHeight + 2 * P)};
-}
-/* each surface shows the plate where it is on screen, through any scale it is under */
-function glassPlace(){
-  if (!document.body.classList.contains("gplate") || sizing) return;
-  var B = glassBox(), ox = B.x, oy = B.y, pw = B.w, ph = B.h;
-  document.querySelectorAll(GLASSEL).forEach(function(el){
-    var w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) return;
-    var r = el.getBoundingClientRect(), sx = r.width / w, sy = r.height / h;
-    var at = ((ox - r.left) / sx).toFixed(2) + "px " + ((oy - r.top) / sy).toFixed(2) + "px", sz = (pw / sx).toFixed(2) + "px " + (ph / sy).toFixed(2) + "px";
-    if (el._gp === at + sz) return;
-    el._gp = at + sz; el.style.setProperty("--gpos", at); el.style.setProperty("--gsize", sz);
-  });
-}
-/* while a surface is moving, frame by frame */
-var glassUntil = 0, glassLoop = false;
-function glassFollow(ms){
-  if (!document.body.classList.contains("gplate")) return;
-  glassUntil = Math.max(glassUntil, performance.now() + ms);
-  if (glassLoop) return;
-  glassLoop = true;
-  requestAnimationFrame(function f(){
-    glassPlace();
-    if (performance.now() < glassUntil) requestAnimationFrame(f); else glassLoop = false;
-  });
-}
-(function(){
-  var a0 = Element.prototype.animate;
-  Element.prototype.animate = function(){
-    var a = a0.apply(this, arguments);
-    if (document.body.classList.contains("gplate") && (this.matches(GLASSEL) || this.querySelector(GLASSEL))){
-      var end = a.effect.getComputedTiming().endTime;
-      if (isFinite(end)) glassFollow(end + 50);
-    }
-    return a;
-  };
-  document.addEventListener("transitionrun", function(ev){
-    var t = ev.target;
-    if (!t.matches || ev.pseudoElement || t.classList.contains("app") && ev.propertyName === "transform") return;
-    if (/^(transform|translate|scale|width|height|left|top|margin-left)$/.test(ev.propertyName) && (t.matches(GLASSEL) || t.querySelector(GLASSEL))) glassFollow(1000);
-  });
-  document.addEventListener("transitionend", function(ev){ if (ev.target.classList && ev.target.classList.contains("app")) glassPlace(); });
-  try { var ro = new ResizeObserver(function(){ whenSized("glass", glassPlace); }); [".app", ".stage", "#cards", ".dock", "header"].forEach(function(q){ var e = document.querySelector(q); if (e) ro.observe(e); }); } catch(e){}
   try {
     var wasPv = false;
     new MutationObserver(function(){
@@ -466,16 +314,10 @@ function glassFollow(ms){
       if (pv === wasPv) return;
       wasPv = pv;
       var po = $("poster");
-      if (pv){ po.classList.add("live"); glassMode(); return; }
-      glassBake(); glassRest(MO.ms("--dur-data"));
+      if (pv){ po.classList.add("live"); return; }
       setTimeout(function(){ if (!document.body.classList.contains("posterview")) po.classList.remove("live"); }, MO.ms("--dur-data") + 30);
     }).observe(document.body, {attributes:true, attributeFilter:["class"]});
   } catch(e){}
-  /* the sidebar opened over the board shows the board through it, live, until it has folded back */
-  var rail = $("rail");
-  rail.addEventListener("pointerenter", function(){ if (!document.body.classList.contains("pinned") && !rail.classList.contains("nohover")) rail.classList.add("glive"); });
-  rail.addEventListener("transitionend", function(ev){ if (ev.propertyName === "width" && !rail.matches(":hover")) rail.classList.remove("glive"); });
-  rail.addEventListener("pointerleave", function(){ setTimeout(function(){ if (!rail.matches(":hover") && rail.offsetWidth <= MO.px("--railw") + 1) rail.classList.remove("glive"); }, MO.ms("--dur-move") + 60); });
 })();
 function charBg(){ return window.SKINS && BGOK[skinNow()] ? skinBg(skinOf(skinNow())) : ""; }
 /* whatever is behind the board, a poster, a character's own background or
@@ -4399,7 +4241,7 @@ function panelLabel(id){
 var sheet = document.createElement("div");
 sheet.className = "sheet"; sheet.setAttribute("aria-hidden", "true");
 /* the glass's layers, back to front; an open watch carries the same ones (style.css) */
-function glassLayers(){ return ["shadow", "base", "tint", "plate", "sheen", "edge", "grain", "solid"].map(function(k){ return '<i class="gl g-' + k + '"></i>'; }).join(""); }
+function glassLayers(){ return ["shadow", "base", "sheen", "edge", "grain", "solid"].map(function(k){ return '<i class="gl g-' + k + '"></i>'; }).join(""); }
 sheet.innerHTML = glassLayers();
 document.body.appendChild(sheet);
 var sheetAnim = 0, sheetFor = "";
@@ -5904,7 +5746,6 @@ function winPaint(s){
   document.body.classList.toggle("winmax", !!s.max);
   var had = document.documentElement.hasAttribute("data-winglass");
   if (s.glass) document.documentElement.dataset.winglass = ""; else delete document.documentElement.dataset.winglass;
-  if (had !== !!s.glass && window.SKINS) glassBake();
   $("wctl").hidden = !s.framed;
   if (was !== !!s.max || !$("wcMax").dataset.set){
     $("wcMax").dataset.set = "1";
@@ -6003,7 +5844,6 @@ window.winSizing = function(on){
   if (on) return;
   var jobs = sizedJobs; sizedJobs = new Map();
   jobs.forEach(function(fn){ try { fn(); } catch(e){} });
-  glassPlace();
   /* the readings held while the mouse was down land now, all at once */
   if (sizedData){ var d = sizedData; sizedData = null; render(d); }
 };

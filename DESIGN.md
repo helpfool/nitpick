@@ -870,23 +870,28 @@ product. A dialog opened from another one gets a 32px back control on its
 title line, and the name of where it goes back to sits above the title as a
 label.
 
-One glass and one colour cover every surface: the watches, the sidebar in
-every state, every popover, every window and an open watch. The face
-(`--glass-face`) is lighter at the top than the bottom, at 0.80 and 0.70, so
-over a dark backdrop it reads as exactly #111720 to #0a0e14 and what is behind
-shows through a little. Over it, the 4% grain (`--grain`); for an edge, only
-the faint ring (`--glass-ring`, 0.07), never a frame round a fill. The
-sidebar alone is opaque (`--sk-railface`, `--glass-body`): the same colours,
-with nothing of the desktop through it. Folded, open or pinned it keeps that
-one face: nothing changes colour under the pointer. A window adds a strong black shadow
-(`--glass-shadow`), a sheen of 0.015 that follows the pointer, a top edge
-light of 0.14 and a bounce of 0.10 along the bottom edge, and 28px corners
-(`--r-win`). `--glass-body` is the solid fallback, kept for where nothing may
-show through. There is no chromatic rim and no coloured glow. Nothing in it
-clips: each layer rounds itself, and the window fades by its layers at a fixed
-size. Behind anything open the whole screen goes dark (`--ovBg`, black at 85%)
-and soft (`--ov-blur`), live: no picture of the page stands in for it. The
-download page's own window still frosts, with the blur
+Only the desktop shows through, and only behind the whole window. Windows
+blurs it, and the page lays its own dark over it (`--glass-window`, 0.86), so
+something is plainly behind the window but never readable. While the
+window is dragged to size that dark is solid (`--glass-window-held`), because
+Windows' blur falls behind the moving edge. The taskbar preview and Peek are
+Windows' own picture of the window, so they show it as it is. Every surface
+inside the window, the sidebar in every state, the watches, every window, an
+open watch and every popover, is solid (`--glass-body`, #111720 to #0a0e14)
+with the 4% grain (`--grain`) over it, and shows nothing of Nitpick through
+itself: nothing inside the window is blurred or frosted from another part of
+it, and nothing behind an open window is blurred either (`--ovBg`, black at
+85%, no blur). That is what kept 4K fast, the sidebar from showing the
+watches and an opening watch from flashing. A container's edge is the rim
+(`--glass-rim`, 4px, `--glass-rim-w`): a thin band of light inside the edge,
+brightest along the top left, with a faint hairline at its outer edge. It has
+no border at all, and hovering a watch changes its colour and nothing else.
+Buttons keep their edge (Clickable or not, below). A window adds a strong
+black shadow (`--glass-shadow`), a sheen of 0.015 that follows the pointer and
+28px corners (`--r-win`). There is no chromatic rim and no coloured glow.
+Nothing in it clips: each layer rounds itself, and the window fades by its
+layers at a fixed size. The download page's own window still frosts, with
+the blur
 and the two masked passes (`--glass-frost`, `--glass-mask-1`, `--glass-mask-2`).
 
 ## Alerts

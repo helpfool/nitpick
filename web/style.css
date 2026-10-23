@@ -11,7 +11,6 @@
   --rsize:48px; --rfree:84px; --rpad:64px;   /* rpad: canvas overhang, so the glow never meets an edge */
   --logo:url("logo.svg");
   --sk-noshadow:0 0 transparent;       /* a shadow that is none, but can stand in a list */
-  --ov-blur:12px;
   --sk-shine:color-mix(in srgb,var(--txt) 7%,transparent);   /* a loading placeholder's travelling light: all but invisible */                       /* behind anything open, softened past reading */
   --poster-blur:36px;                  /* behind the watches the picture is colour and light, not a scene */
 }
@@ -73,6 +72,11 @@ input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number
 .rail:not(.nohover):hover,body.pinned .rail{width:var(--railOpen)}
 /* the look's grain, over the sidebar's face as over every other surface */
 .rail::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:var(--sk-grain,none)}
+/* the look's rim: a thin band of light inside the edge of the sidebar, every
+   watch and every window, in place of a border (--sk-rim; none in most looks) */
+:is(.rail,#cards > .card:not(.open),.card.cghost)::after,:is(.sheet,.card.open) > .g-edge{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  padding:var(--glass-rim-w);background:var(--sk-rim,none);box-shadow:var(--sk-rimline,none);
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude} /* raw-ok: a mask, only its alpha counts */
 body.pinned .rail{background:var(--sk-railface,var(--sk-cardbg,var(--panel)))}
 /* opened over the board it lifts, as a panel picked up does, on a surface of its own */
 body:not(.pinned) .rail:not(.nohover):hover{background:var(--sk-railface,var(--sk-liftbg,var(--sk-cardopen,var(--elev))));box-shadow:var(--sk-cardshadow,var(--sk-noshadow)),var(--sk-lift,var(--lift))}
@@ -258,16 +262,13 @@ body.sizing .poster{right:auto;bottom:auto;width:var(--szw);height:var(--szh)}
 /* each chart is stretched to its watch while the window is dragged to size, and drawn again once it is let go */
 body.sizing .spark canvas.line{width:100% !important;height:100% !important}
 
-/* Iris Valmont, over the desktop: the window's own glass is the only
-   background (nitpick.py, frame_glass); the watches sit straight on it. Where
-   Windows cannot, the attribute never arrives and the page stays solid */
-:root[data-winglass] body{background:transparent}
-/* glass over the background shows its part of the plate frosted once (app.js, glassBake) */
-body.gplate :is(.rail:not(.glive),#cards > .card:not(.lifted,.piled,.carried,.leaving)){
-  backdrop-filter:none;background-image:var(--sk-cardbg),var(--gplate-glass);background-position:0 0,var(--gpos,0 0);
-  background-size:auto,var(--gsize,100vw 100vh);background-repeat:repeat,no-repeat;background-origin:padding-box,border-box}
-/* a sidebar with a face of its own keeps it over the plate: nothing behind shows through */
-body.gplate #rail.rail:not(.glive){background-image:var(--sk-railface,var(--sk-cardbg)),var(--gplate-glass)}
+/* Iris Valmont, over the desktop: the window's own glass is the only thing
+   that shows through (nitpick.py, frame_glass), and the page lays its own dark
+   over it so the desktop is a hint. Where Windows cannot, the attribute never
+   arrives and the page stays solid */
+:root[data-winglass] body{background:var(--glass-window)}
+/* dragged to size, Windows' blur falls behind the window's edge; nothing of it shows until it is let go */
+:root[data-winglass] body.sizing{background:var(--glass-window-held)}
 
 /* ---------------- cards ---------------- */
 .grid{display:grid;gap:var(--board-gap);min-height:0;position:relative}
@@ -807,7 +808,7 @@ body.offline .app{
    it can be read */
 .scrim{position:fixed;inset:0;z-index:69;background:var(--ovBg);opacity:0;pointer-events:none;
   transition:opacity var(--dur-exit) var(--ease-in)}
-body.modal .scrim{opacity:1;backdrop-filter:blur(var(--ov-blur));transition:opacity var(--dur-enter) var(--ease-out)}
+body.modal .scrim{opacity:1;transition:opacity var(--dur-enter) var(--ease-out)}
 .ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:71}
 /* the one window every dialog is drawn on; see sheetTo. It is glass that
    nothing shows through: layers stacked back to front, each its own element
@@ -829,15 +830,12 @@ body.modal .scrim{opacity:1;backdrop-filter:blur(var(--ov-blur));transition:opac
 /* an open watch clips what is inside it, so its shadow is its own */
 .card.open > .g-shadow{display:none}
 :root:not([data-skin]) .card.open:not(.skinless){box-shadow:var(--glass-shadow)}
-:is(.sheet,.card.open) > .g-base{background:var(--glass-face)}
-/* one colour: the face alone, nothing laid over it to change it */
-:is(.sheet,.card.open) > :is(.g-tint,.g-plate){display:none}
+:is(.sheet,.card.open) > .g-base{background:var(--glass-body)}
 :is(.sheet,.card.open) > .g-sheen{background:radial-gradient(540px 330px at var(--mx,50%) var(--my,12%),var(--glass-sheen),transparent 70%)}
-:is(.sheet,.card.open) > .g-edge{box-shadow:inset 0 var(--bw-1) 0 var(--glass-edge-top),inset 0 calc(var(--bw-1) * -1) 0 var(--glass-bounce),inset 0 0 0 var(--bw-1) var(--glass-ring)}
 :is(.sheet,.card.open) > .g-grain{background-image:var(--grain)}
 :is(.sheet,.card.open) > .g-solid{opacity:0;background:var(--elev);border:var(--bw-1) solid var(--line2);transition:opacity var(--dur-open) var(--ease-open)}
 /* the layers over the body fade in and out at their own strength */
-:is(.sheet,.card.open) > :is(.g-shadow,.g-plate,.g-sheen,.g-grain){transition:opacity var(--dur-open) var(--ease-open)}
+:is(.sheet,.card.open) > :is(.g-shadow,.g-sheen,.g-grain){transition:opacity var(--dur-open) var(--ease-open)}
 /* less see-through, asked for by the system: a genuinely opaque window */
 @media (prefers-reduced-transparency: reduce){
   :is(.sheet,.card.open) > .gl:not(.g-solid):not(.g-shadow){display:none}
@@ -2258,42 +2256,41 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
   --sk-fieldbg:initial; --sk-fieldborder:initial; --sk-fieldrad:initial; --sk-fieldshadow:initial; --sk-btshadow:initial;
   --sk-popbg:initial; --sk-popborder:initial; --sk-popshadow:initial; --sk-popblur:initial; --sk-poprad:initial;
   --sk-swrad:initial; --sk-swbg:initial; --sk-swborder:initial; --sk-swimg:initial; --sk-swshadow:initial; --sk-swin:initial;
-  --sk-swknob:initial; --sk-swknobrad:initial; --sk-swonbg:initial; --sk-swonknob:initial; --sk-liftbg:initial; --sk-grain:initial; --sk-grainon:initial; --sk-railface:initial}
+  --sk-swknob:initial; --sk-swknobrad:initial; --sk-swonbg:initial; --sk-swonknob:initial; --sk-liftbg:initial; --sk-grain:initial; --sk-grainon:initial; --sk-railface:initial; --sk-rim:initial; --sk-rimline:initial}
 /* Glass's tile: the product's own boxes, frosted, over a poster */
 [data-skinprev="glass"]{--sk-bg:radial-gradient(130% 110% at 16% -10%,#2b1248,transparent 62%),linear-gradient(168deg,#3a1550,#8e2a52 54%,#f6b24a)}
 [data-skinprev="glass"] .skcards{container-type:size}
-[data-skinprev="glass"] .skcard{background:var(--grain),var(--glass-face);border-color:var(--glass-ring);
+[data-skinprev="glass"] .skcard{background:var(--grain),var(--glass-body);border-color:transparent;
   backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) contrast(var(--glass-contrast))}
 
 /* ==== Glass: every surface glass, over the desktop ==== */
 :root:not([data-skin]){
   --ctl:rgba(240,246,252,.08); --line:rgba(240,246,252,.08); --line2:rgba(240,246,252,.15); --lineHover:rgba(240,246,252,.26);
   --panel:rgba(13,17,23,.5);
-  /* one face everywhere: folded, open, pinned or picked up, the colour never changes */
-  --sk-cardbg:var(--glass-face);
-  --sk-cardopen:var(--glass-face);
-  --sk-railbg:var(--glass-face);
-  /* the sidebar alone is opaque, in every state: the same colours, nothing of the desktop through it */
+  /* every surface solid, one face: folded, open, pinned or picked up, the colour never changes */
+  --sk-cardbg:var(--glass-body);
+  --sk-cardopen:var(--glass-body);
+  --sk-railbg:var(--glass-body);
   --sk-railface:var(--glass-body);
-  --sk-liftbg:var(--glass-face);
+  --sk-liftbg:var(--glass-body);
   --sk-grain:var(--grain); --sk-grainon:1;
-  /* a watch's edge is the glass's own faint ring, never a frame round a fill */
-  --sk-cardborder:var(--bw-1) solid var(--glass-ring);
-  /* no shadows: a surface has only its light along the top edge */
-  --sk-cardshadow:inset 0 var(--bw-1) 0 var(--glass-edge-top),var(--glass-raise);
-  --sk-openshadow:inset 0 var(--bw-1) 0 var(--glass-edge-top);
-  --sk-lift:inset 0 var(--bw-1) 0 var(--glass-edge-top);
+  /* no border on a container: the rim is its edge */
+  --sk-cardborder:var(--bw-1) solid transparent;
+  --sk-rim:var(--glass-rim); --sk-rimline:inset 0 0 0 var(--bw-1) var(--glass-rim-line);
+  --sk-cardshadow:var(--glass-raise);
+  --sk-openshadow:none;
+  --sk-lift:0 0 transparent;
   --sk-pile:var(--sk-noshadow);
   --sk-btshadow:none; --sk-icoshadow:none;
-  --sk-edgehi:rgba(255,255,255,.17);
+  --sk-edgehi:transparent;
   /* a control is edged at rest; what only shows has no edge */
   --sk-icobg:rgba(240,246,252,.05); --sk-icoborder:var(--act-border);
   --sk-tilebg:rgba(240,246,252,.03); --sk-tileborder:var(--bw-1) solid transparent; --sk-tilerad:var(--r-md); --sk-tileshadow:none;
   --sk-fieldbg:rgba(1,4,9,.34); --sk-fieldborder:var(--act-border); --sk-fieldrad:var(--r-md);
   --sk-btaltbg:rgba(240,246,252,.08); --sk-btaltborder:var(--act-border); --sk-btrad:var(--r-md);
-  --sk-popbg:var(--glass-face); --sk-popborder:var(--bw-1) solid transparent;
+  --sk-popbg:var(--glass-body); --sk-popborder:var(--bw-1) solid transparent;
   --sk-popshadow:inset 0 var(--bw-1) 0 var(--glass-edge-top);
-  --sk-popblur:blur(var(--glass-frost)) saturate(var(--glass-sat)) brightness(var(--glass-bright)) contrast(var(--glass-contrast));
+  --sk-popblur:none;
   --veil:0%;
 }
 /* over a poster the header's words keep their contrast */
