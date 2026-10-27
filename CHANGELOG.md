@@ -9,10 +9,13 @@ bullets. Anything above the first heading is ignored.
 
 ## 2.17.0 — Lighter on memory, saving in one press, and a close that asks
 
-- Nitpick holds far less of your graphics memory while it sits open: the
-  charts no longer pull every watch into layers of their own, nothing is
-  kept for a background that is not there, and screens you have left let go
-  of their charts.
+- While a game fills the screen in front of it, Nitpick gives back about
+  half of the memory it holds, and takes it again the moment you come back
+  to it.
+- It also holds about a third less graphics memory while it sits open: the
+  charts no longer pull every watch into layers of their own or need a
+  clipped copy of each watch, nothing is kept for a background that is not
+  there, and screens you have left let go of their charts.
 - Dragging the window to size keeps its glass the whole way: no solid layer
   under the watches, and no line along the edge as it grows.
 - Stopping Keep Watching stops everything on it, the charts included.
