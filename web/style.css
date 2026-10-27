@@ -341,7 +341,7 @@ body.lead .app{height:100%}
 
 /* ---------------- cards ---------------- */
 .grid{display:grid;gap:var(--board-gap);min-height:0;position:relative}
-.card{position:relative;overflow:hidden;min-height:0;display:flex;flex-direction:column;
+.card{--card-r:var(--sk-rad,var(--r-lg));position:relative;overflow:hidden;min-height:0;display:flex;flex-direction:column;
   padding:var(--sp-8) var(--sp-16);
   border-radius:var(--sk-rad,var(--r-lg));background:var(--sk-cardbg,var(--panel));border:var(--sk-cardborder,var(--act-border));box-shadow:var(--sk-cardshadow,var(--sk-noshadow));
   backdrop-filter:var(--sk-blur,none)}
@@ -433,8 +433,13 @@ body.detail .card:not(.open) .spark{margin-bottom:0;transition:margin-bottom var
    one: a chart is a layer of its own on the graphics chip, and drawn inside
    its watch it dragged the watch, its rim and its words into layers of their
    own too, held in memory for nothing that moves. Painted above, it keeps
-   inside the rim (--rimin), which stays its watch's own edge. */
+   inside the rim (--rimin), which stays its watch's own edge. The watch does
+   not clip it either: a layer clipped to a watch's rounded corners costs a
+   masked surface of the watch's size on the graphics chip; the chart's own
+   box carries the rounded corners instead, which costs nothing. */
 body:not(.rows) #cards > .card:not(.open,.gg,.gr) .spark canvas.line{z-index:1}
+body:not(.rows) #cards > .card:not(.open,.gg,.gr){overflow:visible}
+body:not(.rows) #cards > .card:not(.open,.gg,.gr) .spark{border-radius:0 0 calc(var(--card-r) - var(--rimin) - var(--bw-1)) calc(var(--card-r) - var(--rimin) - var(--bw-1))}
 
 /* the extra statistics: label on the left in the muted step, the number on
    the right at full strength, one hairline between rows */
@@ -2366,7 +2371,7 @@ table.t th,.slowtip .stl,.pname,.hth,.mtunear,.planet em,.splab,.badge,.tile spa
 :root:not([data-skin]) header{text-shadow:0 1px 2px rgba(1,4,9,.55)}
 :root:not([data-skin]) .hoodwin .nlist{row-gap:0}
 /* its watches' corners: the sample's, at any size of watch */
-:root:not([data-skin]) :is(#cards > .card,.card.cghost,.app > .ov.screen > .mo),[data-skinprev="glass"] .skcard{border-radius:var(--r-win)}
+:root:not([data-skin]) :is(#cards > .card,.card.cghost,.app > .ov.screen > .mo),[data-skinprev="glass"] .skcard{--card-r:var(--r-win);border-radius:var(--r-win)}
 
 :root:not([data-skin]) .card.open .tag{background:var(--panel)}
 :root:not([data-skin]) .hop .node{background:var(--elev)}

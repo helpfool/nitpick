@@ -4277,7 +4277,7 @@ def _frame_proc(hwnd, msg, wp, lp):
             FRAME["normal"] = (r.right - r.left, r.bottom - r.top)
         elif wp == 0:
             _u32.PostMessageW(hwnd, WM_FIXSIZE, 0, 0)
-        _memory_low(bool(_u32.IsIconic(hwnd)))
+        _memory_low(bool(_u32.IsIconic(hwnd)) or FRAME.get("behind", False))
         if FRAME.get("sizing"):
             _page_follow(hwnd)
     if msg == 0x0113 and wp == FIT_TIMER:                      # WM_TIMER: the last size of a drag
@@ -4304,6 +4304,10 @@ def _frame_proc(hwnd, msg, wp, lp):
         return 0
     if msg == WM_MENU:
         _sys_menu(hwnd)
+        return 0
+    if msg == WM_BEHIND:
+        FRAME["behind"] = bool(wp)
+        _memory_low(bool(_u32.IsIconic(hwnd)) or FRAME["behind"])
         return 0
     if msg == WM_NUDGE:
         try:
@@ -4441,9 +4445,47 @@ def _page_sizing(on):
         log("sizing: %s" % e)
 
 
+def _behind_watch():
+    """Once a second: is another app filling the whole screen Nitpick is on,
+    in front of it (a game, fullscreen or borderless)? Then nothing of Nitpick
+    can be seen, and its engine may give its memory back until that ends. Read
+    from what is in front, never from activation messages (see _memory_low)."""
+    class MI(_c.Structure):
+        _fields_ = [("size", _w.DWORD), ("mon", _w.RECT), ("work", _w.RECT), ("flags", _w.DWORD)]
+    _u32.GetForegroundWindow.restype = _w.HWND
+    _u32.MonitorFromWindow.restype = _c.c_void_p
+    _u32.MonitorFromWindow.argtypes = [_w.HWND, _w.DWORD]
+    _u32.GetMonitorInfoW.argtypes = [_c.c_void_p, _c.c_void_p]
+    _u32.GetClassNameW.argtypes = [_w.HWND, _c.c_wchar_p, _c.c_int]
+    was = False
+    while FRAME["hwnd"]:
+        now = False
+        try:
+            me, fg = FRAME["hwnd"], _u32.GetForegroundWindow()
+            if fg and fg != me and not _u32.IsIconic(me):
+                pid = _w.DWORD()
+                _u32.GetWindowThreadProcessId(fg, _c.byref(pid))
+                name = _c.create_unicode_buffer(64)
+                _u32.GetClassNameW(fg, name, 64)
+                mon = _u32.MonitorFromWindow(fg, 2)
+                if pid.value != os.getpid() and name.value not in ("Progman", "WorkerW", "Shell_TrayWnd") and mon == _u32.MonitorFromWindow(me, 2):
+                    mi, r = MI(), _w.RECT()
+                    mi.size = _c.sizeof(MI)
+                    _u32.GetMonitorInfoW(mon, _c.byref(mi))
+                    _u32.GetWindowRect(fg, _c.byref(r))
+                    now = (r.left <= mi.mon.left and r.top <= mi.mon.top and r.right >= mi.mon.right and r.bottom >= mi.mon.bottom)
+        except Exception:
+            now = False
+        if now != was:
+            was = now
+            _u32.PostMessageW(FRAME["hwnd"], WM_BEHIND, 1 if now else 0, 0)
+        time.sleep(1)
+
+
 def _memory_low(low):
-    """WebView2's memory target: Low only while minimised. Not by activation: with the
-    page in another process, those messages do not reliably match what is in front."""
+    """WebView2's memory target: Low while minimised, or while another app fills
+    the screen in front (_behind_watch). Not by activation: with the page in
+    another process, those messages do not reliably match what is in front."""
     if FRAME.get("low") == low:
         return
     try:
@@ -4485,6 +4527,7 @@ def frame_attach(form):
         _dwm_set(hwnd, 34, -2)                         # DWMWA_BORDER_COLOR: none
         _u32.SetWindowPos(hwnd, None, 0, 0, 0, 0, 0x0020 | 0x0002 | 0x0001 | 0x0004 | 0x0010)   # FRAMECHANGED
         _hole_make(hwnd)
+        threading.Thread(target=_behind_watch, daemon=True).start()
     except Exception as e:
         log("could not take the title bar over: %s" % e)
 
@@ -4566,6 +4609,7 @@ WM_GRAB = 0x8001                                            # WM_APP + 1
 WM_MENU = 0x8002
 WM_NUDGE = 0x8004
 WM_FIXSIZE = 0x8005
+WM_BEHIND = 0x8006                                          # another app fills the screen in front, or no longer does
 
 
 def _normal_rect(hwnd):
