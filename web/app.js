@@ -69,6 +69,7 @@ if (["dns", "steam", "spikes", "link"].indexOf(tab) < 0) tab = "dns";
 var uiPaused = false, waitingResume = false, resumeFrom = -1;
 
 function $(id){ return document.getElementById(id); }
+window.addEventListener("resize", function(){ if (window.winLead) winLead(); });
 
 /* ============ icons ============
    One set, one style: 24-unit grid, round caps and joins, 1.75 stroke,
@@ -88,6 +89,8 @@ var ICONPATH = {
   add:      '<path d="M12 5v14M5 12h14"/>',
   minus:    '<path d="M5 12h14"/>',
   download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>',
+  camera:   '<path d="M3.5 9.5A2.5 2.5 0 0 1 6 7h2.5l1.5-2.2h4L15.5 7H18a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5z"/><circle cx="12" cy="13" r="3.5"/>',
+  json:     '<path d="M8 4.5H7a2 2 0 0 0-2 2v3A2.5 2.5 0 0 1 3.5 12 2.5 2.5 0 0 1 5 14.5v3a2 2 0 0 0 2 2h1M16 4.5h1a2 2 0 0 1 2 2v3a2.5 2.5 0 0 0 1.5 2.5 2.5 2.5 0 0 0-1.5 2.5v3a2 2 0 0 1-2 2h-1M12 8v7.5M9.5 13l2.5 2.5 2.5-2.5"/>',
   bell:     '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.5 20h3"/>',
   bellOff:  '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.5 20h3M4 3l16 18"/>',
   chevronRight:'<path d="M9 6l6 6-6 6"/>',
@@ -158,7 +161,7 @@ function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c
 /* escaped text with every address in it (an IP, a host name, a link) made
    something a click copies: one behaviour everywhere, see copyText */
 var ADDRRE = /\b(?:https?:\/\/[^\s<]+|(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?|(?:[a-z0-9-]+\.)+(?:com|net|org|dev|io|gg|tv|co|uk|de|fr|jp|kr|ru|cn|info|cloud|games?)\b)/gi;
-function addrs(s){ return esc(s).replace(ADDRRE, function(m){ return '<span class="cp">' + m + '</span>'; }); }
+function addrs(s){ return esc(s).replace(ADDRRE, function(m){ return '<span class="cp" title="Click to copy">' + m + '</span>'; }); }
 function api(path, body){ return fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})}).then(function(r){ return r.json(); }); }
 /* a reply under a millisecond reads as ping writes it: <1 */
 function msNum(v){ return v === 0 ? "<1" : v; }
@@ -772,7 +775,7 @@ function makeCard(t){
   c.innerHTML =
     '<div class="top"><div class="who">' +
       '<div class="nmrow"><div class="nm"></div><i class="boxmute" title="This watch is kept quiet: no notes, no sounds">' + icon("bellOff", 16) + '</i></div>' +
-      '<div class="addr"><span class="ip copy cp"></span></div>' +
+      '<div class="addr"><span class="ip copy cp" title="Click to copy"></span></div>' +
       '<div class="sub"><div class="badge"><i></i><span>-</span></div>' +
         '<span class="tags"><span class="tag grp"></span><span class="tag pr"></span></span></div></div>' +
       '<div class="readout" title="The last check, exactly as it came back: one reply, never an average"><div class="val"><div class="now">--</div><div class="unit">ms</div></div><div class="trend"></div></div></div>' +
@@ -1174,9 +1177,12 @@ function carry(card, e, lifted, grow, at){
 }
 /* ---- the bin ----
    While a watch is held, a bin waits in the bottom right corner of the
-   board, where it stays. Carried over it, it turns red: let go and the watch
-   is deleted at once, falling into it. A note beside it offers the watch back
-   for a few seconds, exactly as it was, its history with it. */
+   board. Carried over it, it turns red: let go and the watch is deleted at
+   once, falling into it. The bin then becomes the way back: in the same
+   corner, a note offers the watch back for a few seconds, exactly as it was,
+   its history with it. Picking up another watch turns the note back into the
+   bin, its time held, so a second watch can go straight in after the first;
+   watches deleted one after another come back together with one Undo. */
 var bin = null, undoBox = null, UNDOMS = 6000;
 function binPlace(el){
   var g = $("cards").getBoundingClientRect(), edge = MO.px("--sp-16");
@@ -1190,6 +1196,7 @@ function binShow(){
     document.body.appendChild(bin);
   }
   if (bin.classList.contains("on")) return;
+  if (undoBox) undoBox.hold();
   bin.getAnimations().forEach(function(a){ a.cancel(); });
   bin.classList.remove("hot");
   bin.classList.add("on");
@@ -1197,9 +1204,11 @@ function binShow(){
   if (!MO.still()) bin.animate([{opacity:0, transform:"translate3d(0," + MO.px("--rise") + "px,0)"}, {opacity:1, transform:"none"}],
                                {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
 }
-function binHide(){
+/* dropped in it, the note takes the bin's place; put down anywhere else, the note held under it comes back */
+function binHide(dropped){
   if (!bin || !bin.classList.contains("on")) return;
   var done = function(){ bin.classList.remove("on", "hot"); };
+  if (!dropped && undoBox) undoBox.resume();
   if (MO.still()) return done();
   bin.animate([{opacity:1, transform:"none"}, {opacity:0, transform:"translate3d(0," + MO.px("--sink") + "px,0)"}],
               {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in")}).onfinish = done;
@@ -1223,49 +1232,78 @@ function binDrop(card){
   card.style.transform = "translate3d(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px,0) scale(.1)"; card.style.opacity = "0";
   if (!MO.still()) card.animate([{transform:from, opacity:1}, {transform:card.style.transform, opacity:0}], {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in")});
   sfx("delete");
-  setTimeout(binHide, MO.ms("--dur-exit"));
+  setTimeout(function(){ binHide(true); }, MO.ms("--dur-exit"));
   if (!t || at < 0) return;
   var item = list[at];
   list.splice(at, 1);
   api("/targets", {targets:list}).then(function(){ tick(); });
   undoOffer(item, at, t.name);
 }
-/* the watch back where it was, as it was */
+/* the watches back where they were, as they were: one note for every watch
+   deleted while it was up, its time starting again with each */
 function undoOffer(item, at, name){
-  if (undoBox) undoBox.close(true);
-  var box = document.createElement("div"); box.className = "undo"; box.setAttribute("role", "status");
-  box.innerHTML = '<span class="undotx">Deleted <b>' + esc(name) + '</b></span><button class="btn" type="button">Undo</button><i class="undoclock"></i>';
-  document.body.appendChild(box);
-  binPlace(box);
-  var clock = box.querySelector(".undoclock"), timer = 0;
-  var me = {close:function(now){
-    if (undoBox !== me) return;
-    undoBox = null; clearTimeout(timer);
-    if (now || MO.still()){ box.remove(); return; }
-    box.animate([{opacity:1}, {opacity:0, transform:"translate3d(0," + MO.px("--sink") + "px,0)"}],
-                {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"}).onfinish = function(){ box.remove(); };
-  }};
-  undoBox = me;
-  timer = setTimeout(function(){ me.close(); }, UNDOMS);
-  if (!MO.still()){
-    box.animate([{opacity:0, transform:"translate3d(0," + MO.px("--rise") + "px,0)"}, {opacity:1, transform:"none"}],
-                {duration:MO.ms("--dur-enter"), delay:MO.ms("--dur-exit") * .6, easing:MO.tok("--ease-out"), fill:"backwards"});
-    clock.animate([{transform:"scaleX(1)"}, {transform:"scaleX(0)"}], {duration:UNDOMS, easing:"linear", fill:"forwards"});
-  }
-  box.querySelector("button").addEventListener("click", function(){
-    me.close();
-    var list = boardList();
-    if (boxThere(item)) return;
-    if (list.length >= MAXBOXES){ notify("The board is full.", "info", BOARDFULL, null, "nFull"); return; }
-    list.splice(Math.min(at, list.length), 0, item);
-    sfx("expand");
-    api("/targets", {targets:list}).then(function(){
-      notifyConfirm(name + " is back.", "Its history came back with it.", "reset");
-      tick();
+  var me = undoBox;
+  if (!me){
+    var box = document.createElement("div"); box.className = "undo"; box.setAttribute("role", "status");
+    box.innerHTML = '<span class="undotx"></span><button class="btn" type="button">Undo</button><i class="undoclock"></i>';
+    document.body.appendChild(box);
+    var clock = box.querySelector(".undoclock"), timer = 0, left = UNDOMS, began = 0, run0 = null;
+    me = undoBox = {box:box, gone:[], held:false,
+      run:function(ms){
+        clearTimeout(timer); left = ms; began = Date.now();
+        timer = setTimeout(function(){ me.close(); }, ms);
+        if (run0) run0.cancel();
+        if (!MO.still()) run0 = clock.animate([{transform:"scaleX(" + (ms / UNDOMS) + ")"}, {transform:"scaleX(0)"}], {duration:ms, easing:"linear", fill:"forwards"});
+      },
+      hold:function(){
+        if (me.held) return;
+        me.held = true; clearTimeout(timer); left = Math.max(0, left - (Date.now() - began));
+        if (run0) run0.pause();
+        box.getAnimations().forEach(function(a){ if (a !== run0) a.cancel(); });
+        box.classList.add("held");
+      },
+      resume:function(){
+        if (!me.held) return;
+        me.held = false; box.classList.remove("held");
+        binPlace(box);
+        if (!MO.still()) box.animate([{opacity:0}, {opacity:1}], {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
+        me.run(Math.max(left, 1500));
+      },
+      close:function(now){
+        if (undoBox !== me) return;
+        undoBox = null; clearTimeout(timer);
+        if (now || MO.still() || me.held){ box.remove(); return; }
+        box.animate([{opacity:1}, {opacity:0, transform:"translate3d(0," + MO.px("--sink") + "px,0)"}],
+                    {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"}).onfinish = function(){ box.remove(); };
+      }};
+    box.querySelector("button").addEventListener("click", function(){
+      var gone = me.gone.slice();
+      me.close();
+      var list = boardList(), back = [];
+      /* the last deleted goes back first, so each lands where it was */
+      gone.reverse().forEach(function(g){
+        if (boxThere(g.item) || list.length >= MAXBOXES) return;
+        list.splice(Math.min(g.at, list.length), 0, g.item); back.push(g.name);
+      });
+      if (!back.length){ if (gone.length) notify("The board is full.", "info", BOARDFULL, null, "nFull"); return; }
+      sfx("expand");
+      api("/targets", {targets:list}).then(function(){
+        notifyConfirm(back.length === 1 ? back[0] + " is back." : back.length + " watches are back.",
+                      back.length === 1 ? "Its history came back with it." : "Each where it was, its history with it.", "reset");
+        tick();
+      });
     });
-  });
+  }
+  me.gone.push({item:item, at:at, name:name});
+  var n = me.gone.length;
+  me.box.querySelector(".undotx").innerHTML = "Deleted <b>" + (n === 1 ? esc(name) : n + " Watches") + "</b>";
+  me.held = false; me.box.classList.remove("held");
+  binPlace(me.box);
+  if (!MO.still()) me.box.animate([{opacity:0, transform:"translate3d(0," + MO.px("--rise") + "px,0)"}, {opacity:1, transform:"none"}],
+                                  {duration:MO.ms("--dur-enter"), delay:MO.ms("--dur-exit") * .6, easing:MO.tok("--ease-out"), fill:"backwards"});
+  me.run(UNDOMS);
 }
-window.addEventListener("resize", function(){ if (undoBox) binPlace(document.querySelector(".undo")); });
+window.addEventListener("resize", function(){ if (undoBox) binPlace(undoBox.box); });
 /* the cards that make room slide; they are the same size, so this is a move */
 function slideOthers(before, skip){
   $("cards").querySelectorAll(":scope > .card").forEach(function(c){
@@ -1676,14 +1714,14 @@ function updApi(action){ return api("/update", {action:action}).then(function(r)
 function paintUpdate(u){
   UPD = u;
   var waiting = u.newer && !u.hidden;
-  /* a quiet dot on About so there is a reason to open it */
-  var sb = document.querySelector('.ri[data-a="about"]');
+  /* a quiet dot on Settings so there is a reason to open it */
+  var sb = document.querySelector('.ri[data-a="settings"]');
   if (sb){
     var dot = sb.querySelector(".newdot");
     if (waiting && !dot){ dot = document.createElement("i"); dot.className = "newdot"; sb.appendChild(dot); }
     else if (!waiting && dot) dot.remove();
   }
-  if ($("ovAbout").classList.contains("show")) paintVerRow(u);
+  if ($("ovSet").classList.contains("show")) paintVerRow(u);
   /* just updated: a quiet item in the sidebar until the notes have been read */
   var fresh = !!u.fresh && !notesOffered;
   $("riNew").hidden = !fresh;
@@ -1708,6 +1746,8 @@ function paintUpdate(u){
   if (u.state === "ready" && restartOffered !== u.latest) offerRestart(u);
 }
 
+/* Settings, General: the version and what it can do, in one line like the
+   Alerts summary; Update By Itself is the switch under it */
 function paintVerRow(u){
   var r = $("verRow"); if (!r) return;
   var busy = u.state === "downloading" || u.state === "installing", ready = u.state === "ready";
@@ -1716,10 +1756,12 @@ function paintVerRow(u){
   else if (busy) btn = "";
   else if (u.newer) btn = '<button class="btn primary" id="vGo" title="Get version ' + esc(u.latest) + '">Get ' + esc(u.latest) + '</button>';
   else btn = '<button class="btn" id="vGo">Check Again</button>';
-  /* a number and one line; its button sits beside Release Notes, and the switch under both */
-  r.innerHTML = '<div class="abval"><b>' + esc(u.version) + '</b><em class="' + (u.newer ? "up" : "") + '">' +
-      (u.newer ? esc(u.latest) + " is out" : u.state === "error" ? "the check failed" : u.latest ? "the newest" : "not checked yet") + '</em></div>' +
-    '<p>' + esc(updSay(u)) + (busy ? '<span class="verbar"><i style="width:' + u.pct + '%"></i></span>' : "") + '</p>';
+  var news = u.newer || ready, bad = u.state === "error";
+  $("verIc").innerHTML = icon(news ? "download" : bad ? "nWarn" : "nDone", 18);
+  $("gVer").classList.toggle("off", bad || !u.latest);
+  $("gVer").classList.toggle("new", !!news);
+  r.innerHTML = '<b>Version ' + esc(u.version) + '</b><small>' + esc(updSay(u)) + '</small>' +
+    (busy ? '<span class="verbar"><i style="width:' + u.pct + '%"></i></span>' : "");
   $("abGo").innerHTML = btn;
   $("swAuto").classList.toggle("on", !!u.auto);
   $("swAuto").setAttribute("aria-checked", u.auto ? "true" : "false");
@@ -1840,13 +1882,8 @@ function showNotes(ver){
    moment it closes. */
 var abLive = null;
 function openAbout(){
-  if (UPD) paintVerRow(UPD);
-  fetch("/notes.json").then(function(r){ return r.json(); }).then(function(d){
-    var n = ((d && d.releases) || []).length;
-    $("abRels").textContent = n || " ";
-  }).catch(function(){});
+  $("abVer").textContent = UPD && UPD.version ? UPD.version : "";
   paintAbNow();
-  paintEgg();
   showPanel("ovAbout");
   startAbout();
 }
@@ -1920,18 +1957,12 @@ function startAbout(){
     win.style.transform = ""; sheet.style.transform = "";
   }};
 }
-function stopAbout(){ if (abLive){ abLive.stop(); abLive = null; } }
+function stopAbout(){ if (abLive){ abLive.stop(); abLive = null; } setTimeout(function(){ if (!$("ovAbout").classList.contains("show")) letGo($("ovAbout")); }, MO.ms("--dur-exit") + 50); }
 /* ---- the easter egg ----
-   One small surprise hides in About, with a section of its own there: locked,
-   it gives only a riddle that points at it, never the answer; found, it says
-   what it is and how to do it again. What was found is kept with the rest of
-   the app's settings, so an update or a reinstall keeps it. */
-var EGGS = [
-  {id:"temper", name:"Nit Loses His Temper", glyph:"bolt",
-   hint:"He blinks at every poke. Keep poking, right here, and find out how long his patience lasts.",
-   what:"Poked for long enough, Nit's eyes narrow and burn red, and the whole of About shakes with him.",
-   how:"Keep clicking here in About without a break. Five seconds in, he has had enough."}
-];
+   One small surprise hides in About. It is never listed or explained: found,
+   it says so once. What was found is kept with the rest of the app's
+   settings, so an update or a reinstall keeps it. */
+var EGGS = [{id:"temper", name:"Nit Loses His Temper"}];
 var eggsGot = {};
 try { eggsGot = JSON.parse(localStorage.getItem("nit.eggs") || "{}") || {}; } catch(e){ eggsGot = {}; }
 function eggFound(id){
@@ -1939,23 +1970,7 @@ function eggFound(id){
   eggsGot[id] = Date.now();
   try { localStorage.setItem("nit.eggs", JSON.stringify(eggsGot)); } catch(e){}
   var g = EGGS.filter(function(x){ return x.id === id; })[0];
-  notify("You found the easter egg: " + g.name + ".", "good", "It is in About, under Easter Egg, with how to do it again.", "egg", "sparkle");
-  if (topPanel() === "ovAbout") paintEgg(true);
-}
-/* the egg's own section in About: its riddle, or what it is and how, and the way to lock it again */
-function paintEgg(fresh){
-  var g = EGGS[0], at = eggsGot[g.id], box = $("abEgg");
-  box.className = "abegg" + (at ? "" : " locked");
-  box.innerHTML = '<span class="egic">' + icon(at ? g.glyph : "lock", 20) + '</span>' +
-    '<div class="atx"><b>' + (at ? esc(g.name) : "Locked") + '</b><small>' + esc(at ? g.how : g.hint) + '</small></div>';
-  $("abEggAct").innerHTML = at ? '<button class="minibtn" id="egReset">Lock It Again</button>' : '';
-  if (at) $("egReset").addEventListener("click", function(){
-    eggsGot = {};
-    try { localStorage.setItem("nit.eggs", "{}"); } catch(e){}
-    paintEgg(); sfx("toggle-off");
-  });
-  if (fresh && !MO.still()) box.animate([{opacity:0, transform:"scale(" + MO.tok("--press") + ")"}, {opacity:1, transform:"none"}],
-                                        {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out")});
+  notify("You found an easter egg: " + g.name + ".", "good", "Well done. Nobody told you it was there.", "egg", "sparkle");
 }
 function aboutLine(vals, t, k){
   var cv = $("abLine"), box = cv.parentNode, hero = document.querySelector(".abhero");
@@ -2043,7 +2058,7 @@ function render(d){
     var k = statusKind(t.status);
     setCardClass(e.card, "card s-" + t.status.toLowerCase() + " k-" + k + (boxAlerts(t.key) ? "" : " quiet"));
     e.nm.textContent = t.name; e.ip.textContent = t.host; e.grp.textContent = t.group;
-    e.ip.title = t.host; e.nm.title = t.name;
+    e.nm.title = t.name;
     e.nm.dataset.lead = "What this watch keeps an eye on.";
     e.nm.dataset.tip = describeTarget(t);
     e.pr.textContent = t.probe === "tcp" ? ("TCP " + t.port) : "PING";
@@ -2329,9 +2344,9 @@ function hoodPage(tab, d){
     var cur = d.dns.current || [], seen = (d.dns.seen || []).filter(function(o){ return cur.indexOf(o.ip) < 0; });
     html = thead(GLYPH.globe, esc(d.dns.host), cur.length ? "Your address book points it at " + cur.length + " address" + (cur.length > 1 ? "es" : "") + " right now." : "Your address book did not answer for it.");
     html += '<div class="hcols"><div>' + nsec("What Your Address Book Says") +
-      '<div class="chipset">' + (cur.length ? '<div class="chips">' + cur.map(function(ip){ return '<div class="chip copy cp">' + esc(ip) + '</div>'; }).join("") + '</div>'
+      '<div class="chipset">' + (cur.length ? '<div class="chips">' + cur.map(function(ip){ return '<div class="chip copy cp" title="Click to copy">' + esc(ip) + '</div>'; }).join("") + '</div>'
                                                    : '<div class="chips"><div class="chip bad">no answer</div></div>') +
-      (seen.length ? '<span class="chiplab">Seen before</span><div class="chips">' + seen.map(function(o){ return '<div class="chip copy cp">' + esc(o.ip) + '</div>'; }).join("") + '</div>' : '') + '</div></div><div>';
+      (seen.length ? '<span class="chiplab">Seen before</span><div class="chips">' + seen.map(function(o){ return '<div class="chip copy cp" title="Click to copy">' + esc(o.ip) + '</div>'; }).join("") + '</div>' : '') + '</div></div><div>';
     var rows = (d.dnsRace && d.dnsRace.rows) || [];
     html += nsec("Five Address Books, Raced");
     if (!rows.length) html += skRows(5, {val:true, meter:true}) + '</div></div>' + skVerdict();
@@ -2534,7 +2549,7 @@ function routeRows(hops, dest, live){
   return '<ol class="route' + (live ? " live" : "") + '">' + hops.map(function(h){
     var dead = h.ip === "*", ms = h.avg, loss = h.loss || 0;
     var lvl = dead ? "idle" : loss >= 10 ? "bad" : loss > 0 ? "warn" : "ok";
-    var sub = dead ? "" : '<span class="copy cp">' + esc(h.ip) + '</span>' + (h.who && !h.reached ? '' : h.who ? ' · ' + esc(h.who) : '');
+    var sub = dead ? "" : '<span class="copy cp" title="Click to copy">' + esc(h.ip) + '</span>' + (h.who && !h.reached ? '' : h.who ? ' · ' + esc(h.who) : '');
     var hist = "";
     if (live && h.hist && h.hist.length){
       var mx = 1; h.hist.forEach(function(x){ if (x > mx) mx = x; });
@@ -2576,8 +2591,9 @@ function rigSteps(k){
 }
 function rescanRelays(btn){ btn.innerHTML = 'scanning'; api("/relayscan", {}); }
 function addRelay(code, ip){
-  addBoxes([{name:"Relay " + code, host:ip, group:"STEAM", highMs:250, probe:"icmp", port:0}]).then(function(got){
-    if (got.length) notifyConfirm("Watching relay " + code + " now.", "It is on the main screen, tested once a second like the rest.", "add");
+  var r = sdrList().filter(function(x){ return x.code === code; })[0], name = "Steam Relay - " + (r && r.desc ? r.desc.replace(/\s*\(.*\)$/, "") : code);
+  addBoxes([{name:name, host:ip, group:"STEAM", highMs:250, probe:"icmp", port:0}]).then(function(got){
+    if (got.length) notifyConfirm("Watching " + name + " now.", "It is on the main screen, tested once a second like the rest.", "add");
   });
 }
 
@@ -2680,6 +2696,8 @@ $("evSeg").addEventListener("click", function(ev){
   sfx("select"); paintEvents();
 });
 $("evSave").addEventListener("click", function(){ saveLog(""); });
+$("bShot").addEventListener("click", function(){ snapWindow(); });
+$("dJson").addEventListener("click", function(){ if (detailKey) saveLog(detailKey); });
 $("evClose").addEventListener("click", function(){ hidePanel("ovEvents"); });
 $("ovEvents").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovEvents"); });
 function findCardFor(msg){
@@ -3337,7 +3355,7 @@ function locSuggestions(){
   if (!loc) return [];
   var picks = REGION_PICKS[loc.region] || {}, out = [];
   sdrList().slice(0, 4).forEach(function(r){
-    out.push({name:"Steam relay - " + (r.desc || r.code), host:r.ip, group:"GAME", highMs:120,
+    out.push({name:"Steam Relay - " + (r.desc || r.code), host:r.ip, group:"GAME", highMs:120,
               probe:"icmp", port:0, ms:r.ms,
               note:"Measured as one of your fastest Valve relays. CS2 and Dota play through these."});
   });
@@ -3666,6 +3684,7 @@ function openDetail(key){
 function closeDetail(instant){
   if (!detailKey) return;
   var key = detailKey, e = els[key], closedHist = detailHist;
+  if (e && e.cv._tipHide) e.cv._tipHide();
   dTabLeave();
   keepRange(key, detailMins);
   detailKey = null; closingKey = key;
@@ -3705,6 +3724,7 @@ function drawDetail(key){
   var vals = detailHist || e.buf, n = Math.round(detailMins * 60);
   var o = {n:n, axes:Math.max(0, Math.min(1, a)), mins:detailMins, withHi:true, fixS:slowDrag ? slowDrag.S : null, thrHot:!!(slowHot || slowDrag)};
   drawLine(e.cv, vals, cfg[key], o);
+  if (e.cv._tipPlace) e.cv._tipPlace();
   e.trend.textContent = trendWord(vals.slice(-n));
 }
 /* ---- the slow line, dragged ----
@@ -3719,8 +3739,12 @@ function snapMs(v){ var st = v < 100 ? 1 : v < 300 ? 5 : 10; return Math.max(SLO
    faster where it must, so it always reaches SLOWMIN by the chart's bottom edge
    (room: the pixels from the floor to that edge). Milliseconds per pixel. */
 function belowRate(S, ih, room){ return Math.max((S.knee - S.lo) / (S.split * ih), (S.lo - SLOWMIN) / Math.max(1, room)); }
+/* Hovered or held, the line carries one tip with its value, sitting just
+   above the line where the pointer is: the same tip in the same place in
+   both, so nothing jumps between them. Held, it rides up and down with the
+   line. */
 function wireSlowLine(e, key){
-  var cv = e.cv, tip = null;
+  var cv = e.cv, tip = null, px = 0;
   var onLine = function(ev){
     var th = cv._thr, c = e.card;
     if (!th || !c.classList.contains("open") || c.classList.contains("growing") || detailKey !== key) return false;
@@ -3733,39 +3757,53 @@ function wireSlowLine(e, key){
     var v = y <= yb ? unscaleY(d.S, (yb - y) / d.ih) : d.S.lo - (y - yb) * belowRate(d.S, d.ih, d.H - yb);
     return Math.min(snapMs(v), Math.round(d.S.top));
   };
-  var showTip = function(ev, v){
+  var place = function(){
+    var th = cv._thr; if (!tip || !th) return;
+    var r = cv.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, gap = MO.px("--sp-8");
+    var x = Math.max(r.left + th.l, Math.min(r.left + th.r - w, px - w / 2));
+    var y = r.top + th.y - h - gap;
+    if (y < r.top + th.t) y = r.top + th.y + gap;
+    tip.style.transform = "translate3d(" + Math.round(x) + "px," + Math.round(y) + "px,0)";
+  };
+  var showTip = function(v){
     if (!tip){
       tip = document.createElement("div"); tip.className = "slowtip";
       tip.innerHTML = '<span class="stl">Slow above</span><span class="stv"><b></b><i>ms</i></span>';
       document.body.appendChild(tip);
-      cv.style.cursor = "none";
     }
     tip.querySelector("b").textContent = v;
-    /* centred on the pointer: it is the pointer while the line is held */
-    tip.style.transform = "translate3d(" + Math.round(ev.clientX - tip.offsetWidth / 2) + "px," + Math.round(ev.clientY - tip.offsetHeight / 2) + "px,0)";
+    place();
   };
+  var hideTip = function(){ if (tip){ tip.remove(); tip = null; } };
+  cv._tipPlace = place; cv._tipHide = hideTip;
   cv.addEventListener("pointermove", function(ev){
-    if (!slowDrag){ hot(onLine(ev)); return; }
+    px = ev.clientX;
+    if (!slowDrag){
+      var on = onLine(ev); hot(on);
+      if (on) showTip(cfg[key] ? cfg[key].highMs : 0); else hideTip();
+      return;
+    }
     var v = value(ev);
     slowDrag.v = v; slowHold = {key:key, v:v, until:Infinity};
     if (cfg[key]) cfg[key].highMs = v;
-    showTip(ev, v);
+    showTip(v);
     drawSoon();
   });
-  cv.addEventListener("pointerleave", function(){ if (!slowDrag) hot(false); });
+  cv.addEventListener("pointerleave", function(){ if (!slowDrag){ hot(false); hideTip(); } });
   cv.addEventListener("pointerdown", function(ev){
     if (ev.button !== 0 || !onLine(ev)) return;
     ev.preventDefault(); ev.stopPropagation();
     try { cv.setPointerCapture(ev.pointerId); } catch(err){}
     var th = cv._thr, now = cfg[key] ? cfg[key].highMs : 0;
+    px = ev.clientX;
     slowDrag = {S:th.S, t:th.t, ih:th.ih, H:th.H, v:now, from:now};
-    showTip(ev, now);
+    showTip(now);
     drawSoon();
   });
   var end = function(){
     if (!slowDrag) return;
     var d = slowDrag; slowDrag = null;
-    if (tip){ tip.remove(); tip = null; }
+    if (!slowHot) hideTip();
     cv.style.cursor = slowHot ? "ns-resize" : "";
     drawSoon();
     if (d.v !== d.from){ sfx("drop"); saveSlow(key, d.v); }
@@ -4084,8 +4122,8 @@ function rawPaint(x){
       rawSeen = stamp;
       var lost = 0; rows.forEach(function(r){ if (r.ms < 0) lost++; });
       var secs = Math.round((x.lostMs || 4000) / 1000);
-      var words = '<p class="fnote">' + esc(t.name) + ' is checked once a second at <b class="copy cp">' + esc(x.address || t.host) + '</b>' +
-        (t.host && x.address && t.host !== x.address ? ' (<span class="cp">' + esc(t.host) + '</span>)' : '') +
+      var words = '<p class="fnote">' + esc(t.name) + ' is checked once a second at <b class="copy cp" title="Click to copy">' + esc(x.address || t.host) + '</b>' +
+        (t.host && x.address && t.host !== x.address ? ' (<span class="cp" title="Click to copy">' + esc(t.host) + '</span>)' : '') +
         (t.probe === "tcp" ? ', by opening a connection to it' : ', by pinging it') +
         '. Each check waits up to ' + secs + ' seconds for an answer. Only a check that gets nothing back in that time counts as lost - a slow answer counts as slow.</p>' +
         '<p class="fnote dim">Down means three checks in a row got nothing back. Slow means the last three answers were all over ' + esc(t.highMs) + 'ms. ' +
@@ -4109,8 +4147,8 @@ function rawPaint(x){
 }
 
 /* ============ settings pages ============ */
-var setPageId = "alerts";
-var SETORDER = ["alerts", "look"];
+var setPageId = "general";
+var SETORDER = ["general", "alerts", "look"];
 /* Appearance, while friends test Nitpick: the password first (any case), once a session */
 var LOOKKEY = "6953d287bfbfbccdfc5506fa6792336ad9c81a86f0384e1d18edf1b3ebd6b9bc", lookOpen = false;
 function pageFor(id){ return id === "look" && !lookOpen ? "lock" : id; }
@@ -4143,6 +4181,11 @@ function setPageNow(id){
 }
 function openSettings(){
   buildSettings();
+  if (UPD) paintVerRow(UPD);
+  fetch("/notes.json").then(function(r){ return r.json(); }).then(function(d){
+    var n = ((d && d.releases) || []).length;
+    $("abRels").textContent = n || " ";
+  }).catch(function(){});
   setPageNow(SETORDER[0]);
   showPanel("ovSet");
 }
@@ -4439,7 +4482,11 @@ function screenLeave(){
   var ov = $(id);
   ov.classList.remove("show", "screen");
   screenSpot[id].parentNode.insertBefore(ov, screenSpot[id]);
+  letGo(ov);
 }
+/* what is not on screen holds no pictures: its charts are drawn again, at
+   their size, the next time it shows */
+function letGo(el){ Array.prototype.forEach.call(el.querySelectorAll("canvas"), function(c){ c.width = c.height = 0; }); }
 function screenShow(id){
   screenMark(id === "ovTool" ? screenTool : SCREENITEM[id]);
   if (screenId === id) return;
@@ -4727,7 +4774,7 @@ function mtuView(host, inWatch){
       '<div class="mtures"><span class="splab">Biggest Packet That Gets Through</span>' +
         '<div class="mtunum"><b id="mtuNum">—</b><i>bytes</i></div>' +
         '<p class="mtusay" id="mtuSay">Trying packet sizes on the way to ' + esc(host) + '.</p></div>' +
-      '<div class="mtuside"><dl class="mtufacts">' + (inWatch ? '' : '<div><dt>Tested Against</dt><dd class="copy"><span class="cp">' + esc(host) + '</span></dd></div>') +
+      '<div class="mtuside"><dl class="mtufacts">' + (inWatch ? '' : '<div><dt>Tested Against</dt><dd class="copy"><span class="cp" title="Click to copy">' + esc(host) + '</span></dd></div>') +
         '<div><dt>How</dt><dd>Packets marked never to be split, from 1200 bytes up</dd></div></dl>' +
         '<button class="btn" id="mtuAgain" disabled>Test Again</button></div>' +
     '</div>' +
@@ -5548,7 +5595,12 @@ $("sNotes").addEventListener("click", function(){ showNotes(); });   /* layers o
    wherever it is, and [data-copy] copies what it names. A small note says so
    right beside what was copied and goes by itself. A click that ends a drag
    to select text is left alone. */
-var cpTip = null;
+var cpTip = null, COPYTIP = "Click to copy";
+/* hovered, what can be copied says so, rather than repeating itself */
+document.addEventListener("pointerover", function(ev){
+  var el = ev.target.closest ? ev.target.closest(".cp,[data-copy]") : null;
+  if (el && el.title !== COPYTIP) el.title = COPYTIP;
+});
 function copied(el){
   if (cpTip) cpTip.remove();
   var t = document.createElement("div"); t.className = "cptip"; t.setAttribute("role", "status");
@@ -5844,7 +5896,10 @@ function winGlass(){
 }
 $("wcMin").addEventListener("click", function(){ winApi("min"); });
 $("wcMax").addEventListener("click", function(){ winApi("max"); });
-$("wcClose").addEventListener("click", function(){ winApi("close"); });
+/* the window's close asks first, as Quit does; pressed again while it asks, it quits */
+$("wcClose").addEventListener("click", function(){
+  if ($("ovDlg").classList.contains("show") && $("qYes")) doQuit(); else askQuit();
+});
 document.querySelectorAll("#wedge [data-edge]").forEach(function(el){
   el.addEventListener("pointerdown", function(ev){
     if (ev.button !== 0) return;
@@ -5898,6 +5953,18 @@ document.addEventListener("contextmenu", function(ev){
    their charts stretch rather than redraw: all of that catches up once, the
    moment the mouse is let go. */
 var sizing = false, sizedJobs = new Map(), sizedData = null;
+/* Dragged to size, the engine lays the page out a little past the window's
+   edge and gives the window's own size as the screen's (nitpick.py,
+   SIZE_LEAD). Everything keeps to the window; only the glass runs on into
+   the margin, so whatever the window grows into before the page catches up
+   is already glass, never the bare desktop: no line, no box, nothing solid. */
+function winLead(){
+  var x = innerWidth - screen.width, y = innerHeight - screen.height, b = document.body;
+  /* the engine adds the same margin both ways, so only that reads as one; nothing else makes them match */
+  var on = document.documentElement.hasAttribute("data-winglass") && x === y && x > 0 && x <= 200;
+  if (on){ document.documentElement.style.setProperty("--leadx", x + "px"); document.documentElement.style.setProperty("--leady", y + "px"); }
+  b.classList.toggle("lead", on);
+}
 function whenSized(key, fn){ if (sizing && key !== "layout") sizedJobs.set(key, fn); else fn(); }
 window.winSizing = function(on){
   on = !!on;
@@ -5907,6 +5974,7 @@ window.winSizing = function(on){
   document.documentElement.style.setProperty("--szw", innerWidth + "px");
   document.documentElement.style.setProperty("--szh", innerHeight + "px");
   document.body.classList.toggle("sizing", on);
+  winLead();
   if (on) return;
   var jobs = sizedJobs; sizedJobs = new Map();
   jobs.forEach(function(fn){ try { fn(); } catch(e){} });

@@ -873,8 +873,11 @@ label.
 Only the desktop shows through, and only behind the whole window. Windows
 blurs it, and the page lays its own dark over it (`--glass-window`, 0.86), so
 something is plainly behind the window but never readable. While the
-window is dragged to size that dark is solid (`--glass-window-held`), because
-Windows' blur falls behind the moving edge. The taskbar preview and Peek are
+window is dragged to size it stays exactly that: the engine lays the page out
+a little past the window's edge (`SIZE_LEAD`, 96px) and tells it the window's
+own size, so everything keeps to the window while the same glass runs on under
+the edge, and nothing the window grows into shows the bare desktop as a line
+before the page catches up. The taskbar preview and Peek are
 Windows' own picture of the window, so they show it as it is. Every surface
 inside the window, the sidebar in every state, the watches, every window, an
 open watch and every popover, is solid (`--glass-body`, #111720 to #0a0e14)
@@ -928,10 +931,14 @@ readings and mute; the board's own controls wait for the board. About,
 Settings and What's New still open as windows over whatever screen is
 showing, and so does an open watch, with its tabs and its fixed size. Each
 screen is laid out for its room, side by side when it is wide and in one
-column when it is not: Live Events has what the session adds up to and its
-filter down the left and every moment, newest first, filling the right, with
-the way to its watch; it downloads the whole log as JSON, and an open watch
-saves its own log the same way. A count on its sidebar entry says how many
+column when it is not: Live Events has what the session adds up to down the
+left and, on the right, its filter tabs straight above every moment they
+filter, newest first, with the way to its watch. **Saving is two icons and
+nothing is asked**: on the board a camera saves a picture of the whole window,
+exactly as it is on screen, to the desktop; Live Events, Speed Test and an
+open watch each have a JSON mark (braces round a down arrow) beside their
+other icons that saves that log as JSON to the desktop. Nothing saves a
+picture of a chart or a PDF any more. A count on its sidebar entry says how many
 problems and recoveries came in since it was last open. Packet Size has what
 it found down the left and the four sizes filling the right; Route picks its
 own watch from a list of every watch on the board and follows it; What's
@@ -951,8 +958,10 @@ new order and the board follows; an add button; and, at its foot, what acts
 on every watch at once (reset stats, remove several). The window's header
 and its rows share one column grid (a subgrid), and the header is set in
 exactly as far as a row is, so every heading sits over its column at any
-size and in every skin. Settings has two pages, Alerts and Appearance, and
-always opens on the first.
+size and in every skin. Settings has three pages, General, Alerts and
+Appearance, and always opens on General. General holds updating: the version
+in one line like the Alerts summary, with its button and Release Notes at its
+end, and Update By Itself as the switch under it.
 
 **The header gives way in order.** As the window narrows, the small print
 goes first (how long it has run, then the connection, then the last
@@ -961,22 +970,20 @@ the line beside it would be cut to less than they take. That line is cut
 with an ellipsis and shows its whole text on hover. The icons, Watches and
 mute at the end are never pushed out.
 
-There is one easter egg, and it lives in About, with a section of its own
-there: locked, it shows only a riddle that points at it in a riddling voice,
-never the answer; found, it says what it is and how to do it again. It is the
-download page's temper: clicking About without a break, five seconds in, Nit's
-eyes narrow and turn red and the whole window shakes. About's lower half is
-three stacks on one top line (your version, with its button beside Release
-Notes and Update By Itself under both; Nitpick's facts and the easter egg;
-what it is made with), each a heading with its parts close under it, never
-spread to fill the height, and it fits the smallest window without scrolling.
+Easter eggs are never listed or explained anywhere in the product; finding
+one says so once, in a note. About's lower half is two stacks on one top line
+(Nitpick's facts, the version first; what it is made with), each a heading
+with its parts close under it, never spread to fill the height, and it fits
+the smallest window without scrolling.
 
 **An open watch has tabs**: Chart, Each Step Live, Route, Packet Size and
 Every Check, on one baseline as Under The Hood's are. Everything above them
 (the watch's name, address, ping, what it is, and its controls) stays put on
 every tab, so the window never changes size and needs no back button; only
-the part under the tabs changes. Save This Watch sits at the end of the
-chart's range.
+the part under the tabs changes. The slow line can be dragged: hovered or
+held, it carries one tip with its exact value just above the line where the
+pointer is, the same tip in the same place in both, riding with the line
+while it is held.
 
 **The board has two layouts**, switched by an icon among the header's: a
 grid, or one watch to a row at full width. A row reads left to right (its
@@ -988,9 +995,11 @@ dragging, opening, slow and down, and poster view.
 
 **Watches stand apart.** Between two watches, and from them to the sidebar, is the skin's gap and a quarter step more (`--board-gap`). **Held, a watch can be thrown away**: a bin waits in
 the board's bottom right corner while one is held and turns red under it;
-let go there and the watch goes at once, and a note in the same corner
-offers it back for six seconds, history and all (the engine keeps a removed
-watch for a minute).
+let go there and the watch goes at once, and the bin becomes a note in the
+same corner that offers it back for six seconds, history and all (the engine
+keeps a removed watch for a minute). Picking up another watch while the note
+shows turns it back into the bin, its time held, so the next one can go in at
+once; watches deleted one after another come back together with one Undo.
 
 **Every title has a capital on every word**, short words included: window
 titles, the sidebar, tabs, section headings, column heads, field names and
@@ -1043,9 +1052,11 @@ will the first time it clips a control.
 **Clickable or not, told apart at rest.** A button proper (a button, an icon
 button, the buttons in a watch or a window, a watch on the board, a field)
 has a visible edge at rest (`--act-border`) and the pointer over it. Sidebar
-entries, links, the sidebar's pin, tabs and a chart's range stops are told
-apart by their own means instead (an icon, an underline, a tab's baseline,
-a tick on the scale), never by a button's frame. Anything
+entries, links, the sidebar's pin, tabs, a chart's range stops and the
+welcome's choices (its planets, places, countries, games and the watches it
+offers) are told apart by their own means instead (an icon, an underline, a
+tab's baseline, a tick on the scale, a planet's ring, a filled row), never by
+a button's frame. Anything
 that only shows (a tile, a row, a box of facts, any container) has no edge at
 all: a background (`--rowBg` for a row) and spacing, and nothing about it
 changes under the pointer. A segmented control and the Watches split button

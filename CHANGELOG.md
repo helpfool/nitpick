@@ -7,6 +7,40 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.17.0 — Lighter on memory, saving in one press, and a close that asks
+
+- Nitpick holds far less of your graphics memory while it sits open: the
+  charts no longer pull every watch into layers of their own, nothing is
+  kept for a background that is not there, and screens you have left let go
+  of their charts.
+- Dragging the window to size keeps its glass the whole way: no solid layer
+  under the watches, and no line along the edge as it grows.
+- Stopping Keep Watching stops everything on it, the charts included.
+- In Game Servers, a service that gives no answer says so in a size that
+  fits its tile, clear of its mark.
+- Deleting a watch: the note that offers it back now takes the bin's place,
+  and picking up another watch turns it back into the bin at once, so you
+  can delete one after another. Watches deleted together come back together
+  with one Undo.
+- Saving is two icons and asks nothing. On the board, a camera saves a
+  picture of the whole window to your desktop. In an open watch, on Live
+  Events and on Speed Test, a JSON icon saves that log to your desktop.
+  Pictures of charts and PDFs are gone.
+- Updates have moved to a new General page in Settings. About keeps your
+  version, Nitpick's links and its credits.
+- About no longer lists the easter egg. It is still there to find.
+- The window's close button asks first, the same as Quit. Press it again
+  while it asks and Nitpick closes.
+- In an open watch, the slow line shows its value as soon as you point at
+  it, in the same place it stays while you drag it.
+- Live Events' tabs sit above the events they filter.
+- Hovering an address says it can be copied with a click.
+- The watch that follows Valve's fastest relay is now called Your Steam
+  Relay, like Your Router; relays added from Game Servers are named by
+  their city.
+- The welcome screen lost the frames around its planets, countries and
+  choices: a picked planet is ringed and a picked country filled, as before.
+
 ## 2.16.0 — Every sidebar item is a screen of its own
 
 - Live Events, Speed Test, Packet Size, Route, Last 24 Hours, Game Servers,
