@@ -435,34 +435,56 @@ function pickCountry(cc){
 }
 
 /* ---- the games ----
-   Search is the way in: every game you play, found and added, as many as
-   you like. Under it, some of the most played on Steam, as posters, to pick
-   from too. What is picked gathers in a row of its own at the top; once the
-   servers are asked for, the search and the posters go and that row stays. */
+   Three parts, top to bottom. What is chosen, as chips, each one a press
+   away from being taken out again. Then the most played on Steam, as posters
+   in one row that the mouse wheel scrolls sideways. Then search: what it
+   finds lands under it, while the row of posters stays where it is, so a
+   game can be picked from either. Once the servers are asked for, the row
+   and the search fold away and the chips stay, with the way back to them. */
 function addGames(){
   if ($("wGames")) { showSec($("wGames")); paintGo(); return; }
   var sec = document.createElement("section");
   sec.className = "wsec wgames"; sec.id = "wGames";
   var top = TOPGAMES.map(gameById).filter(Boolean);
-  sec.innerHTML = '<div class="whead"><h2 class="wtitle2">What Do You Play?</h2><p class="wlead">Search for every game you play and add each one. Nitpick watches the servers each one uses.</p></div>' +
-    '<button class="wmine" id="wMine" hidden><span class="wminerow" id="wMineRow"></span><span class="wagain">' + ico(GLYPH.dots, 14) + 'Choose Again</span></button>' +
+  sec.innerHTML = '<div class="whead"><h2 class="wtitle2">What Do You Play?</h2><p class="wlead">Pick every game you play, from the posters or by searching. Nitpick watches the servers each one uses.</p></div>' +
+    '<div class="gchosen" id="wChosen"><span class="splab">Your Games</span><div class="gchips" id="wChips"></div>' +
+      '<button class="minibtn gmore" id="wMore" hidden>Add More Games</button></div>' +
     '<div class="wcbody"><div class="wcin wgin">' +
+      '<div class="gtop"><div class="sechead">The Most Played On Steam</div>' +
+        '<div class="growwrap"><div class="grow" id="wGameList">' + top.map(gameTile).join("") + '</div></div></div>' +
       '<div class="gfind"><div class="wsearch gsearch">' + ico('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>', 20) +
-        '<input id="wG" placeholder="Search for a game, on Steam or in Nitpick\'s list" autocomplete="off" spellcheck="false"></div>' +
+        '<input id="wG" placeholder="Not there? Search for any game, on Steam or in Nitpick\'s list" autocomplete="off" spellcheck="false"></div>' +
         '<div class="gres" id="wRes"></div></div>' +
-      '<div class="gtop"><div class="sechead">Or Pick From The Most Played On Steam</div>' +
-        '<div class="gposters" id="wGameList">' + top.map(gameTile).join("") + '</div></div>' +
     '</div></div>';
   arrive(sec, MO.ms("--dur-quick"));
   sec.querySelectorAll("#wGameList .gpost").forEach(wireTile);
+  rowScroll($("wGameList"));
   var g = sec.querySelector("#wG"), t = 0;
   g.addEventListener("input", function(){ clearTimeout(t); t = setTimeout(paintSearch, 220); });
   g.addEventListener("keydown", function(e){ if (e.key === "Enter"){ var f = $("wRes").querySelector(".gpost:not(.done)"); if (f) f.click(); } });
-  $("wMine").addEventListener("click", function(){ if (W.stage === "servers") dropBelow(sec); sec.classList.remove("picked"); W.stage = "games"; paintMine(); paintGo(); setTimeout(function(){ showSec(sec); }, 40); });
-  setTimeout(function(){ try { g.focus({preventScroll:true}); } catch(e){} }, MO.ms("--dur-enter"));
+  $("wChips").addEventListener("click", function(e){ var c = e.target.closest(".gchip"); if (c) toggleGame(c.dataset.g); });
+  $("wMore").addEventListener("click", function(){ if (W.stage === "servers") dropBelow(sec); sec.classList.remove("picked"); W.stage = "games"; paintMine(); paintGo(); setTimeout(function(){ showSec(sec); }, 40); });
   W.stage = "games";
   paintMine();
   paintGo();
+}
+/* the row of posters: the mouse wheel moves it sideways, and its ends fade
+   only where there is more to see */
+function rowScroll(row){
+  var ends = function(){
+    var w = row.parentNode, max = row.scrollWidth - row.clientWidth - 1;
+    w.classList.toggle("more-l", row.scrollLeft > 1);
+    w.classList.toggle("more-r", row.scrollLeft < max);
+  };
+  row.addEventListener("wheel", function(e){
+    var d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY, max = row.scrollWidth - row.clientWidth;
+    if (!d || (d < 0 && row.scrollLeft <= 0) || (d > 0 && row.scrollLeft >= max - 1)) return;
+    e.preventDefault();
+    row.scrollLeft += d * (e.deltaMode === 1 ? 40 : 1);
+  }, {passive:false});
+  row.addEventListener("scroll", ends, {passive:true});
+  try { new ResizeObserver(ends).observe(row); } catch(e){}
+  ends();
 }
 /* reopened from About, a game whose every server is already on the board has nothing to add */
 function gameDone(g){
@@ -506,17 +528,19 @@ function toggleGame(id){
   W.stage = "games";
   paintMine(); paintGo();
 }
-/* what is picked so far, side by side */
+/* what is chosen, as chips: each one, pressed, takes its game out again */
 function paintMine(){
-  var list = pickedGames(), b = $("wMine"); if (!b) return;
-  b.hidden = !list.length;
-  $("wMineRow").innerHTML = list.map(function(g){
-    var poster = posterArt(g), art = gameArt(g);
-    return '<span class="gmine" title="' + esc(g.name) + '"><span class="gpic' + (poster || art ? "" : " noart") + '">' + (poster || art ? '<img src="' + esc(poster || art) + '" alt="">' : '') +
-      '<i>' + esc(g.name.charAt(0)) + '</i></span><span class="gname">' + esc(g.name) + '</span></span>';
-  }).join("");
-  $("wMineRow").querySelectorAll("img").forEach(function(img, i){ posterFallback(img, list[i]); });
-  b.disabled = !$("wGames").classList.contains("picked");
+  var list = pickedGames(), box = $("wChips"); if (!box) return;
+  var picked = $("wGames").classList.contains("picked");
+  $("wChosen").classList.toggle("none", !list.length);
+  box.innerHTML = list.length ? list.map(function(g){
+    var art = gameArt(g) || posterArt(g);
+    return '<button class="gchip" type="button" data-g="' + esc(g.id) + '" title="Take ' + esc(g.name) + ' out">' +
+      '<span class="gchipic' + (art ? "" : " noart") + '">' + (art ? '<img src="' + esc(art) + '" alt="">' : '') + '<i>' + esc(g.name.charAt(0)) + '</i></span>' +
+      '<span class="gchipn">' + esc(g.name) + '</span>' + ico(GLYPH.cross || '<path d="M7 7l10 10M17 7L7 17"/>', 12) + '</button>';
+  }).join("") : '<span class="gnone">None yet. Pick from the posters below, or search.</span>';
+  box.querySelectorAll(".gchipic img").forEach(function(img){ img.addEventListener("error", function(){ img.closest(".gchipic").classList.add("noart"); img.remove(); }); });
+  $("wMore").hidden = !picked;
 }
 function gameById(id){ var hit = null; WGAMES.concat(W ? W.extra : []).forEach(function(g){ if (g.id === id) hit = g; }); return hit; }
 /* any game, looked for right here: Nitpick's own list first, then Steam's store */
@@ -528,7 +552,7 @@ function paintSearch(){
   var mine = WGAMES.filter(function(g){ return plain(g.name).indexOf(plain(q)) >= 0; });
   var show = function(items, note){
     if (seq !== gSeq) return;
-    box.innerHTML = (items.length ? '<div class="gposters gfound">' + items.slice(0, 10).map(gameTile).join("") + '</div>' : '') +
+    box.innerHTML = (items.length ? '<div class="sechead">Found</div><div class="gposters gfound">' + items.slice(0, 10).map(gameTile).join("") + '</div>' : '') +
       (note ? '<div class="gnote"><span>' + esc(note) + '</span></div>' : '');
     box.querySelectorAll(".gpost").forEach(wireTile);
   };

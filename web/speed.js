@@ -176,20 +176,23 @@ function speedBuild(){
   });
 
   var w = $("spWatch");
+  /* Keep Watching shows what it watches before it says anything about it: the
+     stretch from this PC out to the internet, drawn, with your connection named
+     on it. Every heading under it names that connection and asks the question
+     its number answers. */
   w.innerHTML =
-    '<div class="mhead"><div class="mtx"><b id="monTitle">Keep Watching Your Line Itself</b><small id="monSub">Measures once a second using about 25 kilobits a second each way, too little for any game to notice. Leave it on for hours.</small></div>' +
+    '<div class="mpath"><div class="mpend"><span class="mpic">' + icon("pc", 20) + '</span><span class="mptx"><b>This PC</b><small>Where you play</small></span></div>' +
+      '<div class="mpline" id="monLine"><i></i><span class="mplab"><b>Your Internet Connection</b><small id="monSub">Not watched yet</small></span></div>' +
+      '<div class="mpend"><span class="mpic">' + icon("globe", 20) + '</span><span class="mptx"><b>The Internet</b><small>The nearest Cloudflare and Google servers</small></span></div>' +
       '<div class="spbtns"><button class="btn primary" id="monStart">Start Watching</button><button class="btn" id="monStop">Stop</button></div></div>' +
-    /* what this watches, and what makes it different from the watches on the board */
-    '<dl class="mwhat">' +
-      '<div><dt>What It Watches</dt><dd>Your connection as a whole, out to Cloudflare\'s nearest server. Your watches each ask one server whether it answers; this asks how good the line itself is for playing.</dd></div>' +
-      '<div><dt>How</dt><dd>One small UDP packet a second, the kind a game sends, where your watches use ping. And every six seconds a tiny download and upload.</dd></div>' +
-      '<div><dt>What Only This Tells You</dt><dd>Whether packets are lost on the way down or on the way up, and one score out of 100 for gaming, kept for four hours.</dd></div>' +
-    '</dl>' +
-    '<div class="mscore"><div class="mnow"><span class="splab">Quality For Gaming</span><div class="spval"><b id="monScore">—</b><i>of 100</i></div>' +
-      '<p id="monSay">Press Start and the line fills in over the next minute.</p></div>' +
+    '<div class="mscore"><div class="mnow"><span class="splab">Your Connection For Games</span><div class="spval"><b id="monScore">—</b><i>of 100</i></div>' +
+      '<p id="monSay">Start watching and the score fills in over the next minute.</p></div>' +
       '<div class="mbig"><canvas id="monScoreCv"></canvas><div class="mwait" id="monWait"></div></div></div>' +
-    '<div class="mgrid">' + [["delay", "Delay", "ms"], ["jitter", "Varies By", "ms"], ["down", "Lost On The Way Down", "%"], ["up", "Lost On The Way Up", "%"]].map(function(m){
-      return '<div class="mcell" data-m="' + m[0] + '"><div class="mct"><span class="splab">' + m[1] + '</span><b id="monv_' + m[0] + '">—<i>' + m[2] + '</i></b></div><canvas id="moncv_' + m[0] + '"></canvas></div>';
+    '<div class="mgrid">' + [["delay", "How Long Your Connection Takes", "ms", "A small packet there and back. Lower is better; under 60 ms is great."],
+                            ["jitter", "How Much That Jumps", "ms", "From one second to the next. Under 20 ms feels steady."],
+                            ["down", "Lost Coming To You", "%", "Packets the internet sent you that never arrived."],
+                            ["up", "Lost Going Out", "%", "Packets you sent that never arrived."]].map(function(m){
+      return '<div class="mcell" data-m="' + m[0] + '"><div class="mct"><span class="mctt"><span class="mcth">' + m[1] + '</span><small>' + m[3] + '</small></span><b id="monv_' + m[0] + '">—<i>' + m[2] + '</i></b></div><canvas id="moncv_' + m[0] + '"></canvas></div>';
     }).join("") + '</div>' +
     '<div class="mzoom"><span class="splab">How Far Back</span><div class="range" id="monRange"></div></div>';
   /* how far back the charts go: the same slider as on a box, and the wheel over any chart */
@@ -587,18 +590,22 @@ function monPaint(m){
   if (!m || !$("monStart")) return;
   var on = !!m.on, n = m.now || {}, has = (m.raw || []).length > 0;
   $("monStart").disabled = on; $("monStop").disabled = !on;
-  $("monStart").textContent = on ? "Watching" : "Start watching";
+  $("monStart").textContent = on ? "Watching" : "Start Watching";
   $("monStart").classList.toggle("primary", !on);
+  /* the connection on the drawing says whether it is being watched, and since when */
+  var hm = function(t){ return new Date(t * 1000).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}); };
   if (on && m.since){
     var mins = Math.round((Date.now() / 1000 - m.since) / 60);
-    $("monSub").textContent = "Watching for " + (mins < 60 ? mins + " min" : Math.floor(mins / 60) + "h " + (mins % 60) + "m") +
-      ", on about 25 kilobits a second each way. Too little for any game to notice.";
-  } else $("monSub").textContent = has ? "Stopped. What it saw is kept below until Nitpick closes; save it as JSON if you want to keep it."
-    : "Measures once a second using about 25 kilobits a second each way, too little for any game to notice. Leave it on for hours.";
+    $("monSub").textContent = "Watched since " + hm(m.since) + (mins ? ", for " + (mins < 60 ? mins + " min" : Math.floor(mins / 60) + "h " + (mins % 60) + "m") : "") +
+      ". One small packet a second, too little for any game to notice.";
+  } else $("monSub").textContent = has ? "Stopped at " + hm(monEnd(m)) + ". What it saw stays below until Nitpick closes."
+    : "Not watched yet. Once started it can stay on for hours.";
+  var sc0 = n.score;
+  $("monLine").dataset.k = on ? (sc0 == null || sc0 < 0 ? "wait" : gradeKind(scoreWord(sc0))) : "off";
   var sc = n.score, filling = on && (sc == null || sc < 0);
   $("monScore").textContent = sc == null || sc < 0 ? "—" : sc;
   $("monScore").style.color = sc == null || sc < 0 ? "" : kindColor(gradeKind(scoreWord(sc)));
-  $("monSay").textContent = sc == null || sc < 0 ? (on ? "The first minute is filling in." : "Press Start and the line fills in over the next minute.")
+  $("monSay").textContent = sc == null || sc < 0 ? (on ? "The first minute is filling in." : "Start watching and the score fills in over the next minute.")
     : GRADEWORD[scoreWord(sc)] + ". " + GRADESAY.gaming[scoreWord(sc)];
   /* the first minute: something is on its way, and says so */
   var wait = $("monWait");

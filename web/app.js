@@ -89,6 +89,7 @@ var ICONPATH = {
   add:      '<path d="M12 5v14M5 12h14"/>',
   minus:    '<path d="M5 12h14"/>',
   download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>',
+  pc:       '<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M9 20h6M12 16v4"/>',
   camera:   '<path d="M3.5 9.5A2.5 2.5 0 0 1 6 7h2.5l1.5-2.2h4L15.5 7H18a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5z"/><circle cx="12" cy="13" r="3.5"/>',
   json:     '<path d="M8 4.5H7a2 2 0 0 0-2 2v3A2.5 2.5 0 0 1 3.5 12 2.5 2.5 0 0 1 5 14.5v3a2 2 0 0 0 2 2h1M16 4.5h1a2 2 0 0 1 2 2v3a2.5 2.5 0 0 0 1.5 2.5 2.5 2.5 0 0 0-1.5 2.5v3a2 2 0 0 1-2 2h-1M12 8v7.5M9.5 13l2.5 2.5 2.5-2.5"/>',
   bell:     '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.5 20h3"/>',
@@ -4756,161 +4757,221 @@ function pathPane(d, host){
   return renderPath(pp, true);
 }
 /* ---- the packet size test ----
-   What it found first: the biggest packet that gets through, large, with
-   what that means and where it was tested. Under it, where that sits between
-   squeezed and full size. Then the four sizes a line usually has, each a
-   real control: press one and a single packet of exactly that size is sent,
-   and the control says whether it got through. The page is laid out in full
-   from the moment it opens; what arrives fills it in place. */
-var MTUSIZES = [[1500, "Full Size", "Nothing in the way. The normal size for a cable or fibre line."],
-                [1492, "PPPoE", "Some DSL and fibre lines wrap every packet in a little extra. Usually harmless."],
-                [1420, "A VPN", "A VPN wraps every packet in its own envelope, so less of it is left for you."],
-                [1280, "Squeezed Hard", "Something in the way cuts packets down a lot. Games can stutter, or fail to connect."]];
-var MTULO = 1200, mtuHost = "", mtuPoll = 0;
-function mtuPos(v){ return Math.max(0, Math.min(100, (v - MTULO) / (1500 - MTULO) * 100)); }
+   One question: does every packet a game sends get through in one piece?
+   The answer leads, as a sentence, with the biggest size that got through
+   under it and what to do about it. Beside it, the sizes lines usually have,
+   from full size down, each with what causes it, and the result placed
+   among them, so the number explains itself. Where it was measured, and the
+   way to measure again, close the page. Laid out in full from the moment it
+   opens; what arrives fills it in place. */
+var MTUSIZES = [[1500, "Full Size", "Nothing in the way. Normal for a cable or fibre line."],
+                [1492, "PPPoE", "Some DSL and fibre lines wrap every packet in a little extra."],
+                [1420, "A VPN Or Tunnel", "It wraps every packet in its own envelope, so less is left for you."],
+                [1280, "Squeezed Hard", "Something cuts packets down a lot. Games stutter or fail to connect."]];
+var MTULO = 1200, mtuHost = "", mtuName = "", mtuPoll = 0;
+/* which of the four a measured size is */
+function mtuCase(v){ return v >= 1500 ? 0 : v >= 1450 ? 1 : v >= 1300 ? 2 : 3; }
+/* where a size sits on the ladder, in px from its top: on the line of each
+   usual size's label, and between two labels for anything between them */
+function mtuAt(v){
+  var lad = document.querySelector(".mtulad"); if (!lad) return 0;
+  var top = lad.getBoundingClientRect().top, s = MTUSIZES.map(function(x){ return x[0]; }), n = s.length, i;
+  var y = Array.prototype.map.call(lad.querySelectorAll(".mtusn"), function(e){ var r = e.getBoundingClientRect(); return r.top + r.height / 2 - top; });
+  if (v >= s[0]) return y[0];
+  for (i = 0; i < n - 1; i++) if (v >= s[i + 1]) return y[i] + (y[i + 1] - y[i]) * (s[i] - v) / (s[i] - s[i + 1]);
+  return y[n - 1] + (y[n - 1] - y[n - 2]) * 0.5 * Math.min(1, (s[n - 1] - v) / (s[n - 1] - MTULO));
+}
+/* the rail and the result's tag, placed again whenever the page changes size */
+function mtuPlace(){
+  var page = $("mtuPage"); if (!page) return;
+  mtuRail();
+  var v = +page.dataset.v; if (v) $("mtuYou").style.top = mtuAt(v).toFixed(1) + "px";
+}
+/* the rail runs from the first label's line to the last's */
+function mtuRail(){
+  var lad = document.querySelector(".mtulad"), rail = lad && lad.querySelector(".mturail"); if (!rail) return;
+  var a = mtuAt(MTUSIZES[0][0]), b = mtuAt(MTUSIZES[MTUSIZES.length - 1][0]);
+  rail.style.top = a + "px"; rail.style.height = (b - a) + "px";
+}
+function mtuWords(st, v, host){
+  if (st === "testing") return ["Measuring", "Sending packets of different sizes to " + host + ", each marked never to be split, to find the biggest that arrives whole.", ""];
+  if (!v) return ["Could Not Measure", host + " ignores the large packets this test sends, so its silence says nothing about your line.", "Pick another server to test against."];
+  if (v >= 1500) return ["Full-Size Packets Get Through", "Every packet your games send reaches " + host + " in one piece.", "Nothing to do."];
+  if (v >= 1450) return ["Packets Are A Little Smaller", "The biggest that gets through whole is " + v + " bytes, a little short of full size: your line wraps every packet for its own use.", "Usually harmless. If a game will not connect, set your router's MTU to " + v + "."];
+  if (v >= 1300) return ["A VPN Or Tunnel Is In The Way", "Packets over " + v + " bytes do not get through whole. Something wraps them on the way, most often a VPN.", "Turn the VPN off while you play, or leave the game out of it (split tunnelling)."];
+  return ["Packets Are Squeezed Hard", "Only packets up to " + v + " bytes get through whole. Games feel that as stutter, or as a server that never connects.", "Turn off any VPN or proxy, then check your router's MTU setting. If it stays this low, ask your internet provider."];
+}
 function mtuView(host, inWatch){
-  return '<div class="mtu" id="mtuPage">' +
-    '<div class="mtuhero">' +
-      '<div class="mtures"><span class="splab">Biggest Packet That Gets Through</span>' +
-        '<div class="mtunum"><b id="mtuNum">—</b><i>bytes</i></div>' +
-        '<p class="mtusay" id="mtuSay">Trying packet sizes on the way to ' + esc(host) + '.</p></div>' +
-      '<div class="mtuside"><dl class="mtufacts">' + (inWatch ? '' : '<div><dt>Tested Against</dt><dd class="copy"><span class="cp" title="Click to copy">' + esc(host) + '</span></dd></div>') +
-        '<div><dt>How</dt><dd>Packets marked never to be split, from 1200 bytes up</dd></div></dl>' +
-        '<button class="btn" id="mtuAgain" disabled>Test Again</button></div>' +
-    '</div>' +
-    '<div class="mtuscale"><div class="mtutrack"><i class="mtufill" id="mtuFill"></i>' +
-      MTUSIZES.map(function(s){ return '<u style="left:' + mtuPos(s[0]).toFixed(2) + '%"></u>'; }).join("") +
-      '<em class="mtumark" id="mtuMark"></em></div>' +
-      '<div class="mtuticks">' + MTUSIZES.map(function(s){ return '<span style="left:' + mtuPos(s[0]).toFixed(2) + '%">' + s[0] + '</span>'; }).join("") +
-      '<span class="mtulo" style="left:0">' + MTULO + '</span></div></div>' +
-    '<div class="mtupick"><div class="mtutry"><span class="splab">Try One Size</span><span class="mtutrysay">Press a size and one packet of exactly that size is sent, never split on the way.</span></div>' +
-    '<div class="mtusizes">' + MTUSIZES.map(function(s){
-      return '<button class="mtusz" type="button" data-size="' + s[0] + '"><span class="mtuszt"><b class="mtuszn">' + s[0] + '</b><i>bytes</i></span>' +
-        '<span class="mtuszname">' + s[1] + '</span><span class="mtuszp">' + s[2] + '</span>' +
-        '<span class="mtuszres"><i class="mark idle">' + ico(GLYPH.dots, 12) + '</i><span>Press to test this size</span></span>' +
-        '<em class="mtunear">Closest To Yours</em></button>';
-    }).join("") + '</div></div>' +
-    '<p class="mtuwhy">A packet too big for the line is chopped up or dropped on the way. Games feel that as stutter, or as a server that never connects.</p>' +
+  return '<div class="mtu" id="mtuPage" data-st="testing">' +
+    '<section class="mtumain">' +
+      '<div class="mturead"><span class="mtuic" id="mtuIc" aria-hidden="true">' + ico(GLYPH.dots, 20) + '</span>' +
+        '<div class="mtuhead"><h3 id="mtuHead">Measuring</h3><p class="mtusay" id="mtuSay"></p></div></div>' +
+      '<div class="mtunum"><span class="splab">Biggest Packet That Gets Through</span><div class="mtuv"><b id="mtuNum">—</b><i>bytes</i></div></div>' +
+      '<div class="mtudo" id="mtuDo"><span class="splab">What To Do</span><p id="mtuDoTx"></p></div>' +
+      '<div class="mtufoot">' + (inWatch ? '<span class="mtuwhere">Tested against this watch.</span>'
+        : '<span class="mtuwhere">Tested Against</span><button class="selbtn mtupickhost" id="mtuHostBtn" type="button" aria-haspopup="listbox"><span data-val>' + esc(mtuName || host) + '</span>' + icon("chevronDown", 16) + '</button>') +
+        '<button class="btn" id="mtuAgain" type="button" disabled>Test Again</button></div>' +
+    '</section>' +
+    '<section class="mtuladder" aria-label="Where yours sits among the usual sizes"><span class="splab">Where Yours Sits</span>' +
+      '<div class="mtulad"><i class="mturail"></i><ol class="mtusteps">' + MTUSIZES.map(function(s, i){
+        return '<li data-i="' + i + '"><span class="mtusn"><i class="mtudot"></i><b>' + s[0] + '</b><i>bytes</i></span>' +
+          '<span class="mtust"><b>' + s[1] + '</b><span>' + s[2] + '</span></span></li>';
+      }).join("") + '</ol><em class="mtuyou" id="mtuYou"><b id="mtuYouN"></b>Yours</em></div>' +
+    '</section>' +
   '</div>';
 }
 /* what the engine has found so far, painted into the page where it already stands */
 function mtuPaint(m){
   var page = $("mtuPage"); if (!page || !m) return;
   var testing = m.status === "testing" || m.status === "idle", v = !testing && m.value > 0 ? m.value : 0;
-  var lvl = testing ? "idle" : v >= 1500 ? "ok" : v > 0 ? "warn" : "bad";
-  var num = $("mtuNum");
-  num.textContent = testing ? "—" : v ? v : "--";
-  num.className = "k-" + lvl;
-  $("mtuSay").textContent = testing ? "Trying packet sizes on the way to " + mtuHost + "." : m.text;
-  $("mtuSay").className = "mtusay " + lvl;
+  var st = testing ? "testing" : !v ? "none" : v >= 1500 ? "ok" : v >= 1300 ? "warn" : "bad";
+  if (page.dataset.st === st && page.dataset.v === String(v)) return;
+  page.dataset.st = st; page.dataset.v = String(v);
+  var w = mtuWords(st, v, mtuName || mtuHost);
+  $("mtuIc").innerHTML = st === "testing" ? ico(GLYPH.dots, 20) : mark(st === "ok" ? "ok" : st === "none" ? "warn" : st);
+  swapText($("mtuHead"), w[0]);
+  $("mtuSay").textContent = w[1];
+  $("mtuNum").textContent = v ? v : testing ? "—" : "--";
+  $("mtuDo").hidden = !w[2];
+  $("mtuDoTx").textContent = w[2];
   $("mtuAgain").disabled = testing;
-  $("mtuFill").style.width = (v ? mtuPos(v) : 0).toFixed(2) + "%";
-  $("mtuFill").className = "mtufill k-" + lvl;
-  $("mtuMark").style.left = (v ? mtuPos(v) : 0).toFixed(2) + "%";
-  $("mtuMark").classList.toggle("on", !!v);
-  var near = -1;
-  if (v) MTUSIZES.forEach(function(s, i){ if (near < 0 && v >= s[0] - 30) near = i; });
-  if (v && near < 0) near = MTUSIZES.length - 1;
-  var sizes = m.sizes || {};
-  page.querySelectorAll(".mtusz").forEach(function(b, i){
-    var r = sizes[b.dataset.size], st = !r ? "" : r.status === "testing" ? "testing" : r.ok ? "ok" : "no";
-    /* just pressed: testing until the engine says otherwise */
-    if (b._want && Date.now() - b._want < 900 && st !== "testing") st = "testing"; else if (st === "testing") b._want = 0;
-    b.classList.toggle("near", i === near);
-    mtuSz(b, st);
-  });
-}
-function mtuSz(b, st){
-    if (b.dataset.st === st) return;
-    b.dataset.st = st;
-    var res = b.querySelector(".mtuszres");
-    res.innerHTML = st === "testing" ? '<i class="mark idle">' + ico(GLYPH.dots, 12) + '</i><span>Sending one packet…</span>'
-      : st === "ok" ? mark("ok") + '<span>Gets through whole</span>'
-      : st === "no" ? mark("bad") + '<span>Too big for this line</span>'
-      : '<i class="mark idle">' + ico(GLYPH.dots, 12) + '</i><span>Press to test this size</span>';
-    res.className = "mtuszres " + st;
+  var c = v ? mtuCase(v) : -1;
+  page.querySelectorAll(".mtusteps li").forEach(function(li, i){ li.classList.toggle("you", i === c); });
+  var you = $("mtuYou");
+  you.classList.toggle("on", !!v);
+  if (v) $("mtuYouN").textContent = v;
+  mtuPlace();
 }
 function mtuFetch(){
   if (toolMode !== MTUTITLE){ clearInterval(mtuPoll); mtuPoll = 0; return; }
   fetch("/mtu.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(m){
     if (toolMode === MTUTITLE && m.host === mtuHost) mtuPaint(m);
+    if (m.status === "done"){ clearInterval(mtuPoll); mtuPoll = 0; }
   }).catch(function(){});
 }
-/* the sidebar's shared window size, whether opened there or from a watch */
+/* what to test against from the sidebar: the first watch outside the house
+   (a router at home always passes, so it tells nothing), else Cloudflare */
+function mtuTargets(){
+  var out = ((lastData && lastData.targets) || []).filter(function(t){ return t.host && t.group !== "LOCAL"; })
+    .map(function(t){ return {name:t.name, host:t.host}; });
+  if (!out.some(function(t){ return t.host === "1.1.1.1"; })) out.push({name:"Cloudflare", host:"1.1.1.1"});
+  return out;
+}
 function openMtu(fromSide){
-  var t = (!fromSide && cfg[detailKey]) || (lastData && lastData.targets.length ? lastData.targets[0] : null);
-  if (!t) return;
-  mtuHost = t.host;
-  if (fromSide) openTool(MTUTITLE, mtuView(mtuHost), 0, "mtu", "", "side");
-  else { toolMode = MTUTITLE; var pane = $("dPane"); pane.dataset.k = ""; pane.innerHTML = mtuView(mtuHost, true); }
+  if (fromSide){
+    var list = mtuTargets(), keep = list.filter(function(t){ return t.host === mtuHost; })[0] || list[0];
+    mtuHost = keep.host; mtuName = keep.name;
+    openTool(MTUTITLE, mtuView(mtuHost), 0, "mtu", "", "side");
+  } else {
+    var t = cfg[detailKey]; if (!t) return;
+    mtuHost = t.host; mtuName = t.name;
+    toolMode = MTUTITLE; var pane = $("dPane"); pane.dataset.k = ""; pane.innerHTML = mtuView(mtuHost, true);
+  }
   mtuStart();
+  try { new ResizeObserver(mtuPlace).observe($("mtuPage")); } catch(e){}
   [$("tBody"), $("dPane")].forEach(function(b){ if (!b._mtu){ b._mtu = true; b.addEventListener("click", mtuClick); } });
 }
 function mtuStart(){
   api("/mtu", {host:mtuHost});
-  mtuPaint({status:"testing", sizes:{}});
+  var page = $("mtuPage"); if (page){ page.dataset.st = ""; }
+  mtuPaint({status:"testing"});
   clearInterval(mtuPoll); mtuPoll = setInterval(mtuFetch, 700);
 }
 function mtuClick(ev){
   if (toolMode !== MTUTITLE) return;
-  var b = ev.target.closest && ev.target.closest(".mtusz, #mtuAgain"); if (!b || b.disabled) return;
+  var b = ev.target.closest && ev.target.closest("#mtuAgain, #mtuHostBtn"); if (!b || b.disabled) return;
   sfx("select");
-  if (b.id === "mtuAgain"){ toolEl().querySelectorAll(".mtusz").forEach(function(x){ x._want = 0; mtuSz(x, ""); }); mtuStart(); return; }
-  if (b.dataset.st === "testing") return;
-  b._want = Date.now(); mtuSz(b, "testing");
-  api("/mtu", {host:mtuHost, size:+b.dataset.size}).then(mtuFetch);
+  if (b.id === "mtuAgain"){ mtuStart(); return; }
+  var list = mtuTargets();
+  morphMenu(b, list.map(function(t){ return {html:esc(t.name) + '<small>' + esc(t.host) + '</small>', value:t.host, on:t.host === mtuHost}; }), function(h){
+    var t = list.filter(function(x){ return x.host === h; })[0]; if (!t || t.host === mtuHost) return;
+    mtuHost = t.host; mtuName = t.name; b.querySelector("[data-val]").textContent = t.name;
+    mtuStart();
+  }, "selmenu");
 }
-var connFilter = "games";       /* games and game services, or everything */
-
-var CONNTITLE = "Programs Using Your Internet";
-/* the filter is the page's tabs: it sits in the title row and stays put */
-function connHead(){
-  return '<div class="seg connseg" id="connSeg">' +
-    '<button class="' + (connFilter === "games" ? "on" : "") + '" data-f="games">Games And Game Services</button>' +
-    '<button class="' + (connFilter === "all" ? "on" : "") + '" data-f="all">Everything On This PC</button></div>';
-}
-/* the page's groups and notes, from the rows: shared by the page and its placeholder */
+/* ---- what's online ----
+   Every program talking to the internet, sorted into the two things it can
+   be: what you play (games, and the launchers, stores and voice chat around
+   them), and everything else on the PC. The two stand side by side, each a
+   list of programs, every program a row that opens to show its connections.
+   What you play starts open; everything else starts folded, there when it is
+   wanted. One column where the room is narrow, what you play first. */
+var CONNTITLE = "Programs Using Your Internet", connOpen = {};
+var CONNSIDES = [["play", "Games And Game Services", "Your games, and the launchers, stores and voice chat around them."],
+                 ["rest", "Everything Else On This PC", "Windows, your browser and every other program."]];
+var CONNKIND = {game:"Game", service:"Game service"};
+function connSideOf(r){ return r.kind === "game" || r.kind === "service" ? "play" : "rest"; }
 function connShape(c){
-  var rows = (c && c.rows) || [], show = connFilter === "all" ? rows : rows.filter(function(r){ return !r.system; });
-  var groups = {}, list = [];
-  show.forEach(function(r){
-    var g = groups[r.app];
-    if (!g){ g = groups[r.app] = {app:r.app, system:r.system, rows:[]}; list.push(g); }
+  var rows = (c && c.rows) || [], sides = {play:[], rest:[]}, by = {};
+  rows.forEach(function(r){
+    var side = connSideOf(r), k = side + "|" + r.app, g = by[k];
+    if (!g){ g = by[k] = {key:k, app:r.app, kind:r.kind || "other", system:r.system, side:side, rows:[]}; sides[side].push(g); }
     g.rows.push(r);
   });
-  list.sort(function(a, b){ return (b.rows.length - a.rows.length) || a.app.localeCompare(b.app); });
-  var hidden = rows.length - show.length, notes = [];
-  if (hidden > 0) notes.push(hidden + (hidden === 1 ? " connection" : " connections") + " from Windows and your browser " +
-    (hidden === 1 ? "is" : "are") + " hidden; Everything On This PC shows them.");
+  Object.keys(sides).forEach(function(s){
+    sides[s].sort(function(a, b){ return ((a.kind === "game") ? 0 : 1) - ((b.kind === "game") ? 0 : 1) || (b.rows.length - a.rows.length) || a.app.localeCompare(b.app); });
+  });
+  var notes = [];
   if (c && c.udp && c.udp.length) notes.push("Your games also use " + c.udp.length + " direct connections Windows does not name. That is normal for multiplayer.");
   notes.push("Most multiplayer traffic goes through Valve's relays, so other players do not appear here. Game Servers ranks those relays by your ping.");
-  return {rows:rows, show:show, list:list, notes:notes};
+  return {rows:rows, sides:sides, notes:notes};
 }
-/* a placeholder in the finished page's own shape: its line, the programs it
-   last found with their connections, and its notes, so nothing moves when they land */
-function connSkeleton(){
-  var sh = connShape(lastData && lastData.conns), list = sh.list.length ? sh.list : [{rows:[1, 2, 3]}, {rows:[1, 2]}, {rows:[1, 2]}];
-  var row = function(i){ return '<div class="crow"><div class="cwho"><b><span class="sk skt" style="width:' + (40 + i * 13 % 30) + '%"></span></b>' +
-    '<em><span class="sk skt" style="width:' + (55 + i * 7 % 25) + '%"></span></em></div><span class="ckind"><span class="sk skt" style="width:9em"></span></span><span class="addbtn sk-btn"></span></div>'; };
-  var h = '<p class="fnote">Looking at what is connected right now.</p>';
-  list.forEach(function(g, gi){
-    h += '<section class="cgrp"><div class="cgh"><span class="cav"></span><b><span class="sk skt" style="width:' + (6 + gi * 2 % 5) + 'em"></span></b><span class="cgn"><span class="sk skt" style="width:6em"></span></span></div>';
-    g.rows.forEach(function(r, i){ h += row(i + gi); });
-    h += '</section>';
-  });
-  return h + '<div class="cnotes">' + sh.notes.map(function(){ return '<p><span class="sk skt" style="width:60%"></span></p>'; }).join("") + '</div>';
+function connIsOpen(g){ return g.key in connOpen ? connOpen[g.key] : g.side === "play"; }
+/* a program's line: its mark, its name, what it is and how many connections, and where they go */
+function connGroup(g){
+  var to = [];
+  g.rows.forEach(function(r){ var w = r.who || r.host; if (w && to.indexOf(w) < 0) to.push(w); });
+  var n = g.rows.length, open = connIsOpen(g);
+  var sub = (CONNKIND[g.kind] ? CONNKIND[g.kind] + " · " : g.system ? "Windows or your browser · " : "") +
+    n + (n === 1 ? " connection" : " connections") + (to.length ? ", to " + to.slice(0, 3).join(", ") + (to.length > 3 ? " and more" : "") : "");
+  var h = '<section class="cgrp' + (open ? " open" : "") + '" data-g="' + esc(g.key) + '">' +
+    '<button class="cgh" type="button" aria-expanded="' + open + '"><span class="cav">' + brandMark(APPBRAND[g.app], g.app) + '</span>' +
+      '<span class="cgt"><b>' + esc(g.app) + '</b><small>' + esc(sub) + '</small></span>' + icon("chevronDown", 16) + '</button>';
+  if (open) h += '<div class="cgbody">' + g.rows.map(function(r){
+    var who = r.who || (r.host ? r.host : "Not sure who this is");
+    var s2 = r.who && r.host ? r.ip + " · " + r.host : r.ip;
+    return '<div class="crow"><div class="cwho"><b>' + esc(who) + '</b><em class="copy">' + addrs(s2) + '</em></div>' +
+      '<span class="ckind">' + esc(r.what) + ' <i>on ' + r.port + '</i></span>' +
+      '<button class="addbtn" data-ip="' + esc(r.ip) + '" data-port="' + r.port + '" title="Watch this address on the board">' + icon("add", 16) + 'Watch</button></div>';
+  }).join("") + '</div>';
+  return h + '</section>';
 }
+function connPage(sh, sk){
+  var all = sh.sides.play.length + sh.sides.rest.length;
+  var lead = sk ? 'Looking at what is connected right now.'
+    : !sh.rows.length ? "Nothing is connected out right now. Start a game, then open this again."
+    : all + (all === 1 ? " program is" : " programs are") + " using your internet right now. <b>Watch</b> puts any of their addresses on the board.";
+  return '<p class="fnote conlead">' + lead + '</p><div class="conns2">' + CONNSIDES.map(function(sd){
+    var list = sh.sides[sd[0]];
+    var body = sk ? [0, 1, 2].map(function(i){ return '<section class="cgrp"><div class="cgh"><span class="cav"></span><span class="cgt"><b><span class="sk skt" style="width:' + (40 + i * 17 % 30) + '%"></span></b>' +
+                      '<small><span class="sk skt" style="width:' + (55 + i * 11 % 25) + '%"></span></small></span></div></section>'; }).join("")
+      : list.length ? list.map(connGroup).join("")
+      : '<div class="cnone">' + (sd[0] === "play" ? "No game or game service is online right now. Start one and it shows here within a few seconds." : "Nothing else is online right now.") + '</div>';
+    return '<div class="cside" data-side="' + sd[0] + '"><div class="csh"><b>' + sd[1] + '</b><span class="cgn">' + (sk ? "" : list.length + (list.length === 1 ? " program" : " programs")) + '</span></div>' +
+      '<p class="csd">' + sd[2] + '</p><div class="cgrps">' + body + '</div>' +
+      (sd[0] === "play" ? '<div class="cnotes">' + sh.notes.map(function(n){ return '<p>' + esc(n) + '</p>'; }).join("") + '</div>' : '') + '</div>';
+  }).join("") + '</div>';
+}
+/* a placeholder in the finished page's own shape, so nothing moves when it lands */
+function connSkeleton(){ return connPage(connShape(lastData && lastData.conns), true); }
 function openConns(){
-  openTool(CONNTITLE, connSkeleton(), 0, "conns", connHead(), "side");
-  $("connSeg").addEventListener("click", function(ev){
-    var b = ev.target.closest("button"); if (!b) return;
-    $("connSeg").querySelectorAll("button").forEach(function(x){ x.classList.toggle("on", x === b); });
-    setConnFilter(b.dataset.f);
-  });
+  openTool(CONNTITLE, connSkeleton(), 0, "conns", "", "side");
+  var b = $("tBody");
+  if (!b._conns){
+    b._conns = true;
+    b.addEventListener("click", function(ev){
+      if (toolMode !== CONNTITLE) return;
+      var add = ev.target.closest(".crow .addbtn");
+      if (add){ addConn(add.dataset.ip, +add.dataset.port); return; }
+      var h = ev.target.closest(".cgh[aria-expanded]"); if (!h) return;
+      var g = h.parentNode.dataset.g, open = h.getAttribute("aria-expanded") !== "true";
+      connOpen[g] = open; sfx(open ? "expand" : "collapse");
+      if (lastData && lastData.conns) renderConns(lastData.conns);
+    });
+  }
   if (lastData && lastData.conns) lastData.conns.updated = "";
   api("/conns", {});
 }
-function setConnFilter(f){ connFilter = f; if (lastData && lastData.conns && lastData.conns.updated) renderConns(lastData.conns); }
 /* the mark of a program or service we know, else its first letter */
 var APPBRAND = {"Steam":"steam", "Discord":"discord", "Epic Games":"epicgames", "Battle.net":"battledotnet",
                 "Riot Games":"riotgames", "EA app":"ea", "Ubisoft Connect":"ubisoft"};
@@ -4923,32 +4984,7 @@ function brandMark(slug, name, size){
 
 function renderConns(c){
   if (toolMode !== CONNTITLE) return;
-  var sh = connShape(c), rows = sh.rows, show = sh.show, list = sh.list;
-  var html = '<p class="fnote">' + (show.length
-    ? list.length + (list.length === 1 ? " program is" : " programs are") + " talking to the internet right now, over " +
-      show.length + (show.length === 1 ? " connection." : " connections.") + " <b>Watch</b> puts any of them on the board."
-    : rows.length ? "Nothing here but Windows and your browser. Start a game, then open this again."
-                  : "Nothing is connected out right now. Start a game, then open this again.") + '</p>';
-  list.forEach(function(g){
-    html += '<section class="cgrp"><div class="cgh"><span class="cav">' + brandMark(APPBRAND[g.app], g.app) + '</span>' +
-      '<b>' + esc(g.app) + '</b>' + (g.system ? '<span class="tag">Windows or your browser</span>' : '') +
-      '<span class="cgn">' + g.rows.length + (g.rows.length === 1 ? " connection" : " connections") + '</span></div>';
-    g.rows.forEach(function(r){
-      var who = r.who || (r.host ? r.host : "Not sure who this is");
-      var sub = r.who && r.host ? r.ip + " \u00b7 " + r.host : r.ip;
-      html += '<div class="crow"><div class="cwho"><b>' + esc(who) + '</b><em class="copy">' + addrs(sub) + '</em></div>' +
-        '<span class="ckind">' + esc(r.what) + ' <i>on ' + r.port + '</i></span>' +
-        '<button class="addbtn" data-ip="' + esc(r.ip) + '" data-port="' + r.port + '" title="Watch this address on the board">' + icon("add", 16) + 'Watch</button></div>';
-    });
-    html += '</section>';
-  });
-  var notes = sh.notes;
-  html += '<div class="cnotes">' + notes.map(function(n){ return '<p>' + esc(n) + '</p>'; }).join("") + '</div>';
-
-  setBody($("tBody"), html);
-  $("tBody").querySelectorAll(".crow .addbtn").forEach(function(b){
-    b.addEventListener("click", function(){ addConn(b.dataset.ip, +b.dataset.port); });
-  });
+  setBody($("tBody"), connPage(connShape(c), false));
 }
 function addConn(ip, port){
   addBoxes([{name:ip, host:ip, group:"STEAM", highMs:300, probe:"tcp", port:port}]).then(function(got){
