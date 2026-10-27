@@ -193,7 +193,6 @@ var NITMAP = [
   ["table.conns td:nth-child(2)", "Who is on the other end.", "Worked out from the address. Steam, Discord, Microsoft, or one of the big companies that host things for everyone else."],
   ["table.conns td:nth-child(3)", "What kind of connection it is.", "A game connection, a download, voice chat, or an ordinary secure web connection. The number underneath is only there if you want it."],
   ["table.conns td:nth-child(4),.conns .minibtn", "Put this on the main screen.", "It starts pinging that address once a second alongside everything else, so you can watch it during a game."],
-  [".connseg", "How much of the list to show.", "By default you see games and game services only. Everything on this PC adds Windows and your browser, which is most of the list and almost never the problem."],
 
   /* --- the box detail --- */
   [".bigstats div", "One counted number for this box.", "The small grey word is what it is. Right click it on its own and I will say what it means."],

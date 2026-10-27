@@ -7,6 +7,27 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.18.0 — Four screens drawn again
+
+- Packet Size answers one question first, in a sentence: does every packet
+  your games send get through in one piece? Under it, the biggest size that
+  does and what to do about it. Beside it, the sizes lines usually have,
+  from full size down, each with its cause, and yours placed among them.
+  It tests against a watch outside your house, or Cloudflare, and you can
+  pick another.
+- What's Online has no tabs. Games and game services stand on the left,
+  everything else on this PC on the right, each program a row that opens
+  to show its connections. What you play starts open; the rest starts
+  folded.
+- Keep Watching draws what it watches: this PC, your internet connection
+  and the internet, with the connection named on the line and coloured by
+  how it is doing. Every heading names it and asks the question its number
+  answers.
+- The welcome's games: the most played sit in one row you scroll sideways
+  with the mouse wheel; search sits under it and its results under that,
+  so you can pick from either; what you have chosen shows as chips at the
+  top, each one a press away from being taken out.
+
 ## 2.17.0 — Lighter on memory, saving in one press, and a close that asks
 
 - While a game fills the screen in front of it, Nitpick gives back about

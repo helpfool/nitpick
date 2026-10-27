@@ -2014,11 +2014,25 @@ def port_means(n):
     return "a game or app connection"
 
 
+# the launchers, stores and voice chat games run beside
+SERVICES = {"Steam", "Discord", "Epic Games", "Battle.net", "Riot Games", "EA app", "Ubisoft Connect", "GOG Galaxy"}
+
+
+def program_kind(image, name):
+    """A game, a game service, or anything else on the PC."""
+    exe = (image or "").strip().lower()
+    if exe in GAME_EXES or exe.endswith("-win64-shipping.exe"):
+        return "game"
+    return "service" if name in SERVICES else "other"
+
+
 def program_name(image):
     """steam.exe -> Steam. Unknown ones keep their own name, tidied up."""
     base = re.sub(r"\.exe$", "", (image or "").strip(), flags=re.I).lower()
     if not base:
         return "", False
+    if (image or "").strip().lower() in GAME_EXES:
+        return GAME_EXES[image.strip().lower()], False
     if base in PROGRAMS:
         return PROGRAMS[base], False
     if base in SYSTEM:
@@ -2089,11 +2103,11 @@ def scan_conns():
                 p = line.split()
                 if len(p) >= 5 and p[0] == "TCP" and ":" in p[2]:
                     ip, _, port = p[2].rpartition(":")
-                    if ip.startswith(("127.", "0.0", "[", "169.254.")):
-                        continue
+                    if ip.startswith(("127.", "0.0", "[", "169.254.")) or p[4] == "0":
+                        continue                       # pid 0: a connection already closed, owned by nothing
                     image = names.get(p[4], "")
                     who, system = program_name(image)
-                    rows.append({"app": who, "system": system, "pid": p[4],
+                    rows.append({"app": who, "system": system, "kind": program_kind(image, who), "pid": p[4],
                                  "ip": ip, "port": int(port or 0)})
         else:
             out = run(["lsof", "-i", "-n", "-P", "+c", "0"], 12)
@@ -2101,7 +2115,7 @@ def scan_conns():
                 m = re.search(r"^(\S+)\s+\d+.*?(TCP|UDP)\s+\S*?->([\d.]+):(\d+)", line)
                 if m and m.group(2) == "TCP":
                     who, system = program_name(m.group(1))
-                    rows.append({"app": who, "system": system, "pid": "",
+                    rows.append({"app": who, "system": system, "kind": program_kind(m.group(1), who), "pid": "",
                                  "ip": m.group(3), "port": int(m.group(4))})
                 elif "UDP" in line:
                     u = re.search(r":(\d+)", line)
@@ -2127,7 +2141,7 @@ def scan_conns():
         uniq.append(r)
         if len(uniq) >= 60:
             break
-    games = sum(1 for r in uniq if not r.get("system"))
+    games = sum(1 for r in uniq if r.get("kind") in ("game", "service"))
     S.conns = {"updated": datetime.now().strftime("%H:%M:%S"), "rows": uniq,
                "udp": sorted(set(udp))[:14], "games": games, "total": len(uniq)}
 
@@ -2332,36 +2346,8 @@ def ping_hops():
         h["hist"] = (h["hist"] + [ms])[-40:]
 
 
-def size_gets_through(host, ip, total):
-    """Whether one packet of exactly this size, never split, reaches host. Three tries."""
-    data = total - 28
-    for _ in range(3):
-        if IS_WIN:
-            if ip and icmp_echo(ip, 2000, size=data, df=True)[1] == "reply":
-                return True
-            continue
-        if IS_MAC:
-            cmd = ["ping", "-c", "1", "-D", "-s", str(data), "-W", "1200", host]
-        else:
-            cmd = ["ping", "-c", "1", "-M", "do", "-s", str(data), "-W", "2", host]
-        out = run(cmd, timeout=6).lower()
-        if ("time=" in out) and ("too long" not in out) and ("fragment" not in out):
-            return True
-    return False
-
-
-def test_mtu_size(host, total):
-    """One of the sizes a line usually has, tried on its own when asked."""
-    sizes = S.mtu.setdefault("sizes", {})
-    sizes[str(total)] = {"status": "testing", "ok": False}
-    ip = resolve(host) if IS_WIN else ""
-    ok = size_gets_through(host, ip, total)
-    if S.mtu.get("sizes") is sizes:
-        sizes[str(total)] = {"status": "done", "ok": ok}
-
-
 def find_mtu(host):
-    S.mtu = {"host": host, "status": "testing", "value": 0, "text": "", "sizes": {}}
+    S.mtu = {"host": host, "status": "testing", "value": 0, "text": ""}
     lo, hi, best = 1200, 1500, 0
     ip = resolve(host) if IS_WIN else ""
     while lo <= hi:
@@ -2394,7 +2380,7 @@ def find_mtu(host):
                 "speed and can break some game traffic." % total)
     else:
         text = "Could not measure. The host may be ignoring the oversized pings used for this test."
-    S.mtu = {"host": host, "status": "done", "value": total, "text": text, "sizes": S.mtu.get("sizes", {})}
+    S.mtu = {"host": host, "status": "done", "value": total, "text": text}
 
 
 def diagnose():
@@ -3958,13 +3944,7 @@ class Handler(BaseHTTPRequestHandler):
             S.cmd["path"] = body.get("host", "")
             return self.send('{"ok":true}')
         if p == "/mtu":
-            size = int(body.get("size") or 0)
-            if size:
-                if S.mtu.get("host") != body.get("host", ""):
-                    S.mtu = {"host": body.get("host", ""), "status": "idle", "value": 0, "text": "", "sizes": {}}
-                threading.Thread(target=test_mtu_size, args=(body.get("host", ""), size), daemon=True).start()
-            else:
-                S.cmd["mtu"] = body.get("host", "")
+            S.cmd["mtu"] = body.get("host", "")
             return self.send('{"ok":true}')
         if p == "/conns":
             S.cmd["conns"] = 1

@@ -976,6 +976,23 @@ one says so once, in a note. About's lower half is two stacks on one top line
 with its parts close under it, never spread to fill the height, and it fits
 the smallest window without scrolling.
 
+**Packet Size answers before it explains.** Its sentence leads, coloured by
+the result, with the biggest size that got through under it and what to do
+in a tile of its own; where it was measured (any watch outside the house, or
+Cloudflare; a router at home always passes, so it is never the default) and
+Test Again close the page. Beside it, a ladder: the four sizes lines usually
+have, full size at the top, each with its cause, and the result as a tag on
+the rail between them, so the number explains itself. **What's Online has two
+columns and no tabs**: what you play (games and the launchers, stores and
+voice chat around them) and everything else on the PC, each a list of
+programs that open to their connections, what you play open and the rest
+folded. **Keep Watching draws what it watches first**: this PC, the internet,
+and between them the connection itself, named on the line, coloured by how it
+is doing while watched and dashed while not; every heading under it names
+the connection and asks the question its number answers. **The welcome's
+games**: chosen games as chips at the top, the most played in one row the
+wheel scrolls sideways, search under it with its finds under the search.
+
 **An open watch has tabs**: Chart, Each Step Live, Route, Packet Size and
 Every Check, on one baseline as Under The Hood's are. Everything above them
 (the watch's name, address, ping, what it is, and its controls) stays put on
