@@ -135,8 +135,7 @@ function speedBuild(){
       '<div class="spctl"><div class="spdurrow"><span class="splab">How Long</span><div class="seg spdur" id="spDur">' +
         [[10, "10 s"], [20, "20 s"], [30, "30 s"], [60, "1 min"]].map(function(d){
           return '<button data-s="' + d[0] + '"' + (SPD.secs === d[0] ? ' class="on"' : '') + '>' + d[1] + '</button>';
-        }).join("") + '</div></div>' +
-        '<div class="spbtns"><button class="btn spsave" id="spSave" hidden>' + icon("download", 16) + 'Save Picture</button></div></div></div>' +
+        }).join("") + '</div></div></div></div>' +
     /* the dial, with the one control under it, beside the whole test as a line */
     '<div class="spmid"><div class="spgauge"><div class="spdial"><canvas id="spDial"></canvas>' +
         '<div class="spdc"><span class="splab" id="spdLab">Ready</span><div class="spval"><b id="spdVal">—</b><i id="spdUnit">Mbps</i></div><small id="spdSub"></small></div></div>' +
@@ -175,13 +174,11 @@ function speedBuild(){
       api("/speed", {action:"stop"}).then(function(s){ SPD.stopping = false; speedPaint(s); });
     } else api("/speed", {action:"start", seconds:SPD.secs}).then(function(s){ speedPaint(s); speedPoll(); });
   });
-  $("spSave").addEventListener("click", function(){ saveMenu($("spSave"), function(){ return speedReport(); }); });
 
   var w = $("spWatch");
   w.innerHTML =
     '<div class="mhead"><div class="mtx"><b id="monTitle">Keep Watching Your Line Itself</b><small id="monSub">Measures once a second using about 25 kilobits a second each way, too little for any game to notice. Leave it on for hours.</small></div>' +
-      '<div class="spbtns"><button class="btn spsave" id="monSave" hidden>' + icon("download", 16) + 'Save Picture</button>' +
-      '<button class="btn primary" id="monStart">Start Watching</button><button class="btn" id="monStop">Stop</button></div></div>' +
+      '<div class="spbtns"><button class="btn primary" id="monStart">Start Watching</button><button class="btn" id="monStop">Stop</button></div></div>' +
     /* what this watches, and what makes it different from the watches on the board */
     '<dl class="mwhat">' +
       '<div><dt>What It Watches</dt><dd>Your connection as a whole, out to Cloudflare\'s nearest server. Your watches each ask one server whether it answers; this asks how good the line itself is for playing.</dd></div>' +
@@ -203,22 +200,18 @@ function speedBuild(){
   w.querySelectorAll("canvas").forEach(function(cv){ cv.addEventListener("wheel", function(ev){ SPD.range.wheel(ev); }, {passive:false}); });
   $("monStart").addEventListener("click", function(){ monSet(true); });
   $("monStop").addEventListener("click", function(){ monSet(false); });
-  $("monSave").addEventListener("click", function(){ var R = monReport(); saveMenu($("monSave"), function(){ return R; }); });
+  $("spJson").addEventListener("click", speedLog);
   /* the three halves: the test, the quiet watch, and every test kept */
   $("spViews").addEventListener("click", function(ev){ var bt = ev.target.closest("button"); if (bt) speedView(bt.dataset.v); });
   $("spHist").innerHTML = '<div class="hsum" id="hSum"></div><div class="hchart"><canvas id="hCv"></canvas><div class="hempty" id="hEmpty" hidden></div></div>' +
     '<div class="hlist" id="hList" data-fit></div>';
-  $("hList").addEventListener("click", function(ev){
-    var bt = ev.target.closest("[data-share]"); if (!bt) return;
-    var r = SPD.hist.filter(function(x){ return String(x.finished) === bt.dataset.share; })[0];
-    if (r) saveMenu(bt, function(){ return speedReport(histTest(r)); });
-  });
   try { new ResizeObserver(function(){ whenSized("speed", function(){ speedPaint(SPD.st); monPaint(SPD.mon); histPaint(); }); }).observe($("spBody")); } catch(e){}
 }
 function monSet(on){
   if (SPD.mon && !!SPD.mon.on === on) return;
   sfx(on ? "toggle-on" : "toggle-off");
-  if (SPD.mon){ SPD.mon.on = on; if (on) SPD.mon.since = Date.now() / 1000; monPaint(SPD.mon); }
+  if (SPD.mon){ SPD.mon.on = on; if (on) SPD.mon.since = Date.now() / 1000; else SPD.mon.stopped = Date.now() / 1000; monPaint(SPD.mon); }
+  if (!on) clearTimeout(SPD.mpoll);
   api("/monitor", {on:on}).then(function(){ monPoll(); paintMonDot(on); });
 }
 var SPVIEWS = {test:"spTest", watch:"spWatch", hist:"spHist"}, SPORDER = ["test", "watch", "hist"];
@@ -263,7 +256,6 @@ function speedPaint(s){
   $("spGo").textContent = run ? "Stop" : done ? "Test Again" : "Start Test";
   $("spGo").classList.toggle("primary", !run);
   $("spDur").classList.toggle("locked", run);
-  $("spSave").hidden = !done;
   $("spBar").style.width = (run ? (s.progress || 0) * 100 : 0).toFixed(1) + "%";
   $("spState").classList.toggle("on", !done);
   $("spPhase").textContent = run ? (PHASESAY[s.phase] || "Starting") : s.state === "error" ? "The test did not finish." : s.stopped ? "Stopped." : done ? "" : "Ready when you are.";
@@ -466,32 +458,10 @@ function drawSpeed(g, s, col, x0, y0, W, H, empty){
   }
   g.restore();
 }
-/* the finished test as a file that explains itself */
-function speedReport(t){
-  var s = t || SPD.st; if (!s || s.state !== "done") return null;
-  var g = speedGrades(s), end = new Date(s.finished * 1000), start = new Date(s.started * 1000), lk = (lastData && lastData.link) || {};
-  return {name:"speed test", end:end,
-    title:"Speed Test From This PC",
-    period:"Tested against Cloudflare" + (s.city ? ", " + s.city : "") + ", from " + clockS(start) + " to " + clockS(end) + " on " + dayWords(end) + " (" + zoneWords(end) + "), for " + s.seconds + " seconds.",
-    verdict:"Download " + fmtMbps(s.downMbps) + " Mbps, upload " + fmtMbps(s.upMbps) + " Mbps, ping " + fmtMs(s.pingIdle) + " ms with nothing else going on. " +
-            "Browsing: " + GRADEWORD[g.browsing] + ". Gaming: " + GRADEWORD[g.gaming] + ". Video: " + GRADEWORD[g.streaming] + ". Calls: " + GRADEWORD[g.calls] + ". " + riseSay(g.rise, s.pingIdle)[1],
-    draw:function(gg, C, x0, y0, w, h){
-      gg.fillStyle = C.bg.css; gg.fillRect(x0, y0, w, h);
-      drawSpeed(gg, s, {txt:C.ink.css, mute:C.mute.css, dim:C.dim.css, line:C.line.css, font:"Saira, Figtree, sans-serif"}, x0, y0, w, h, false);
-    },
-    stats:[["Download", fmtMbps(s.downMbps) + " Mbps"], ["Upload", fmtMbps(s.upMbps) + " Mbps"], ["Ping, quiet", fmtMs(s.pingIdle) + " ms"],
-           ["Ping, downloading", fmtMs(s.pingDownMs) + " ms"], ["Ping, uploading", fmtMs(s.pingUpMs) + " ms"], ["Packets lost", s.loss < 0 ? "-" : s.loss + "%"]],
-    read:"How to read this: the bright line is the download speed and the dimmer one the upload, in megabits a second (Mbps); higher is better. " +
-         "The dots at the left are the ping while the line was quiet. Ping is how long a small message takes to go and come back, in milliseconds (ms): " +
-         "under 60 ms is great for online games. If the ping climbs a lot while downloading or uploading, the line is fine on its own but lags when it is busy.",
-    foot:"Connection: " + (lk.type ? lk.type + (lk.speed ? ", link " + lk.speed : "") : "not known") + ".   Nitpick " + (UPD && UPD.version ? UPD.version : "") + ", helpfool.dev/nitpick.   Saved " + new Date().toLocaleString("en-GB") + "."};
-}
-
 /* ---- every test, kept ----
    What one result cannot say: whether the line is getting slower, how far a
    good day is from a bad one, and when it was at its best. The tests across
    time, then each one, newest first, any of them saved as a picture. */
-function histTest(r){ var t = Object.assign({state:"done", seconds:r.seconds, started:r.finished - (r.seconds || 10)}, r); t.down = r.down || []; t.up = r.up || []; t.idle = r.idle || []; return t; }
 function dayShort(t){ return t ? new Date(t * 1000).toLocaleDateString([], {day:"numeric", month:"short"}) : ""; }
 function histPaint(){
   if (!$("hSum") || SPD.view !== "hist") return;
@@ -516,7 +486,7 @@ function histPaint(){
     '<div class="htile"><span class="splab">Ping, Quiet To Busy</span><b>' + fmtMs(quiet) + '<i>→</i>' + fmtMs(busy) + '<i>ms</i></b><small>Typical, lately</small></div>' +
     '<p class="htrend ' + trend[0] + '">' + trend[1] + '</p>';
   histChart(h);
-  $("hList").innerHTML = '<div class="hrow hhead"><span>When</span><span>Download</span><span>Upload</span><span>Ping Quiet → Busy</span><span>Gaming</span><span>Server</span><span></span></div>' +
+  $("hList").innerHTML = '<div class="hrow hhead"><span>When</span><span>Download</span><span>Upload</span><span>Ping Quiet → Busy</span><span>Gaming</span><span>Server</span></div>' +
     h.slice().reverse().map(function(r){
       var g = speedGrades(r), bd = r.downMbps >= b.down && b.down > 0, bu = r.upMbps >= b.up && b.up > 0;
       return '<div class="hrow"><span>' + new Date(r.finished * 1000).toLocaleString([], {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"}) + '</span>' +
@@ -524,8 +494,7 @@ function histPaint(){
         '<span><b>' + fmtMbps(r.upMbps) + '</b> Mbps' + (bu ? ' <em class="hbest">Best</em>' : '') + '</span>' +
         '<span><b style="color:' + msInk(r.pingIdle) + '">' + fmtMs(r.pingIdle) + '</b> → <b style="color:' + msInk(Math.max(r.pingDownMs, r.pingUpMs)) + '">' + fmtMs(Math.max(r.pingDownMs, r.pingUpMs)) + '</b> ms</span>' +
         '<span class="hgr k-' + gradeKind(g.gaming) + '">' + GRADEWORD[g.gaming] + '</span>' +
-        '<span class="hsrv">' + esc(r.city || r.colo || "Cloudflare") + '</span>' +
-        '<button class="minibtn" data-share="' + r.finished + '" title="Save this result as a picture or a PDF">' + icon("download", 14) + 'Save</button></div>';
+        '<span class="hsrv">' + esc(r.city || r.colo || "Cloudflare") + '</span></div>';
     }).join("");
   fitScroll && fitScroll($("hList"));
 }
@@ -567,6 +536,8 @@ function monPoll(){
   fetch("/monitor.json?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(m){
     SPD.mon = m; paintMonDot(m.on);
     if (topPanel() === "ovSpeed") monPaint(m);
+    /* stopped, nothing changes until it is started again, so nothing is asked or drawn */
+    if (!m.on) return;
     if (topPanel() === "ovSpeed" && SPD.view === "watch") SPD.mpoll = setTimeout(monPoll, 1000);
     else if (topPanel() === "ovSpeed") SPD.mpoll = setTimeout(monPoll, 5000);
   }).catch(function(){});
@@ -600,9 +571,15 @@ function paintSpView(){
   v.innerHTML = (SPD.live ? monIcon() : '') + "Keep Watching";
 }
 function scoreWord(v){ return v >= 75 ? "great" : v >= 62.5 ? "good" : v >= 37.5 ? "average" : v >= 12.5 ? "poor" : "bad"; }
+/* the moment the charts end: now while watching; stopped, the moment it stopped, so nothing slides on */
+function monEnd(m){
+  if (m.on) return Date.now() / 1000;
+  var raw = m.raw || [], last = raw.length ? raw[raw.length - 1][0] : 0;
+  return m.stopped || last || Date.now() / 1000;
+}
 /* the readings in the range showing: one a second for the last ten minutes, then one per ten seconds */
 function monSeries(m, f){
-  var now = Date.now() / 1000, from = now - SPD.span * 60;
+  var now = monEnd(m), from = now - SPD.span * 60;
   if (f === "delay" && SPD.span <= 10) return (m.raw || []).filter(function(p){ return p[0] >= from; }).map(function(p){ return [p[0], p[1]]; });
   return (m.buckets || []).filter(function(b){ return b.t >= from; }).map(function(b){ return [b.t + 5, b[f]]; });
 }
@@ -612,12 +589,11 @@ function monPaint(m){
   $("monStart").disabled = on; $("monStop").disabled = !on;
   $("monStart").textContent = on ? "Watching" : "Start watching";
   $("monStart").classList.toggle("primary", !on);
-  $("monSave").hidden = on || !has;
   if (on && m.since){
     var mins = Math.round((Date.now() / 1000 - m.since) / 60);
     $("monSub").textContent = "Watching for " + (mins < 60 ? mins + " min" : Math.floor(mins / 60) + "h " + (mins % 60) + "m") +
       ", on about 25 kilobits a second each way. Too little for any game to notice.";
-  } else $("monSub").textContent = has ? "Stopped. What it saw is kept below until Nitpick closes; save a picture of it if you want to keep it."
+  } else $("monSub").textContent = has ? "Stopped. What it saw is kept below until Nitpick closes; save it as JSON if you want to keep it."
     : "Measures once a second using about 25 kilobits a second each way, too little for any game to notice. Leave it on for hours.";
   var sc = n.score, filling = on && (sc == null || sc < 0);
   $("monScore").textContent = sc == null || sc < 0 ? "—" : sc;
@@ -631,7 +607,7 @@ function monPaint(m){
   if (!filling && wait.firstChild) wait.innerHTML = "";
   var put = function(k, v, unit){ var b = $("monv_" + k); b.firstChild.textContent = v == null || v < 0 ? "—" : (unit === "%" ? (v === 0 ? "0" : v.toFixed(v < 1 ? 2 : 1)) : Math.round(v)); };
   put("delay", n.delay); put("jitter", n.jitter); put("down", n.down, "%"); put("up", m.win ? n.up : -1, "%");
-  var now = Date.now() / 1000, from = now - SPD.span * 60;
+  var now = monEnd(m), from = now - SPD.span * 60;
   monLine($("monScoreCv"), monSeries(m, "score"), from, now, {max:100, fill:true, kind:function(v){ return kindFill(gradeKind(scoreWord(v))); }});
   monLine($("moncv_delay"), monSeries(m, "delay"), from, now, {kind:msFill, lost:true});
   monLine($("moncv_jitter"), monSeries(m, "jitter"), from, now, {kind:function(v){ return v < 20 ? "var(--fast)" : v < 50 ? "var(--slow)" : "var(--bad)"; }});
@@ -685,30 +661,16 @@ function drawMon(g, pts, from, to, o, x0, y0, W, H, col){
     g.beginPath(); g.moveTo(xs(a[0]), ys(a[1])); g.lineTo(xs(b[0]), ys(b[1])); g.stroke();
   }
 }
-/* what the quiet monitor saw, in the range showing, as a file that explains itself */
-function monReport(){
-  var m = SPD.mon; if (!m) return null;
-  var now = Date.now() / 1000, from = now - SPD.span * 60, n = m.now || {}, end = new Date(), start = new Date(from * 1000);
-  var delay = monSeries(m, "delay"), score = monSeries(m, "score");
-  var ok = delay.filter(function(p){ return p[1] >= 0; }).map(function(p){ return p[1]; }).sort(function(a, b){ return a - b; });
-  var lost = delay.filter(function(p){ return p[1] < 0; }).length;
-  var sc = score.filter(function(p){ return p[1] >= 0; }), avgSc = sc.length ? Math.round(sc.reduce(function(a, p){ return a + p[1]; }, 0) / sc.length) : null;
-  return {name:"line watch", end:end,
-    title:"Your Line, Watched Quietly",
-    period:"Measured by Nitpick once a second, from " + clockS(start) + " to " + clockS(end) + " on " + dayWords(end) + " (" + zoneWords(end) + ").",
-    verdict:(avgSc == null ? "Not enough was measured in this period to grade it." : "Quality for gaming averaged " + avgSc + " of 100: " + GRADEWORD[scoreWord(avgSc)] + ". " + GRADESAY.gaming[scoreWord(avgSc)]) +
-            (lost ? " " + lost + " checks got no answer." : ""),
-    draw:function(g, C, x0, y0, w, h){
-      g.fillStyle = C.bg.css; g.fillRect(x0, y0, w, h);
-      var col = {line:C.line.css, dim:C.dim.css, ink:C.ink.css, bad:C.bad.css, font:"Saira, Figtree, sans-serif",
-                 kind:function(v){ return v < 60 ? C.good.css : v < 150 ? C.slow.css : C.bad.css; }};
-      drawMon(g, delay, from, now, {kind:msFill, lost:true}, x0, y0, w, h, col);
-    },
-    stats:[["Delay, middle", ok.length ? ok[Math.floor(ok.length / 2)] + " ms" : "-"], ["Best", ok.length ? ok[0] + " ms" : "-"], ["Worst", ok.length ? ok[ok.length - 1] + " ms" : "-"],
-           ["Varies by", n.jitter >= 0 ? Math.round(n.jitter) + " ms" : "-"], ["No answer", lost + " of " + delay.length], ["Quality", avgSc == null ? "-" : avgSc + " of 100"]],
-    read:"How to read this: the line is the delay, how long a tiny message took to go to the internet and come back, in milliseconds (ms). " +
-         "Lower is better: under 60 ms is great for online games, over 150 ms is noticeable. A red mark is a check that got no answer at all. " +
-         "Nitpick measures on about 25 kilobits a second each way, too little to disturb anything.",
-    foot:"Nitpick " + (UPD && UPD.version ? UPD.version : "") + ", helpfool.dev/nitpick.   Saved " + end.toLocaleString("en-GB") + "."};
+/* the speed test's log, on the desktop: the test showing, every test kept and what Keep Watching saw */
+function speedLog(){
+  var iso = function(t){ return t ? new Date(t * 1000).toISOString() : null; };
+  var test = function(r){ return r && r.state !== "running" && r.finished ? {finished:iso(r.finished), seconds:r.seconds, server:r.city || r.colo || "Cloudflare",
+    downloadMbps:r.downMbps, uploadMbps:r.upMbps, pingQuietMs:r.pingIdle, pingDownloadingMs:r.pingDownMs, pingUploadingMs:r.pingUpMs, lostPct:r.loss} : null; };
+  var m = SPD.mon || {};
+  saveJSON("speed test log", {app:"Nitpick", version:UPD && UPD.version || "", saved:new Date().toISOString(),
+    latestTest:test(SPD.st), tests:(SPD.hist || []).map(test).filter(Boolean),
+    keepWatching:{on:!!m.on, since:iso(m.since), stopped:iso(m.stopped), now:m.now || null,
+      everySecond:(m.raw || []).map(function(p){ return {at:iso(p[0]), delayMs:p[1] < 0 ? null : p[1]}; }),
+      everyTenSeconds:(m.buckets || []).map(function(b){ return Object.assign({}, b, {t:iso(b.t)}); })}});
 }
 function cssVarOf(v){ var m = /var\((--[\w-]+)\)/.exec(v); return m ? cssVar(m[1]) : v; }

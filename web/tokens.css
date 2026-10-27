@@ -295,18 +295,6 @@
 
   /* scrollbar thumb: quiet at rest, a step brighter under the pointer */
 
-  /* A saved chart is a document for someone else: a light page, with the
-     status colours deepened from the same three so they read on it */
-  --exp-bg:var(--gray-0);
-  --exp-ink:var(--black);
-  --exp-mute:var(--gray-6);
-  --exp-dim:var(--gray-5);
-  --exp-line:var(--gray-2);
-  --exp-panel:color-mix(in srgb,var(--gray-2) 22%,var(--gray-0));
-  --exp-good:color-mix(in srgb,var(--cyan-3) 55%,var(--black));
-  --exp-slow:color-mix(in srgb,var(--gold-3) 62%,var(--black));
-  --exp-bad:color-mix(in srgb,var(--crimson-3) 80%,var(--black));
-
   /* scrim */
   --ovBg:color-mix(in srgb,var(--black) 85%,transparent);   /* behind anything open: shapes, never anything readable */
 
@@ -379,9 +367,9 @@
   --glass-mask-2:linear-gradient(to bottom,#000 0%,transparent 44%);
   --glass-body:linear-gradient(180deg,#111720,#0a0e14);   /* every surface: solid */
   --glass-window:rgba(10,14,20,.80);             /* the page over the desktop's blur: a hint of what is behind */
-  --glass-window-held:rgb(10,14,20);             /* the same, solid, while the window is dragged to size */
   /* the rim: a thin band of light inside the edge, brightest where the light catches it */
   --glass-rim-w:4px;
+  --rimin:0px;                                   /* the rim's width inside a watch's border, where a look has a rim */
   --glass-rim:linear-gradient(155deg,rgba(255,255,255,.26),rgba(255,255,255,.07) 24%,rgba(255,255,255,.02) 52%,rgba(255,255,255,.06) 80%,rgba(255,255,255,.18));
   --glass-rim-line:rgba(255,255,255,.12);        /* its outer hairline */
   --glass-tint-top:rgba(10,14,20,.62);

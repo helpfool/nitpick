@@ -63,6 +63,7 @@ DEFAULT_TARGETS = [
     {"name": "Google",                 "host": "8.8.8.8",            "group": "INTERNET", "highMs": 250, "probe": "icmp", "port": 0},
     {"name": "Steam",                  "host": "api.steampowered.com", "group": "STEAM",  "highMs": 400, "probe": "tcp",  "port": 443},
 ]
+OLD_NAMES = {"Closest Valve Relay": "Your Steam Relay"}   # renamed in 2.17.0
 NEVER_AFTER = 10        # probes with no answer at all before a box is "never answered", not down
 MAX_BOXES = 9           # the board never grows past this; a longer board from an older version is kept
 
@@ -666,6 +667,9 @@ class State:
         # an emptied board stays empty; only a first run gets the defaults
         self.fresh = "targets" not in cfg
         items = cfg["targets"] if not self.fresh else DEFAULT_TARGETS
+        for t in items:
+            if t.get("dyn") == "relay" and t.get("name") in OLD_NAMES:
+                t["name"] = OLD_NAMES[t["name"]]
         self.targets = [Target(dict(t)) for t in items]
         self.meta = cfg.get("meta") or {}
 
@@ -3504,6 +3508,7 @@ class Monitor:
         self.lock = threading.Lock()
         self.on = False
         self.since = 0.0
+        self.stopped = 0.0
         self.raw = deque(maxlen=600)             # (t, ms or -1), the last ten minutes
         self.buckets = deque(maxlen=1440)        # ten seconds each, four hours
         self.cur = None
@@ -3517,8 +3522,8 @@ class Monitor:
                 self.on, self.since = True, time.time()
                 self.th = threading.Thread(target=self._run, daemon=True)
                 self.th.start()
-            elif not on:
-                self.on = False
+            elif not on and self.on:
+                self.on, self.stopped = False, time.time()
 
     def _bucket(self, t):
         k = int(t // 10) * 10
@@ -3626,7 +3631,7 @@ class Monitor:
             now = {"delay": round(median(rg), 1) if rg else -1, "jitter": round(jitter_of(rg), 1),
                    "loss": round(loss, 1), "down": self._ratio(self.down), "up": self._ratio(self.up),
                    "score": aim_points(median(rg), jitter_of(rg), loss) if rg else (0 if recent else -1)}
-            return {"on": self.on, "since": self.since, "win": IS_WIN, "now": now,
+            return {"on": self.on, "since": self.since, "stopped": self.stopped, "win": IS_WIN, "now": now,
                     "raw": [[round(t, 1), ms] for t, ms in raw], "buckets": buckets}
 
 
@@ -3945,11 +3950,10 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/monitor":
             MON.set(bool(body.get("on")))
             return self.send(json.dumps({"ok": True}))
-        if p == "/export":
-            return self.send(json.dumps(save_export(body)))
-        if p == "/reveal":
-            reveal(body.get("path", ""))
-            return self.send('{"ok":true}')
+        if p == "/desktop":
+            return self.send(json.dumps(save_desktop(body)))
+        if p == "/snap":
+            return self.send(json.dumps(snap_window()))
         if p == "/path":
             S.cmd["path"] = body.get("host", "")
             return self.send('{"ok":true}')
@@ -4364,12 +4368,20 @@ def _page_settle(hwnd):
         _nudge()
 
 
+SIZE_LEAD = 96          # css px the page runs on past the window's edge while dragged to size (app.js, winLead)
+
+
 def _page_metrics(size):
-    """The page laid out at the window's size, whatever size the engine is."""
+    """The page laid out a little past the window's edge, whatever size the
+    engine is, and told the window's own size in its screen size: it keeps
+    to the window, and its glass covers whatever the window grows into before
+    the page has caught up with it."""
     k = (_u32.GetDpiForWindow(FRAME["hwnd"]) or 96) / 96.0
+    w, h = max(1, round(size.Width / k)), max(1, round(size.Height / k))
+    lead = SIZE_LEAD if FRAME["glass"] else 0
     return FRAME["form"].browser.webview.CoreWebView2.CallDevToolsProtocolMethodAsync(
         "Emulation.setDeviceMetricsOverride",
-        json.dumps({"width": max(1, round(size.Width / k)), "height": max(1, round(size.Height / k)),
+        json.dumps({"width": w + lead, "height": h + lead, "screenWidth": w, "screenHeight": h,
                     "deviceScaleFactor": 0, "mobile": False}))
 
 
@@ -4908,23 +4920,19 @@ def run_window(url):
 
 
 # ---------------------------------------------------------------------------
-# saving a chart
+# saving to the desktop
 #
-# The page draws the file; the engine writes it, where the user says, with the
-# system's own Save dialog when there is a window to hang it on, and straight
-# into Downloads when there is not. Only files saved this way can be shown.
+# A log as JSON, or a picture of the window, written straight to the desktop
+# under a name of its own. Nothing is asked.
 # ---------------------------------------------------------------------------
-SAVED = set()
-
-
-def downloads_dir():
+def desktop_dir():
     if IS_WIN:
         try:
             import ctypes
             from ctypes import wintypes
             class GUID(ctypes.Structure):
                 _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
-            fid = GUID(0x374DE290, 0x123F, 0x4565, (ctypes.c_ubyte * 8)(0x91, 0x64, 0x39, 0xC4, 0x92, 0x5E, 0x46, 0x7B))
+            fid = GUID(0xB4BFCC3A, 0xDB2C, 0x424C, (ctypes.c_ubyte * 8)(0xB0, 0x29, 0x7F, 0xE9, 0x9A, 0x87, 0xC6, 0x41))
             out = ctypes.c_wchar_p()
             if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(fid), 0, None, ctypes.byref(out)) == 0:
                 path = out.value
@@ -4933,62 +4941,108 @@ def downloads_dir():
                     return path
         except Exception:
             pass
-    d = os.path.join(os.path.expanduser("~"), "Downloads")
+    d = os.path.join(os.path.expanduser("~"), "Desktop")
     return d if os.path.isdir(d) else os.path.expanduser("~")
 
 
-def save_export(body):
-    import base64
-    kind = body.get("kind") if body.get("kind") in ("pdf", "json") else "png"
-    name = re.sub(r'[\\/:*?"<>|]+', "-", body.get("name") or ("Nitpick chart." + kind))
-    try:
-        data = base64.b64decode(body.get("data") or "")
-    except Exception:
-        return {"ok": False, "error": "The file arrived damaged."}
-    folder = downloads_dir()
-    path = ""
-    try:
-        import webview
-        if webview.windows:
-            kinds = {"pdf": ("PDF document (*.pdf)",), "json": ("JSON file (*.json)",)}.get(kind, ("PNG image (*.png)",))
-            mode = webview.FileDialog.SAVE if hasattr(webview, "FileDialog") else webview.SAVE_DIALOG
-            picked = webview.windows[0].create_file_dialog(mode, directory=folder, save_filename=name, file_types=kinds)
-            if not picked:
-                return {"ok": False, "cancelled": True}
-            path = picked if isinstance(picked, str) else picked[0]
-            if not path.lower().endswith("." + kind):
-                path += "." + kind
-    except ImportError:
-        pass
-    if not path:
-        base, ext = os.path.splitext(os.path.join(folder, name))
-        path, i = base + ext, 2
-        while os.path.exists(path):
-            path, i = "%s (%d)%s" % (base, i, ext), i + 1
+def _to_desktop(name, data):
+    """Written straight to the desktop under a name of its own: nothing is asked."""
+    name = re.sub(r'[\\/:*?"<>|]+', "-", name)
+    base, ext = os.path.splitext(os.path.join(desktop_dir(), name))
+    path, i = base + ext, 2
+    while os.path.exists(path):
+        path, i = "%s (%d)%s" % (base, i, ext), i + 1
     try:
         with open(path, "wb") as f:
             f.write(data)
     except OSError as e:
-        return {"ok": False, "error": "Windows would not let it be written there (%s)." % e.strerror}
-    SAVED.add(os.path.abspath(path))
-    folder = os.path.dirname(path)
-    return {"ok": True, "path": path, "file": os.path.basename(path),
-            "folder": "Downloads" if os.path.abspath(folder) == os.path.abspath(downloads_dir()) else folder}
+        return {"ok": False, "error": "Windows would not let it be written to the desktop (%s)." % e.strerror}
+    return {"ok": True, "path": path, "file": os.path.basename(path)}
 
 
-def reveal(path):
-    path = os.path.abspath(path or "")
-    if path not in SAVED or not os.path.exists(path):
-        return
+def save_desktop(body):
+    """A log, as JSON, on the desktop."""
+    import base64
     try:
-        if IS_WIN:
-            subprocess.Popen(["explorer", "/select,", path], creationflags=NOFLASH)
-        elif IS_MAC:
-            subprocess.Popen(["open", "-R", path])
-        else:
-            subprocess.Popen(["xdg-open", os.path.dirname(path)])
+        data = base64.b64decode(body.get("data") or "")
     except Exception:
-        pass
+        return {"ok": False, "error": "The file arrived damaged."}
+    name = body.get("name") or "Nitpick log.json"
+    if not name.lower().endswith(".json"):
+        name += ".json"
+    return _to_desktop(name, data)
+
+
+def _png(w, h, rgba):
+    import zlib
+    stride = w * 4
+    raw = b"".join(b"\x00" + bytes(rgba[y * stride:(y + 1) * stride]) for y in range(h))
+    def chunk(kind, body):
+        c = struct.pack(">I", len(body)) + kind + body
+        return c + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
+def snap_window():
+    """The window exactly as it is on the screen, glass and all, as a PNG on
+    the desktop. Its round corners are left see-through, as Windows draws them."""
+    import math
+    hwnd = FRAME["hwnd"] if IS_WIN else 0
+    if not hwnd:
+        return {"ok": False, "error": "There is no window to take a picture of."}
+    old = None
+    try:
+        _u32.SetThreadDpiAwarenessContext.restype = _c.c_void_p
+        _u32.SetThreadDpiAwarenessContext.argtypes = [_c.c_void_p]
+        old = _u32.SetThreadDpiAwarenessContext(_c.c_void_p(-4))          # per monitor: real pixels
+        r = _w.RECT()
+        if _c.windll.dwmapi.DwmGetWindowAttribute(_w.HWND(hwnd), 9, _c.byref(r), _c.sizeof(r)) != 0:   # extended frame bounds
+            _u32.GetWindowRect(hwnd, _c.byref(r))
+        w, h = r.right - r.left, r.bottom - r.top
+        if w <= 0 or h <= 0:
+            return {"ok": False, "error": "The window is not on the screen."}
+        gdi = _c.windll.gdi32
+        gdi.CreateCompatibleDC.restype = gdi.CreateDIBSection.restype = gdi.SelectObject.restype = _c.c_void_p
+        gdi.CreateCompatibleDC.argtypes = [_c.c_void_p]
+        gdi.SelectObject.argtypes = [_c.c_void_p, _c.c_void_p]
+        gdi.DeleteObject.argtypes = gdi.DeleteDC.argtypes = [_c.c_void_p]
+        gdi.BitBlt.argtypes = [_c.c_void_p] + [_c.c_int] * 4 + [_c.c_void_p] + [_c.c_int] * 2 + [_w.DWORD]
+        _u32.GetDC.restype = _c.c_void_p
+        _u32.ReleaseDC.argtypes = [_w.HWND, _c.c_void_p]
+        screen = _u32.GetDC(None)
+        dc = gdi.CreateCompatibleDC(screen)
+        bmi = (_c.c_uint32 * 10)(40, w & 0xFFFFFFFF, (-h) & 0xFFFFFFFF, 1 | 32 << 16, 0, 0, 0, 0, 0, 0)
+        bits = _c.c_void_p()
+        bm = gdi.CreateDIBSection(dc, bmi, 0, _c.byref(bits), None, 0)
+        gdi.SelectObject(dc, bm)
+        gdi.BitBlt(dc, 0, 0, w, h, screen, r.left, r.top, 0x40CC0020)       # SRCCOPY | CAPTUREBLT
+        bgra = _c.string_at(bits, w * h * 4)
+        gdi.DeleteDC(dc)
+        gdi.DeleteObject(bm)
+        _u32.ReleaseDC(None, screen)
+        rgba = bytearray(len(bgra))
+        rgba[0::4], rgba[1::4], rgba[2::4] = bgra[2::4], bgra[1::4], bgra[0::4]
+        rgba[3::4] = b"\xff" * (w * h)
+        if not _u32.IsZoomed(hwnd):
+            rad = 8 * (_u32.GetDpiForWindow(hwnd) or 96) / 96.0
+            n = int(math.ceil(rad))
+            for y in range(n):
+                for x in range(n):
+                    dx, dy = rad - x - 0.5, rad - y - 0.5
+                    a = max(0.0, min(1.0, rad - math.hypot(dx, dy) + 0.5)) if dx > 0 and dy > 0 else 1.0
+                    if a >= 1.0:
+                        continue
+                    for cx, cy in ((x, y), (w - 1 - x, y), (x, h - 1 - y), (w - 1 - x, h - 1 - y)):
+                        rgba[(cy * w + cx) * 4 + 3] = int(255 * a)
+        stamp = datetime.now().strftime("%Y-%m-%d %H-%M-%S")
+        return _to_desktop("Nitpick %s.png" % stamp, _png(w, h, rgba))
+    except Exception as e:
+        log("snap: %s" % e)
+        return {"ok": False, "error": "The picture could not be taken."}
+    finally:
+        if old:
+            _u32.SetThreadDpiAwarenessContext(_c.c_void_p(old))
 
 
 def engine_check():

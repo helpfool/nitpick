@@ -31,8 +31,8 @@
   <button class="ri" data-a="hood" data-lead="The parts of your line and your PC the watches cannot see." data-tip="Four checks on what sits behind the watches: your address book, whether Steam answers you, the spikes, and how this PC is connected. Open it when the board says something is wrong and you want to know why."><i class="icn" data-ic="hood"></i><span class="rt"><b>Under The Hood</b><small>Why, not just what.</small></span></button>
   <div class="spacer"></div>
   <button class="ri rinew" data-a="notes" id="riNew" hidden data-lead="What is new in this version." data-tip="Nitpick updated itself. Click to read what changed; this goes away once you have."><i class="icn" data-ic="sparkle"></i><span class="rt"><b>What's New</b><small id="riNewTxt">What this version changed.</small></span><i class="newdot"></i></button>
-  <button class="ri" data-a="about" data-lead="Which version this is, and what is new." data-tip="Your version and whether a newer one is out, every release's notes, what Nitpick is built from, and an easter egg."><i class="icn" data-ic="info"></i><span class="rt"><b>About</b><small>Version, news, credits.</small></span></button>
-  <button class="ri" data-a="settings" data-lead="Settings." data-tip="Alerts and their sounds, and how it looks."><i class="icn" data-ic="settings"></i><span class="rt"><b>Settings</b><small>Alerts and how it looks.</small></span></button>
+  <button class="ri" data-a="about" data-lead="What Nitpick is." data-tip="Which version you are on, where Nitpick lives, and what it is built from."><i class="icn" data-ic="info"></i><span class="rt"><b>About</b><small>Who made it, and with what.</small></span></button>
+  <button class="ri" data-a="settings" data-lead="Settings." data-tip="Updates, alerts and their sounds, and how it looks."><i class="icn" data-ic="settings"></i><span class="rt"><b>Settings</b><small>Updates, alerts, looks.</small></span></button>
   <button class="ri danger" data-a="quit" data-lead="Shuts Nitpick down completely." data-tip="Stops the background engine completely and closes the dashboard. Nothing keeps running after this."><i class="icn" data-ic="power"></i><span class="rt"><b>Quit</b><small>Stop and close.</small></span></button>
   <div class="redge" id="railEdge" title="Drag left to fold the sidebar" aria-hidden="true"></div>
 </aside>
@@ -60,6 +60,7 @@
       <button class="hicon" id="bPause" title="Pause testing" aria-label="Pause testing" data-lead="Freezes all testing." data-tip="Freezes everything instantly. Nothing is tested while paused, so gaps in the graphs are just you, not your connection.">
         <i class="icn" data-ic="pause"></i></button>
       <button class="hicon" id="bReset" title="Reset stats" aria-label="Reset stats" data-lead="Starts every watch's statistics again." data-tip="Opens a small window that says what a reset does. Nothing is reset until you press the button in it. Then every average, best, worst, spike count, loss figure and chart starts again from zero, and every chart goes back to the last minute."><i class="icn" data-ic="reset"></i></button>
+      <button class="hicon" id="bShot" title="Save a picture of the window to your desktop" aria-label="Save a picture of the window to your desktop" data-lead="A picture of Nitpick, on your desktop." data-tip="Takes a picture of the whole window exactly as it looks right now and saves it to your desktop as a PNG. Nothing is asked."><i class="icn" data-ic="camera"></i></button>
     </div>
     <div class="meta">
       <div class="m-run" data-lead="How long this has been running." data-tip="The averages only start meaning anything after a few minutes. If this stops climbing, the engine died."><span class="mk">Running</span><b id="runtime">-</b></div>
@@ -97,6 +98,7 @@
     <button class="x dclose" id="dClose" title="Close" aria-label="Close"></button>
     <button class="edit" id="dEdit" title="Edit this watch" aria-label="Edit this watch"><i class="icn" data-ic="edit"></i></button>
     <button class="edit" id="dBell" aria-pressed="true"></button>
+    <button class="edit" id="dJson" title="Save this watch's log to your desktop as JSON" aria-label="Save this watch's log to your desktop as JSON" data-lead="This watch's log, on your desktop." data-tip="Every second of the last four hours, its last checks and its events, as a JSON file on your desktop. Nothing is asked."><i class="icn" data-ic="json"></i></button>
     <button class="edit rm" id="dRm" title="Remove this watch" aria-label="Remove this watch"><i class="icn" data-ic="trash"></i></button>
   </div>
   <div class="note dwhat" id="dWhat"></div>
@@ -115,7 +117,6 @@
           aria-label="How far back the graph goes" aria-valuemin="1" aria-valuemax="240" aria-valuenow="1"></span></div>
         <div class="rticks" id="dRangeTicks"></div>
       </div>
-      <button class="tb dsave" id="dSave" aria-haspopup="listbox" data-lead="Saves this watch as a file." data-tip="The chart at the range you picked, as a picture or a PDF that explains itself: what was measured, when, and what the numbers mean. Made for sending to your internet provider when something keeps going wrong. Or this watch's whole log as JSON: every second of the last four hours, its last checks and its events."><i class="icn" data-ic="download"></i>Save This Watch</button>
     </div>
   </div>
   <div class="dpane" id="dPane" role="tabpanel"></div>
@@ -206,11 +207,12 @@
 
 <div class="ov" id="ovEvents"><div class="mo fixed side evwin">
   <h2><span class="ttl">Live Events</span><span class="wcount" id="evCount"></span><small class="evsess" id="sessTxt"></small>
-    <button class="btn evsave" id="evSave" title="Every event Nitpick has noted since it started, as a JSON file"><i class="icn" data-ic="download"></i>Download As JSON</button>
+    <button class="hicon evsave" id="evSave" title="Save every event to your desktop as JSON" aria-label="Save every event to your desktop as JSON"><i class="icn" data-ic="json"></i></button>
     <button class="x" id="evClose" title="Close" aria-label="Close"></button></h2>
-  <div class="evstats" id="evStats"></div>
-  <div class="evbar"><p class="fnote dim">Every moment something changed, newest first, with what it means. Nothing here is ever an average.</p>
-    <div class="seg evseg" id="evSeg" role="tablist" aria-label="Which events"><button data-f="all" class="on">All</button><button data-f="bad">Problems</button><button data-f="good">Recoveries</button><button data-f="info">Other</button></div></div>
+  <div class="evside"><div class="evstats" id="evStats"></div>
+    <p class="fnote dim evlead">Every moment something changed, newest first, with what it means. Nothing here is ever an average.</p></div>
+  <!-- the tabs sit straight above the events they filter -->
+  <div class="evbar"><div class="seg evseg" id="evSeg" role="tablist" aria-label="Which events"><button data-f="all" class="on">All</button><button data-f="bad">Problems</button><button data-f="good">Recoveries</button><button data-f="info">Other</button></div></div>
   <div class="evlist" data-fit><ul class="evts" id="events"></ul>
     <div class="tempty evnone" id="evNone"><span class="ti">&nbsp;</span><b>Nothing has happened yet</b><p>When a watch stops answering, comes back, or your address book gives a different answer, it lands here at once, with what it means.</p></div></div>
 </div></div>
@@ -219,12 +221,23 @@
   <h2><span class="ttl">Settings</span><button class="x" id="sClose" title="Close" aria-label="Close"></button></h2>
   <div class="setwrap">
     <nav class="setnav" id="setNav">
-      <button data-page="alerts" class="on">Alerts</button>
+      <button data-page="general" class="on">General</button>
+      <button data-page="alerts">Alerts</button>
       <button data-page="look">Appearance</button>
     </nav>
     <div class="setpages" id="setPages" data-fit><div class="setinner" id="setInner">
 
-      <section class="setpage on" data-page="alerts">
+      <!-- General: for now, updating; more joins it later -->
+      <section class="setpage on" data-page="general">
+        <div class="sechead" data-lead="Which version you are on." data-tip="Nitpick asks the download site when it starts and every few hours after it whether there is a newer version, and says so at the top of the window. You can also ask here whenever you like.">Updates</div>
+        <div class="asum gver" id="gVer"><span class="asumic" id="verIc" aria-hidden="true"></span><div class="atx" id="verRow"></div>
+          <div class="asumact"><span class="abgo" id="abGo"></span><button class="btn" id="sNotes">Release Notes<em id="abRels"></em></button></div></div>
+        <div class="asound gauto">
+          <div class="sw2 alrow" id="swAuto" role="switch" tabindex="0" aria-checked="false"><div class="atx"><b>Update By Itself</b><small>Gets each new version quietly and puts it in when you close Nitpick. Nothing restarts while you play.</small></div><div class="tg"></div></div>
+        </div>
+      </section>
+
+      <section class="setpage" data-page="alerts">
         <!-- at a glance: what alerts you, how, and the way to stop it all -->
         <div class="asum" id="aSum"><span class="asumic" id="aSumIc" aria-hidden="true"></span><p id="aSumTx"></p>
           <div class="asumact"><button class="minibtn" id="sTry" title="Plays the sound too, so you know what it sounds like">Show Me One</button>
@@ -289,17 +302,12 @@
       <div><div class="abname">Nitpick</div><p class="abtag">Is it you, or is it the game?</p></div></div>
     <div class="abnow" id="abNow"></div>
   </div>
-  <!-- under the hero, three stacks on one top line: each a heading, then what it holds, close under it -->
+  <!-- under the hero, two stacks on one top line: each a heading, then what it holds, close under it -->
   <div class="abcols">
-    <section class="abcol">
-      <div class="sechead" data-lead="Which version you are on." data-tip="Nitpick asks the download site when it starts and every few hours after it whether there is a newer version, and says so at the top of the window. You can also ask here whenever you like.">Your Version</div>
-      <div class="abver" id="verRow"></div>
-      <div class="abact"><span class="abgo" id="abGo"></span><button class="btn" id="sNotes">Release Notes<em id="abRels"></em></button></div>
-      <div class="sw2 abauto" id="swAuto" role="switch" aria-checked="false"><div class="atx"><b>Update By Itself</b><small>Gets each new version and puts it in when you close Nitpick.</small></div><div class="tg"></div></div>
-    </section>
     <section class="abcol">
       <div class="sechead">Nitpick</div>
       <dl class="abfacts">
+        <div><dt>Version</dt><dd id="abVer"></dd></div>
         <div><dt>Website</dt><dd class="abweb"><span class="ablink cp" data-copy="https://helpfool.dev/nitpick" title="Click to copy">helpfool.dev/nitpick</span>
           <a class="abcopy" href="https://helpfool.dev/nitpick" target="_blank" rel="noopener" title="Open the website" aria-label="Open the website"><i class="icn" data-ic="open"></i></a></dd></div>
         <div><dt>Source Code</dt><dd class="abweb"><span class="ablink cp" data-copy="https://github.com/helpfool/nitpick" title="Click to copy">github.com/helpfool/nitpick</span>
@@ -309,8 +317,6 @@
         <div data-lead="The first-run questions, again." data-tip="Answer the welcome's questions again and add watches for what you play. The watches you already have stay where they are."><dt>The Welcome</dt>
           <dd class="abrow"><span>Its questions again</span><button class="minibtn" id="sWelcome">See It Again</button></dd></div>
       </dl>
-      <div class="sechead" data-lead="A small surprise hidden in About." data-tip="Locked, it gives only a riddle that points at it. Found, it says what it is and how to do it again.">Easter Egg<span class="abegact" id="abEggAct"></span></div>
-      <div class="abegg" id="abEgg" aria-live="polite"></div>
     </section>
     <section class="abcol">
       <div class="sechead" data-lead="What Nitpick is built from." data-tip="Nitpick is free and open source under the GPL-3.0. The typefaces are under the SIL Open Font License 1.1, and the sounds under CC BY 4.0; both ask to be credited. Same list as CREDITS.md at the root of the repository.">Made With</div>
@@ -380,6 +386,7 @@
 <div class="ov" id="ovSpeed"><div class="mo fixed speed side">
   <h2><span class="ttl">Speed Test</span>
     <div class="seg spviews" id="spViews"><button data-v="test" class="on">Test Now</button><button data-v="watch">Keep Watching</button><button data-v="hist">History</button></div>
+    <button class="hicon spjson" id="spJson" title="Save the speed test log to your desktop as JSON" aria-label="Save the speed test log to your desktop as JSON"><i class="icn" data-ic="json"></i></button>
     <button class="x" id="spClose" title="Close" aria-label="Close"></button></h2>
   <div class="spbody" id="spBody">
     <section class="sppane on" id="spTest"></section>
