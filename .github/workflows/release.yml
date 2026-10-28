@@ -98,11 +98,15 @@ jobs:
 
       # The window never opens during a build, so this is what proves it would:
       # pywebview bundled, the WebView2 backend reachable, the runtime present.
-      - name: Check the window would open
+      # It also fails if the 2.19.0 leak fix no longer takes hold on this pywebview.
+      - name: Check the window would open, and the leak fix holds
         shell: pwsh
         run: |
           & out\Nitpick.exe --engine-check | Tee-Object -Variable out
-          if ($LASTEXITCODE -ne 0) { throw "the packed app could not open a window" }
+          if ($LASTEXITCODE -ne 0) {
+            if ("$out" -match "leak fix   : BROKEN") { Write-Host "::error::The memory leak fix (engine_hook) does not hold on this pywebview; releasing would bring the leak back. See 'leak fix' above." }
+            throw "the packed app's engine check failed"
+          }
 
       # The one file the user downloads. Kept whatever happens below, so a build
       # is never lost to a publishing problem.
@@ -150,7 +154,7 @@ jobs:
         run: |
           want=$(stat -c%s out/Nitpick.exe)
           for try in 1 2 3 4 5; do
-            code=$(curl -sSL -o live.exe -w '%{http_code}' "$SITE/download" || echo 000)
+            code=$(curl -sSL --connect-timeout 20 --max-time 120 -o live.exe -w '%{http_code}' "$SITE/download" || echo 000)
             got=$(stat -c%s live.exe 2>/dev/null || echo 0)
             [ "$code" = "200" ] && [ "$got" = "$want" ] && break
             echo "try $try: http $code, $got bytes, wanted $want - waiting for the edge"

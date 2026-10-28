@@ -7,6 +7,13 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.19.1 — The memory fix, guarded
+
+- A new version of Nitpick can no longer be built if the memory fix from
+  2.19.0 stops taking hold, so the leak cannot come back with an update.
+- Nitpick's memory record now says whether the fix is on, and its log
+  says so plainly if it ever is not.
+
 ## 2.19.0 — Memory that stays put
 
 - Nitpick no longer grows the longer it is open. The engine under the

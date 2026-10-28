@@ -4603,11 +4603,13 @@ def memory_sample():
         procs.append({"pid": pid, "kind": kinds.get(pid, "Nitpick" if exe.lower().startswith("nitpick") or pid == os.getpid() else exe),
                       "ws": m[0], "commit": m[1], "gpu": g[0], "gpush": g[1]})
     return {"t": datetime.now().isoformat(timespec="seconds"), "up": int(time.time() - MEM["t0"]),
-            "procs": procs, "dom": dom, "page": MEM["page"]}
+            "procs": procs, "dom": dom, "page": MEM["page"], "quiet": ENGINE["quiet"]}
 
 
 def memory_watch():
     time.sleep(30)
+    if not ENGINE["quiet"]:
+        log("LEAK FIX OFF: the engine still copies every response (engine_hook did not run); memory will grow")
     while True:
         try:
             line = json.dumps(memory_sample(), separators=(",", ":"))
@@ -4990,10 +4992,74 @@ def engine_hook():
             cw.WebResourceResponseReceived -= self.on_web_resource_response
             cw.WebResourceRequested -= self.on_web_resource_request
             cw.RemoveWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All)
+            ENGINE["quiet"] = True
         except Exception as e:
             log("could not quiet the engine's request events: %s" % e)
     ready._nit = True
     E.on_webview_ready = ready
+
+
+ENGINE = {"quiet": False}
+
+
+def engine_hook_check():
+    """Runs pywebview's ready handler, hooked, against a stand-in engine that
+    records who listens. None when nothing is left listening to requests or
+    responses; otherwise what is wrong."""
+    from webview.platforms import edgechromium
+    E = edgechromium.EdgeChrome
+    engine_hook()
+    if not getattr(E.on_webview_ready, "_nit", False):
+        return "engine_hook is not on EdgeChrome.on_webview_ready"
+    if "on_webview_ready" not in E.__init__.__code__.co_names:
+        return "pywebview no longer hands on_webview_ready to the engine"
+    calls = []
+
+    class Fake:
+        def __init__(self, name):
+            self._name, self._on, self._ever = name, [], []
+
+        def __getattr__(self, n):
+            if n.startswith("_"):
+                raise AttributeError(n)
+            f = Fake(n)
+            object.__setattr__(self, n, f)
+            return f
+
+        def __iadd__(self, h):
+            self._on.append(h)
+            self._ever.append(h)
+            return self
+
+        def __isub__(self, h):
+            if h in self._on:
+                self._on.remove(h)
+            return self
+
+        def __call__(self, *a):
+            calls.append((self._name,) + tuple(str(x) for x in a))
+            return Fake(self._name)
+    w = object.__new__(E)
+    w.webview, w.pywebview_window = Fake("webview"), Fake("window")
+    w.load_url = w.load_html = lambda *a: None
+    sender = Fake("sender")
+    try:
+        E.on_webview_ready(w, sender, Fake("args"))
+    except Exception as e:
+        return "pywebview's ready handler failed on the stand-in: %r" % e
+    finally:
+        ENGINE["quiet"] = False
+    cw = sender.CoreWebView2
+    for ev in ("WebResourceResponseReceived", "WebResourceRequested"):
+        if not getattr(cw, ev)._ever:
+            return "pywebview no longer listens to %s: look at engine_hook again" % ev
+        if getattr(cw, ev)._on:
+            return "%s is still listened to after engine_hook" % ev
+    add = [c[1:] for c in calls if c[0] == "AddWebResourceRequestedFilter"]
+    rem = [c[1:] for c in calls if c[0] == "RemoveWebResourceRequestedFilter"]
+    if not add or sorted(add) != sorted(rem):
+        return "request filters added %s, removed %s" % (add, rem)
+    return None
 
 
 def frame_hook():
@@ -5301,6 +5367,13 @@ def engine_check():
         build = engine_build()
         print("WebView2   : %s" % (build or "NOT INSTALLED"))
         if not build:
+            ok = False
+        try:
+            bad = engine_hook_check()
+        except Exception as e:
+            bad = "could not run: %r" % e
+        print("leak fix   : %s" % ("on, nothing listens to requests or responses" if not bad else "BROKEN - " + bad))
+        if bad:
             ok = False
     # not fatal: with no icon file Windows takes the exe's own, which is ours
     print("icon       : %s" % (window_icon() or "none bundled, the exe's own will be used"))
