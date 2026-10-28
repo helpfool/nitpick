@@ -3776,6 +3776,8 @@ class Handler(BaseHTTPRequestHandler):
                             "how": "ICMP API" if (IS_WIN and t.cfg.get("probe") != "tcp")
                                    else "TCP handshake" if t.cfg.get("probe") == "tcp" else "ping"}))
             return self.send(json.dumps({"rows": []}))
+        if p == "/memory.json":
+            return self.send(json.dumps({"every": MEMEVERY, "samples": memory_read(float((q.get("hours") or ["24"])[0]))}))
         if p == "/log.json":
             return self.send(json.dumps(log_file((q.get("key") or [""])[0]), indent=1))
         if p == "/heatmap.json":
@@ -3829,6 +3831,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(json.dumps(helper_feed(body)))
         if p == "/bye":
             LIFE.bye(body.get("id", ""))
+            return self.send('{"ok":true}')
+        if p == "/memlog":
+            MEM["page"] = body
             return self.send('{"ok":true}')
         if p == "/away":
             LIFE.away(body.get("id", ""), body.get("hidden"))
@@ -4462,6 +4467,178 @@ def _behind_watch():
         time.sleep(1)
 
 
+# ---------------------------------------------------------------------------
+# memory, recorded
+#
+# Once a minute, every process of Nitpick and its engine: what Windows holds
+# for it (the private working set Task Manager shows, and what it has
+# committed), the graphics memory Windows counts for it, the engine's own DOM
+# counts and the page's own counts. Appended to memory.jsonl in the data
+# folder, the last few days kept; /memory.json?hours=N reads it back.
+# ---------------------------------------------------------------------------
+MEMLOG = os.path.join(DATA, "memory.jsonl")
+MEMEVERY = 60
+MEMKEEP = 6 * 1024 * 1024
+MEM = {"page": {}, "t0": time.time(), "pdh": None}
+
+
+def _mem_tree():
+    """(pid, exe) for this process and everything it started."""
+    class PE(_c.Structure):
+        _fields_ = [("size", _w.DWORD), ("usage", _w.DWORD), ("pid", _w.DWORD), ("heap", _c.c_void_p), ("mod", _w.DWORD),
+                    ("threads", _w.DWORD), ("ppid", _w.DWORD), ("pri", _c.c_long), ("flags", _w.DWORD), ("exe", _c.c_wchar * 260)]
+    k = _c.windll.kernel32
+    k.CreateToolhelp32Snapshot.restype = _c.c_void_p
+    k.Process32FirstW.argtypes = k.Process32NextW.argtypes = [_c.c_void_p, _c.c_void_p]
+    k.CloseHandle.argtypes = [_c.c_void_p]
+    snap, kids, names = k.CreateToolhelp32Snapshot(2, 0), {}, {}
+    e = PE()
+    e.size = _c.sizeof(PE)
+    ok = k.Process32FirstW(snap, _c.byref(e))
+    while ok:
+        kids.setdefault(e.ppid, []).append(e.pid)
+        names[e.pid] = e.exe
+        ok = k.Process32NextW(snap, _c.byref(e))
+    k.CloseHandle(snap)
+    out, todo = [os.getpid()], [os.getpid()]
+    while todo:
+        for c in kids.get(todo.pop(), []):
+            if c not in out:
+                out.append(c)
+                todo.append(c)
+    return [(p, names.get(p, "")) for p in out]
+
+
+def _mem_of(pid):
+    """(private working set, committed) in MB, as Task Manager counts them."""
+    class PMC(_c.Structure):
+        _fields_ = [("cb", _w.DWORD), ("faults", _w.DWORD)] + [(n, _c.c_size_t) for n in (
+            "peakws", "ws", "qppeak", "qp", "qnppeak", "qnp", "pf", "pfpeak", "private", "privws", "sharedcommit")]
+    k = _c.windll.kernel32
+    k.OpenProcess.restype = _c.c_void_p
+    h = k.OpenProcess(0x1000, False, pid)
+    if not h:
+        return None
+    try:
+        m = PMC()
+        m.cb = _c.sizeof(PMC)
+        if not k.K32GetProcessMemoryInfo(_c.c_void_p(h), _c.byref(m), m.cb):
+            return None
+        return round(m.privws / 1048576, 1), round(m.private / 1048576, 1)
+    finally:
+        k.CloseHandle(_c.c_void_p(h))
+
+
+def _mem_gpu():
+    """pid -> (dedicated, shared) graphics memory in MB, from Windows' GPU counters."""
+    pdh = _c.windll.pdh
+    if MEM["pdh"] is None:
+        q, cs = _c.c_void_p(), []
+        if pdh.PdhOpenQueryW(None, 0, _c.byref(q)) != 0:
+            MEM["pdh"] = False
+            return {}
+        for name in ("Dedicated Usage", "Shared Usage"):
+            c = _c.c_void_p()
+            pdh.PdhAddEnglishCounterW(q, "\\GPU Process Memory(*)\\" + name, 0, _c.byref(c))
+            cs.append(c)
+        MEM["pdh"] = (q, cs)
+    if not MEM["pdh"]:
+        return {}
+    q, cs = MEM["pdh"]
+
+    class ITEM(_c.Structure):
+        _fields_ = [("name", _c.c_wchar_p), ("status", _w.DWORD), ("pad", _w.DWORD), ("value", _c.c_longlong)]
+    out = {}
+    if pdh.PdhCollectQueryData(q) != 0:
+        return out
+    for i, c in enumerate(cs):
+        size, count = _w.DWORD(0), _w.DWORD(0)
+        pdh.PdhGetFormattedCounterArrayW(c, 0x400, _c.byref(size), _c.byref(count), None)
+        if not size.value:
+            continue
+        buf = (_c.c_byte * size.value)()
+        if pdh.PdhGetFormattedCounterArrayW(c, 0x400, _c.byref(size), _c.byref(count), buf) != 0:
+            continue
+        for it in _c.cast(buf, _c.POINTER(ITEM))[:count.value]:
+            m = re.match(r"pid_(\d+)_", it.name or "")
+            if m:
+                d = out.setdefault(int(m.group(1)), [0.0, 0.0])
+                d[i] += it.value / 1048576
+    return {p: (round(v[0], 1), round(v[1], 1)) for p, v in out.items()}
+
+
+def _mem_engine():
+    """The engine's own view: which kind each process is, and its DOM counts."""
+    kinds, dom, task = {}, {}, []
+    form = FRAME.get("form")
+    if form is None:
+        return kinds, dom
+    try:
+        from System import Func, Type
+
+        def ask():
+            wv = form.browser.webview.CoreWebView2
+            if wv is not None:
+                for p in wv.Environment.GetProcessInfos():
+                    kinds[int(p.ProcessId)] = str(p.Kind)
+                task.append(wv.CallDevToolsProtocolMethodAsync("Memory.getDOMCounters", "{}"))
+            return None
+        form.Invoke(Func[Type](ask))
+        if task and task[0].Wait(5000):
+            dom = json.loads(task[0].Result)
+    except Exception as e:
+        log("memory record: %s" % e)
+    return kinds, dom
+
+
+def memory_sample():
+    kinds, dom = _mem_engine()
+    gpu = _mem_gpu()
+    procs = []
+    for pid, exe in _mem_tree():
+        m = _mem_of(pid)
+        if not m:
+            continue
+        g = gpu.get(pid, (0.0, 0.0))
+        procs.append({"pid": pid, "kind": kinds.get(pid, "Nitpick" if exe.lower().startswith("nitpick") or pid == os.getpid() else exe),
+                      "ws": m[0], "commit": m[1], "gpu": g[0], "gpush": g[1]})
+    return {"t": datetime.now().isoformat(timespec="seconds"), "up": int(time.time() - MEM["t0"]),
+            "procs": procs, "dom": dom, "page": MEM["page"]}
+
+
+def memory_watch():
+    time.sleep(30)
+    while True:
+        try:
+            line = json.dumps(memory_sample(), separators=(",", ":"))
+            with open(MEMLOG, "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+            if os.path.getsize(MEMLOG) > MEMKEEP:
+                with open(MEMLOG, "r", encoding="utf-8") as f:
+                    keep = f.readlines()[-(MEMKEEP // 2 // max(1, len(line))):]
+                with open(MEMLOG, "w", encoding="utf-8") as f:
+                    f.writelines(keep)
+        except Exception as e:
+            log("memory record: %s" % e)
+        time.sleep(MEMEVERY)
+
+
+def memory_read(hours):
+    out, since = [], time.time() - hours * 3600
+    try:
+        with open(MEMLOG, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    s = json.loads(line)
+                    if datetime.fromisoformat(s["t"]).timestamp() >= since:
+                        out.append(s)
+                except Exception:
+                    pass
+    except OSError:
+        pass
+    return out
+
+
 def _memory_low(low):
     """WebView2's memory target: Low while minimised, or while another app fills
     the screen in front (_behind_watch). Not by activation: with the page in
@@ -4508,6 +4685,7 @@ def frame_attach(form):
         _u32.SetWindowPos(hwnd, None, 0, 0, 0, 0, 0x0020 | 0x0002 | 0x0001 | 0x0004 | 0x0010)   # FRAMECHANGED
         _hole_make(hwnd)
         threading.Thread(target=_behind_watch, daemon=True).start()
+        threading.Thread(target=memory_watch, daemon=True).start()
     except Exception as e:
         log("could not take the title bar over: %s" % e)
 
@@ -4786,6 +4964,38 @@ def _hole_hover(on):
         log("max hover: %s" % e)
 
 
+def engine_hook():
+    """pywebview listens to every request and every response, for events
+    Nitpick never uses. WebView2 serves the response event through its
+    DevTools network recorder, which keeps a copy of every response the page
+    fetches, a few every second, for as long as the window is open: the page
+    process grows by the hour. Once the engine is up, nothing listens."""
+    if not IS_WIN:
+        return
+    try:
+        from webview.platforms import edgechromium
+    except Exception as e:
+        log("could not reach the engine: %s" % e)
+        return
+    E = edgechromium.EdgeChrome
+    first = E.on_webview_ready
+    if getattr(first, "_nit", False):
+        return
+
+    def ready(self, sender, args):
+        first(self, sender, args)
+        try:
+            from Microsoft.Web.WebView2.Core import CoreWebView2WebResourceContext
+            cw = sender.CoreWebView2
+            cw.WebResourceResponseReceived -= self.on_web_resource_response
+            cw.WebResourceRequested -= self.on_web_resource_request
+            cw.RemoveWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All)
+        except Exception as e:
+            log("could not quiet the engine's request events: %s" % e)
+    ready._nit = True
+    E.on_webview_ready = ready
+
+
 def frame_hook():
     """Takes the bar over as the window is made, before it is ever drawn with one."""
     if not IS_WIN:
@@ -4924,6 +5134,7 @@ def run_window(url):
             pass
 
     no_autofill()
+    engine_hook()
     frame_hook()
     gpu_pick()
     win = webview.create_window(

@@ -7,6 +7,17 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.19.0 — Memory that stays put
+
+- Nitpick no longer grows the longer it is open. The engine under the
+  window kept a copy of every answer the page fetched, a few every second,
+  for as long as the window was open: over a hundred megabytes an hour of
+  use. Nothing asks for those copies now, so none are kept.
+- Nitpick records its own memory once a minute: every process, what
+  Windows counts for it, its graphics memory, and the page's own counts.
+  The record is memory.jsonl in Nitpick's data folder, the last few days
+  of it.
+
 ## 2.18.0 — Four screens drawn again
 
 - Packet Size answers one question first, in a sentence: does every packet
