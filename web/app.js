@@ -6046,4 +6046,12 @@ document.addEventListener("visibilitychange", function(){
   if (!document.hidden) tick();          /* fresh numbers the moment you come back */
 });
 setInterval(tick, 1000); tick();
+/* the page's own counts, for the engine's memory record (nitpick.py, memory_watch) */
+setInterval(function(){
+  var cv = document.getElementsByTagName("canvas"), px = 0, live = 0;
+  for (var i = 0; i < cv.length; i++){ px += cv[i].width * cv[i].height; if (cv[i].width) live++; }
+  var m = performance.memory || {};
+  api("/memlog", {heap:Math.round((m.usedJSHeapSize || 0) / 1048576 * 10) / 10, nodes:document.getElementsByTagName("*").length,
+    canvases:cv.length, live:live, mpx:Math.round(px / 1e5) / 10, screen:screenId || "board", panels:panels.join(","), open:detailKey ? 1 : 0}).catch(function(){});
+}, 60000);
 setInterval(function(){ if (detailKey) loadHistory(); }, 5000);
