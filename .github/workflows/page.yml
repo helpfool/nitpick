@@ -52,14 +52,18 @@ jobs:
       # A deploy replaces the whole asset list, so anything this workflow does
       # not stage disappears from the site. The executable is a static asset
       # like any other, so it has to come along or the download breaks.
+      # a hung download holds the deploy queue, and Release waits behind it
       - name: Carry the published build across
+        timeout-minutes: 10
         env:
           SITE: https://helpfool.dev/nitpick
         run: |
-          get() { curl -fsSL --retry 3 --retry-delay 2 -o "$2" "$SITE/$1"; }
+          get() { curl -fsSL --connect-timeout 20 --max-time 120 --retry 2 --retry-delay 5 -o "$2" "$SITE/$1"; }
+          late() { echo "::error::Timed out downloading $SITE/$1 (2 minutes a try, 3 tries). Nothing was deployed, so the site is as it was; run Page again."; exit 1; }
           if get Nitpick.exe worker/public/Nitpick.exe; then
             echo "kept Nitpick.exe, $(stat -c%s worker/public/Nitpick.exe) bytes"
           else
+            [ $? -eq 28 ] && late Nitpick.exe
             rm -f worker/public/Nitpick.exe
             echo "::warning::no Nitpick.exe published yet - deploying the page without it"
           fi
@@ -67,6 +71,7 @@ jobs:
           if get version.js worker/public/version.js; then
             cat worker/public/version.js
           else
+            [ $? -eq 28 ] && late version.js
             echo "::warning::no version.js published yet"
           fi
 
