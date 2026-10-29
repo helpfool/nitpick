@@ -7,6 +7,17 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.20.0 — One menu, five icons that always answer
+
+- An open watch no longer carries a row of icons in its corner. One small
+  three-dot icon sits there instead. Rest the pointer on it, or press it,
+  and a small window comes forward over the watch with Close, Edit, Turn
+  Alerts Off (or On), Download JSON and Delete, each with its name. The
+  watch sits back and dims while it is open.
+- The camera that saves a picture of the window has moved to the top right,
+  beside mute. Those two and minimise, maximise and close now work whatever
+  is open: a watch, any screen, About, Settings or any other window.
+
 ## 2.19.1 — The memory fix, guarded
 
 - A new version of Nitpick can no longer be built if the memory fix from
