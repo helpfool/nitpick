@@ -24,6 +24,7 @@ on:
 
 permissions:
   contents: read
+  actions: read          # the latest Release run's build
 
 concurrency:
   group: nitpick-deploy          # shared with release.yml: the two never overlap
@@ -52,31 +53,71 @@ jobs:
       # A deploy replaces the whole asset list, so anything this workflow does
       # not stage disappears from the site. The executable is a static asset
       # like any other, so it has to come along or the download breaks.
-      # a hung download holds the deploy queue, and Release waits behind it
+      # It comes from the latest successful Release run's build; the live site,
+      # slow from a runner, only when that build is gone.
       - name: Carry the published build across
         timeout-minutes: 10
         env:
           SITE: https://helpfool.dev/nitpick
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           get() { curl -fsSL --connect-timeout 20 --max-time 120 --retry 2 --retry-delay 5 -o "$2" "$SITE/$1"; }
           late() { echo "::error::Timed out downloading $SITE/$1 (2 minutes a try, 3 tries). Nothing was deployed, so the site is as it was; run Page again."; exit 1; }
-          if get Nitpick.exe worker/public/Nitpick.exe; then
-            echo "kept Nitpick.exe, $(stat -c%s worker/public/Nitpick.exe) bytes"
-          else
-            [ $? -eq 28 ] && late Nitpick.exe
-            rm -f worker/public/Nitpick.exe
-            echo "::warning::no Nitpick.exe published yet - deploying the page without it"
-          fi
-          # and the version it advertises, so a page deploy cannot move it
+          # the version the site advertises, so a page deploy cannot move it
           if get version.js worker/public/version.js; then
             cat worker/public/version.js
           else
             [ $? -eq 28 ] && late version.js
             echo "::warning::no version.js published yet"
           fi
+          run=$(gh run list --workflow release.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+          if [ -n "$run" ] && gh run download "$run" --pattern 'Nitpick-*' --dir release-build; then
+            exe=$(find release-build -name Nitpick.exe | head -1)
+          fi
+          if [ -n "${exe:-}" ]; then
+            cp "$exe" worker/public/Nitpick.exe
+            echo "SOURCE: the build from Release run $run ($(dirname "$exe" | xargs basename)), $(stat -c%s worker/public/Nitpick.exe) bytes"
+          else
+            why="no successful Release run"; [ -n "$run" ] && why="Release run $run has no build left to download"
+            echo "::warning::$why - falling back to the live site"
+            if get Nitpick.exe worker/public/Nitpick.exe; then
+              echo "SOURCE: the live site, $SITE/Nitpick.exe, $(stat -c%s worker/public/Nitpick.exe) bytes"
+            else
+              [ $? -eq 28 ] && late Nitpick.exe
+              rm -f worker/public/Nitpick.exe
+              echo "SOURCE: none - no Release build and nothing published"
+            fi
+          fi
 
       - name: Build worker/public
         run: python3 worker/build.py
+
+      # A page offering one version and a file holding another breaks the
+      # updater and its SHA-256 check for everyone.
+      - name: Check the exe is the version the page advertises
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, re, sys
+          exe, js = "worker/public/Nitpick.exe", "worker/public/version.js"
+          def fail(msg):
+              print("::error::" + msg + " Not deploying.")
+              sys.exit(1)
+          if not os.path.exists(exe) or not os.path.exists(js):
+              fail("Nitpick.exe %s and version.js %s: the page needs both." % (
+                  "found" if os.path.exists(exe) else "missing", "found" if os.path.exists(js) else "missing"))
+          data, text = open(exe, "rb").read(), open(js, encoding="utf-8").read()
+          adv = dict(re.findall(r'var NIT_(\w+) = "?([^";]+)"?;', text))
+          m = re.search("ProductVersion\0".encode("utf-16-le") + rb"(?:\0\0)?((?:[0-9A-Za-z.+-]\0)+)", data)
+          got = m.group(1).decode("utf-16-le") if m else "unknown"
+          if got != adv.get("VERSION"):
+              fail("Nitpick.exe is version %s but version.js advertises %s." % (got, adv.get("VERSION")))
+          sha = hashlib.sha256(data).hexdigest()
+          if sha != adv.get("SHA256") or str(len(data)) != adv.get("BYTES"):
+              fail("Nitpick.exe and version.js both say %s, but the file is %d bytes, sha256 %s, and version.js gives %s bytes, sha256 %s." % (
+                  got, len(data), sha, adv.get("BYTES"), adv.get("SHA256")))
+          print("Nitpick.exe is %s, %d bytes, sha256 %s: the same file version.js advertises" % (got, len(data), sha))
+          PY
 
       - name: Deploy the page
         uses: cloudflare/wrangler-action@v4
