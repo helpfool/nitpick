@@ -90,6 +90,7 @@ var ICONPATH = {
   minus:    '<path d="M5 12h14"/>',
   download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>',
   pc:       '<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M9 20h6M12 16v4"/>',
+  more:     '<circle cx="5.5" cy="12" r=".9"/><circle cx="12" cy="12" r=".9"/><circle cx="18.5" cy="12" r=".9"/>',
   camera:   '<path d="M3.5 9.5A2.5 2.5 0 0 1 6 7h2.5l1.5-2.2h4L15.5 7H18a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5z"/><circle cx="12" cy="13" r="3.5"/>',
   json:     '<path d="M8 4.5H7a2 2 0 0 0-2 2v3A2.5 2.5 0 0 1 3.5 12 2.5 2.5 0 0 1 5 14.5v3a2 2 0 0 0 2 2h1M16 4.5h1a2 2 0 0 1 2 2v3a2.5 2.5 0 0 0 1.5 2.5 2.5 2.5 0 0 0-1.5 2.5v3a2 2 0 0 1-2 2h-1M12 8v7.5M9.5 13l2.5 2.5 2.5-2.5"/>',
   bell:     '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6M10.5 20h3"/>',
@@ -169,7 +170,7 @@ function msNum(v){ return v === 0 ? "<1" : v; }
 function msTxt(v){ return v == null || v < 0 ? "--" : msNum(v) + "ms"; }
 /* The once-a-second repaint rewrites card classes. Anything the drag owns has
    to survive it, or a held card drops back under its neighbours mid-drag. */
-var CARDKEEP = ["lifted", "carried", "moving", "leaving", "open", "growing", "skinless", "asking", "piled", "pilecut", "tagsout", "rowcut", "rowcutdone", "rowback", "rowstill", "binned"];
+var CARDKEEP = ["lifted", "carried", "moving", "leaving", "open", "growing", "skinless", "asking", "piled", "pilecut", "tagsout", "rowcut", "rowcutdone", "rowback", "rowstill", "binned", "backed"];
 function setCardClass(c, base){
   var keep = "";
   CARDKEEP.forEach(function(k){ if (c.classList.contains(k)) keep += " " + k; });
@@ -2113,10 +2114,11 @@ function runFor(hms){
 }
 /* narrow, the header drops what it must, in order, rather than cut anything */
 function hdrFit(){
-  var h = document.querySelector(".app header"), end = h.querySelector(".hend");
+  var h = document.querySelector(".app header");
   /* hidden, there is nothing to measure; layout sizes, so a board scaled behind a window measures the same */
   if (!h.clientWidth) return;
-  var over = function(){ return end.offsetLeft + end.offsetWidth - h.offsetLeft > h.clientWidth - parseFloat(getComputedStyle(h).paddingRight) + 0.5; };
+  var over = function(){ var end = h.querySelector(".meta").offsetWidth ? h.querySelector(".meta") : h.querySelector(".hacts");
+    return end.offsetLeft + end.offsetWidth - h.offsetLeft > h.clientWidth - parseFloat(getComputedStyle(h).paddingRight) + 0.5; };
   h.classList.remove("fit1", "fit2", "fit3", "fit4");
   for (var i = 1; i <= 4 && over(); i++) h.classList.add("fit" + i);
 }
@@ -2698,7 +2700,7 @@ $("evSeg").addEventListener("click", function(ev){
 });
 $("evSave").addEventListener("click", function(){ saveLog(""); });
 $("bShot").addEventListener("click", function(){ snapWindow(); });
-$("dJson").addEventListener("click", function(){ if (detailKey) saveLog(detailKey); });
+$("dJson").addEventListener("click", function(){ dMenuClose(); if (detailKey) saveLog(detailKey); });
 $("evClose").addEventListener("click", function(){ hidePanel("ovEvents"); });
 $("ovEvents").addEventListener("click", function(ev){ if (ev.target === this) hidePanel("ovEvents"); });
 function findCardFor(msg){
@@ -2766,10 +2768,8 @@ function setBoxAlerts(key, on){
 }
 function paintBell(){
   var b = $("dBell"), on = !detailKey || boxAlerts(detailKey), want = on ? "bell" : "bellOff";
-  if (b.dataset.ic !== want){ b.dataset.ic = want; b.innerHTML = icon(want, 16); }
-  b.classList.toggle("off", !on);
-  b.setAttribute("aria-pressed", on ? "true" : "false");
-  iconLabel(b, on ? "Alerts from this watch are on. Click to keep it quiet" : "This watch is kept quiet. Click to let it alert you again");
+  if (b.dataset.ic !== want){ b.dataset.ic = want; b.innerHTML = icon(want) + "<span>" + (on ? "Turn Alerts Off" : "Turn Alerts On") + "</span>"; }
+  b.setAttribute("aria-label", on ? "Alerts from this watch are on. Turn them off" : "This watch is kept quiet. Turn its alerts on");
 }
 /* Every box a chip: lit, it may alert you; quiet, it is drawn struck through.
    A click on a chip is the same as the bell on that open box */
@@ -3565,8 +3565,9 @@ function growCard(e, open, done){
     c.querySelector(".x-what").appendChild($("dWhat"));
     c.querySelector(".x-tools").appendChild($("dTools"));
     c.appendChild($("dPane"));
-    c.appendChild($("dActs"));
+    c.appendChild($("dMore")); c.appendChild($("dVeil"));
     lay.appendChild(c);
+    lay.appendChild($("dActs"));
     if (!c.querySelector(":scope > .gl")) c.insertAdjacentHTML("afterbegin", glassLayers());
     c.classList.add("open");
     to = detailRect(); placeCard(c, to);
@@ -3575,7 +3576,7 @@ function growCard(e, open, done){
     to = slotRect();
     /* the small card, laid out on its own from a copy, its chart drawn fresh into the copy */
     ghost = cardGhost(c, to);
-    ghost.querySelectorAll(".dacts, .dpane, .x-what > *, .x-tools > *").forEach(function(x){ x.remove(); });
+    ghost.querySelectorAll(".dmore, .dveil, .dpane, .x-what > *, .x-tools > *").forEach(function(x){ x.remove(); });
     ghost.querySelectorAll("[id]").forEach(function(x){ x.removeAttribute("id"); });
     var gs = ghost.querySelector(".spark"), gc = ghost.querySelector("canvas.line");
     if (gs && gc) paintLine(Object.assign({}, e, {spark:gs, cv:gc, card:ghost, lastSample:-1}), 0);
@@ -3597,7 +3598,7 @@ function growCard(e, open, done){
   anims.push(ghost.animate(open ? [{transform:"none"}, {transform:moved}] : [{transform:moved}, {transform:"none"}], opt));
   anims.push(ghost.animate(open ? [{opacity:1}, {opacity:0, offset:.35}, {opacity:0}] : [{opacity:0}, {opacity:0, offset:.65}, {opacity:1}], opt));
   Array.prototype.forEach.call(c.children, function(x){
-    if (x.classList.contains("gl")) return;
+    if (x.classList.contains("gl") || x.classList.contains("dveil")) return;
     anims.push(x.animate(open ? [{opacity:0}, {opacity:0, offset:.45}, {opacity:1}] : [{opacity:1}, {opacity:0, offset:.35}, {opacity:0}], opt));
   });
   detailGrow = anims;
@@ -3669,6 +3670,63 @@ $("dTabs").addEventListener("keydown", function(ev){
   var b = $("dTabs").querySelector('[data-dt="' + DTABS[i] + '"]'); if (b) b.focus();
 });
 
+/* ---- an open watch's menu ----
+   One bare icon in the corner. Under the pointer, or pressed, its menu comes
+   forward over the watch on the watch's own glass, and the watch sits back
+   and dims, as the board does under an open watch. */
+var dMenuOn = false, dMenuKeys = false, dMenuT = 0, dMenuHush = false, MENUWAIT = 120;
+function dMenuStop(){ clearTimeout(dMenuT); dMenuT = 0; }
+function dMenuSoon(){ if (!dMenuOn && !dMenuT && !dMenuHush) dMenuT = setTimeout(function(){ dMenuT = 0; dMenuOpen(); }, MENUWAIT); }
+/* its own three dots land exactly on the watch's, so a click there never picks anything */
+function dMenuOpen(keys){
+  var e = detailKey && els[detailKey];
+  dMenuStop();
+  if (!e || dMenuOn || e.card.classList.contains("growing") || topPanel() !== "ovDetail") return;
+  var m = $("dActs"), r = $("dMore").getBoundingClientRect(), pad = MO.px("--sp-8");
+  m.style.top = (r.top - pad) + "px"; m.style.right = (document.documentElement.clientWidth - r.right - pad) + "px";
+  dMenuOn = true; dMenuKeys = !!keys;
+  m.classList.remove("now");
+  e.card.classList.add("backed"); m.classList.add("on");
+  $("dMore").setAttribute("aria-expanded", "true");
+  sfx("open");
+  if (keys) m.querySelector(".dmi").focus();
+}
+function dMenuClose(instant){
+  dMenuStop();
+  if (!dMenuOn) return;
+  var m = $("dActs"), had = m.contains(document.activeElement), e = (detailKey || closingKey) && els[detailKey || closingKey];
+  dMenuOn = dMenuKeys = false;
+  dMenuHush = true;              /* put away under a resting pointer, it waits for the pointer to leave the dots */
+  m.classList.toggle("now", !!instant); m.classList.remove("on");
+  if (e) e.card.classList.remove("backed");
+  $("dMore").setAttribute("aria-expanded", "false");
+  if (had && detailKey && !instant) $("dMore").focus();
+}
+["pointerenter", "pointermove"].forEach(function(t){ $("dMore").addEventListener(t, dMenuSoon, {passive:true}); });
+$("dMore").addEventListener("pointerleave", function(){ if (!dMenuOn) dMenuStop(); });
+$("dMore").addEventListener("click", function(ev){ ev.stopPropagation(); if (dMenuOn) dMenuClose(); else dMenuOpen(ev.detail === 0); });
+$("dLess").addEventListener("click", function(ev){ ev.stopPropagation(); dMenuClose(); });
+$("dVeil").addEventListener("click", function(ev){ ev.stopPropagation(); dMenuClose(); });
+/* off the menu, it goes back after a moment; opened from the keys, it stays until a choice or Escape */
+document.addEventListener("pointermove", function(ev){
+  if (!dMenuOn){
+    var d = dMenuHush && $("dMore").getBoundingClientRect();
+    if (d && !(ev.clientX >= d.left && ev.clientX <= d.right && ev.clientY >= d.top && ev.clientY <= d.bottom)) dMenuHush = false;
+    return;
+  }
+  if (dMenuKeys) return;
+  var r = $("dActs").getBoundingClientRect(), on = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+  dMenuStop();
+  if (!on) dMenuT = setTimeout(dMenuClose, MENUWAIT * 2);
+}, {passive:true});
+$("dActs").addEventListener("keydown", function(ev){
+  var all = Array.prototype.slice.call(this.querySelectorAll(".dmi")), i = all.indexOf(document.activeElement);
+  var to = ev.key === "ArrowDown" ? i + 1 : ev.key === "ArrowUp" ? i - 1 : ev.key === "Home" ? 0 : ev.key === "End" ? all.length - 1 : null;
+  if (to === null) return;
+  ev.preventDefault(); all[(to + all.length) % all.length].focus();
+});
+$("dActs").addEventListener("focusout", function(ev){ if (dMenuKeys && !this.contains(ev.relatedTarget)) dMenuClose(); });
+
 function openDetail(key){
   var e = els[key]; if (!e || detailKey) return;
   detailKey = key; detailHist = e.long || null; detailN = e.lastSample;
@@ -3686,6 +3744,7 @@ function closeDetail(instant){
   if (!detailKey) return;
   var key = detailKey, e = els[key], closedHist = detailHist;
   if (e && e.cv._tipHide) e.cv._tipHide();
+  dMenuClose(instant);
   dTabLeave();
   keepRange(key, detailMins);
   detailKey = null; closingKey = key;
@@ -3696,7 +3755,8 @@ function closeDetail(instant){
     if (c){
       c.classList.remove("open", "growing");
       c.style.left = c.style.top = c.style.width = c.style.height = "";
-      $("dParts").appendChild($("dWhat")); $("dParts").appendChild($("dTools")); $("dParts").appendChild($("dPane")); $("dParts").appendChild($("dActs"));
+      $("dParts").appendChild($("dWhat")); $("dParts").appendChild($("dTools")); $("dParts").appendChild($("dPane"));
+      ["dMore", "dVeil", "dActs"].forEach(function(id){ $("dParts").appendChild($(id)); });
       c.removeAttribute("data-dt");
       if (detailSlot && detailSlot.parentNode) detailSlot.parentNode.replaceChild(c, detailSlot);
       e.buf = (cfg[key] && cfg[key].history || []).slice(); e.lastSample = -1;
@@ -4294,6 +4354,7 @@ sheet.className = "sheet"; sheet.setAttribute("aria-hidden", "true");
 /* the glass's layers, back to front; an open watch carries the same ones (style.css) */
 function glassLayers(){ return ["shadow", "base", "sheen", "edge", "grain", "solid"].map(function(k){ return '<i class="gl g-' + k + '"></i>'; }).join(""); }
 sheet.innerHTML = glassLayers();
+$("dActs").insertAdjacentHTML("afterbegin", glassLayers());
 document.body.appendChild(sheet);
 var sheetAnim = 0, sheetFor = "";
 /* the glass's grain: one tile of noise, made once */
@@ -4388,7 +4449,7 @@ function watchSheet(){
 }
 /* the parts of a dialog that move when it hands off: its content, never its box */
 function partsOf(id){
-  return Array.prototype.slice.call(moOf(id).children);
+  return Array.prototype.slice.call(moOf(id).children).filter(function(p){ return !p.classList.contains("dveil"); });
 }
 function animParts(id, frames, opt){
   var last = null;
@@ -4699,7 +4760,7 @@ function shapeModals(){
     };
     mo._fit = followHeight(mo, mbi, function(){ return window.innerHeight * 0.92; });
   });
-  document.querySelectorAll(".mo .x,.dclose").forEach(function(x){ x.innerHTML = icon("close", 18); });
+  document.querySelectorAll(".mo .x").forEach(function(x){ x.innerHTML = icon("close", 18); });
 }
 /* one step back, whatever is on top */
 function closeTopPanel(){
@@ -5742,9 +5803,9 @@ $("tabs").addEventListener("click", function(ev){
   pickTab(b.dataset.t);
 });
 $("dClose").addEventListener("click", function(){ closeDetail(); });
-$("dEdit").addEventListener("click", function(ev){ ev.stopPropagation(); if (detailKey) openEdit(detailKey); });
+$("dEdit").addEventListener("click", function(ev){ ev.stopPropagation(); dMenuClose(); if (detailKey) openEdit(detailKey); });
 $("dBell").addEventListener("click", function(ev){ ev.stopPropagation(); if (detailKey) setBoxAlerts(detailKey, !boxAlerts(detailKey)); });
-$("dRm").addEventListener("click", function(ev){ ev.stopPropagation(); if (detailKey && els[detailKey]) askRemove(els[detailKey].card, detailKey); }); $("eClose").addEventListener("click", closeEdit); $("eCancel").addEventListener("click", closeEdit);
+$("dRm").addEventListener("click", function(ev){ ev.stopPropagation(); dMenuClose(); if (detailKey && els[detailKey]) askRemove(els[detailKey].card, detailKey); }); $("eClose").addEventListener("click", closeEdit); $("eCancel").addEventListener("click", closeEdit);
 $("eSave").addEventListener("click", saveEdit); $("eDelete").addEventListener("click", deleteEdit);
 $("tClose").addEventListener("click", closeTool);
 $("spClose").addEventListener("click", function(){ closeSpeed(); });
@@ -5779,6 +5840,7 @@ document.addEventListener("keydown", function(ev){
   if (ev.key === "Escape"){
     /* while a question is up, Escape dismisses it first */
     if (asking){ asking.settle(null); return; }
+    if (dMenuOn){ dMenuClose(); return; }
     closeTopPanel();                             /* one step back, not everything */
   }
   /* Enter saves once: not on key repeat, and not on a button, which clicks itself */
@@ -5900,7 +5962,6 @@ function winPaint(s){
   document.body.classList.toggle("winmax", !!s.max);
   var had = document.documentElement.hasAttribute("data-winglass");
   if (s.glass) document.documentElement.dataset.winglass = ""; else delete document.documentElement.dataset.winglass;
-  $("wctl").hidden = !s.framed;
   if (was !== !!s.max || !$("wcMax").dataset.set){
     $("wcMax").dataset.set = "1";
     $("wcMax").innerHTML = icon(s.max ? "winRestore" : "winMax");
@@ -5914,11 +5975,11 @@ function winApi(action, extra){
 /* in the header's row, measured, and the header keeps their room */
 function winPlace(){
   var h = document.querySelector(".app header"), w = $("wctl");
-  if (w.hidden) return;
   h.style.paddingRight = (w.offsetWidth + MO.px("--sp-4")) + "px";
   document.documentElement.style.setProperty("--barh", (h.offsetTop + h.offsetHeight) + "px");
   document.documentElement.style.setProperty("--wctlw", w.offsetWidth + "px");
   w.style.top = Math.round(h.offsetTop + (h.offsetHeight - w.offsetHeight) / 2) + "px";
+  if (!WIN.framed) return;
   var r = $("wcMax").getBoundingClientRect(), k = devicePixelRatio;
   api("/win", {action:"hole", rect:[r.left * k, r.top * k, r.width * k, r.height * k]}).catch(function(){});
 }
@@ -5932,6 +5993,7 @@ function winGlass(){
 }
 $("wcMin").addEventListener("click", function(){ winApi("min"); });
 $("wcMax").addEventListener("click", function(){ winApi("max"); });
+winPlace();
 /* the window's close asks first, as Quit does; pressed again while it asks, it quits */
 $("wcClose").addEventListener("click", function(){
   if ($("ovDlg").classList.contains("show") && $("qYes")) doQuit(); else askQuit();

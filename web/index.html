@@ -39,7 +39,10 @@
 
 <!-- the window's own bar: Windows draws none, so the header is it (nitpick.py, "the frame") -->
 <div class="wedge" id="wedge" aria-hidden="true"><i data-edge="top"></i><i data-edge="bottom"></i><i data-edge="left"></i><i data-edge="right"></i><i data-edge="topleft"></i><i data-edge="topright"></i><i data-edge="bottomleft"></i><i data-edge="bottomright"></i></div>
-<div class="wctl" id="wctl" hidden>
+<div class="wctl" id="wctl">
+  <button class="hicon" id="bShot" title="Save a picture of the window to your desktop" aria-label="Save a picture of the window to your desktop" data-lead="A picture of Nitpick, on your desktop." data-tip="Takes a picture of the whole window exactly as it looks right now and saves it to your desktop as a PNG. Nothing is asked."><i class="icn" data-ic="camera"></i></button>
+  <button class="hicon" id="bMute" title="Mute every sound" aria-label="Mute every sound" aria-pressed="false" data-lead="Silences every sound." data-tip="One press and Nitpick makes no sound at all. Which alerts make a sound is still set in Settings, for when you press it again."></button>
+  <i class="hsep wsep" aria-hidden="true"></i>
   <button class="hicon wbtn" id="wcMin" title="Minimise" aria-label="Minimise"><i class="icn" data-ic="winMin"></i></button>
   <button class="hicon wbtn" id="wcMax" title="Maximise" aria-label="Maximise"><i class="icn" data-ic="winMax"></i></button>
   <button class="hicon wbtn wclose" id="wcClose" title="Close Nitpick" aria-label="Close Nitpick"><i class="icn" data-ic="winClose"></i></button>
@@ -60,7 +63,6 @@
       <button class="hicon" id="bPause" title="Pause testing" aria-label="Pause testing" data-lead="Freezes all testing." data-tip="Freezes everything instantly. Nothing is tested while paused, so gaps in the graphs are just you, not your connection.">
         <i class="icn" data-ic="pause"></i></button>
       <button class="hicon" id="bReset" title="Reset stats" aria-label="Reset stats" data-lead="Starts every watch's statistics again." data-tip="Opens a small window that says what a reset does. Nothing is reset until you press the button in it. Then every average, best, worst, spike count, loss figure and chart starts again from zero, and every chart goes back to the last minute."><i class="icn" data-ic="reset"></i></button>
-      <button class="hicon" id="bShot" title="Save a picture of the window to your desktop" aria-label="Save a picture of the window to your desktop" data-lead="A picture of Nitpick, on your desktop." data-tip="Takes a picture of the whole window exactly as it looks right now and saves it to your desktop as a PNG. Nothing is asked."><i class="icn" data-ic="camera"></i></button>
     </div>
     <div class="meta">
       <div class="m-run" data-lead="How long this has been running." data-tip="The averages only start meaning anything after a few minutes. If this stops climbing, the engine died."><span class="mk">Running</span><b id="runtime">-</b></div>
@@ -68,10 +70,6 @@
       <div class="m-link" data-lead="How your PC is connected." data-tip="Wi-Fi or a cable. Wi-Fi is the single most common cause of random lag spikes, so this is worth a glance before blaming anything else." data-art="wifi"><span class="mk">Connected</span><b id="linkTxt">-</b></div>
       <i class="hsep" aria-hidden="true"></i>
       <div class="m-upd" data-lead="When the numbers last moved." data-tip="It should change every second. If it freezes, the engine stopped and nothing on screen is current any more."><span class="mk">Updated</span><b id="upd">-</b></div>
-    </div>
-    <div class="hend">
-      <span class="hsep"></span>
-      <button class="hicon" id="bMute" title="Mute every sound" aria-label="Mute every sound" aria-pressed="false" data-lead="Silences every sound." data-tip="One press and Nitpick makes no sound at all. Which alerts make a sound is still set in Settings, for when you press it again."></button>
     </div>
   </header>
 
@@ -94,12 +92,16 @@
      parts only the large state has wait here and are moved into it. -->
 <div class="ov lift" id="ovDetail"></div>
 <div class="dparts" id="dParts" hidden>
-  <div class="dacts" id="dActs">
-    <button class="x dclose" id="dClose" title="Close" aria-label="Close"></button>
-    <button class="edit" id="dEdit" title="Edit this watch" aria-label="Edit this watch"><i class="icn" data-ic="edit"></i></button>
-    <button class="edit" id="dBell" aria-pressed="true"></button>
-    <button class="edit" id="dJson" title="Save this watch's log to your desktop as JSON" aria-label="Save this watch's log to your desktop as JSON" data-lead="This watch's log, on your desktop." data-tip="Every second of the last four hours, its last checks and its events, as a JSON file on your desktop. Nothing is asked."><i class="icn" data-ic="json"></i></button>
-    <button class="edit rm" id="dRm" title="Remove this watch" aria-label="Remove this watch"><i class="icn" data-ic="trash"></i></button>
+  <!-- the open watch's actions: one bare icon in its corner; its menu is a small window on the watch's own glass -->
+  <button class="dmore" id="dMore" type="button" title="What you can do with this watch" aria-label="What you can do with this watch" aria-haspopup="menu" aria-expanded="false" aria-controls="dActs"><i class="icn" data-ic="more"></i></button>
+  <i class="dveil" id="dVeil" aria-hidden="true"></i>
+  <div class="dacts" id="dActs" role="menu" aria-label="This watch">
+    <button class="dmore dmhead" id="dLess" type="button" title="Put this menu away" aria-label="Put this menu away"><i class="icn" data-ic="more"></i></button>
+    <button class="dmi" id="dClose" role="menuitem"><i class="icn" data-ic="close"></i><span>Close</span></button>
+    <button class="dmi" id="dEdit" role="menuitem"><i class="icn" data-ic="edit"></i><span>Edit</span></button>
+    <button class="dmi" id="dBell" role="menuitem"></button>
+    <button class="dmi" id="dJson" role="menuitem" data-lead="This watch's log, on your desktop." data-tip="Every second of the last four hours, its last checks and its events, as a JSON file on your desktop. Nothing is asked."><i class="icn" data-ic="json"></i><span>Download JSON</span></button>
+    <button class="dmi rm" id="dRm" role="menuitem"><i class="icn" data-ic="trash"></i><span>Delete</span></button>
   </div>
   <div class="note dwhat" id="dWhat"></div>
   <!-- the open watch's tabs: everything above them stays put, only what is under them changes -->
