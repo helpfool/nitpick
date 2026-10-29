@@ -473,6 +473,7 @@ var MOTIONWORDS = [
   ["--press", "something pulled"],
   ["--hold-grow", "a card being held: a slow creep, by the time it pops"],
   ["--lifted", "a card lifted out of the board, ready to move"],
+  ["--recede", "an open watch sat back under its own menu"],
   ["--wiggle", "while one card is held out, how far each of the others trembles either side of upright"],
   ["--pane-hold-grow", "a panel column being held, by the time it lifts"],
   ["--pane-lifted", "a panel column lifted, ready to carry"],
