@@ -908,8 +908,8 @@ Alerts page in three bands, each across the whole page, in the order an alert
 reaches you: what alerts you (a tile per kind, two to a row), how it sounds
 (three tiles side by side), then which watches may alert you, every watch a
 chip in even columns, lit or struck through. Nothing on it folds away, and no
-part of it sits empty. Each watch can also be kept quiet from the bell on its
-open card or in the Watches window: it sends no note and no sound. The header carries a mute button that silences every sound
+part of it sits empty. Each watch can also be kept quiet from Turn Alerts Off in
+its open card's menu or the bell in the Watches window: it sends no note and no sound. The top right carries a mute button that silences every sound
 at once without touching those choices. The small sounds for what the person
 does, and the alert tones too, are set 11 of JC Sounds' UI Utility Pack
 (CC BY 4.0, credited in CREDITS.md and About), played very quietly at the
@@ -927,17 +927,28 @@ themselves, on the board, the first screen and the one Nitpick opens on.
 takes the board's place beside the sidebar, one solid surface at the board's
 own edges, and its data fills it; one screen shows at a time and the sidebar
 stays on every one, with Board at its top to come back. The header keeps the
-readings and mute; the board's own controls wait for the board. About,
+readings; the board's own controls wait for the board. **The top right holds
+five icons that work in every state**, whatever is open: the camera, mute, and
+the window's own minimise, maximise and close, one group above everything that
+opens. About,
 Settings and What's New still open as windows over whatever screen is
 showing, and so does an open watch, with its tabs and its fixed size. Each
 screen is laid out for its room, side by side when it is wide and in one
 column when it is not: Live Events has what the session adds up to down the
 left and, on the right, its filter tabs straight above every moment they
 filter, newest first, with the way to its watch. **Saving is two icons and
-nothing is asked**: on the board a camera saves a picture of the whole window,
-exactly as it is on screen, to the desktop; Live Events, Speed Test and an
-open watch each have a JSON mark (braces round a down arrow) beside their
-other icons that saves that log as JSON to the desktop. Nothing saves a
+nothing is asked**: the camera at the top right saves a picture of the whole window,
+exactly as it is on screen, to the desktop; Live Events and Speed Test each
+have a JSON mark (braces round a down arrow) beside their other icons, and an
+open watch has Download JSON in its menu, each saving that log as JSON to the
+desktop. **An open watch's actions are one menu**: a bare three-dot icon in its
+corner, no frame of any kind. Under the pointer, or pressed, a small window of
+the watch's own glass comes forward over it, its own three dots landing
+exactly on the watch's (so a click there never picks anything), and
+the watch sits back (`--recede`) and dims under the same dark as the board
+behind it. It holds Close, Edit, Turn Alerts Off (or On), Download JSON and
+Delete, each its icon and its name, no edge, like the sidebar's entries;
+Delete goes red under the pointer. Nothing saves a
 picture of a chart or a PDF any more. A count on its sidebar entry says how many
 problems and recoveries came in since it was last open. Packet Size has what
 it found down the left and the four sizes filling the right; Route picks its
@@ -968,7 +979,7 @@ goes first (how long it has run, then the connection, then the last
 update). Then the status tag gives up its words and keeps its mark, before
 the line beside it would be cut to less than they take. That line is cut
 with an ellipsis and shows its whole text on hover. The icons, Watches and
-mute at the end are never pushed out.
+the five at the top right are never pushed out.
 
 Easter eggs are never listed or explained anywhere in the product; finding
 one says so once, in a note. About's lower half is two stacks on one top line

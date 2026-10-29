@@ -74,7 +74,7 @@ input[type=text]:focus-visible,input:not([type]):focus-visible,input[type=number
 .rail::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:var(--sk-grain,none)}
 /* the look's rim: a thin band of light inside the edge of the sidebar, every
    watch and every window, in place of a border (--sk-rim; none in most looks) */
-:is(.rail,#cards > .card:not(.open),.card.cghost,.app > .ov.screen > .mo)::after,:is(.sheet,.card.open) > .g-edge{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+:is(.rail,#cards > .card:not(.open),.card.cghost,.app > .ov.screen > .mo)::after,:is(.sheet,.card.open,.dacts) > .g-edge{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
   padding:var(--glass-rim-w);background:var(--sk-rim,none);box-shadow:var(--sk-rimline,none);
   mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude} /* raw-ok: a mask, only its alpha counts */
 body.pinned .rail{background:var(--sk-railface,var(--sk-cardbg,var(--panel)))}
@@ -225,7 +225,6 @@ header{flex:none;display:flex;align-items:center;gap:0;min-height:0;min-width:0;
 header.fit1 :is(.m-run,.m-run + .hsep){display:none}
 header.fit2 :is(.m-link,.m-link + .hsep){display:none}
 header.fit3 .meta{display:none}
-header.fit3 .hend{margin-left:auto}
 header.fit4 :is(.hslab,.hsdiv){display:none}
 .pill{display:flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) var(--sp-16);border-radius:var(--sk-pillrad,var(--r-pill));white-space:nowrap;font-family:var(--sk-fonthead,var(--font))}
 .pill .dot{width:8px;height:8px;border-radius:var(--r-circle);background:currentColor}
@@ -242,10 +241,9 @@ header.fit4 :is(.hslab,.hsdiv){display:none}
 /* poster view: the icons alone */
 .meta{transition:opacity var(--dur-move) var(--ease),visibility var(--dur-move)}
 body.posterview .meta{opacity:0;visibility:hidden}
-.hacts,.hend{position:relative;display:flex;align-items:center;gap:var(--sp-4);flex:none}
-.hend{margin-left:var(--sp-4)}
+.hacts{position:relative;display:flex;align-items:center;gap:var(--sp-4);flex:none}
 /* poster view: the icons stand on their own, already a set; no plate behind them */
-body.posterview :is(.hacts,.hend) .hicon,body.posterview .hsplit{color:var(--txt)}
+body.posterview .hacts .hicon,body.posterview .hsplit{color:var(--txt)}
 .hsep{width:1px;height:18px;background:var(--line2);margin:0 var(--sp-4);flex:none}
 .hicon{width:32px;height:32px;border-radius:var(--sk-icorad,var(--r-md));color:var(--sk-icoink,var(--mute));background:var(--sk-icobg,none);border:var(--sk-icoborder,var(--act-border));box-shadow:var(--sk-icoshadow,none);display:flex;align-items:center;justify-content:center;
   transition:opacity var(--dur-state) var(--ease)}
@@ -279,15 +277,17 @@ body.posterview .hslab,body.posterview .hsdiv{display:none}
    or does something in it is never a handle. */
 /* the welcome has a bar of its own, and keeps clear of the three buttons */
 body.framed .welcome .wtop{padding-right:calc(var(--sp-48) + var(--wctlw,0))}
-/* the three window buttons: icons like the header's, in its row, above
-   anything that opens, so the window can always be closed or moved */
+/* the window's five buttons: the picture, mute and the window's own three,
+   icons like the header's, in its row, above anything that opens, so each
+   can always be used, whatever is in front */
 .wctl{position:fixed;right:var(--sk-pad,var(--sp-16));top:var(--sp-16);z-index:900;isolation:isolate;display:flex;align-items:center;gap:var(--sp-4);padding-left:var(--sp-4)}
 .wctl[hidden]{display:none}
+body:not(.framed) .wctl :is(.wbtn,.wsep){display:none}
 .wctl::before{content:"";width:1px;height:18px;background:var(--line2);margin-right:var(--sp-4);flex:none}
 .wbtn.hov{background-image:linear-gradient(var(--hoverLayer),var(--hoverLayer))}
 body.posterview .wctl{color:var(--txt)}
 /* closing the window ends Nitpick, and a trash can removes a watch: both red under the pointer, as Quit does */
-.dacts .edit.rm:hover,.wrm:hover{color:var(--badInk);background-color:var(--badBg)}
+.dmi.rm:hover,.wrm:hover{color:var(--badInk);background-color:var(--badBg)}
 .wclose:hover,.wclose.hov{background-color:var(--badBg);color:var(--badInk)}
 /* every edge and corner resizes: the window has no frame of its own */
 .wedge{display:none}
@@ -307,8 +307,8 @@ body.framed:not(.winmax) .wedge{display:block}
 .wedge :is([data-edge=topleft],[data-edge=bottomright]){cursor:nwse-resize}
 .wedge :is([data-edge=topright],[data-edge=bottomleft]){cursor:nesw-resize}
 /* not the window in front: its bar dims, as Windows' own does */
-header :is(.meta,.hacts,.hend),.wctl,.rail .brandmini{transition:opacity var(--dur-state) var(--ease)}
-body.winidle :is(header :is(.meta,.hacts,.hend),.wctl,.rail .brandmini){opacity:var(--sk-idle,.55)}
+header :is(.meta,.hacts),.wctl,.rail .brandmini{transition:opacity var(--dur-state) var(--ease)}
+body.winidle :is(header :is(.meta,.hacts),.wctl,.rail .brandmini){opacity:var(--sk-idle,.55)}
 /* behind another window, what loops forever holds still, so the graphics chip has nothing to draw */
 body.winidle :is(.mon .m1,.mon .m2,.sk,.mbub .caret),body.winidle .ri.watching::after{animation-play-state:paused}
 /* moved or resized (app.js, winSizing): what never ends holds still until the mouse is let go */
@@ -552,19 +552,33 @@ body.detail .stats{opacity:1}
 /* the sheet has taken over its outline: same place, same surface, so this is invisible */
 .card.open.skinless{background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none}
 .card.open.skinless::before{opacity:0}
-/* the open card's own controls: close in its top right corner, and edit,
-   alerts and remove in one column under it, with the content kept clear of them */
-.card.open .top,.card.open .dwhat,.card.open .dtabs{padding-right:calc(var(--sp-32) + var(--sp-16))}
+/* the open card's own controls: one bare icon in its top right corner, the content kept clear of it */
+.card.open .top{padding-right:calc(var(--sp-32) + var(--sp-16))}
 .card.open .who{gap:var(--sp-8)}
 .card.open .readout{gap:0}
 .card.open .trend{color:var(--mute)}
-.card > .dacts{position:absolute;top:var(--sp-8);right:var(--sp-8);z-index:1;display:flex;flex-direction:column;align-items:center;gap:var(--sp-4)}
-.dacts .edit{border-radius:var(--r-md)}
-.dacts .edit.off{color:var(--slowInk)}
+/* no frame of any kind: it only opens the menu */
+.dmore{width:32px;height:32px;display:flex;align-items:center;justify-content:center;flex:none;color:var(--sk-icoink,var(--mute));background:none;border:0}
+.card > .dmore{position:absolute;top:var(--sp-8);right:var(--sp-8);z-index:3}
+.dacts > .dmhead{align-self:flex-end;margin-bottom:var(--sp-4)}
+/* its menu open, the watch sits back and dims, as the board does under it, and the menu comes forward */
+.card.open{transition:scale var(--dur-move) var(--ease)}
+.card.open.backed{scale:var(--recede)}
+.card > .dveil{position:absolute;inset:0;z-index:2;border-radius:inherit;background:var(--ovBg);opacity:0;pointer-events:none;transition:opacity var(--dur-move) var(--ease)}
+.card.open.backed > .dveil{opacity:1;pointer-events:auto}
+.dacts{position:fixed;z-index:2;isolation:isolate;display:flex;flex-direction:column;min-width:220px;padding:var(--sp-8);
+  opacity:0;visibility:hidden;scale:var(--recede);transform-origin:100% 0;
+  transition:opacity var(--dur-move) var(--ease-in),scale var(--dur-move) var(--ease-in),visibility var(--dur-move)}
+.dacts.on{opacity:1;visibility:visible;scale:1;transition:opacity var(--dur-move) var(--ease-out),scale var(--dur-move) var(--ease-out)}
+.dacts.now{transition:none}
+.dacts > .gl{z-index:-1}
+/* each choice its icon and its name, like the sidebar's entries */
+.dmi{display:flex;align-items:center;gap:var(--sp-16);height:40px;padding:0 var(--sp-16);border-radius:var(--r-md);color:var(--txt);white-space:nowrap;text-align:left}
+.dmi > .ic{flex:none;color:var(--mute)}
+.dmi.rm:hover > .ic{color:inherit}
 /* a box kept quiet says so, small, beside its name */
 .boxmute{display:none;flex:none;color:var(--dim);margin-left:var(--sp-4)}
 .card.quiet .boxmute{display:flex}
-.dacts .dclose{margin-left:0}
 /* the slow line hovered or held: its exact value, just above the line */
 .slowtip{position:fixed;left:0;top:0;z-index:210;pointer-events:none;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:var(--sp-4);
   padding:var(--sp-4) var(--sp-8);border-radius:var(--r-sm);background:var(--elev);border:var(--bw-1) solid var(--line2)}
@@ -884,28 +898,28 @@ body.modal .scrim{opacity:1;transition:opacity var(--dur-enter) var(--ease-out)}
   transition:border-radius var(--dur-open) var(--ease-open)}
 /* an open watch is drawn on the same glass as a window, from these same rules:
    it carries the sheet's layers itself (app.js, glassLayers) */
-:is(.sheet,.card.open){border-radius:var(--r-win)}
+:is(.sheet,.card.open,.dacts){border-radius:var(--r-win)}
 .card.open{background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none}
-:is(.sheet,.card.open) > .gl{position:absolute;inset:0;pointer-events:none;border-radius:inherit}
+:is(.sheet,.card.open,.dacts) > .gl{position:absolute;inset:0;pointer-events:none;border-radius:inherit}
 .card.open > .gl{z-index:-1}
 /* growing out of its slot or back into it, only the base frost is drawn: the rest fade in as it lands, so the grow stays smooth */
 .card.open > .gl{transition:opacity var(--dur-open) var(--ease-open)}
 .card.open.growing > .gl:not(.g-base){opacity:0}
 .card:not(.open) > .gl{display:none}
-:is(.sheet,.card.open) > .g-shadow{box-shadow:var(--glass-shadow)}
+:is(.sheet,.card.open,.dacts) > .g-shadow{box-shadow:var(--glass-shadow)}
 /* an open watch clips what is inside it, so its shadow is its own */
 .card.open > .g-shadow{display:none}
 :root:not([data-skin]) .card.open:not(.skinless){box-shadow:var(--glass-shadow)}
-:is(.sheet,.card.open) > .g-base{background:var(--glass-body)}
-:is(.sheet,.card.open) > .g-sheen{background:radial-gradient(540px 330px at var(--mx,50%) var(--my,12%),var(--glass-sheen),transparent 70%)}
-:is(.sheet,.card.open) > .g-grain{background-image:var(--grain)}
-:is(.sheet,.card.open) > .g-solid{opacity:0;background:var(--elev);border:var(--bw-1) solid var(--line2);transition:opacity var(--dur-open) var(--ease-open)}
+:is(.sheet,.card.open,.dacts) > .g-base{background:var(--glass-body)}
+:is(.sheet,.card.open,.dacts) > .g-sheen{background:radial-gradient(540px 330px at var(--mx,50%) var(--my,12%),var(--glass-sheen),transparent 70%)}
+:is(.sheet,.card.open,.dacts) > .g-grain{background-image:var(--grain)}
+:is(.sheet,.card.open,.dacts) > .g-solid{opacity:0;background:var(--elev);border:var(--bw-1) solid var(--line2);transition:opacity var(--dur-open) var(--ease-open)}
 /* the layers over the body fade in and out at their own strength */
-:is(.sheet,.card.open) > :is(.g-shadow,.g-sheen,.g-grain){transition:opacity var(--dur-open) var(--ease-open)}
+:is(.sheet,.card.open,.dacts) > :is(.g-shadow,.g-sheen,.g-grain){transition:opacity var(--dur-open) var(--ease-open)}
 /* less see-through, asked for by the system: a genuinely opaque window */
 @media (prefers-reduced-transparency: reduce){
-  :is(.sheet,.card.open) > .gl:not(.g-solid):not(.g-shadow){display:none}
-  :is(.sheet,.card.open) > .g-solid{opacity:1}
+  :is(.sheet,.card.open,.dacts) > .gl:not(.g-solid):not(.g-shadow){display:none}
+  :is(.sheet,.card.open,.dacts) > .g-solid{opacity:1}
 }
 .sheet.on{display:block}
 .ov.show{display:flex}
@@ -920,9 +934,9 @@ body.modal .scrim{opacity:1;transition:opacity var(--dur-enter) var(--ease-out)}
 .mo h2 .badge{margin-left:0}
 .mo h2 .ttl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* close: a quiet square, edged like every control */
-.mo .x,.dclose{margin-left:auto;flex:none;width:32px;height:32px;border-radius:var(--r-md);color:var(--dim);
+.mo .x{margin-left:auto;flex:none;width:32px;height:32px;border-radius:var(--r-md);color:var(--dim);
   display:flex;align-items:center;justify-content:center}
-.mo .x:active,.dclose:active{background:var(--line2)}
+.mo .x:active{background:var(--line2)}
 /* back: a full-size control on the title line, with where it goes above the title */
 .mo h2 .goback{flex:none;width:32px;height:32px;margin-left:calc(var(--sp-8) * -1);border-radius:var(--r-md);color:var(--mute);
   display:flex;align-items:center;justify-content:center}
@@ -2302,7 +2316,7 @@ table.t th,.slowtip .stl,.pname,.hth,.planet em,.splab,.badge,.tile span,.ftstat
 .tb,.minibtn,.addbtn,.aadd,.achip,.nadd,.away,.acatb,.lreg,.seg{border-radius:var(--sk-btrad,var(--r-md))}
 .btn{box-shadow:var(--sk-btshadow,none)}
 /* an icon button: the header's, and every window's and column's own */
-.mo .x,.dclose,.mo h2 .goback,.dacts .edit{
+.mo .x,.mo h2 .goback{
   color:var(--sk-icoink,var(--dim));background:var(--sk-icobg,none);border:var(--sk-icoborder,var(--act-border));
   border-radius:var(--sk-icorad,var(--r-md));box-shadow:var(--sk-icoshadow,none)}
 /* a popover: anything that floats over the app on its own */
@@ -2324,12 +2338,12 @@ table.t th,.slowtip .stl,.pname,.hth,.planet em,.splab,.badge,.tile span,.ftstat
    and one hover: --hoverLayer laid over whatever it is, at once, nothing
    else. Anything that only shows has no edge at all, and nothing about it
    changes under the pointer. */
-:is(.rail .ri,.rchev,.hicon,.hsplit button,#cards > .card:not(.open),.edit,.tb,.rtrack,.rticks button,.sw2,.mo .x,.dclose,.mo h2 .goback,.btn,.minibtn,
+:is(.rail .ri,.rchev,.hicon,.hsplit button,#cards > .card:not(.open),.edit,.dmore,.dmi,.tb,.rtrack,.rticks button,.sw2,.mo .x,.mo h2 .goback,.btn,.minibtn,
   .addbtn,.nadd,.aadd,.achip,.acatb,.lreg,.seg button,.selbtn,.bxchip,.sktile,.gtheme,.setnav button,.htabs button,.dtabs button,.relhead,.rtw,
   .nrow.hot,.srow.hot,.evopen,.abcopy,.ablink,.whandle,.wbell,.wedit,.wrm,.mopt,.cty,.gpost,.wspot,.wpicked,.planet,.cgh,.gchip,.wbox,.wskip,.dbox,.mbub .asks button,
   .whylink,.asknote .aqlink,.evact):not([disabled],.off,.have,.got){cursor:pointer}
 .whandle{cursor:grab}
-:is(.rail .ri,.hicon,.hsplit button,.edit,.tb,.rticks button,.mo .x,.dclose,.mo h2 .goback,.btn,.minibtn,.addbtn,.nadd,.aadd,.achip,.acatb,.lreg,
+:is(.rail .ri,.hicon,.hsplit button,.edit,.dmi,.tb,.rticks button,.mo .x,.mo h2 .goback,.btn,.minibtn,.addbtn,.nadd,.aadd,.achip,.acatb,.lreg,
   .seg button,.selbtn,.ndrum,.bxchip,.sktile,.gtheme,.setnav button,.htabs button,.dtabs button,.relhead,.rtw,.nrow.hot,.srow.hot,.evopen,.abcopy,.ablink,.cp,
   .whandle,.wbell,.wedit,.wrm,.mopt,.cty,.gpost,.wspot,.wpicked,.planet,.cgh,.gchip,.wbox,.wskip,.dbox,.mbub .asks button,.whylink,.asknote .aqlink,.evact,
   .form input,.form select,.asearch,.wsearch input,.sw2 .tg):not([disabled],.off,.have,.got):hover,
@@ -2411,10 +2425,10 @@ table.t th,.slowtip .stl,.pname,.hth,.planet em,.splab,.badge,.tile span,.ftstat
 :root:not([data-skin]) .hop .node{background:var(--elev)}
 
 /* every skin but Glass: its own window, in place of the frosted one */
-:root[data-skin] :is(.sheet,.card.open){border-radius:var(--sk-winrad,0)}
-:root[data-skin] :is(.sheet,.card.open) > .gl:not(.g-solid):not(.g-base){display:none}
-:root[data-skin] :is(.sheet,.card.open) > .g-base{background:none;backdrop-filter:var(--sk-winblur,none)}
-:root[data-skin] :is(.sheet,.card.open) > .g-solid{opacity:1;background:var(--sk-winbg,var(--elev));border:var(--sk-winborder,0);box-shadow:var(--sk-winshadow,none)}
+:root[data-skin] :is(.sheet,.card.open,.dacts){border-radius:var(--sk-winrad,0)}
+:root[data-skin] :is(.sheet,.card.open,.dacts) > .gl:not(.g-solid):not(.g-base){display:none}
+:root[data-skin] :is(.sheet,.card.open,.dacts) > .g-base{background:none;backdrop-filter:var(--sk-winblur,none)}
+:root[data-skin] :is(.sheet,.card.open,.dacts) > .g-solid{opacity:1;background:var(--sk-winbg,var(--elev));border:var(--sk-winborder,0);box-shadow:var(--sk-winshadow,none)}
 :root[data-skin] .abbg{border-radius:var(--sk-winrad,0) var(--sk-winrad,0) 0 0}
 :root[data-skin] .nm,:root[data-skin] .pill{font-family:var(--sk-fonthead,inherit)}
 :root[data-skin] .now{font-family:var(--sk-fontnum,var(--sk-fonthead,inherit))}
@@ -2452,13 +2466,13 @@ table.t th,.slowtip .stl,.pname,.hth,.planet em,.splab,.badge,.tile span,.ftstat
 :root[data-skin="doodle"] .sheet,:root[data-skin="doodle"] .ov:not(.lift) > .mo{rotate:-.5deg}
 /* a frame drawn twice round boxes, columns, the sidebar and windows; once
    round every control, field, tile and popover; a ring round round buttons */
-:root[data-skin="doodle"] :is(#cards > .card:not(.open),:is(.sheet,.card.open) > .g-solid),[data-skinprev="doodle"] .skcard{
+:root[data-skin="doodle"] :is(#cards > .card:not(.open),:is(.sheet,.card.open,.dacts) > .g-solid),[data-skinprev="doodle"] .skcard{
   border-style:solid; border-color:transparent; border-image:var(--rough-twice) 24 / 24px / 4.5px round}
 [data-skinprev="doodle"] .skcard{border-image-width:12px; border-image-outset:2px}
 :root[data-skin="doodle"] :is(.btn,.tb,.minibtn,.addbtn,.aadd,.achip,.nadd,.away,.acatb,.lreg,.seg,.bxchip,.hsplit,
   .dbox,.gtheme,.wlistbox,.form input,.form select,.selbtn,.asearch,.wsearch input){
   border-style:solid; border-color:transparent; border-image:var(--rough-once) 14 / 14px / 2.5px round}
-:root[data-skin="doodle"] :is(.hicon,.mo .x,.dclose,.mo h2 .goback,.dacts .edit){
+:root[data-skin="doodle"] :is(.hicon,.mo .x,.mo h2 .goback){
   border-style:solid; border-color:transparent; border-image:var(--rough-ring) 50% / 50% / 1px stretch}
 :root[data-skin="doodle"] :is(.gtheme.on,.dbox.on){box-shadow:inset 0 0 0 var(--bw-2) var(--line2)}
 /* the bin, about to delete: the one red pencil in the box */
@@ -2577,7 +2591,7 @@ table.t th,.slowtip .stl,.pname,.hth,.planet em,.splab,.badge,.tile span,.ftstat
 :root[data-skin="neon"] .mo h2 .ttl{color:#ffe36e; text-shadow:0 0 3px #fff, 0 0 10px rgba(255,227,110,1), 0 0 24px rgba(255,227,110,.8), 0 0 44px rgba(255,227,110,.45)}
 /* a button's light is its word or its icon */
 :root[data-skin="neon"] :is(.btn,.tb,.minibtn,.hslab,.seg button){text-shadow:0 0 2px #fff, 0 0 8px currentColor, 0 0 16px currentColor}
-:root[data-skin="neon"] :is(.hicon,.btn,.hsplit,.mo .x,.dclose,.minibtn,.tb) svg.ic{filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px currentColor) drop-shadow(0 0 12px currentColor)}
+:root[data-skin="neon"] :is(.hicon,.btn,.hsplit,.mo .x,.dmore,.dmi,.minibtn,.tb) svg.ic{filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px currentColor) drop-shadow(0 0 12px currentColor)}
 :root[data-skin="neon"] .stage{position:relative}
 /* the wet floor under the board */
 :root[data-skin="neon"] .stage::after{content:""; position:absolute; left:0; right:0; bottom:0; height:34%; z-index:-1;
