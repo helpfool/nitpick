@@ -4,7 +4,7 @@
 
 **Find out what is ruining your game.**
 
-Nitpick watches your connection, your frametimes and your PC, tells you in plain language
+Nitpick watches your connection, your frametimes and your PC, side by side, so you can see
 which part is actually broken, and then gives you the steps to fix it yourself.
 
 One file. No installer. Nothing to install alongside it: Nitpick carries its own
@@ -32,8 +32,8 @@ Nitpick takes the opposite position:
 ## What it actually tells you
 
 **Where the fault is.** It watches your router, well-known internet landmarks, Steam's
-servers, and a second path out to somewhere distant — all at once, every second. Comparing them
-is what lets it say "this is your Wi-Fi" instead of "something is wrong".
+servers, and a second path out to somewhere distant — all at once, every second. Side by side,
+they show whether it is your Wi-Fi or something further out, not just that something is wrong.
 
 **What you feel, not what averages hide.** Average ping looks fine while a game stutters.
 Nitpick tracks the 95th and 99th percentiles, jitter, packet loss, and counts spikes —

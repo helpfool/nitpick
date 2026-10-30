@@ -884,7 +884,8 @@ open watch and every popover, is solid (`--glass-body`, #111720 to #0a0e14)
 with the 4% grain (`--grain`) over it, and shows nothing of Nitpick through
 itself: nothing inside the window is blurred or frosted from another part of
 it, and nothing behind an open window is blurred either (`--ovBg`, black at
-85%, no blur). That is what kept 4K fast, the sidebar from showing the
+85%, no blur). Behind anything open the board also sits back a touch
+(`--sitback`, 0.985), so what opens comes forward from it. That is what kept 4K fast, the sidebar from showing the
 watches and an opening watch from flashing. A container's edge is the rim
 (`--glass-rim`, 4px, `--glass-rim-w`): a thin band of light inside the edge,
 brightest along the top left, with a faint hairline at its outer edge. It has
@@ -943,10 +944,12 @@ have a JSON mark (braces round a down arrow) beside their other icons, and an
 open watch has Download JSON in its menu, each saving that log as JSON to the
 desktop. **An open watch's actions are one menu**: a bare three-dot icon in its
 corner, no frame of any kind. Under the pointer, or pressed, a small window of
-the watch's own glass comes forward over it, its own three dots landing
-exactly on the watch's (so a click there never picks anything), and
-the watch sits back (`--recede`) and dims under the same dark as the board
-behind it. It holds Close, Edit, Turn Alerts Off (or On), Download JSON and
+the watch's own glass comes in from the right (`--rise`) and fades in, its own
+three dots landing exactly where the watch's were (so a click there never
+picks anything), while the watch steps left (`--sidestep`), sits back
+(`--recede`) and dims (`--ovBack`), and the board behind goes one step darker
+again (`--ovDeep` over the scrim). Each layer back is darker than the one in
+front of it. It holds Close, Edit, Turn Alerts Off (or On), Download JSON and
 Delete, each its icon and its name, no edge, like the sidebar's entries;
 Delete goes red under the pointer. Nothing saves a
 picture of a chart or a PDF any more. A count on its sidebar entry says how many
@@ -976,10 +979,16 @@ end, and Update By Itself as the switch under it.
 
 **The header gives way in order.** As the window narrows, the small print
 goes first (how long it has run, then the connection, then the last
-update). Then the status tag gives up its words and keeps its mark, before
-the line beside it would be cut to less than they take. That line is cut
-with an ellipsis and shows its whole text on hover. The icons, Watches and
-the five at the top right are never pushed out.
+update). The icons, Watches and the five at the top right are never pushed
+out. The header has no status tag and no summary line, on purpose: the
+board is the reading, each watch saying how it is. Nothing in the product
+promises a plain-words verdict the board does not give; the welcome, About
+and the Edit window's help say what is shown, side by side.
+
+**Every window opens below the header bar.** Windows and an open watch are
+placed and sized in the room under it (`--barh`), so the five icons at the
+top right never sit on a window's own title row or close button, at any
+window size.
 
 Easter eggs are never listed or explained anywhere in the product; finding
 one says so once, in a note. About's lower half is two stacks on one top line

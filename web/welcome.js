@@ -279,7 +279,7 @@ function openWelcome(again){
       '<button class="wskip" id="wSkip">' + (again ? "Close" : "Skip Setup") + '</button></div>' +
     '<div class="wscroll" id="wScroll"><div class="wcol" id="wCol">' +
       '<section class="wsec wwhere" id="wWhere"><div class="whead"><h1 class="wtitle">Where Are You Playing From?</h1>' +
-        '<p class="wlead">Nitpick watches your connection while you play and tells you, in plain words, whether a problem is yours or the game\'s.</p></div>' +
+        '<p class="wlead">Nitpick watches your router, your line and the game\'s servers side by side, every second, so you can see where a problem starts.</p></div>' +
         '<div class="planets">' + PLANETS.map(function(p, i){
           return '<button class="planet" data-p="' + p.id + '" style="--pd:' + p.d + 'px;--i:' + i + '"><span class="porb"><span class="pimg"><img src="' + planetImg(p.id) + '" alt="" draggable="false"></span></span>' +
             '<b>' + p.name + '</b></button>';

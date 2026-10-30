@@ -51,7 +51,8 @@ function loadAlertPrefs(){
 }
 function saveAlertPrefs(){ try { localStorage.setItem("nit.alerts2", JSON.stringify(alertPrefs)); } catch(e){} }
 function eventKind(m){
-  if (/is down \(3 in a row\)/.test(m)) return "down";
+  if (/is down \(3 in a row\)|has never answered$/.test(m)) return "down";
+  if (/answered for the first time$/.test(m)) return "back";
   if (/recovered after/.test(m)) return "back";
   if (/timeout$/.test(m)) return "timeout";
   if (/DNS answer changed|DNS lookup failed|New Steam IP seen/.test(m)) return "dns";
@@ -176,7 +177,8 @@ function setCardClass(c, base){
   CARDKEEP.forEach(function(k){ if (c.classList.contains(k)) keep += " " + k; });
   c.className = base + keep;
 }
-function statusKind(s){ return (s==="DOWN"||s==="TIMEOUT") ? "bad" : (s==="HIGH"||s==="UNSTABLE") ? "warn" : (s==="WAITING"||s==="UNREACHABLE") ? "idle" : "ok"; }
+/* t: the watch, when there is one. One typed in by hand that never answers is a problem, not a block */
+function statusKind(s, t){ return (s==="DOWN"||s==="TIMEOUT"||(s==="UNREACHABLE"&&t&&t.own)) ? "bad" : (s==="HIGH"||s==="UNSTABLE") ? "warn" : (s==="WAITING"||s==="UNREACHABLE") ? "idle" : "ok"; }
 /* what the badge says: the engine's state, in the words a person would use */
 var STATUSWORD = {ONLINE:"ONLINE", HIGH:"SLOW", UNSTABLE:"UNSTABLE", TIMEOUT:"MISSED", DOWN:"DOWN", WAITING:"FINDING", UNREACHABLE:"NO ANSWER"};
 /* ink reads as text, fill paints dots, bars, stripes and backgrounds */
@@ -650,24 +652,31 @@ var DYNWHAT = {
   isp:"The first machine outside your house, run by your internet provider. Nitpick found it by following the route out. If your router is fine and this is not, the problem is your provider's.",
   resolver:"The address book your router handed this PC. Slow answers here make everything feel slow to start."
 };
+/* what its group means, never a claim about the address itself */
 var GROUPWHAT = {
-  LOCAL:"Something inside your home network. If this fails, the fault is on your side of the line.",
-  INTERNET:"A well-connected landmark out on the wider internet, used to prove whether the internet itself is reachable.",
-  STEAM:"A Steam server. If these fail while the internet landmarks are fine, the problem is between you and Steam specifically.",
-  NEARBY:"A server close to you. Compare it against the distant ones to tell a fault near you from one further down the line.",
-  DOMESTIC:"A server close to you. Compare it against the distant ones to tell a fault near you from one further down the line.",
-  ROUTE:"An alternative path to somewhere distant, kept for comparison against the main one.",
-  OTHER:"A watch you added yourself."
+  LOCAL:"In the Local group: inside your home network. If one of these fails, the fault is on your side of the line.",
+  INTERNET:"In the Internet group: out on the wider internet. If one of these fails while your router and your provider answer, the trouble is further down the line.",
+  STEAM:"In the Steam group. If these fail while the rest of the internet answers, the problem is between you and Steam.",
+  NEARBY:"In the Nearby group: close to you. Compare it with distant ones to tell a fault near you from one further down the line.",
+  DOMESTIC:"In the Nearby group: close to you. Compare it with distant ones to tell a fault near you from one further down the line.",
+  ROUTE:"In the Route group: another path to somewhere distant, kept to compare against the main one.",
+  GAME:"A game's own server or relay, the one its matches run through.",
+  PLATFORM:"A game platform's service: its store, its launcher or its sign-in.",
+  VOICE:"A voice chat service.", STREAM:"A streaming service.", DNS:"An address book: it turns names into addresses.",
+  OTHER:""
 };
 function describeTarget(t){
-  var what = DYNWHAT[t.dyn] || KNOWN[t.host] || GROUPWHAT[t.group] || GROUPWHAT.OTHER;
-  if (t.status === "UNREACHABLE") what += " It has never answered from your connection. Some networks and some countries block it; that is not a fault on your line, so it does not count against the verdict at the top.";
+  var what = DYNWHAT[t.dyn] || KNOWN[t.host] || (t.own ? ("An address you added yourself. " + (GROUPWHAT[t.group] || "")).trim() : GROUPWHAT[t.group] || "A watch you added.");
+  if (t.status === "UNREACHABLE") what += t.own ? " It has never answered since you added it. Check the address: a slip in typing it is the usual reason. Edit is in this watch's menu."
+    : " It has never answered from your connection. Some networks and some countries block it; that is not a fault on your line.";
   if (t.status === "WAITING" && !t.host) what += " Nitpick is still finding its address on this PC.";
   return what;
 }
 
 /* ============ what each event means ============ */
 function explainEvent(m){
+  if (/has never answered$/.test(m)) return "Ten checks and not one reply since it was added. An address typed by hand that never answers is usually mistyped, or the server is off or ignores pings: open the watch, choose Edit and check the address, or test it with TCP connect.";
+  if (/answered for the first time$/.test(m)) return "It had never answered before. It is being watched like the rest from now on.";
   if (/is down \(3 in a row\)/.test(m)) return "Three checks in a row got no reply, so this target is now treated as down. This is the point where it stops being noise and becomes a real outage.";
   if (/recovered after/.test(m)) return "It answered again after missing some checks. The number tells you how long the gap was in seconds.";
   if (/timeout$/.test(m)) return "One single check got no reply within 4 seconds. On its own this is normal on a busy line - it only matters when it keeps happening.";
@@ -2057,7 +2066,7 @@ function render(d){
 
   d.targets.forEach(function(t){
     var e = els[t.key]; if (!e || e.burn) return;
-    var k = statusKind(t.status);
+    var k = statusKind(t.status, t);
     setCardClass(e.card, "card s-" + t.status.toLowerCase() + " k-" + k + (boxAlerts(t.key) ? "" : " quiet"));
     e.nm.textContent = t.name; e.ip.textContent = t.host; e.grp.textContent = t.group;
     e.nm.title = t.name;
@@ -2943,7 +2952,7 @@ function setMute(on, quiet){
   if ($("swMuteAll")) $("swMuteAll").classList.toggle("on", on);
 }
 
-function slim(t){ var o = {name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port}; if (t.dyn) o.dyn = t.dyn; return o; }
+function slim(t){ var o = {name:t.name, host:t.host, group:t.group, highMs:t.highMs, probe:t.probe, port:t.port}; if (t.dyn) o.dyn = t.dyn; if (t.own) o.own = true; return o; }
 function currentList(){ return order.map(function(k){ return cfg[k]; }).filter(Boolean).map(slim); }
 var orderSavedAt = 0;
 function saveOrder(){
@@ -3024,6 +3033,7 @@ function saveEdit(){
   if (!host){ $("eHost").focus(); return; }
   if (!name) name = host;
   var was = editingKey, list = boardList(), item = {name:name, host:host, group:group, highMs:hi, probe:probe, port:(probe === "tcp" ? port : 0)};
+  if (!was || cfg[was].own || cfg[was].host !== host) item.own = true;
   /* an address another box already watches is not taken a second time */
   var there = was && cfg[was] && boxAddr(cfg[was]) === boxAddr(item) ? null : boxThere(item, was);
   if (there){ notify(host + " is already on the board.", "info", "It is the watch called " + there.name + ".", null, "nTwice"); $("eHost").focus(); return; }
@@ -3141,9 +3151,11 @@ function itemWhyNot(item){
   return "No address available.";
 }
 
-function addTarget(name, host, group, highMs, probe, port){
+/* own: typed in by hand, so never answering means the address is worth checking */
+function addTarget(name, host, group, highMs, probe, port, own){
   if (!host) return Promise.resolve(false);
-  return addBoxes([{name:name, host:host, group:group, highMs:highMs, probe:probe, port:port}]).then(function(got){
+  var it = {name:name, host:host, group:group, highMs:highMs, probe:probe, port:port}; if (own) it.own = true;
+  return addBoxes([it]).then(function(got){
     if (got.length) notifyConfirm("Added " + name + ".", "It is on the main screen now.", "add");
     return got.length > 0;
   });
@@ -3519,14 +3531,21 @@ function openReport(){
    the same motion backwards, into the slot it left. One clock, one curve for
    every part, so nothing arrives early or late. */
 var detailSlot = null, detailGrow = null, closingKey = null;
+/* below the window's own bar, so its icons never sit on a window's */
+function barH(){ return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--barh")) || 0; }
+function roomH(){ return window.innerHeight - barH() - MO.px("--sp-32"); }
 function detailRect(){
-  var gap = MO.px("--sp-32");
-  var W = Math.min(1040, window.innerWidth - gap * 2), H = Math.min(760, window.innerHeight - gap * 2);
-  return {l:(window.innerWidth - W) / 2, t:(window.innerHeight - H) / 2, w:W, h:H};
+  var gap = MO.px("--sp-32"), top = barH();
+  var W = Math.min(1040, window.innerWidth - gap * 2), H = Math.min(760, roomH());
+  return {l:(window.innerWidth - W) / 2, t:top + (window.innerHeight - top - H) / 2, w:W, h:H};
 }
+/* the slot's place with the board at full size, even while it sits back */
 function slotRect(){
-  var r = detailSlot.getBoundingClientRect();
-  return {l:r.left, t:r.top, w:r.width, h:r.height};
+  var r = detailSlot.getBoundingClientRect(), app = document.querySelector(".app");
+  var ar = app.getBoundingClientRect(), k = ar.width / app.offsetWidth;
+  if (!k || Math.abs(k - 1) < 0.0005) return {l:r.left, t:r.top, w:r.width, h:r.height};
+  var ox = ar.left + ar.width * 0.5, oy = ar.top + ar.height * 0.4;
+  return {l:ox + (r.left - ox) / k, t:oy + (r.top - oy) / k, w:r.width / k, h:r.height / k};
 }
 function placeCard(c, r){ c.style.left = r.l + "px"; c.style.top = r.t + "px"; c.style.width = r.w + "px"; c.style.height = r.h + "px"; }
 /* The card's content as it is on the board, standing in for it while the card
@@ -3686,7 +3705,7 @@ function dMenuOpen(keys){
   m.style.top = (r.top - pad) + "px"; m.style.right = (document.documentElement.clientWidth - r.right - pad) + "px";
   dMenuOn = true; dMenuKeys = !!keys;
   m.classList.remove("now");
-  e.card.classList.add("backed"); m.classList.add("on");
+  e.card.classList.add("backed"); m.classList.add("on"); document.body.classList.add("deep");
   $("dMore").setAttribute("aria-expanded", "true");
   sfx("open");
   if (keys) m.querySelector(".dmi").focus();
@@ -3699,6 +3718,7 @@ function dMenuClose(instant){
   dMenuHush = true;              /* put away under a resting pointer, it waits for the pointer to leave the dots */
   m.classList.toggle("now", !!instant); m.classList.remove("on");
   if (e) e.card.classList.remove("backed");
+  document.body.classList.remove("deep");
   $("dMore").setAttribute("aria-expanded", "false");
   if (had && detailKey && !instant) $("dMore").focus();
 }
@@ -4758,7 +4778,7 @@ function shapeModals(){
       var cs = getComputedStyle(mb);
       return h2.offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 2 * MO.px("--bw-1");
     };
-    mo._fit = followHeight(mo, mbi, function(){ return window.innerHeight * 0.92; });
+    mo._fit = followHeight(mo, mbi, roomH);
   });
   document.querySelectorAll(".mo .x").forEach(function(x){ x.innerHTML = icon("close", 18); });
 }
@@ -4786,7 +4806,7 @@ function openTool(title, html, h, kind, head, size){
   $("tHead").innerHTML = head || "";
   mo.classList.toggle("side", size === "side");
   mo.classList.toggle("fixedh", !!h || !!size);
-  mo.style.width = ""; mo.style.height = h && !size ? Math.round(Math.min(h, window.innerHeight * 0.92)) + "px" : "";
+  mo.style.width = ""; mo.style.height = h && !size ? Math.round(Math.min(h, roomH())) + "px" : "";
   if (!h && !size && mo._fit) mo._fit(true);
   toolMode = title; swapText($("tTitle"), titleCase(title));
   b.dataset.k = ""; b.dataset.sk = "";
@@ -5472,7 +5492,7 @@ function paintWatches(full){
   }
   box.querySelectorAll(".wrow").forEach(function(r){
     var t = cfg[r.dataset.k]; if (!t) return;
-    var nw = r.querySelector(".wnow"), k = statusKind(t.status);
+    var nw = r.querySelector(".wnow"), k = statusKind(t.status, t);
     nw.textContent = t.now == null ? "--" : msNum(t.now) + " ms";
     nw.className = "wnow k-" + k;
     var on = boxAlerts(t.key), b = r.querySelector(".wbell"), want = on ? "bell" : "bellOff";
@@ -5824,7 +5844,7 @@ $("aPasteAdd").addEventListener("click", function(){
   var host = $("aHost").value.trim(); if (!host){ $("aHost").focus(); return; }
   var probe = $("aProbe").value;
   addTarget($("aName").value.trim() || host, host, $("aGroup").value,
-            parseInt($("aHigh").value, 10) || 300, probe, parseInt($("aPort").value, 10) || 443)
+            parseInt($("aHigh").value, 10) || 300, probe, parseInt($("aPort").value, 10) || 443, true)
     .then(function(ok){ if (ok){ $("aHost").value = ""; $("aName").value = ""; } });
 });
 $("fClose").addEventListener("click", function(){ hidePanel("ovFrames"); });

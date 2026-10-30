@@ -6,7 +6,7 @@
   --board-gap:calc(var(--sk-gap, var(--sp-16)) + var(--sp-4));
   /* every window the sidebar opens: one size, 1.618 wide to 1 tall, as large
      as the window allows up to 1120 wide */
-  --sidew:min(1120px, calc(100vw - 2 * var(--sp-32)), calc((100vh - 2 * var(--sp-32)) * 1.618));
+  --sidew:min(1120px, calc(100vw - 2 * var(--sp-32)), calc((100vh - var(--barh,0px) - 2 * var(--sp-32)) * 1.618));
   --sideh:calc(var(--sidew) / 1.618);
   --rsize:48px; --rfree:84px; --rpad:64px;   /* rpad: canvas overhang, so the glow never meets an edge */
   --logo:url("logo.svg");
@@ -162,7 +162,10 @@ body.posterview .poster::after{opacity:0}
 .poster.baked:not(.live) > .pbake{visibility:visible}
 .poster.baked:not(.live)::before{visibility:hidden;will-change:auto}
 .app{position:relative;z-index:1;height:100vh;margin-left:calc(var(--railw) + var(--board-gap));display:flex;flex-direction:column;gap:var(--sk-gap,var(--sp-16));
-  padding:var(--sk-pad,var(--sp-16));transition:margin-left var(--dur-move) var(--ease)}
+  padding:var(--sk-pad,var(--sp-16));transform-origin:50% 40%;transition:margin-left var(--dur-move) var(--ease),scale var(--dur-exit) var(--ease-in)}
+/* anything open: the board sits back a touch as it darkens, and comes forward again as it closes.
+   Held on its own layer meanwhile, so it is never drawn again at the smaller size (measured at 4K) */
+body.modal .app{scale:var(--sitback);will-change:scale;transition:margin-left var(--dur-move) var(--ease),scale var(--dur-enter) var(--ease-out)}
 /* the boxes, the whole width of the board */
 .stage{flex:1;min-height:0;display:flex;gap:var(--board-gap)}
 /* ---- a screen (app.js, "screens") ----
@@ -561,15 +564,15 @@ body.detail .stats{opacity:1}
 .dmore{width:32px;height:32px;display:flex;align-items:center;justify-content:center;flex:none;color:var(--sk-icoink,var(--mute));background:none;border:0}
 .card > .dmore{position:absolute;top:var(--sp-8);right:var(--sp-8);z-index:3}
 .dacts > .dmhead{align-self:flex-end;margin-bottom:var(--sp-4)}
-/* its menu open, the watch sits back and dims, as the board does under it, and the menu comes forward */
-.card.open{transition:scale var(--dur-move) var(--ease)}
-.card.open.backed{scale:var(--recede)}
-.card > .dveil{position:absolute;inset:0;z-index:2;border-radius:inherit;background:var(--ovBg);opacity:0;pointer-events:none;transition:opacity var(--dur-move) var(--ease)}
+/* its menu open, the watch steps aside, sits back and dims, the board behind goes one step darker, and the menu comes in from the right */
+.card.open{transition:scale var(--dur-move) var(--ease),translate var(--dur-move) var(--ease)}
+.card.open.backed{scale:var(--recede);translate:calc(var(--sidestep) * -1) 0}
+.card > .dveil{position:absolute;inset:0;z-index:2;border-radius:inherit;background:var(--ovBack);opacity:0;pointer-events:none;transition:opacity var(--dur-move) var(--ease)}
 .card.open.backed > .dveil{opacity:1;pointer-events:auto}
 .dacts{position:fixed;z-index:2;isolation:isolate;display:flex;flex-direction:column;min-width:220px;padding:var(--sp-8);
-  opacity:0;visibility:hidden;scale:var(--recede);transform-origin:100% 0;
-  transition:opacity var(--dur-move) var(--ease-in),scale var(--dur-move) var(--ease-in),visibility var(--dur-move)}
-.dacts.on{opacity:1;visibility:visible;scale:1;transition:opacity var(--dur-move) var(--ease-out),scale var(--dur-move) var(--ease-out)}
+  opacity:0;visibility:hidden;translate:var(--rise) 0;
+  transition:opacity var(--dur-move) var(--ease-in),translate var(--dur-move) var(--ease-in),visibility var(--dur-move)}
+.dacts.on{opacity:1;visibility:visible;translate:0 0;transition:opacity var(--dur-move) var(--ease-out),translate var(--dur-move) var(--ease-out)}
 .dacts.now{transition:none}
 .dacts > .gl{z-index:-1}
 /* each choice its icon and its name, like the sidebar's entries */
@@ -889,7 +892,11 @@ body.offline .app{
 .scrim{position:fixed;inset:0;z-index:69;background:var(--ovBg);opacity:0;pointer-events:none;
   transition:opacity var(--dur-exit) var(--ease-in)}
 body.modal .scrim{opacity:1;transition:opacity var(--dur-enter) var(--ease-out)}
-.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:71}
+.scrim::after{content:"";position:absolute;inset:0;background:var(--ovDeep);opacity:0;transition:opacity var(--dur-move) var(--ease)}
+body.deep .scrim::after{opacity:1}
+/* every window opens below the window's own bar, so its icons never sit on a window's own */
+.ov{position:fixed;inset:var(--barh,0px) 0 0;display:none;align-items:center;justify-content:center;z-index:71}
+.ov.lift{inset:0}
 /* the one window every dialog is drawn on; see sheetTo. It is glass that
    nothing shows through: layers stacked back to front, each its own element
    so the window fades by its layers. Nothing in it clips; each layer rounds
@@ -924,7 +931,7 @@ body.modal .scrim{opacity:1;transition:opacity var(--dur-enter) var(--ease-out)}
 .sheet.on{display:block}
 .ov.show{display:flex}
 .ov.leaving{pointer-events:none}
-.mo{width:min(980px,93vw);max-height:calc(100vh - var(--sp-32));display:flex;flex-direction:column;overflow:hidden;
+.mo{width:min(980px,93vw);max-height:calc(100vh - var(--barh,0px) - var(--sp-32));display:flex;flex-direction:column;overflow:hidden;
   background:transparent;border:var(--bw-1) solid transparent;border-radius:var(--r-lg)}
 .mo h2{display:flex;align-items:center;gap:var(--sp-8);flex:none;padding:var(--sp-16) var(--sp-16) var(--sp-8) var(--sp-24)}
 .mo .mb{flex:1;min-height:0;padding:var(--sp-8) var(--sp-8) var(--sp-24)}
@@ -2016,7 +2023,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 
 /* ---------------- add target: search, paste, browse ---------------- */
 /* one height for every tab, set by the tallest; the lists scroll inside it */
-.mo.addmo{width:min(820px,94vw);height:min(720px,calc(100vh - var(--sp-32)));padding:0 var(--sp-24) var(--sp-24)}
+.mo.addmo{width:min(820px,94vw);height:min(720px,calc(100vh - var(--barh,0px) - var(--sp-32)));padding:0 var(--sp-24) var(--sp-24)}
 .mo.addmo h2{margin:0 calc(var(--sp-24) * -1)}
 .addseg{width:max-content;margin:var(--sp-8) 0 var(--sp-8);flex:none}
 .afind{display:flex;gap:var(--sp-8);flex:none}
