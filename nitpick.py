@@ -57,13 +57,14 @@ SETTINGS = os.path.join(DATA, "settings.json")
 # address: the router and the provider are found on the machine itself ("dyn"),
 # and the rest answer from everywhere through anycast.
 DEFAULT_TARGETS = [
-    {"name": "Your router",            "host": "", "dyn": "gateway", "group": "LOCAL",    "highMs": 50,  "probe": "icmp", "port": 0},
-    {"name": "Your internet provider", "host": "", "dyn": "isp",     "group": "NEARBY",   "highMs": 150, "probe": "icmp", "port": 0},
+    {"name": "Your Router",            "host": "", "dyn": "gateway", "group": "LOCAL",    "highMs": 50,  "probe": "icmp", "port": 0},
+    {"name": "Your Internet Provider", "host": "", "dyn": "isp",     "group": "NEARBY",   "highMs": 150, "probe": "icmp", "port": 0},
     {"name": "Cloudflare",             "host": "1.1.1.1",            "group": "INTERNET", "highMs": 250, "probe": "icmp", "port": 0},
     {"name": "Google",                 "host": "8.8.8.8",            "group": "INTERNET", "highMs": 250, "probe": "icmp", "port": 0},
     {"name": "Steam",                  "host": "api.steampowered.com", "group": "STEAM",  "highMs": 400, "probe": "tcp",  "port": 443},
 ]
-OLD_NAMES = {"Closest Valve Relay": "Your Steam Relay"}   # renamed in 2.17.0
+# renamed in 2.17.0, and the first two in Title Case in 2.22.0
+OLD_NAMES = {"Closest Valve Relay": "Your Steam Relay", "Your router": "Your Router", "Your internet provider": "Your Internet Provider"}
 NEVER_AFTER = 10        # probes with no answer at all before a box is "never answered", not down
 MAX_BOXES = 9           # the board never grows past this; a longer board from an older version is kept
 
@@ -537,7 +538,7 @@ class Target:
             S.event("%s is down (3 in a row)" % name, "bad")
             self.down_since = time.time()
         if v >= 0 and was in ("DOWN", "TIMEOUT") and was_misses > 0:
-            S.event("%s recovered after %d timeout(s)" % (name, was_misses), "good")
+            S.event("%s came back after %d missed %s" % (name, was_misses, "check" if was_misses == 1 else "checks"), "good")
 
     def own(self):
         """An address typed in by hand: never answering is most likely a slip in it.
@@ -678,7 +679,7 @@ class State:
         self.fresh = "targets" not in cfg
         items = cfg["targets"] if not self.fresh else DEFAULT_TARGETS
         for t in items:
-            if t.get("dyn") == "relay" and t.get("name") in OLD_NAMES:
+            if t.get("dyn") and t.get("name") in OLD_NAMES:
                 t["name"] = OLD_NAMES[t["name"]]
         self.targets = [Target(dict(t)) for t in items]
         self.meta = cfg.get("meta") or {}
@@ -1031,6 +1032,7 @@ class Updater:
                     json.dump(data, f)
         except Exception as e:
             log("release notes unavailable: %s" % e)
+            self.notes = dict(self.notes or {}, unreachable=True)
 
     # ---- the download ----
     # A cut-off download is kept and continued with a Range request. If-Range

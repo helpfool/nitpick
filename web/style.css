@@ -198,8 +198,18 @@ body.onscreen header .hacts{visibility:hidden}
 }
 /* narrow, a speed test's four uses go two by two */
 @container scr (max-width:820px){ .ov.screen .spgrades{grid-template-columns:repeat(2,minmax(0,1fr))} }
-/* a screen whose page heads itself: no second title over it */
-.app > .ov.screen > .mo.solo > h2{display:none}
+/* every screen's head: its icon, its name and what it is for, its controls at the right */
+.mo > h2 > .shpic,.mo > h2 .shwhy{display:none}
+.mo > h2 > .shtx{display:contents}
+.mo > h2 .shname{display:contents}
+.app > .ov.screen > .mo > h2{align-items:flex-start;gap:var(--sp-16);padding:var(--sp-24) var(--sp-24) var(--sp-16)}
+.app > .ov.screen > .mo > h2 > .shpic{display:flex}
+.app > .ov.screen > .mo > h2 > .shtx{display:flex;flex:1;min-width:0}
+.app > .ov.screen > .mo > h2 .shname{display:flex;align-items:baseline;gap:var(--sp-16);min-width:0}
+.app > .ov.screen > .mo > h2 .shwhy{display:block}
+.app > .ov.screen > .mo > h2 > :not(.shpic,.shtx){margin-top:calc((44px - 32px) / 2)}  /* raw-ok: centred on the icon tile */
+/* the screen names itself; the lead that used to do it goes */
+.ov.screen .hlead{display:none}
 /* the rest fill whatever width they have */
 .ov.screen .wgrid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
 .ov.screen .wrelays{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
@@ -218,6 +228,7 @@ body.onscreen header .hacts{visibility:hidden}
 /* Your PC: every check a card with its reason and its steps, as many across as fit */
 .nlist.rgcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:var(--sp-8);align-items:start}
 .rgcards .rgwhy{color:var(--mute);margin-top:var(--sp-8)}
+.rgfoot{margin-top:var(--sp-16)}
 .rgfix{display:flex;flex-direction:column;gap:var(--sp-4);margin-top:var(--sp-16)}
 .rgfix b{color:var(--txt);font-weight:var(--t-subheading-weight);margin-top:var(--sp-8)}
 .rgfix p{color:var(--mute)}
@@ -394,7 +405,6 @@ body.pilehot,body.pilehot *{cursor:pointer}
 .k-bad .badge{color:var(--badInk);background:var(--badBg)}
 .k-idle .badge{color:var(--mute);background:var(--ctl)}
 .edit{flex:none;width:32px;height:32px;border-radius:var(--r-md);color:var(--mute);display:flex;align-items:center;justify-content:center}
-.card.asking .edit{visibility:hidden}
 /* the address leads; the two tags are small and give way first */
 /* the status tag, then the small tags; one that does not fit drops out whole,
    onto a second line that is never shown, and the status tag never does */
@@ -538,11 +548,8 @@ body.detail .stats{opacity:1}
 /* one zoom for every box: the same box, holding a box's own zoom slider */
 .rsask.zoomask{width:min(380px,calc(100vw - var(--sp-16)));align-items:stretch}
 .zoomask .range{margin:0}
-.card > .ask{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:var(--sp-16);
-  padding:var(--sp-16);border-radius:inherit;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(3px)}
 .askq b{display:block;color:var(--txt)}
 .askq small{display:block;color:var(--dim);margin-top:var(--sp-4)}
-.askb{display:flex;gap:var(--sp-8);flex-wrap:wrap}
 
 /* ---------------- a card, open ----------------
    The detail is the card itself on the lift layer, at full size. What only
@@ -595,9 +602,7 @@ body.detail .stats{opacity:1}
 .dwhat{margin:var(--sp-8) 0 0}
 /* the open watch's tabs, on one baseline as Under The Hood's are: the picked
    one underlined and lit, the rest quiet, no frame round any of them */
-.dtabs{display:flex;gap:var(--sp-24);margin:var(--sp-16) 0 0;box-shadow:inset 0 calc(var(--bw-1) * -1) 0 var(--line2)}
-.dtabs button{flex:none;padding:var(--sp-8) 0 var(--sp-16);color:var(--dim);white-space:nowrap}
-.dtabs button.on{color:var(--txt);box-shadow:inset 0 calc(var(--bw-2) * -1) 0 var(--txt)}
+.dtabs{margin:var(--sp-16) 0 0}
 /* under the tabs, the chart's part: its range, with Save This Watch at its end */
 /* every other tab draws here, in the same space the chart's part takes */
 .dpane{display:none}
@@ -638,14 +643,13 @@ body.paused .grid{
    over its name, with how it is doing on the icon and how many things need a
    look beside the name */
 /* tabs on one baseline: the picked one is underlined and lit, the rest quiet */
-.htabs{position:relative;flex:none;display:flex;gap:var(--sp-4);margin:0 var(--sp-24);box-shadow:inset 0 calc(var(--bw-1) * -1) 0 var(--line2)}
-.htabs button{flex:1 1 auto;position:relative;display:grid;grid-template-columns:1fr auto auto 1fr;grid-template-areas:". ic ic ." ". lab cnt .";align-items:center;justify-items:center;
-  column-gap:var(--sp-4);row-gap:var(--sp-4);min-width:0;padding:var(--sp-8) var(--sp-4) var(--sp-16);border-radius:var(--r-md) var(--r-md) 0 0;color:var(--dim)}
-.htabs button.on{color:var(--txt);box-shadow:inset 0 calc(var(--bw-2) * -1) 0 var(--txt)}
-.htabs .tic{grid-area:ic;position:relative;display:flex;align-items:center;justify-content:center;height:24px}
-.htabs .tic .tdot{position:absolute;right:-6px;top:-1px}
-.htabs .tlab{grid-area:lab;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.htabs .tcount{grid-area:cnt}
+.htabs{position:relative;margin:0 var(--sp-24)}
+.htabs button{position:relative}
+.htabs .tic{order:2;position:relative;display:flex;align-items:center;width:8px;height:8px}
+.htabs .tic svg{display:none}
+.htabs .tic .tdot{position:static}
+.htabs .tlab{order:1;white-space:nowrap}
+.htabs .tcount{order:3}
 
 /* each tab says how it is doing without being opened */
 .tdot{width:6px;height:6px;border-radius:var(--r-circle);background:var(--dim);flex:none}
@@ -691,6 +695,8 @@ body.ringed :focus-visible{outline:none}
 .hnow b{color:var(--txt)}
 .hnow span{color:var(--dim)}
 .hnow:empty{display:none}
+.hph.hsolo{align-items:center;margin-bottom:var(--sp-16)}
+.hph.hsolo > .hnow{flex:1;min-width:0;margin:0}
 /* two to a line: the rows read across, then down */
 .hoodwin .nlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--sp-48);align-content:start}
 .hoodwin .nlist.fill > .nrow{flex:none}
@@ -703,7 +709,9 @@ body.ringed :focus-visible{outline:none}
 .htr{min-height:52px;margin-top:var(--sp-8);padding-inline:var(--sp-16);border-radius:var(--r-md);background:var(--rowBg)}
 .htr .hv{color:var(--txt)}
 .hoodwin .nsec{margin:var(--sp-16) 0 var(--sp-8)}
-.hoodwin .tverd{margin-top:auto;padding-top:var(--sp-24)}
+/* a summary sits under the rows it sums up, never on the window's floor */
+.hoodwin .tverd{margin-top:var(--sp-24);padding-top:0}
+.hoodwin .nlist.fill{flex:none}
 .hoodwin .tverd.top{margin:0 0 var(--sp-16);padding-top:0}
 .hoodwin .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-16);margin:var(--sp-8) 0 var(--sp-16)}
 .hoodwin .tile{padding:var(--sp-16)}
@@ -761,7 +769,7 @@ body.ringed :focus-visible{outline:none}
 .tile{min-width:0;border:var(--bw-1) solid var(--line);border-radius:var(--r-md);padding:var(--sp-8);display:flex;flex-direction:column;justify-content:space-between;gap:var(--sp-4)}
 .tile span{color:var(--dim)}
 .tile i{font-style:normal;color:var(--dim)}
-.tverd{margin-top:auto;padding-top:var(--sp-8);display:flex;align-items:flex-start;gap:var(--sp-8);color:var(--mute);flex:none}
+.tverd{margin-top:var(--sp-16);padding-top:0;display:flex;align-items:flex-start;gap:var(--sp-8);color:var(--mute);flex:none}
 /* an icon beside text sits on the centre of the first line, however many lines follow */
 .tverd .ti{flex:none;margin-top:calc((1lh - 16px) / 2)}  /* raw-ok: 16px is the icon, not spacing */
 .tverd.ok{color:var(--fastInk)} .tverd.warn{color:var(--slowInk)} .tverd.bad{color:var(--badInk)}
@@ -836,14 +844,17 @@ table.t.conns .act{width:1%;white-space:nowrap;padding-right:0}   /* no dead spa
 .evstat.bad b{color:var(--badInk)} .evstat.good b{color:var(--fastInk)} .evstat.info b{color:var(--infoInk)}
 .evside{flex:none;display:flex;flex-direction:column;gap:var(--sp-16)}
 .evlead{margin:0}
+/* on its screen the head already says it */
+.ov.screen .evlead{display:none}
 .evbar{display:flex;align-items:center;gap:var(--sp-24);flex:none;margin:var(--sp-24) 0 var(--sp-16)}
 .evseg{flex:none}
+.ov.screen .evbar .utabs{flex:1}
 .evlist{flex:1;min-height:0;position:relative}
 .evts{list-style:none;display:flex;flex-direction:column;gap:var(--sp-4)}
-.evts > li{display:grid;grid-template-columns:72px 32px minmax(0,1fr) auto max-content;column-gap:var(--sp-16);align-items:center;
+.evts > li{display:grid;grid-template-columns:max-content 32px minmax(0,1fr) auto max-content;column-gap:var(--sp-16);align-items:center;
   min-height:64px;padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);background:var(--rowBg)}
 .evts[data-f="bad"] > li:not([data-k="bad"]),.evts[data-f="good"] > li:not([data-k="good"]),.evts[data-f="info"] > li:not([data-k="info"]){display:none}
-.evts .evt{color:var(--dim);font-variant-numeric:tabular-nums}
+.evts .evt{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
 .evts .evk{width:32px;height:32px;display:grid;place-items:center;border-radius:var(--r-md);color:var(--infoInk);background:color-mix(in srgb,var(--info) 14%,transparent)}
 .evts li[data-k=bad] .evk{color:var(--badInk);background:color-mix(in srgb,var(--bad) 14%,transparent)}
 .evts li[data-k=good] .evk{color:var(--fastInk);background:color-mix(in srgb,var(--fast) 14%,transparent)}
@@ -952,6 +963,11 @@ body.deep .scrim::after{opacity:1}
 .mo h2.layered .ttl::before{content:attr(data-from);color:var(--dim)}
 .mo .sub{margin-bottom:var(--sp-8)}
 .row{display:flex;gap:var(--sp-8);align-items:center;margin:var(--sp-8) 0;flex-wrap:wrap}
+/* one tab style everywhere a choice changes what is shown: names on one
+   baseline, the picked one lit and underlined, no frame round any of them */
+.utabs{display:flex;flex-wrap:nowrap;gap:var(--sp-24);flex:none;box-shadow:inset 0 calc(var(--bw-1) * -1) 0 var(--line2);overflow-x:auto;scrollbar-width:none}
+.utabs > button{flex:none;display:inline-flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) 0 var(--sp-16);color:var(--dim);white-space:nowrap;background:none;border:0;border-radius:0}
+.utabs > button.on{color:var(--txt);box-shadow:inset 0 calc(var(--bw-2) * -1) 0 var(--txt)}
 .seg{display:flex;background:var(--ctl);border-radius:var(--r-md);padding:var(--sp-4)}
 .seg button{padding:var(--sp-4) var(--sp-8);border-radius:var(--r-sm);color:var(--mute)}
 .seg button.on{background:var(--elev);color:var(--txt)}
@@ -1049,7 +1065,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 #ovTool .mo .mb{padding:var(--sp-8) var(--sp-24) var(--sp-24)}
 /* a window that keeps one height: what is inside scrolls, the window never moves */
 .mo.fixedh .mb{flex:1;min-height:0}
-.setwrap{flex:1;min-height:0;display:grid;grid-template-columns:200px minmax(0,1fr);align-items:start}
+.setwrap{flex:1;min-height:0;display:flex;flex-direction:column}
 .setwrap > .setpages{align-self:stretch}
 .setinner{position:relative;display:flow-root}
 /* Appearance fits the window as it is: the theme tiles give up height first */
@@ -1117,11 +1133,9 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 .skfoot .btn.off{visibility:hidden}
 .gthemes[hidden],.sechead[hidden]{display:none}
 /* the picked tab keeps the hover's own layer for good; a click moves it at once */
-.setnav{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-8) var(--sp-16) var(--sp-16) var(--sp-16)}
-.setnav button{text-align:left;padding:calc(var(--sp-8) - var(--bw-1)) calc(var(--sp-16) - var(--bw-1));border-radius:var(--r-md);color:var(--mute);border:var(--bw-1) solid transparent}
-.setnav button.on{color:var(--txt);background-image:linear-gradient(var(--hoverLayer),var(--hoverLayer))}
+.setnav{margin:0 var(--sp-24) var(--sp-16)}
 
-.setpages{position:relative;min-height:0;padding:0 var(--sp-8) var(--sp-24)}
+.setpages{position:relative;min-height:0;flex:1;padding:0 var(--sp-24) var(--sp-24)}
 .setpage{display:none}
 /* the locked Appearance page: one question, centred in the page */
 .lockbox{display:flex;flex-direction:column;align-items:center;gap:var(--sp-8);text-align:center;padding:var(--sp-64) var(--sp-24) var(--sp-48)}
@@ -1199,8 +1213,9 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
   position:relative;transition:background var(--dur-state) var(--ease);flex:none}
 .sw2 .tg::after{content:"";position:absolute;top:var(--sk-swin,2px);left:var(--sk-swin,2px);width:16px;height:16px;border-radius:var(--sk-swknobrad,var(--r-circle));
   background:var(--sk-swknob,var(--mute));transition:transform var(--dur-state) var(--ease),background var(--dur-state) var(--ease)}
-.sw2.on .tg{background:var(--sk-swonbg,color-mix(in srgb,var(--txt) 45%,transparent))}
-.sw2.on .tg::after{transform:translateX(18px);background:var(--sk-swonknob,var(--txt))}
+/* on is the main action's own fill with its ink for a knob; off is a hollow track: told apart at a glance, not by a shade of grey */
+.sw2.on .tg{background:var(--sk-swonbg,var(--btnFill));border-color:var(--sk-swonbg,var(--btnFill))}
+.sw2.on .tg::after{transform:translateX(18px);background:var(--sk-swonknob,var(--btnTxt))}
 .sw2 small{color:var(--dim);display:block;margin-top:var(--sp-4)}
 
 /* ---- game themes: each its own poster, under the same fade ---- */
@@ -1484,8 +1499,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
    place before there is anything to put in it. */
 
 .mo.speed h2 .ttl{flex:none}
-.spviews{margin-left:var(--sp-16);flex:none}
-.spviews button{display:inline-flex;align-items:center;gap:var(--sp-8)}
+.spviews{margin:0 var(--sp-24) var(--sp-16)}
 .spbody{flex:1;min-height:0;position:relative;padding:var(--sp-8) var(--sp-24) var(--sp-24)}
 .sppane{display:none;position:absolute;inset:var(--sp-8) var(--sp-24) var(--sp-24);flex-direction:column;gap:var(--sp-16);overflow-x:hidden;overflow-y:auto}
 /* a skin whose face runs large (Doodle) never has its last rows cut off: the pane scrolls instead */
@@ -2012,10 +2026,6 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .whandle,.wbell,.wedit,.wrm{width:32px;height:32px;border-radius:var(--sk-icorad,var(--r-md));color:var(--sk-icoink,var(--dim));display:flex;align-items:center;justify-content:center;
   border:var(--sk-icoborder,var(--act-border))}
 .wbell.off{color:var(--slowInk)}
-.wask{position:absolute;inset:0;z-index:1;display:flex;align-items:center;gap:var(--sp-8);padding:0 var(--sp-8) 0 var(--sp-16);border-radius:inherit;
-  background:color-mix(in srgb,var(--elev) 94%,transparent)}
-.wask span{flex:1;min-width:0;color:var(--mute)}
-.wask b{color:var(--txt)}
 .wfoot{flex:none;padding-top:var(--sp-16)}
 .wfoot .sechead{margin-top:var(--sp-8)}
 .wfoot .danger-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--sp-24)}
@@ -2025,7 +2035,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 /* one height for every tab, set by the tallest; the lists scroll inside it */
 .mo.addmo{width:min(820px,94vw);height:min(720px,calc(100vh - var(--barh,0px) - var(--sp-32)));padding:0 var(--sp-24) var(--sp-24)}
 .mo.addmo h2{margin:0 calc(var(--sp-24) * -1)}
-.addseg{width:max-content;margin:var(--sp-8) 0 var(--sp-8);flex:none}
+.addseg{margin:var(--sp-8) 0 var(--sp-16)}
 .afind{display:flex;gap:var(--sp-8);flex:none}
 .afind .asearch{flex:1}
 .aregion{width:auto;min-width:220px;flex:none}
@@ -2067,6 +2077,9 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .pform .pwide{grid-column:span 2}
 /* here the fields are named in sentence case, not as labels */
 .form.pform label{text-transform:none}
+/* Edit and every asking window: the body sits as far in from the edge as the title does */
+:is(#ovEdit,#ovDlg) .mo .mb{padding:var(--sp-8) var(--sp-24) var(--sp-24)}
+#ovEdit .pform{margin-top:var(--sp-8)}
 .pprev{display:flex;flex-direction:column;gap:var(--sp-8);min-width:0}
 .pcard{height:200px;pointer-events:none}
 .pline{position:relative;flex:1;margin:var(--sp-8) calc(var(--sp-16) * -1) calc(var(--sp-8) * -1);border-top:var(--bw-1) dashed color-mix(in srgb,var(--slow) 35%,transparent)}
@@ -2091,13 +2104,6 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .dtx b{display:block;color:var(--txt)}
 .dtx small{display:block;color:var(--dim);margin-top:var(--sp-4)}
 .dgo{flex:none;white-space:nowrap}
-.drow.open .dgo{opacity:0;pointer-events:none}
-.dgo{transition:opacity var(--dur-state) var(--ease)}
-.dask{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--dur-expand) var(--ease)}
-.drow.open .dask{grid-template-rows:1fr;transition:grid-template-rows var(--dur-open) var(--ease-open)}
-.daski{overflow:hidden;min-height:0}
-.dgone{margin-top:var(--sp-16);padding:var(--sp-8) var(--sp-16);border-radius:var(--r-md);background:var(--badBg);color:var(--badInk)}
-.dbtns{display:flex;gap:var(--sp-8);margin-top:var(--sp-16);flex-wrap:wrap}
 .btn[disabled]{opacity:.45;cursor:default;filter:none}
 /* each box: its name whole and first, the address smaller underneath */
 .dpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--sp-4);margin-top:var(--sp-8)}
@@ -2208,7 +2214,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 }
 
 /* Verdict */
-.wtitle2,.wfar > b,.mbub .lead,.spgrade b,.hptx b,.mtuhead h3{
+.wtitle2,.wfar > b,.mbub .lead,.spgrade b,.hptx b,.mtuhead h3,.ov.screen .shname .ttl{
   font-size:calc(var(--t-verdict-size) * var(--fontSize));
   font-weight:var(--t-verdict-weight);line-height:calc(var(--t-verdict-line) * var(--fontLine));letter-spacing:calc(var(--t-verdict-track) + var(--fontTrack))}
 
@@ -2226,7 +2232,7 @@ body,.drum .dv b,.blame,.fnote,.wlead,.rel ul,.dbox span,.wsearch input,.cty,.mb
 /* Secondary body */
 .termbar span,.ftmeta,.ftavg,.hdstat small,.hdkey,.hdlab,.hdall .hdlab small,.htw,.heattip p,.heattip dt,.rail .rt small,.sub,.addr,.scap,.smute,.sname,.sname em,.stats dt,.chip,.tabbody,.nn,.n2,.tempty p,.chiplab,
 .thead .tsub,.panel h3 small,.tile i,.ftstat i,.ftnow span,.acatb em,
-.sw2,.sw2 small,.mlist:not(.selmenu) .mopt,.askq small,.dtx small,.dgone,.dbox,.clearrow div,.clearrow small,.form .help,
+.sw2,.sw2 small,.mlist:not(.selmenu) .mopt,.askq small,.dtx small,.dbox,.clearrow div,.clearrow small,.form .help,
 .drum .dv span,.pline span,.ahint,.aempty,.empty,.waiting,.note,.anote,
 .fnote.dim,.evts .evx,.rel h4 i,.edit,.tip,
 .whylink,.tverd,.verdict,.verrow,.kv b,.bigstats b,
@@ -2234,7 +2240,7 @@ body,.drum .dv b,.blame,.fnote,.wlead,.rel ul,.dbox span,.wsearch input,.cty,.mb
 .wsn,.wlive,.wcont,.abtag,.abfacts,.abnow span,.minibtn,.addbtn,.tstate,.wboxes span,.spnum small,.spgrade p,.spsay,.spfacts,.spstate span,.mwait span,.mnow p,.mptx small,.mplab small,.mctt small,.sprow span,.planet i,.gr span,.gr em,.wnone,.gname,
 .gtheme small,.sktile small,.skn,.evstat small,.evsess,.lkerr,.wspot span,.gstate,.wagain,.whave,.akind .atx small,.gver .atx small,.pfoot span,.hname small,.asknote .aq span,.wchead span,.gthumb i,
 .cgn,.cwho em,.ckind,.cnotes p,.cav i,.wlogo i,.abrow span,
-.wcount,.wwho span,.wcell,.wask span,.wlhead,.hnow span{
+.wcount,.wwho span,.wcell,.wlhead,.hnow span,.rtw small{
   font-size:calc(var(--t-body-sm-size) * var(--fontSize));
   font-weight:var(--t-body-sm-weight);line-height:calc(var(--t-body-sm-line) * var(--fontLine));letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 
@@ -2279,22 +2285,18 @@ body,.drum .dv b,.blame,.fnote,.wlead,.rel ul,.dbox span,.wsearch input,.cty,.mb
   font-weight:var(--t-display-weight);line-height:calc(var(--t-display-line) * var(--fontLine));letter-spacing:calc(var(--t-display-track) + var(--fontTrack));
   font-variant-numeric:tabular-nums}
 
-/* Label (uppercase) */
+/* Label: every heading inside a window, form label and the name over a value, in Title Case */
 .sechead,.nsec,.acat,.kv span,.form label,.pill,
-.mbub .roast,.mbub .qcap{
-  font-size:calc(var(--t-label-size) * var(--fontSize));
-  font-weight:var(--t-label-weight);line-height:calc(var(--t-label-line) * var(--fontLine));letter-spacing:calc(var(--t-label-track) + var(--fontTrack));
-  text-transform:uppercase}
-
-/* where back goes, above a dialog's title */
+.mbub .roast,.mbub .qcap,
+table.t th,.slowtip .stl,.pname,.hth,.planet em,.splab,.tile span,.ftstat span,.ftbar span,.bigstats span,.hdday,.relhead em,
 .mo h2.layered .ttl::before{
-  font-size:calc(var(--t-label-size) * var(--fontSize));
+  font-size:max(var(--t-floor),calc(var(--t-label-size) * var(--fontSize)));
   font-weight:var(--t-label-weight);line-height:calc(var(--t-label-line) * var(--fontLine));letter-spacing:calc(var(--t-label-track) + var(--fontTrack));
-  text-transform:uppercase}
+  text-transform:none}
 
-/* Micro label (uppercase) */
-table.t th,.slowtip .stl,.pname,.hth,.planet em,.splab,.badge,.tile span,.ftstat span,.ftbar span,.tag,.bigstats span,.hdday,.skstate,.relhead em{
-  font-size:calc(var(--t-label-micro-size) * var(--fontSize));
+/* Micro label (uppercase): a status chip, and the chips beside it */
+.badge,.tag,.skstate{
+  font-size:max(var(--t-floor),calc(var(--t-label-micro-size) * var(--fontSize)));
   font-weight:var(--t-label-micro-weight);line-height:calc(var(--t-label-micro-line) * var(--fontLine));letter-spacing:calc(var(--t-label-micro-track) + var(--fontTrack));
   text-transform:uppercase}
 

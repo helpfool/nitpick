@@ -133,7 +133,7 @@ function speedBuild(){
           (k === "ping" ? '' : '<em class="spbest" id="spb_' + k + '" hidden></em>') + '</div>';
       }).join("") + '</div>' +
       '<div class="spctl"><div class="spdurrow"><span class="splab">How Long</span><div class="seg spdur" id="spDur">' +
-        [[10, "10 s"], [20, "20 s"], [30, "30 s"], [60, "1 min"]].map(function(d){
+        [[10, "10 Sec"], [20, "20 Sec"], [30, "30 Sec"], [60, "1 Min"]].map(function(d){
           return '<button data-s="' + d[0] + '"' + (SPD.secs === d[0] ? ' class="on"' : '') + '>' + d[1] + '</button>';
         }).join("") + '</div></div></div></div>' +
     /* the dial, with the one control under it, beside the whole test as a line */
@@ -361,7 +361,7 @@ function dialDraw(){
     g.strokeStyle = col.arc; g.beginPath(); g.arc(cx, cy, R - w / 2, ang(0), ang(f)); g.stroke();
     g.shadowBlur = 0;
   }
-  g.font = "600 10px " + cssVar("--font"); g.fillStyle = col.dim; g.textAlign = "center"; g.textBaseline = "middle";
+  g.font = "600 " + cssVar("--t-floor") + " " + cssVar("--font"); g.fillStyle = col.dim; g.textAlign = "center"; g.textBaseline = "middle";
   dialTicks(d.top).forEach(function(t, i){
     var v = d.top * t, a = ang(dialFrac(v, d.top)), r1 = R - w - 4, r2 = R - w - 9;
     g.strokeStyle = col.dim; g.lineWidth = 1; g.beginPath();
@@ -421,8 +421,8 @@ function drawSpeed(g, s, col, x0, y0, W, H, empty){
   var down = empty ? [] : s.down || [], up = empty ? [] : s.up || [];
   var top = niceTop(Math.max(10, Math.max.apply(null, down.concat(up, [0])) * 1.1));
   g.save(); g.translate(x0, y0);
-  g.font = "600 10px " + col.font; g.lineWidth = 1; g.textBaseline = "alphabetic";
-  var parts = [["QUIET", 0, 0.12], ["DOWNLOAD", 0.12, 0.56], ["UPLOAD", 0.56, 1]];
+  g.font = "600 " + cssVar("--t-floor") + " " + col.font; g.lineWidth = 1; g.textBaseline = "alphabetic";
+  var parts = [["Quiet", 0, 0.12], ["Download", 0.12, 0.56], ["Upload", 0.56, 1]];
   parts.forEach(function(p, i){
     var x = pad.l + p[1] * iw, active = s.state === "running" && s.phase === ["latency", "download", "upload"][i];
     g.fillStyle = active ? col.txt : col.dim; g.textAlign = "left"; g.fillText(p[0], x + 2, 14);
@@ -508,7 +508,7 @@ function histChart(h){
   var t0 = h[0].finished, t1 = h[h.length - 1].finished, span = Math.max(1, t1 - t0);
   var top = niceTop(Math.max(10, Math.max.apply(null, h.map(function(r){ return Math.max(r.downMbps, r.upMbps); }))) * 1.1);
   var xs = function(t){ return pad.l + (h.length === 1 ? iw / 2 : (t - t0) / span * iw); }, ys = function(v){ return pad.t + ih - Math.min(1, v / top) * ih; };
-  g.font = "600 10px " + cssVar("--font"); g.lineWidth = 1;
+  g.font = "600 " + cssVar("--t-floor") + " " + cssVar("--font"); g.lineWidth = 1;
   for (var k = 0; k <= 2; k++){
     var y = Math.round(pad.t + ih - ih * k / 2) + .5;
     g.strokeStyle = cssVar("--line"); g.beginPath(); g.moveTo(pad.l, y); g.lineTo(W - pad.r, y); g.stroke();
@@ -647,7 +647,7 @@ function drawMon(g, pts, from, to, o, x0, y0, W, H, col){
   var xs = function(t){ return x0 + pad + (t - from) / (to - from) * (W - pad * 2); }, ys = function(v){ return y0 + H - pad - Math.min(1, v / top) * (H - pad * 2); };
   g.strokeStyle = col ? col.line : cssVar("--line"); g.lineWidth = 1;
   g.beginPath(); g.moveTo(x0 + pad, Math.round(y0 + H - pad) + .5); g.lineTo(x0 + W - pad, Math.round(y0 + H - pad) + .5); g.stroke();
-  g.fillStyle = col ? col.dim : cssVar("--dim"); g.font = "600 10px " + (col ? col.font : cssVar("--font")); g.textAlign = "left";
+  g.fillStyle = col ? col.dim : cssVar("--dim"); g.font = "600 " + cssVar("--t-floor") + " " + (col ? col.font : cssVar("--font")); g.textAlign = "left";
   g.fillText(o.max ? "" : "up to " + top + (o.pct ? "%" : "ms"), x0 + pad, y0 + 11);
   if (!good.length){
     g.textAlign = "center"; g.fillText(o.empty || "Nothing yet", x0 + W / 2, y0 + H / 2 + 3);

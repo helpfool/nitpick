@@ -257,8 +257,8 @@ var ROLES = [
   ["button",      "Button",         "Check again",              ".btn"],
   ["body-sm",     "Secondary body", "steady · no loss in the last hour", ".note"],
   ["metric",      "Inline metric",  "24ms",                     ".unit"],
-  ["label",       "Label",          "Live events",              ".sechead"],
-  ["label-micro", "Micro label",    "Spikes / 10m",             ".tcount"]
+  ["label",       "Label",          "Live Events",              ".sechead"],
+  ["label-micro", "Micro label",    "ONLINE",                   ".badge"]
 ];
 function roleStyle(slug){
   return "font-size:calc(var(--t-" + slug + "-size) * var(--fontSize));" +
@@ -290,7 +290,8 @@ function drawFaceTokens(){
    ["--fontSize", "x-height correction against Figtree."],
    ["--fontTrack", "Tracking correction for the same face."],
    ["--fontLine", "Line height correction: in a window in Doodle and Ink, lines as tall as the scale's."],
-   ["--fontCh", "Makes a measure in ch hold what it does in Saira."]].forEach(function(r){
+   ["--fontCh", "Makes a measure in ch hold what it does in Saira."],
+   ["--t-floor", "Nothing renders smaller: the two label roles never go under it, whatever the correction."]].forEach(function(r){
     claim(r[0]);
     var tr = el("tr");
     var td = el("td"); td.appendChild(tokName(r[0])); tr.appendChild(td);

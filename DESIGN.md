@@ -486,8 +486,8 @@ carries negative tracking.
 | Button | `--font` | 15px | 600 | 1.0 | `0` |
 | Secondary body | `--font` | 13px | 400 | 1.5 | `0` |
 | Inline metric | `--font` | 13px | 400 | 1.4 | `0` |
-| Label (uppercase) | `--font` | 11px | 500 | 1.2 | `+0.09em` |
-| Micro label (uppercase) | `--font` | 10px | 600 | 1.2 | `+0.16em` |
+| Label | `--font` | 13px | 600 | 1.3 | `0` |
+| Micro label (uppercase) | `--font` | 11px | 600 | 1.2 | `+0.12em` |
 
 Every role is four tokens — `--t-<role>-size`, `-weight`, `-line` and
 `-track`:
@@ -519,8 +519,15 @@ A metadata row is itself the value: a version, a platform, a file size, set
 down with nothing to name. Capitalising and tracking out a line of facts makes
 it read as a heading for whatever sits below it.
 
-Only the two label roles are capitalised. Nothing else uses
-`text-transform: uppercase`. The three metric roles carry
+**One heading voice: Title Case.** Every heading, section title, form label,
+column header and the name over a value is Title Case in the Label role, never
+capitals. Only the Micro label is capitalised, and only on a status chip and
+the chips that sit beside it (ONLINE, SLOW, a watch's group, how it is
+tested). Nothing else uses `text-transform: uppercase`.
+
+**Nothing renders below 11px** (`--t-floor`). The two label roles take
+`max(var(--t-floor), size × --fontSize)`, so no face's correction can take
+them under it. The three metric roles carry
 `font-variant-numeric: tabular-nums`; every other role uses the default
 proportional figures.
 
@@ -563,11 +570,11 @@ typographically instead, by taking a role from the scale above.
 
 | Element | Type scale role |
 | --- | --- |
-| Section heading | Label (uppercase) |
-| Table column header | Micro label (uppercase) |
+| Section heading | Label |
+| Table column header | Label |
 | Unit and trend | Inline metric |
 | Caption and sublabel | Secondary body |
-| Form label | Label (uppercase) |
+| Form label | Label |
 | Help text | Secondary body |
 | Timestamp | Inline metric |
 | Empty and waiting state | Secondary body |
@@ -950,8 +957,8 @@ picks anything), while the watch steps left (`--sidestep`), sits back
 (`--recede`) and dims (`--ovBack`), and the board behind goes one step darker
 again (`--ovDeep` over the scrim). Each layer back is darker than the one in
 front of it. It holds Close, Edit, Turn Alerts Off (or On), Download JSON and
-Delete, each its icon and its name, no edge, like the sidebar's entries;
-Delete goes red under the pointer. Nothing saves a
+Remove, each its icon and its name, no edge, like the sidebar's entries;
+Remove goes red under the pointer. Nothing saves a
 picture of a chart or a PDF any more. A count on its sidebar entry says how many
 problems and recoveries came in since it was last open. Packet Size has what
 it found down the left and the four sizes filling the right; Route picks its
@@ -974,7 +981,7 @@ and its rows share one column grid (a subgrid), and the header is set in
 exactly as far as a row is, so every heading sits over its column at any
 size and in every skin. Settings has three pages, General, Alerts and
 Appearance, and always opens on General. General holds updating: the version
-in one line like the Alerts summary, with its button and Release Notes at its
+in one line like the Alerts summary, with its button and What's New at its
 end, and Update By Itself as the switch under it.
 
 **The header gives way in order.** As the window narrows, the small print
@@ -1013,7 +1020,7 @@ the connection and asks the question its number answers. **The welcome's
 games**: chosen games as chips at the top, the most played in one row the
 wheel scrolls sideways, search under it with its finds under the search.
 
-**An open watch has tabs**: Chart, Each Step Live, Route, Packet Size and
+**An open watch has tabs**: Chart, Route, Traceroute, Packet Size and
 Every Check, on one baseline as Under The Hood's are. Everything above them
 (the watch's name, address, ping, what it is, and its controls) stays put on
 every tab, so the window never changes size and needs no back button; only
@@ -1098,6 +1105,28 @@ that only shows (a tile, a row, a box of facts, any container) has no edge at
 all: a background (`--rowBg` for a row) and spacing, and nothing about it
 changes under the pointer. A segmented control and the Watches split button
 carry one edge round all their parts.
+
+**One tab style** (`.utabs`): wherever a choice changes what is shown (an
+open watch, Under The Hood, Speed Test, Live Events' filter, Add, Settings),
+the names sit on one baseline over a hairline, the picked one lit and
+underlined, no frame round any. A segmented control is only for picking a
+value (how loud, how long).
+
+**One screen head.** Every screen opens with its sidebar icon in a tile, its
+name and a line on what it is for, its own controls at the right; its tabs,
+if any, sit under that. A screen's name is its sidebar entry's name, word
+for word.
+
+**One way to ask before something cannot be undone**: the Quit window's
+shape. A window titled with the action, a sentence on what it does, the
+action in red and Cancel. Removing one watch, several, resetting stats and
+quitting all ask this way; nothing asks inside a card, a row or a popover.
+The word is Remove, everywhere.
+
+**One clock**: every time shown is in the format Windows is set to.
+
+**A switch reads on or off at a glance**: on is the main action's fill with
+its ink for a knob, off a hollow track.
 
 **One hover.** Under the pointer a control takes `--hoverLayer`, a white layer
 at 2% laid over whatever it is, at once: no border change, no colour change,
