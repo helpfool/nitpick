@@ -7,6 +7,24 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.21.0 — Depth, and only promises it keeps
+
+- Opening a watch or any window now pushes the board back a little as it
+  darkens, so what opens comes forward from it.
+- An open watch's menu slides in from the right. The watch steps aside,
+  sits back and dims, and the board behind goes darker again.
+- Windows and an open watch open below the bar at the top, so the five
+  icons there never sit on a window's own close button, even at the
+  smallest size.
+- Your PC now really checks all five things on Windows: memory speed and
+  how many sticks, background apps and overlays, the power plan and power
+  mode, the shader cache, and free space. Each says what to do if it needs
+  doing.
+- A watch you typed in yourself that has never answered shows as a
+  problem, in red and in Live Events, and says to check the address.
+- The welcome, About and the Edit window no longer promise a plain-words
+  verdict the board does not give.
+
 ## 2.20.0 — One menu, five icons that always answer
 
 - An open watch no longer carries a row of icons in its corner. One small
