@@ -7,6 +7,32 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.23.0 — Screens that fit, and an honest day
+
+- An empty board says what it is for, with Add A Watch and Run Setup
+  Again. Route and the Watches window no longer offer things that are not
+  there.
+- Paused is said in words over the board, with Resume Testing, and a
+  window that reloads while paused still names every watch.
+- Last 24 Hours is kept on this PC, so it survives closing Nitpick, and
+  Reset Stats no longer wipes it.
+- Route labels its columns, and a router that answers in under a
+  millisecond shows "<1ms" instead of "--".
+- The open watch and the sidebar's windows grow with the window, so at 4K
+  they are no longer small islands. Settings is as tall as the page it
+  shows.
+- The board's watches no longer carry LOCAL, PING and the like; those are
+  shown in an open watch.
+- The welcome: I Play From Earth is the way through (the planets are still
+  there for fun), the country Windows is set to comes first, the Steam
+  relay names only the games you picked, each step's question stays in
+  view at the smallest size, and a game whose picture will not load shows
+  its name.
+- Speed Test, before a test, says what each use needs instead of the same
+  sentence four times.
+- Every Check's terminal no longer has window dots that look like buttons.
+- Appearance is hidden until it is unlocked.
+
 ## 2.22.0 — One of each thing
 
 - One name for each thing. The open watch's live view of every step is
