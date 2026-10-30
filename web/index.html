@@ -73,6 +73,8 @@
     </div>
   </header>
 
+  <!-- paused: said in words over the board, with the way back -->
+  <div class="pausebar" id="pauseBar" role="status"><b>Paused</b><span>Nothing is being tested, so every number on the board is frozen where it was.</span><button class="btn" id="pbGo">Resume Testing</button></div>
   <div class="stage" id="stage">
   <section class="grid" id="cards"><div class="waiting" id="waiting">waiting for the first sample...</div></section>
   </div>
@@ -226,7 +228,7 @@
     <nav class="utabs setnav" id="setNav">
       <button data-page="general" class="on">General</button>
       <button data-page="alerts">Alerts</button>
-      <button data-page="look">Appearance</button>
+      <button data-page="look" hidden>Appearance</button>
     </nav>
     <div class="setpages" id="setPages" data-fit><div class="setinner" id="setInner">
 

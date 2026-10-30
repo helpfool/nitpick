@@ -6,7 +6,7 @@
   --board-gap:calc(var(--sk-gap, var(--sp-16)) + var(--sp-4));
   /* every window the sidebar opens: one size, 1.618 wide to 1 tall, as large
      as the window allows up to 1120 wide */
-  --sidew:min(1120px, calc(100vw - 2 * var(--sp-32)), calc((100vh - var(--barh,0px) - 2 * var(--sp-32)) * 1.618));
+  --sidew:min(max(1120px, 62vw), calc(100vw - 2 * var(--sp-32)), calc((100vh - var(--barh,0px) - 2 * var(--sp-32)) * 1.618));
   --sideh:calc(var(--sidew) / 1.618);
   --rsize:48px; --rfree:84px; --rpad:64px;   /* rpad: canvas overhang, so the glow never meets an edge */
   --logo:url("logo.svg");
@@ -632,6 +632,14 @@ body.detail .stats{opacity:1}
 .card.open .statwrap,.card.open .stats,.card.growing .statwrap,.card.growing .stats,.card.growing .spark{transition:none}
 .stats .xs{display:none}
 .card.open .stats .xs{display:flex}
+#cards > .card:not(.open) .tags,.card.cghost .tags,.pprev .tags{display:none}
+/* paused: one line over the board says so, with the way back */
+.pausebar{display:none;align-items:center;gap:var(--sp-16);flex:none;padding:var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16);border-radius:var(--r-md);
+  background:var(--slowBg);color:var(--mute)}
+.pausebar b{color:var(--slowInk)}
+.pausebar span{flex:1;min-width:0}
+.pausebar .btn{flex:none}
+body.paused:not(.onscreen) .pausebar{display:flex}
 /* paused: nothing is measured, so nothing reports a status */
 body.paused .grid{
   --fast:var(--off); --slow:var(--off); --bad:var(--off); --hot:var(--off);
@@ -746,6 +754,10 @@ body.ringed :focus-visible{outline:none}
 .chiplab{color:var(--dim)}
 .tempty{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-8);text-align:center;color:var(--dim);padding:var(--sp-24) var(--sp-8)}
 .tempty .ti{color:var(--off)}
+/* the board with nothing on it: what it is for, and the two ways to fill it */
+.bempty{grid-column:1 / -1;grid-row:1 / -1;align-self:center;justify-self:center;max-width:calc(56ch * var(--fontCh))}
+.bempty .actions{justify-content:center}
+#ovWatches.none :is(.wfoot,.wlhead){display:none}
 .tempty b{color:var(--txt)}
 .tempty p{max-width:calc(64ch * var(--fontCh))}
 .rows{display:flex;flex-direction:column;flex:none}
@@ -813,7 +825,6 @@ table.t.conns em{display:block;font-style:normal;color:var(--dim);margin-top:var
 .term{flex:1;min-height:240px;display:flex;flex-direction:column;border-radius:var(--r-md);background:var(--black);overflow:hidden}
 .termbar{display:flex;align-items:center;gap:var(--sp-16);flex:none;height:32px;padding:0 var(--sp-16);background:var(--panel);color:var(--dim)}
 .termbar span{flex:1}
-.termbar i{width:10px;height:10px;background:var(--line2);border-radius:var(--r-xs)}
 .termbody{position:relative;flex:1;min-height:0;overflow:auto;overflow-anchor:none;margin:0;padding:var(--sp-8) var(--sp-16);color:var(--mute);white-space:pre;
   font:13px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace}  /* raw-ok: a terminal's own face, the named exception beside pre.trace */
 .termbody .tp{color:var(--txt)}
@@ -967,6 +978,7 @@ body.deep .scrim::after{opacity:1}
    baseline, the picked one lit and underlined, no frame round any of them */
 .utabs{display:flex;flex-wrap:nowrap;gap:var(--sp-24);flex:none;box-shadow:inset 0 calc(var(--bw-1) * -1) 0 var(--line2);overflow-x:auto;scrollbar-width:none}
 .utabs > button{flex:none;display:inline-flex;align-items:center;gap:var(--sp-8);padding:var(--sp-8) 0 var(--sp-16);color:var(--dim);white-space:nowrap;background:none;border:0;border-radius:0}
+.utabs > button[hidden]{display:none}
 .utabs > button.on{color:var(--txt);box-shadow:inset 0 calc(var(--bw-2) * -1) 0 var(--txt)}
 .seg{display:flex;background:var(--ctl);border-radius:var(--r-md);padding:var(--sp-4)}
 .seg button{padding:var(--sp-4) var(--sp-8);border-radius:var(--r-sm);color:var(--mute)}
@@ -992,7 +1004,10 @@ canvas.chart{width:100%;height:230px;display:block;border-radius:var(--r-md);bac
 
 /* the route: one line of steps, each named, with how long it takes to get there */
 .route{list-style:none;position:relative;margin:var(--sp-8) 0}
-.route::before{content:"";position:absolute;left:13px;top:var(--sp-16);bottom:var(--sp-16);width:var(--bw-2);background:var(--line)}  /* raw-ok: centred under the 28px node */
+/* what each column is, over the steps */
+.hop.hhead{padding:0 0 var(--sp-4);color:var(--dim)}
+.hop.hhead > span:last-child{text-align:right}
+.route::before{content:"";position:absolute;left:13px;top:var(--sp-48);bottom:var(--sp-16);width:var(--bw-2);background:var(--line)}  /* raw-ok: centred under the 28px node */
 .hop{position:relative;display:grid;grid-template-columns:28px minmax(0,1fr) minmax(120px,.8fr) 80px;align-items:center;gap:var(--sp-16);padding:var(--sp-8) 0}
 .route.live .hop{grid-template-columns:28px minmax(0,1fr) minmax(110px,.7fr) minmax(90px,.6fr) 70px}
 .hop .node{width:28px;height:28px;border-radius:var(--r-circle);display:flex;align-items:center;justify-content:center;
@@ -1066,6 +1081,8 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 /* a window that keeps one height: what is inside scrolls, the window never moves */
 .mo.fixedh .mb{flex:1;min-height:0}
 .setwrap{flex:1;min-height:0;display:flex;flex-direction:column}
+.mo.set{height:auto;max-height:calc(100vh - var(--barh,0px) - 2 * var(--sp-32))}
+.mo.set .setpages{overflow-y:auto}
 .setwrap > .setpages{align-self:stretch}
 .setinner{position:relative;display:flow-root}
 /* Appearance fits the window as it is: the theme tiles give up height first */
@@ -1182,7 +1199,7 @@ body.drumming,body.drumming *{cursor:ns-resize !important}
 /* sound: mute, and only while sound is on, how loud and the click sounds */
 .asound > .sw2.alrow,.asubs > .alrow{grid-template-columns:minmax(0,1fr) auto}
 .asound > .sw2.alrow{gap:var(--sp-16)}
-.sw2.alrow{border:var(--act-border);padding:calc(var(--sp-8) - var(--bw-1)) calc(var(--sp-16) - var(--bw-1))}
+.sw2.alrow{display:grid;border:var(--act-border);padding:calc(var(--sp-8) - var(--bw-1)) calc(var(--sp-16) - var(--bw-1))}
 .asubs.shut{display:none}
 .asubs > .alrow.sfxrow{display:grid}
 .sfxctl{display:flex;align-items:center;gap:var(--sp-8)}
@@ -1788,6 +1805,11 @@ body.booting .app,body.booting .rail,body.welcoming .app,body.welcoming .rail{vi
 .gpic i{font-style:normal;color:var(--dim)}
 .gpic:not(.noart) i{visibility:hidden}
 .gpic.noart img{display:none}
+/* no picture at all: its first letter, and its name on the tile */
+.gpic .gpn{display:none}
+.gpic.noart{flex-direction:column;gap:var(--sp-8);padding:var(--sp-8);text-align:center}
+.gpic.noart .gpn{display:block;color:var(--mute);font-weight:inherit;overflow-wrap:anywhere}
+.ctygeo{margin-left:auto;font-style:normal;color:var(--dim)}
 .gmark{position:absolute;right:var(--sp-8);top:var(--sp-8);width:28px;height:28px;border-radius:var(--r-circle);display:none;align-items:center;justify-content:center;
   background:var(--btnFill);color:var(--btnTxt)}
 .gpost.on .gmark{display:flex}
@@ -2288,7 +2310,7 @@ body,.drum .dv b,.blame,.fnote,.wlead,.rel ul,.dbox span,.wsearch input,.cty,.mb
 /* Label: every heading inside a window, form label and the name over a value, in Title Case */
 .sechead,.nsec,.acat,.kv span,.form label,.pill,
 .mbub .roast,.mbub .qcap,
-table.t th,.slowtip .stl,.pname,.hth,.planet em,.splab,.tile span,.ftstat span,.ftbar span,.bigstats span,.hdday,.relhead em,
+table.t th,.slowtip .stl,.pname,.hop.hhead > span,.hth,.planet em,.splab,.tile span,.ftstat span,.ftbar span,.bigstats span,.hdday,.relhead em,
 .mo h2.layered .ttl::before{
   font-size:max(var(--t-floor),calc(var(--t-label-size) * var(--fontSize)));
   font-weight:var(--t-label-weight);line-height:calc(var(--t-label-line) * var(--fontLine));letter-spacing:calc(var(--t-label-track) + var(--fontTrack));

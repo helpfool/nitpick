@@ -291,6 +291,7 @@ function openWelcome(again){
   $("wSkip").addEventListener("click", skipWelcome);
   $("wGo").addEventListener("click", welcomeGo);
   wireWhere();
+  paintGo();
 }
 
 /* ---- the planets ---- */
@@ -368,7 +369,8 @@ function arrive(sec, delay){
 }
 function showSec(sec){
   var sc = $("wScroll"); if (!sc || !sec.isConnected) return;
-  sc.scrollTo({top:Math.max(0, sec.offsetTop - MO.px("--sp-32")), behavior:MO.still() ? "auto" : "smooth"});
+  var top = sc.scrollTop + sec.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+  sc.scrollTo({top:Math.max(0, top - MO.px("--sp-48")), behavior:MO.still() ? "auto" : "smooth"});
 }
 
 /* ---- the country ---- */
@@ -400,9 +402,11 @@ function plain(s){ return String(s).toLowerCase().normalize("NFD").replace(/[̀-
 var ctyRun = 0;
 function paintCountries(box, replaced){
   var q = plain(W.q.trim()), list = (window.COUNTRIES || []).filter(function(c){ return !q || plain(c[1]).indexOf(q) >= 0 || c[0] === q; });
-  list.sort(function(a, b){ return (plain(b[1]).indexOf(q) === 0) - (plain(a[1]).indexOf(q) === 0) || a[1].localeCompare(b[1]); });
+  var geo = !q && window.lastData && lastData.geo;
+  list.sort(function(a, b){ return (b[0] === geo) - (a[0] === geo) || (plain(b[1]).indexOf(q) === 0) - (plain(a[1]).indexOf(q) === 0) || a[1].localeCompare(b[1]); });
   var row = function(c){
-    return '<button class="cty' + (W.country === c[0] ? " on" : "") + '" data-c="' + c[0] + '">' + flagImg(c[0]) + '<span>' + esc(c[1]) + '</span></button>';
+    return '<button class="cty' + (W.country === c[0] ? " on" : "") + '" data-c="' + c[0] + '">' + flagImg(c[0]) + '<span>' + esc(c[1]) + '</span>' +
+      (c[0] === geo ? '<em class="ctygeo">Your Windows Region</em>' : '') + '</button>';
   };
   var run = ++ctyRun, first = 40, step = 40;
   box.innerHTML = list.length ? list.slice(0, first).map(row).join("") : '<p class="wnone">No country by that name. Try its name in English.</p>';
@@ -497,7 +501,7 @@ function gameTile(g){
   return '<button class="gpost' + (on ? " on" : "") + (done ? " done" : "") + '" data-g="' + esc(g.id) + '"' + (done ? ' disabled' : '') +
     ' aria-pressed="' + (on ? "true" : "false") + '">' +
     '<span class="gpic' + (poster || art ? "" : " noart") + '">' + (poster || art ? '<img src="' + esc(poster || art) + '" alt="" draggable="false" loading="lazy" decoding="async">' : '') +
-    '<i>' + esc(g.name.charAt(0)) + '</i><span class="gmark">' + ico(GLYPH.check, 14) + '</span></span>' +
+    '<i>' + esc(g.name.charAt(0)) + '</i><b class="gpn">' + esc(g.name) + '</b><span class="gmark">' + ico(GLYPH.check, 14) + '</span></span>' +
     '<span class="gname">' + esc(g.name) + '</span><em class="gstate">' + (done ? "On Your Board" : on ? "Added" : "") + '</em></button>';
 }
 /* a poster that will not load gives way to the game's header, then to its first letter */
@@ -509,6 +513,7 @@ function posterFallback(img, g){
     if (g && g.site && img.dataset.tried !== "site"){ img.dataset.tried = "site"; img.src = siteIcon(g.site); return; }
     img.closest(".gpic").classList.add("noart");
   });
+  if (img.complete && !img.naturalWidth) img.dispatchEvent(new Event("error"));
 }
 function wireTile(b){
   var g = gameById(b.dataset.g), img = b.querySelector("img");
@@ -573,6 +578,14 @@ function pickedGames(){ return WGAMES.concat(W.extra).filter(function(g){ return
 /* ---- the big button, bottom centre ---- */
 /* on a true first run the last press starts it all, so it says so */
 var FIRSTGO = "Start Watching For Me";
+/* the relay names the games picked that ride it, never the ones that were not */
+function boxWhy(b){
+  if (b.dyn !== "relay") return b.why;
+  var names = pickedGames().filter(function(g){ return g.boxes && g.boxes.indexOf("relay") >= 0; }).map(function(g){ return g.name; });
+  var list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
+  return list ? "The Steam relay your " + list + " matches run through: always the fastest one from where you are."
+              : "The Steam relay Valve's games run their matches through: always the fastest one from where you are.";
+}
 function paintGo(){
   var b = $("wGo"), n = pickedGames().length;
   if (W.stage === "games"){
@@ -582,11 +595,14 @@ function paintGo(){
     var k = welcomePicks().length;
     b.hidden = false; b.disabled = !k;
     b.textContent = !k ? "Nothing New To Add" : W.again ? "Add " + k + (k === 1 ? " Watch" : " Watches") + " To My Board" : FIRSTGO;
+  } else if (W.stage === "planet" && !W.planet){
+    b.hidden = false; b.disabled = false; b.textContent = "I Play From Earth";
   } else b.hidden = true;
   if (!b.hidden) b.disabled = W.stage === "servers" ? b.disabled : false;
   $("welcome").classList.toggle("hasgo", !b.hidden);
 }
 function welcomeGo(){
+  if (W.stage === "planet" && !W.planet){ pickPlanet("earth"); paintGo(); return; }
   if (W.stage === "games") addServers();
   else if (W.stage === "servers") finishWelcome();
 }
@@ -609,7 +625,7 @@ function addServers(){
       return '<li style="--i:' + i + '"><button class="wbox' + (on ? " on" : "") + (have ? " have" : "") + '" data-b="' + esc(boxId(b)) + '"' +
         (have ? ' disabled' : '') + ' role="checkbox" aria-checked="' + (on || have ? "true" : "false") + '">' +
         '<i class="dtick">' + ico(GLYPH.check, 12) + '</i><span class="wbt"><b>' + esc(b.name) + '</b>' +
-        '<span>' + esc(twin && !onBoard(b) ? "The same address as " + twin.name + "." : b.why) + '</span></span>' +
+        '<span>' + esc(twin && !onBoard(b) ? "The same address as " + twin.name + "." : boxWhy(b)) + '</span></span>' +
         (onBoard(b) ? '<em class="whave">On Your Board</em>' : '') + '</button></li>';
     }).join("") + '</ol>';
   arrive(sec, MO.ms("--dur-quick"));

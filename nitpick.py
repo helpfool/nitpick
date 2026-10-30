@@ -52,6 +52,7 @@ def _data_dir():
 
 DATA = _data_dir()
 SETTINGS = os.path.join(DATA, "settings.json")
+HOURLY = os.path.join(DATA, "hourly.json")     # Last 24 Hours, kept across restarts
 
 # What a stranger gets when the welcome is skipped. Nothing here is anyone's own
 # address: the router and the provider are found on the machine itself ("dyn"),
@@ -639,6 +640,33 @@ class Target:
 # ---------------------------------------------------------------------------
 # shared state
 # ---------------------------------------------------------------------------
+def load_hourly(targets):
+    """Each watch's hours of the last day, as they were when Nitpick last saved them."""
+    try:
+        with open(HOURLY, encoding="utf-8") as f:
+            saved = json.load(f)
+    except Exception:
+        return
+    for t in targets:
+        for h, b in (saved.get(t.key) or {}).items():
+            try:
+                t.hourly[int(h)] = {k: b[k] for k in ("sum", "n", "lost", "tot", "max", "day")}
+            except Exception:
+                pass
+
+
+def save_hourly():
+    try:
+        with S.lock:
+            data = {t.key: {str(h): dict(b) for h, b in t.hourly.items()} for t in S.targets}
+        tmp = HOURLY + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        os.replace(tmp, HOURLY)
+    except Exception as e:
+        log("hourly record not saved: %s" % e)
+
+
 class State:
     def __init__(self):
         self.lock = threading.Lock()
@@ -683,6 +711,7 @@ class State:
                 t["name"] = OLD_NAMES[t["name"]]
         self.targets = [Target(dict(t)) for t in items]
         self.meta = cfg.get("meta") or {}
+        load_hourly(self.targets)
 
     def save(self):
         try:
@@ -1896,6 +1925,10 @@ def worker():
     while True:
         tick += 1
         try:
+            # Last 24 Hours to disk, once a minute
+            if tick % 60 == 30:
+                save_hourly()
+
             # link, every 20s
             if tick % 20 == 1:
                 if IS_MAC:
@@ -2579,6 +2612,23 @@ def diagnose():
     return {"text": "Everything is answering normally.", "level": "ok"}
 
 
+def windows_geo():
+    """The country Windows is set to, as two lower-case letters, or nothing."""
+    if not IS_WIN:
+        return ""
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(16)
+        if ctypes.windll.kernel32.GetUserDefaultGeoName(buf, 16) and len(buf.value) == 2:
+            return buf.value.lower()
+    except Exception:
+        pass
+    return ""
+
+
+GEO = windows_geo()
+
+
 def payload():
     with S.lock:
         targets = [t.stat() for t in S.targets]
@@ -2594,6 +2644,7 @@ def payload():
         "sample": S.sample,
         "runtime": "%02d:%02d:%02d" % (up // 3600, (up % 3600) // 60, up % 60),
         "paused": S.paused,
+        "geo": GEO,
         "health": health,
         "diag": diagnose(),
         "targets": targets,
@@ -3187,6 +3238,7 @@ def shutdown(code=0, install=True):
         stop_capture()
     except Exception:
         pass
+    save_hourly()
     for pr in list(CHILDREN):
         end(pr, wait=2)
     if install:
@@ -4059,7 +4111,7 @@ class Handler(BaseHTTPRequestHandler):
             elif a == "reset":
                 with S.lock:
                     for t in S.targets:
-                        t.samples.clear(); t.long.clear(); t.longt.clear(); t.history.clear(); t.hourly.clear(); t.raw.clear()
+                        t.samples.clear(); t.long.clear(); t.longt.clear(); t.history.clear(); t.raw.clear()
                         t.timeouts = 0; t.misses = 0; t.now = None
                     S.sample = 0
                     S.started = time.time()

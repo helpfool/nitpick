@@ -77,6 +77,9 @@ var GRADESAY = {
 };
 var GRADEWORD = {great:"Great", good:"Good", average:"Average", poor:"Poor", bad:"Bad"};
 var ACTS = [["browsing", "Browsing"], ["gaming", "Gaming"], ["streaming", "Watching Video"], ["calls", "Video Calls"]];
+/* before a test: what each use asks of a line */
+var NEEDS = {browsing:"A few Mbps down, and pages that start quickly.", gaming:"A low, steady ping more than speed.",
+             streaming:"Steady download: about 25 Mbps for 4K.", calls:"Upload as well as download, and a steady ping."};
 /* a rating drawn as five steps, filled to its grade */
 function meter5(g){ var n = g ? CAP[g] + 1 : 0, h = ""; for (var i = 0; i < 5; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return h; }
 function gradeKind(g){ return g === "great" || g === "good" ? "ok" : g === "bad" ? "bad" : "warn"; }
@@ -148,7 +151,7 @@ function speedBuild(){
     '<div class="splower">' +
       '<div class="spgrades">' + ACTS.map(function(a){
         return '<div class="spgrade" id="spg_' + a[0] + '"><span class="splab">' + a[1] + '</span>' +
-          '<div class="spgr"><b>—</b><span class="sp5" aria-hidden="true">' + meter5(null) + '</span></div><p>Run the test to see what this line is good for.</p></div>';
+          '<div class="spgr"><b>—</b><span class="sp5" aria-hidden="true">' + meter5(null) + '</span></div><p>' + NEEDS[a[0]] + '</p></div>';
       }).join("") + '</div>' +
       '<div class="spload"><span class="splab">Does It Hold Up When Something Else Downloads?</span>' +
         '<div class="sprows">' + [["idle", "Quiet"], ["down", "While Downloading"], ["up", "While Uploading"]].map(function(r){
@@ -302,7 +305,7 @@ function speedPaint(s){
     SPD.shownFor = s.started;
     ACTS.forEach(function(a){
       var el = $("spg_" + a[0]); el.className = "spgrade"; el.querySelector("b").textContent = "—"; el.querySelector(".sp5").innerHTML = meter5(null);
-      el.querySelector("p").textContent = run ? "Working it out from the test." : "Run the test to see what this line is good for.";
+      el.querySelector("p").textContent = run ? "Working it out from the test." : NEEDS[a[0]];
     });
     $("spSay").className = "spsay";
     $("spSay").textContent = run ? "Watching what your ping does while the line fills up." : "Nitpick compares your ping when the line is quiet with your ping while it is full, the delay a game feels when someone else downloads.";
