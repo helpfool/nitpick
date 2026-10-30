@@ -7,6 +7,32 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.22.0 — One of each thing
+
+- One name for each thing. The open watch's live view of every step is
+  called Route, as in the sidebar, and the three-pass look is
+  Traceroute. Every screen is called what its sidebar entry says, and
+  Release Notes is What's New wherever it appears.
+- One way to ask before something cannot be undone: a small window with
+  the action and Cancel, like Quit. Removing a watch, removing several,
+  resetting stats and quitting all ask this way.
+- Remove is the word everywhere; nothing says Delete.
+- Every time is shown the way Windows shows the time.
+- Every screen opens with the same head: its icon, its name and what it
+  is for. Every set of tabs looks the same, Settings included.
+- Headings are in Title Case everywhere, and no text is smaller than
+  11 pixels.
+- Switches are plainly on or off.
+- Edit has the same fields, names, order and help as Add.
+- Summaries sit right under what they sum up. Your PC's note on what to do
+  is no longer red, and Steam's answer times are no longer red when every
+  service answered.
+- Clearer words in Live Events and elsewhere: "came back after 2 missed
+  checks", "1 step", "Your Router". What's New says when it could not load
+  the notes instead of saying there are none.
+- Fixed from 2.21.0: a window's glass sat a little above the window, so
+  the buttons at its foot hung below it.
+
 ## 2.21.0 — Depth, and only promises it keeps
 
 - Opening a watch or any window now pushes the board back a little as it
