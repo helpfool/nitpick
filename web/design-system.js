@@ -172,7 +172,7 @@ var PRODUCT = [
   ["Action",                ["--btnFill","--btnTxt","--new","--blue"]],
   ["Text on a primary fill",["--invTxt","--invMute"]],
   ["Brand",                 ["--logoInk"]],
-  ["Scrim",                 ["--ovBg"]],
+  ["Scrim",                 ["--ovBg","--ovDeep","--ovBack"]],
   ["Clickable or not",      ["--actEdge","--hoverLayer","--rowBg"]],
   ["The inset black, and the download page's old names", EXTRA]
 ];
@@ -474,6 +474,8 @@ var MOTIONWORDS = [
   ["--hold-grow", "a card being held: a slow creep, by the time it pops"],
   ["--lifted", "a card lifted out of the board, ready to move"],
   ["--recede", "an open watch sat back under its own menu"],
+  ["--sitback", "the board sat back behind anything open"],
+  ["--sidestep", "an open watch stepping aside for its own menu"],
   ["--wiggle", "while one card is held out, how far each of the others trembles either side of upright"],
   ["--pane-hold-grow", "a panel column being held, by the time it lifts"],
   ["--pane-lifted", "a panel column lifted, ready to carry"],
@@ -641,7 +643,7 @@ function drawComponents(){
 var REST = [
   ["Selection", ["--ctl", "--txt"],
    "::selection paints --ctl behind --txt. Select this line to see it."],
-  ["Scrim", ["--ovBg"], "The only overlay backdrop in the product."],
+  ["Scrim", ["--ovBg", "--ovDeep", "--ovBack"], "The one overlay backdrop, stacked: the board behind anything open, one step darker while an open watch has its menu out, and the watch itself dimmed under that menu."],
   ["Growing", ["--dur-grow", "--dur-shrink"], "A card into its detail and back: it answers the click at once and decelerates into place."],
   ["Grain", ["--grain"], "A 4% monochrome grain over a shallow gradient, so it never bands into lines."],
   ["Holding", ["--hold-grace", "--hold", "--pane-hold"], "A press that moves within the grace is a pull: the card gives a few pixels and springs back. Held past it, the lift is committed: the card creeps larger until the hold is up, then pops out in one burst."],

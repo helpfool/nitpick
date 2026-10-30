@@ -526,7 +526,11 @@ class Target:
         self.stat()
         name = self.cfg["name"]
         if not self.ever:          # never answered: blocked or wrong, not an outage
+            if self.own() and self.n == NEVER_AFTER:
+                S.event("%s has never answered" % name, "bad")
             return
+        if v >= 0 and was == "UNREACHABLE" and self.own():
+            S.event("%s answered for the first time" % name, "good")
         if v < 0 and was_misses == 0:
             S.event("%s timeout" % name, "bad")
         if self.misses == 3:
@@ -534,6 +538,12 @@ class Target:
             self.down_since = time.time()
         if v >= 0 and was in ("DOWN", "TIMEOUT") and was_misses > 0:
             S.event("%s recovered after %d timeout(s)" % (name, was_misses), "good")
+
+    def own(self):
+        """An address typed in by hand: never answering is most likely a slip in it.
+        Before 2.21.0 those came in as group OTHER, which nothing else uses."""
+        c = self.cfg
+        return bool(c.get("own")) or (c.get("group") == "OTHER" and not c.get("dyn"))
 
     def add(self, v):
         self.samples.append(v)
@@ -612,7 +622,7 @@ class Target:
         self.status = st
         c = self.cfg
         return {
-            "key": self.key, "name": c["name"], "host": c["host"], "group": c["group"], "dyn": c.get("dyn", ""),
+            "key": self.key, "name": c["name"], "host": c["host"], "group": c["group"], "dyn": c.get("dyn", ""), "own": self.own(),
             "highMs": hi, "probe": c.get("probe", "icmp"), "port": c.get("port", 0),
             "status": st, "now": self.now, "avg": avg,
             "min": good_s[0] if n else -1, "max": good_s[-1] if n else -1,
@@ -1654,7 +1664,7 @@ def rig_checks():
             "why": "A nearly full drive slows down writes, and the system uses the drive constantly while a game runs.",
             "fix": ["1. Delete what you are not using, or move large files to another drive.",
                     "2. In Steam: Steam - Settings - Storage lists every installed game by size. Your saves stay in the cloud.",
-                    "3. Empty the Trash.",
+                    "3. Empty the Recycle Bin." if IS_WIN else "3. Empty the Trash.",
                     "",
                     "Aim to keep at least 15 percent free. SSDs slow down noticeably when they get close to full."]})
     except Exception:
@@ -1726,15 +1736,157 @@ def rig_checks():
         except Exception:
             pass
     elif IS_WIN:
-        try:
-            out.append({
-                "name": "Memory speed", "state": "ok",
-                "value": "run the Windows build for the full check",
-                "why": "The full memory speed check reads WMI and is only available in the PowerShell build.",
-                "fix": []})
-        except Exception:
-            pass
+        for check in (win_memory, win_apps, win_power, win_shaders):
+            try:
+                c = check()
+                if c:
+                    out.append(c)
+            except Exception:
+                pass
+        # free space last, as the sidebar lists it
+        out.sort(key=lambda c: c["name"].startswith("Free space"))
     return out
+
+
+def win_memory():
+    """Each stick's rated speed against the speed it runs at, and how many there are."""
+    js = run(["powershell", "-NoProfile", "-Command",
+              "Get-CimInstance Win32_PhysicalMemory | Select-Object Speed,ConfiguredClockSpeed,Capacity | ConvertTo-Json -Compress"], 15)
+    sticks = json.loads(js) if js.strip() else []
+    if isinstance(sticks, dict):
+        sticks = [sticks]
+    if not sticks:
+        return None
+    rated = max(int(x.get("Speed") or 0) for x in sticks)
+    runs = min(int(x.get("ConfiguredClockSpeed") or 0) for x in sticks) or rated
+    gb = int(round(sum(int(x.get("Capacity") or 0) for x in sticks) / 1024 ** 3))
+    slow = bool(rated) and runs < rated * 0.95
+    one = len(sticks) == 1
+    val = "%d MT/s%s, %d %s, %d GB" % (runs, (" of %d rated" % rated) if slow else "", len(sticks),
+                                         "stick" if one else "sticks", gb)
+    single = "One stick runs on a single channel. A second, matching stick doubles how fast the processor can reach memory."
+    fix = []
+    if slow:
+        fix += ["1. Restart into your BIOS: press Delete or F2 while the PC starts.",
+                "2. Find XMP (Intel) or EXPO (AMD), often on the first page or under Overclocking.",
+                "3. Turn it on, pick the first profile, save and restart."]
+    if one:
+        fix += (["", single] if fix else [single])
+    if slow:
+        why = ("Your memory runs below the speed it reports it can do. Most kits only reach their rated speed "
+               "once a profile is turned on in the BIOS, and slow memory is a common cause of stutter.")
+    elif one:
+        why = ("Your memory runs on one channel, which halves how fast the processor can reach it. Games that "
+               "stream a lot of data stutter more.")
+    else:
+        why = ("Your memory runs at the speed it reports. If the box it came in says faster, that speed is a "
+               "profile (XMP or EXPO) Windows cannot see; it is turned on in the BIOS.")
+    return {"name": "Memory speed", "state": "warn" if slow or one else "ok", "value": val, "why": why, "fix": fix}
+
+
+# overlays hook into every frame; sync apps take disk and line while you play
+WIN_APPS = [("Discord", ("discord.exe",)), ("OBS", ("obs64.exe", "obs32.exe")), ("Steam overlay", ("gameoverlayui.exe", "gameoverlayui64.exe")),
+            ("NVIDIA overlay", ("nvidia overlay.exe",)), ("Xbox Game Bar", ("gamebar.exe",)),
+            ("MSI Afterburner", ("msiafterburner.exe",)), ("RivaTuner", ("rtss.exe",)),
+            ("Overwolf", ("overwolf.exe",)), ("Medal", ("medal.exe",)), ("AMD Adrenalin", ("radeonsoftware.exe",)),
+            ("OneDrive", ("onedrive.exe",)), ("Dropbox", ("dropbox.exe",)), ("Google Drive", ("googledrivefs.exe",)),
+            ("Backblaze", ("bztray.exe", "bzbui.exe"))]
+
+
+def win_apps():
+    names = {ln.split(",")[0].strip('"').lower() for ln in run(["tasklist", "/fo", "csv", "/nh"], 10).splitlines() if ln}
+    if not names:
+        return None
+    found = [n for n, exes in WIN_APPS if any(e in names for e in exes)]
+    return {"name": "Background apps", "state": "warn" if len(found) >= 3 else "ok",
+            "value": ", ".join(found) if found else "none running",
+            "why": "Overlays and sync apps hook into your games or take disk and line while you play. One is fine. "
+                   "Several together cause frame hitching.",
+            "fix": ["Discord: Settings - Game Overlay - turn the in-game overlay off.",
+                    "Steam: Steam - Settings - In Game - untick the overlay.",
+                    "Xbox Game Bar: Windows Settings - Gaming - Xbox Game Bar - off.",
+                    "NVIDIA: the NVIDIA app - Settings - turn the overlay off.",
+                    "OneDrive, Dropbox and the like: pause syncing while you play.",
+                    "", "Keep one overlay if you want an FPS counter. Running several at once is the problem."]
+                   if len(found) >= 3 else []}
+
+
+POWER_SAVER = "a1841308-3541-4fab-bc81-f71556f20b4a"
+POWER_MODES = {"961cc777-2547-4f9d-8174-7d86181b8a7a": "Best power efficiency",
+               "ded574b5-45a0-4f42-8737-46345c09c238": "Best performance"}
+
+
+def win_power():
+    """The power plan, Windows 11's power mode, and whether it is on battery."""
+    import ctypes
+    import uuid
+    pp, pr = ctypes.c_void_p(), ctypes.windll.powrprof
+    if pr.PowerGetActiveScheme(None, ctypes.byref(pp)) or not pp.value:
+        return None
+    plan = str(uuid.UUID(bytes_le=ctypes.string_at(pp.value, 16)))
+    ctypes.windll.kernel32.LocalFree(pp)
+    m = re.search(r"\(([^)]+)\)\s*$", run(["powercfg", "/getactivescheme"], 5).strip())
+    name = m.group(1) if m else ("Power saver" if plan == POWER_SAVER else "Custom plan")
+    g = (ctypes.c_ubyte * 16)()
+    mode = ""
+    try:
+        if not pr.PowerGetActualOverlayScheme(ctypes.byref(g)):
+            mode = POWER_MODES.get(str(uuid.UUID(bytes_le=bytes(g))), "Balanced")
+    except Exception:
+        pass
+    mains = on_mains()
+    saver, frugal = plan == POWER_SAVER, mode == "Best power efficiency"
+    state = "bad" if saver else "warn" if frugal or not mains else "ok"
+    val = ", ".join(x for x in (name, mode, "" if mains else "on battery") if x)
+    fix = [] if state == "ok" else ["1. Open Windows Settings - System - Power & battery.",
+                                    "2. Set Power mode to Best performance, or at least Balanced.",
+                                    "3. Plug the laptop in while you play."]
+    if saver:
+        fix += ["", "Your plan is Power saver: Control Panel - Power Options - pick Balanced or High performance."]
+    return {"name": "Power plan", "state": state, "value": val,
+            "why": "Power saving caps the processor and the graphics card, the easiest cause of stutter to miss. "
+                   "On battery a laptop holds back whatever the setting says.",
+            "fix": fix}
+
+
+def win_shaders():
+    """Whether the graphics driver keeps compiled shaders on disk, and how much."""
+    home = os.path.join(os.path.expanduser("~"), "AppData")     # the drivers' folders, wherever Nitpick keeps its own
+    la, low = os.path.join(home, "Local"), os.path.join(home, "LocalLow")
+    spots = [("NVIDIA", [os.path.join(la, "NVIDIA", d) for d in ("DXCache", "GLCache")]),
+             ("AMD", [os.path.join(la, "AMD", d) for d in ("DxCache", "DxcCache", "GLCache", "VkCache")]),
+             ("Intel", [os.path.join(low, "Intel", "ShaderCache")]),
+             ("DirectX", [os.path.join(la, "D3DSCache")])]
+    t0, have = time.time(), []
+    for who, dirs in spots:
+        size = 0
+        for d in dirs:
+            if not os.path.isdir(d):
+                continue
+            for base, _, files in os.walk(d):
+                for f in files:
+                    try:
+                        size += os.path.getsize(os.path.join(base, f))
+                    except OSError:
+                        pass
+                if time.time() - t0 > 5:
+                    break
+        if size:
+            have.append((who, size))
+    if have:
+        val = ", ".join("%s %s" % (w, ("%.1f GB" % (n / 1024 ** 3)) if n >= 1024 ** 3 else "%d MB" % max(1, n // 1024 ** 2))
+                        for w, n in have)
+        return {"name": "Shader cache", "state": "ok", "value": val,
+                "why": "Games build their shaders the first time you play, and that stutters. The cache keeps them on "
+                       "disk, so it happens once. After a driver update it starts again, so the first match stutters; "
+                       "that is normal.",
+                "fix": []}
+    return {"name": "Shader cache", "state": "warn", "value": "none found",
+            "why": "No shader cache was found on this PC, so games may build their shaders again every time they "
+                   "start, and stutter while they do.",
+            "fix": ["NVIDIA: NVIDIA Control Panel - Manage 3D Settings - Shader Cache Size - Driver Default.",
+                    "AMD: AMD Software - Gaming - Graphics - Shader Cache - On.",
+                    "Keep about 10 GB free on the drive Windows is on, so the cache has room."]}
 
 
 def worker():
