@@ -22,7 +22,7 @@
   <button class="ri" data-a="events" data-lead="Everything that changed, newest first." data-tip="Every moment something changed: a watch stopped answering, came back, or your address book gave a different answer, each with what it means and the way to its watch. Download the whole log as a file from here."><i class="icn" data-ic="pulse"></i><span class="rt"><b>Live Events</b><small>Every change, as it happens.</small></span><em class="evbadge" id="evBadge" aria-label="New problems and recoveries"></em></button>
   <button class="ri" data-a="speed" data-lead="How fast your line is, and what it is good for." data-tip="Download, upload and ping, measured against Cloudflare's free speed test, and whether your line stays usable while something else downloads. Or leave it watching quietly in the background."><i class="icn" data-ic="speed"></i><span class="rt"><b>Speed Test</b><small>How fast, and how steady.</small></span></button>
   <button class="ri" data-a="mtu" data-lead="Finds the biggest packet your line can carry." data-tip="Finds the biggest packet that can reach a server without being chopped up. Too small usually means a VPN or PPPoE is in the way."><i class="icn" data-ic="mtu"></i><span class="rt"><b>Packet Size</b><small>Find your packet limit.</small></span></button>
-  <button class="ri" data-a="route" data-lead="Finds which step along the way is failing." data-tip="Every router between your PC and a watch, each checked once a second, live. The first one that starts losing checks is where the trouble lives. Pick the watch on its own screen, or from an open watch's Each Step Live tab."><i class="icn" data-ic="route"></i><span class="rt"><b>Route</b><small>Every step, live.</small></span></button>
+  <button class="ri" data-a="route" data-lead="Finds which step along the way is failing." data-tip="Every router between your PC and a watch, each checked once a second, live. The first one that starts losing checks is where the trouble lives. Pick the watch on its own screen, or from an open watch's Route tab."><i class="icn" data-ic="route"></i><span class="rt"><b>Route</b><small>Every step, live.</small></span></button>
   <button class="ri" data-a="heat" data-lead="A whole day, hour by hour." data-tip="Every hour of the last day, coloured by how your connection behaved. Great for proving to your ISP that it is always bad at 9pm."><i class="icn" data-ic="heat"></i><span class="rt"><b>Last 24 Hours</b><small>Today, hour by hour.</small></span></button>
   <button class="ri" data-a="world" data-lead="Are the big game services answering?" data-tip="Steam, Epic, Riot, Battle.net, Xbox, PlayStation and more, each asked from your PC right now, and Valve's game relays around the world with your ping to each."><i class="icn" data-ic="globe"></i><span class="rt"><b>Game Servers</b><small>Around the world, right now.</small></span></button>
   <button class="ri" data-a="conns" data-lead="Which programs on this PC are using the internet." data-tip="Every program on your PC that is connected to something on the internet right now, and what it is connected to. You can start watching any of those addresses."><i class="icn" data-ic="conns"></i><span class="rt"><b>What's Online</b><small>Programs using your line.</small></span></button>
@@ -101,15 +101,15 @@
     <button class="dmi" id="dEdit" role="menuitem"><i class="icn" data-ic="edit"></i><span>Edit</span></button>
     <button class="dmi" id="dBell" role="menuitem"></button>
     <button class="dmi" id="dJson" role="menuitem" data-lead="This watch's log, on your desktop." data-tip="Every second of the last four hours, its last checks and its events, as a JSON file on your desktop. Nothing is asked."><i class="icn" data-ic="json"></i><span>Download JSON</span></button>
-    <button class="dmi rm" id="dRm" role="menuitem"><i class="icn" data-ic="trash"></i><span>Delete</span></button>
+    <button class="dmi rm" id="dRm" role="menuitem"><i class="icn" data-ic="trash"></i><span>Remove</span></button>
   </div>
   <div class="note dwhat" id="dWhat"></div>
   <!-- the open watch's tabs: everything above them stays put, only what is under them changes -->
   <div class="dtools" id="dTools">
-    <nav class="dtabs" id="dTabs" role="tablist" aria-label="This watch">
+    <nav class="utabs dtabs" id="dTabs" role="tablist" aria-label="This watch">
       <button class="on" data-dt="chart" role="tab" aria-selected="true">Chart</button>
-      <button data-dt="path" role="tab" data-lead="Every router on the way, checked once a second." data-tip="Every router between your PC and this watch, each checked once a second, live. The first one that starts losing checks is where the trouble lives.">Each Step Live</button>
-      <button data-dt="trace" role="tab" data-lead="The way to this watch, looked at three times." data-tip="Every router between your PC and this watch, each asked three times, so one slow answer does not mislead.">Route</button>
+      <button data-dt="path" role="tab" data-lead="Every router on the way, checked once a second." data-tip="Every router between your PC and this watch, each checked once a second, live. The first one that starts losing checks is where the trouble lives.">Route</button>
+      <button data-dt="trace" role="tab" data-lead="Every step to this watch, asked three times." data-tip="Every router between your PC and this watch, each asked three times, so one slow answer does not mislead.">Traceroute</button>
       <button data-dt="mtu" role="tab" data-lead="The biggest packet that gets through." data-tip="Finds the biggest packet that can reach this watch without being chopped up. Too small usually means a VPN or PPPoE is in the way.">Packet Size</button>
       <button data-dt="raw" role="tab" data-lead="Every check, as a terminal would print it." data-tip="The checks this watch's numbers are built from, oldest at the top, exactly as ping or tcping would print them.">Every Check</button>
     </nav>
@@ -126,13 +126,14 @@
 
 <div class="ov" id="ovEdit"><div class="mo novf" style="width:min(620px,93vw)">
   <h2><span class="ttl" id="eTitle">Edit This Watch</span><button class="x" id="eClose" title="Close" aria-label="Close"></button></h2>
-  <div class="form">
-    <label data-lead="What this watch is called." data-tip="Purely for you. Call it the name of the game you play on it if that helps you recognise it at a glance."><span class="lb">Name</span><input autocomplete="off" id="eName" placeholder="e.g. My game server"><span class="help">Whatever you want the watch to be called.</span></label>
-    <label data-lead="The address this watch keeps an eye on." data-tip="An IP address like 203.0.113.10, or a hostname like api.steampowered.com. This is what gets tested every second."><span class="lb">Address</span><input autocomplete="off" id="eHost" placeholder="e.g. 203.0.113.10"><span class="help">IP address or hostname to watch.</span></label>
-    <label data-lead="What kind of address this is." data-tip="The group says what kind of address this is, and so what it means when it fails. Local: your own router. Nearby: a server close to you, like your internet provider. Internet: the wider internet. Steam: Steam's servers and relays. Route: another path you want to compare against. Watches from different groups, side by side, show where a problem starts."><span class="lb">Group</span><select id="eGroup"></select><span class="help">Tells the app what it means when this one fails.</span></label>
-    <label data-lead="When this watch should turn gold." data-tip="Above this many milliseconds the watch turns gold and says SLOW. Set it near this target's normal ping plus headroom - a nearby router might be 50, a distant Steam server 350."><span class="lb">Slow Above (ms)</span><input autocomplete="off" id="eHigh" type="number" min="1" step="10" value="300" data-drum="slow"><span class="help">Ping above this counts as slow for this target.</span></label>
-    <label data-lead="How this address gets tested." data-tip="Ping is the normal choice. Some servers ignore pings or de-prioritise them, which looks like fake packet loss. For those, TCP connect opens a real connection to a port and times it, closer to what games and downloads actually do."><span class="lb">How To Test</span><select id="eProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">Use TCP connect if the host ignores pings.</span></label>
-    <label id="portLabel" data-lead="Which door to knock on." data-tip="Only used with TCP connect. 443 is HTTPS and almost always open. 27015 is the Steam game port range."><span class="lb">TCP Port</span><input autocomplete="off" id="ePort" type="number" min="1" max="65535" value="443" data-drum="port"><span class="help">Only used with TCP connect. 443 is a safe default.</span></label>
+  <!-- the same fields, order, names and help as Add's Paste An Address -->
+  <div class="form pform">
+    <label class="pwide" data-lead="The address this watch keeps an eye on." data-tip="An IP address like 203.0.113.10, or a name like api.steampowered.com. This is what gets tested every second."><span class="lb">Address</span><input autocomplete="off" id="eHost" placeholder="e.g. 203.0.113.10 or my-server.example.com"><span class="help">An IP address, or a name like play.example.com.</span></label>
+    <label class="pwide" data-lead="What this watch is called." data-tip="Purely for you. Call it the name of the game you play on it if that helps you recognise it at a glance."><span class="lb">Name</span><input autocomplete="off" id="eName" placeholder="Whatever you want to call it"><span class="help">Leave it blank and the address is used.</span></label>
+    <label data-lead="What kind of address this is." data-tip="The group says what kind of address this is, and so what it means when it fails. Local: your own router. Nearby: a server close to you, like your internet provider. Internet: the wider internet. Steam: Steam's servers and relays. Route: another path you want to compare against. Watches from different groups, side by side, show where a problem starts."><span class="lb">Group</span><select id="eGroup"></select><span class="help">What it means when this one fails.</span></label>
+    <label data-lead="How this address gets tested." data-tip="Ping is the normal choice. Some servers ignore pings or put them last, which looks like lost checks that are not really lost. For those, TCP connect opens a real connection to a port and times it, closer to what games and downloads actually do."><span class="lb">How To Test</span><select id="eProbe"><option value="icmp">Ping (ICMP)</option><option value="tcp">TCP connect</option></select><span class="help">TCP connect, if it ignores pings.</span></label>
+    <label data-lead="When this watch should turn gold." data-tip="Above this many milliseconds the watch turns gold and says SLOW. Set it near this watch's normal ping plus some headroom: a nearby router might be 50, a distant Steam server 350."><span class="lb">Slow Above (ms)</span><input autocomplete="off" id="eHigh" type="number" min="1" step="10" value="300" data-drum="slow"><span class="help">Slower than this turns it gold.</span></label>
+    <label id="portLabel" data-lead="Which door to knock on." data-tip="Only used with TCP connect. 443 is HTTPS and almost always open. 27015 is the Steam game port range."><span class="lb">TCP Port</span><input autocomplete="off" id="ePort" type="number" min="1" max="65535" value="443" data-drum="port"><span class="help">443 is a safe default.</span></label>
   </div>
   <div class="actions">
     <button class="btn primary" id="eSave">Save</button>
@@ -143,7 +144,7 @@
 
 <div class="ov" id="ovAdd"><div class="mo fixed addmo">
   <h2><span class="ttl">Add Something To Watch</span><button class="x" id="aClose" title="Close" aria-label="Close"></button></h2>
-  <div class="seg addseg" id="aTabs">
+  <div class="utabs addseg" id="aTabs">
     <button class="on" data-p="find">Find Something</button>
     <button data-p="paste">Paste An Address</button>
     <button data-p="history">Added Before</button>
@@ -214,7 +215,7 @@
   <div class="evside"><div class="evstats" id="evStats"></div>
     <p class="fnote dim evlead">Every moment something changed, newest first, with what it means. Nothing here is ever an average.</p></div>
   <!-- the tabs sit straight above the events they filter -->
-  <div class="evbar"><div class="seg evseg" id="evSeg" role="tablist" aria-label="Which events"><button data-f="all" class="on">All</button><button data-f="bad">Problems</button><button data-f="good">Recoveries</button><button data-f="info">Other</button></div></div>
+  <div class="evbar"><div class="utabs evseg" id="evSeg" role="tablist" aria-label="Which events"><button data-f="all" class="on">All</button><button data-f="bad">Problems</button><button data-f="good">Recoveries</button><button data-f="info">Other</button></div></div>
   <div class="evlist" data-fit><ul class="evts" id="events"></ul>
     <div class="tempty evnone" id="evNone"><span class="ti">&nbsp;</span><b>Nothing has happened yet</b><p>When a watch stops answering, comes back, or your address book gives a different answer, it lands here at once, with what it means.</p></div></div>
 </div></div>
@@ -222,7 +223,7 @@
 <div class="ov" id="ovSet"><div class="mo set side fixedh">
   <h2><span class="ttl">Settings</span><button class="x" id="sClose" title="Close" aria-label="Close"></button></h2>
   <div class="setwrap">
-    <nav class="setnav" id="setNav">
+    <nav class="utabs setnav" id="setNav">
       <button data-page="general" class="on">General</button>
       <button data-page="alerts">Alerts</button>
       <button data-page="look">Appearance</button>
@@ -233,7 +234,7 @@
       <section class="setpage on" data-page="general">
         <div class="sechead" data-lead="Which version you are on." data-tip="Nitpick asks the download site when it starts and every few hours after it whether there is a newer version, and says so at the top of the window. You can also ask here whenever you like.">Updates</div>
         <div class="asum gver" id="gVer"><span class="asumic" id="verIc" aria-hidden="true"></span><div class="atx" id="verRow"></div>
-          <div class="asumact"><span class="abgo" id="abGo"></span><button class="btn" id="sNotes">Release Notes<em id="abRels"></em></button></div></div>
+          <div class="asumact"><span class="abgo" id="abGo"></span><button class="btn" id="sNotes">What's New<em id="abRels"></em></button></div></div>
         <div class="asound gauto">
           <div class="sw2 alrow" id="swAuto" role="switch" tabindex="0" aria-checked="false"><div class="atx"><b>Update By Itself</b><small>Gets each new version quietly and puts it in when you close Nitpick. Nothing restarts while you play.</small></div><div class="tg"></div></div>
         </div>
@@ -354,14 +355,14 @@
 </div></div>
 
 <div class="ov" id="ovNotes"><div class="mo notes side fixedh">
-  <h2><span class="ttl">Release Notes</span><button class="x" id="nClose" title="Close" aria-label="Close"></button></h2>
+  <h2><span class="ttl">What's New</span><button class="x" id="nClose" title="Close" aria-label="Close"></button></h2>
   <div id="nBody"></div>
 </div></div>
 
 <div class="ov" id="ovHood"><div class="mo fixed side hoodwin">
   <h2><span class="ttl">Under The Hood</span><button class="x" id="hClose" title="Close" aria-label="Close"></button></h2>
   <p class="hlead">The watches say whether something is wrong. These four checks say why: the parts of your line the watches cannot see. Each tab shows how it is doing before you open it.</p>
-  <nav class="tabs htabs" id="tabs" aria-label="Under The Hood">
+  <nav class="tabs utabs htabs" id="tabs" aria-label="Under The Hood">
     <button class="on" data-t="dns" data-label="Address Book" data-lead="Checks whether your address book is telling the truth." data-tip="Watches which IP addresses your DNS hands out for Steam, and races five different DNS servers against each other. If they disagree, one of them is being tampered with or is out of date."></button>
     <button data-t="steam" data-label="Steam Answers" data-lead="Asks Steam directly whether it answers you." data-tip="Asks Steam's own web services for a response and reports what came back: a normal answer, a refusal (403 or a filter page, meaning you are being blocked), or nothing at all (meaning the route is broken)."></button>
     <button data-t="spikes" data-label="Spikes" data-lead="The bad moments the averages hide." data-tip="P95 and P99 mean: 95% and 99% of your pings were faster than this. A spike is any reply over twice that target's own average. Averages look fine while spikes are what you actually feel in game."></button>
@@ -387,9 +388,9 @@
 
 <div class="ov" id="ovSpeed"><div class="mo fixed speed side">
   <h2><span class="ttl">Speed Test</span>
-    <div class="seg spviews" id="spViews"><button data-v="test" class="on">Test Now</button><button data-v="watch">Keep Watching</button><button data-v="hist">History</button></div>
     <button class="hicon spjson" id="spJson" title="Save the speed test log to your desktop as JSON" aria-label="Save the speed test log to your desktop as JSON"><i class="icn" data-ic="json"></i></button>
     <button class="x" id="spClose" title="Close" aria-label="Close"></button></h2>
+  <nav class="utabs spviews" id="spViews" role="tablist" aria-label="Speed Test"><button data-v="test" class="on">Test Now</button><button data-v="watch">Keep Watching</button><button data-v="hist">History</button></nav>
   <div class="spbody" id="spBody">
     <section class="sppane on" id="spTest"></section>
     <section class="sppane" id="spWatch"></section>

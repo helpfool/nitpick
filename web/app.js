@@ -53,7 +53,7 @@ function saveAlertPrefs(){ try { localStorage.setItem("nit.alerts2", JSON.string
 function eventKind(m){
   if (/is down \(3 in a row\)|has never answered$/.test(m)) return "down";
   if (/answered for the first time$/.test(m)) return "back";
-  if (/recovered after/.test(m)) return "back";
+  if (/recovered after|came back after/.test(m)) return "back";
   if (/timeout$/.test(m)) return "timeout";
   if (/DNS answer changed|DNS lookup failed|New Steam IP seen/.test(m)) return "dns";
   return "other";
@@ -678,7 +678,7 @@ function explainEvent(m){
   if (/has never answered$/.test(m)) return "Ten checks and not one reply since it was added. An address typed by hand that never answers is usually mistyped, or the server is off or ignores pings: open the watch, choose Edit and check the address, or test it with TCP connect.";
   if (/answered for the first time$/.test(m)) return "It had never answered before. It is being watched like the rest from now on.";
   if (/is down \(3 in a row\)/.test(m)) return "Three checks in a row got no reply, so this target is now treated as down. This is the point where it stops being noise and becomes a real outage.";
-  if (/recovered after/.test(m)) return "It answered again after missing some checks. The number tells you how long the gap was in seconds.";
+  if (/recovered after|came back after/.test(m)) return "It answered again. The number is how many checks in a row it missed; they are a second apart, so it is also about how many seconds it was gone.";
   if (/timeout$/.test(m)) return "One single check got no reply within 4 seconds. On its own this is normal on a busy line - it only matters when it keeps happening.";
   if (/DNS answer changed/.test(m)) return "The address your DNS gives for Steam changed. Steam does move clients between servers, but it can also mean your DNS switched to a different answer than before.";
   if (/DNS lookup failed/.test(m)) return "Your DNS server did not answer at all. Without DNS nothing can find Steam, no matter how good your connection is.";
@@ -1203,7 +1203,7 @@ function binPlace(el){
 function binShow(){
   if (!bin){
     bin = document.createElement("div"); bin.className = "bin"; bin.setAttribute("aria-hidden", "true");
-    bin.innerHTML = '<span class="binic">' + icon("trash", 24) + '</span><span class="binlab"><b>Drop Here To Delete</b><b>Let Go To Delete</b></span>';
+    bin.innerHTML = '<span class="binic">' + icon("trash", 24) + '</span><span class="binlab"><b>Drop Here To Remove</b><b>Let Go To Remove</b></span>';
     document.body.appendChild(bin);
   }
   if (bin.classList.contains("on")) return;
@@ -1450,7 +1450,15 @@ function chartHover(cv){
 }
 /* after a chart is redrawn, the readout stays on the same moment's place */
 function chartFresh(cv){ if (chOn === cv) chartRead(cv); }
-function clockAt(ms){ return new Date(ms).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"}); }
+/* one clock everywhere: the one Windows is set to */
+function clockAt(ms, ms3){ return new Date(ms).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit", fractionalSecondDigits:ms3 ? 3 : undefined}); }
+/* a moment of today as the engine writes it ("21:08:44", or with ".123"), in that same clock */
+function clockOf(hms){
+  var p = String(hms || "").split(":").map(Number);
+  if (p.length < 3 || p.some(isNaN)) return hms || "";
+  var d = new Date(); d.setHours(p[0], p[1], Math.floor(p[2]), Math.round((p[2] % 1) * 1000));
+  return clockAt(d.getTime(), p[2] % 1 > 0 || /\./.test(hms));
+}
 function drawLine(cv, vals, t, o){
   var box = cv.parentNode, W = parseFloat(cv.style.width) || box.clientWidth, H = box.clientHeight;
   if (!W || !H) return;
@@ -1469,7 +1477,7 @@ function drawLine(cv, vals, t, o){
   if (!o.fixS && o.withHi && a > 0 && hi < (S1 || S).lo) S1 = floorAt0(S1 || S);
   var Y = function(v){ return S1 ? scaleY(S, v) + (scaleY(S1, v) - scaleY(S, v)) * a : scaleY(S, v); };
   var ticks = (S1 || S).ticks;
-  g.font = "600 10px " + cssVar("--font");
+  g.font = "600 " + cssVar("--t-floor") + " " + cssVar("--font");
   /* the plot sits inside the canvas with room for every label, so nothing is cut */
   var lw = 0; ticks.forEach(function(v){ lw = Math.max(lw, g.measureText(msLabel(v)).width); });
   /* small, the plot runs edge to edge and down to the floor; open, it makes room for its labels */
@@ -1563,7 +1571,7 @@ function drawLine(cv, vals, t, o){
   }
   if (label && runs.length){
     /* one label per cluster: runs whose labels would touch are counted together */
-    G.font = "600 10px " + cssVar("--font");
+    G.font = "600 " + cssVar("--t-floor") + " " + cssVar("--font");
     var groups = [], word = function(n){ return n > 1 ? "timed out ×" + n : "timed out"; };
     runs.forEach(function(rn){
       var cx = (X(rn.from) + X(rn.to)) / 2, gp = groups[groups.length - 1];
@@ -1862,7 +1870,8 @@ function showNotes(ver){
   fetch("/notes.json").then(function(r){ return r.json(); }).then(function(d){
     showPanel("ovNotes");
     var rel = ((d && d.releases) || []).slice().sort(function(a, b){ return vcmp(a.v, b.v); });
-    if (!rel.length){ box.innerHTML = '<p class="fnote">No notes here yet. They arrive with the next version.</p>'; return; }
+    if (!rel.length){ box.innerHTML = '<p class="fnote">' + (d && d.unreachable ? "The notes could not be loaded: the download site did not answer. Open this again once you are online."
+                                                         : "No notes here yet. They arrive with the next version.") + '</p>'; return; }
     var want = ver || rel[0].v;
     box.innerHTML = '<div class="rels">' + rel.map(function(r){
       var mine = UPD && r.v === UPD.version, on = r.v === want;
@@ -2050,7 +2059,7 @@ function render(d){
   var rt = runFor(d.runtime), rl = $("runtime").textContent.length;
   $("runtime").textContent = rt;
   if (rt.length !== rl) hdrFit();
-  $("upd").textContent = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  $("upd").textContent = clockAt(Date.now());
   var lk = d.link || {};
   var lt = lk.type ? lk.type + (lk.type !== "Cable" && lk.signal >= 0 ? ", signal " + lk.signal + "%" : "") + (lk.vpn ? ", through a VPN" : "") : "-";
   if ($("linkTxt").textContent !== lt){ $("linkTxt").textContent = lt; hdrFit(); }
@@ -2198,10 +2207,14 @@ var TABWHY = {
 /* a page's head: what this check is and how it is doing, then what it sees right now */
 var PAGENAME = {dns:"Address Book", steam:"Steam Answers", spikes:"Spikes", link:"Connection", path:"Route", frames:"FPS", rig:"Your PC"};
 var pageNow = "dns";
+/* the screen's own head names it; under it a page says how it is doing, and
+   in Under The Hood, under its tabs, what the picked check is for */
 function thead(glyph, title, sub, right){
-  return '<div class="hph"><span class="hpic">' + ico(glyph, 24) + '</span><div class="hptx"><b>' + esc(PAGENAME[pageNow] || "") + '</b><p>' + esc(TABWHY[pageNow] || "") + '</p></div>' +
-    '<div class="tright">' + tabState() + (right || '') + '</div></div>' +
-    '<div class="hnow">' + (title ? '<b>' + title + '</b>' : '') + (sub ? '<span>' + sub + '</span>' : '') + '</div>';
+  var solo = ["path", "frames", "rig"].indexOf(pageNow) >= 0;
+  var now = '<div class="hnow">' + (title ? '<b>' + title + '</b>' : '') + (sub ? '<span>' + sub + '</span>' : '') + '</div>';
+  /* on a screen of its own, what it sees now and how it is doing share one line */
+  return '<div class="hph hsub' + (solo ? ' hsolo' : '') + '">' + (solo ? now : '<div class="hptx"><p>' + esc(TABWHY[pageNow] || "") + '</p></div>') +
+    '<div class="tright">' + tabState() + (right || '') + '</div></div>' + (solo ? '' : now);
 }
 /* one row of a tab: a mark, a name and its number on the first line, a line
    about it under that, and a bar if it has one. Rows stretch to fill the
@@ -2392,7 +2405,8 @@ function hoodPage(tab, d){
                unreachable:["No answer at all", "bad"], error:["It answered with a problem", "warn"]};
       html += nlist(rws.map(function(r){
         var v = M[r.state] || [r.state, "warn"];
-        return nrow({lvl:v[1], name:esc(r.name), val:r.ms >= 0 ? r.ms + "ms" : "-", ink:r.ms >= 0 ? msInk(r.ms) : "var(--dim)",
+        /* how long a web page took, not a ping: coloured only by whether it answered */
+        return nrow({lvl:v[1], name:esc(r.name), val:r.ms >= 0 ? r.ms + "ms" : "-", ink:v[1] === "ok" ? "var(--mute)" : v[1] === "bad" ? "var(--badInk)" : "var(--slowInk)",
           sub:esc(v[0]), subInk:v[1] === "ok" ? "" : v[1] === "bad" ? "var(--badInk)" : "var(--slowInk)"});
       }));
       html += verdict(okN === rws.length ? "ok" : "bad", esc(bl.verdict));
@@ -2402,10 +2416,10 @@ function hoodPage(tab, d){
   else if (tab === "path"){
     var pp = d.path || {}, main;
     if (!pp.host) main = thead(GLYPH.route, "", "Nothing is being followed right now.") +
-      tempty(GLYPH.route, "Follow The Route To Any Watch", "Pick a watch and every router between you and it shows here, checked once a second. The first one that starts losing checks is where the trouble is. An open watch's Each Step Live tab does the same.");
+      tempty(GLYPH.route, "Follow The Route To Any Watch", "Pick a watch and every router between you and it shows here, checked once a second. The first one that starts losing checks is where the trouble is. An open watch's Route tab does the same.");
     else if (pp.status === "discovering")
       main = thead(GLYPH.route, esc(cfgName(pp.host)), "Finding the routers on the way... " + (pp.hops ? pp.hops.length : 0) + " found") + skVerdict(true) + routeHops(10, true);
-    else main = thead(GLYPH.route, esc(cfgName(pp.host)), (pp.hops || []).length + " steps, each checked once a second") + renderPath(pp, true);
+    else main = thead(GLYPH.route, esc(cfgName(pp.host)), (pp.hops || []).length + ((pp.hops || []).length === 1 ? " step" : " steps") + ", each checked once a second") + renderPath(pp, true);
     /* the route's own screen picks its watch: every watch on the board, the one followed marked */
     html = '<div class="rtwrap"><div class="rtpick"><span class="splab">Follow The Route To</span><div class="rtws">' +
       d.targets.map(function(t){
@@ -2435,7 +2449,7 @@ function hoodPage(tab, d){
     var rg = d.rig || {}, ck = rg.checks || [];
     var bad = 0, warn = 0;
     ck.forEach(function(k){ if (k.state === "bad") bad++; else if (k.state === "warn") warn++; });
-    html = thead(GLYPH.chip, "", rg.updated ? ("The usual causes of stutter, checked at " + esc(rg.updated) + ".") : "The usual causes of stutter.",
+    html = thead(GLYPH.chip, "", rg.updated ? ("The usual causes of stutter, checked at " + esc(clockOf(rg.updated)) + ".") : "The usual causes of stutter.",
       '<button class="minibtn" onclick="rescanRig(this)">Rescan</button>');
     if (!ck.length) html += '<div class="tiles">' + ["Checked", "Problems", "Worth A Look"].map(function(x){ return '<div class="tile"><span>' + x + '</span><b><span class="sk skt" style="width:1em"></span></b></div>'; }).join("") + '</div>' +
       skRows(2, {val:true}) + skVerdict();
@@ -2447,14 +2461,14 @@ function hoodPage(tab, d){
       /* on its own screen each check has the room to say why, and exactly what to do */
       html += nlist(ck.map(function(k){
         var lvl = k.state === "bad" ? "bad" : k.state === "warn" ? "warn" : "ok";
-        var word = k.state === "bad" ? "Problem" : k.state === "warn" ? "Worth a look" : "Fine";
+        var word = k.state === "bad" ? "Problem" : k.state === "warn" ? "Worth A Look" : "Fine";
         return nrow({lvl:lvl, name:esc(titleCase(k.name)), sub:esc(k.value), val:word,
           ink:lvl === "ok" ? "var(--dim)" : lvl === "bad" ? "var(--badInk)" : "var(--slowInk)",
           extra:'<p class="rgwhy">' + esc(k.why || "") + '</p>' + rigSteps(k)});
       }), false, "rgcards");
-      html += verdict(bad ? "bad" : warn ? "warn" : "ok",
-        bad || warn ? "Each check says why, and exactly what to do. Nothing is changed for you."
-                    : "Nothing here is causing stutter.");
+      /* what to do with them, said plainly: not a verdict, so no colour and no mark */
+      html += bad || warn ? '<p class="fnote dim rgfoot">Each check says why, and exactly what to do. Nothing is changed for you.</p>'
+                          : verdict("ok", "Nothing here is causing stutter.");
     }
   }
 
@@ -2498,7 +2512,7 @@ function hoodPage(tab, d){
 /* Steam's own relays, ranked by your ping to each: part of Game Servers */
 function relaysHtml(d){
   var rl = d.relays || {}, best = rl.best || [], html = '<div class="sechead wrank">Steam\'s Routes For You, Best First' +
-    '<span class="wrsay">' + (rl.status === "scanning" ? "Measuring " + rl.scanned + " of " + rl.total + "..." : rl.updated ? "Measured at " + esc(rl.updated) + "." : "") + '</span>' +
+    '<span class="wrsay">' + (rl.status === "scanning" ? "Measuring " + rl.scanned + " of " + rl.total + "..." : rl.updated ? "Measured at " + esc(clockOf(rl.updated)) + "." : "") + '</span>' +
     '<button class="minibtn" onclick="rescanRelays(this)">Rescan</button></div>';
   if (rl.status === "scanning" || !best.length) return html + skRows(Math.min(rl.total || 20, best.length || 20), {val:true, meter:true, act:true}) + skVerdict();
   var worst = 20; best.forEach(function(r){ if (r.ms > worst) worst = r.ms; });
@@ -2636,7 +2650,7 @@ function addEventRow(item){
   if (top && top.dataset.same === same){
     var n = (+top.dataset.n || 1) + 1;
     top.dataset.n = n;
-    top.querySelector("time").textContent = ev.t;
+    top.querySelector("time").textContent = clockOf(ev.t);
     top.querySelector(".evn").textContent = "×" + n;
     evSeen(item);
     if (!item.silent) announce(ev, key);
@@ -2646,7 +2660,7 @@ function addEventRow(item){
   var nm = key && cfg[key] ? cfg[key].name : "";
   li.dataset.same = same; li.dataset.k = ev.k; li.dataset.id = ++evSeq;
   /* when, its kind's mark, what happened and what it means, how many times, and the way to its watch */
-  li.innerHTML = '<time class="evt">' + esc(ev.t) + '</time>' +
+  li.innerHTML = '<time class="evt">' + esc(clockOf(ev.t)) + '</time>' +
     '<span class="evk" aria-hidden="true">' + icon(ALERTMARK[eventKind(ev.m)] || (ev.k === "good" ? "nBack" : ev.k === "bad" ? "nDown" : "info"), 16) + '</span>' +
     '<div class="evb"><span class="msg">' + addrs(ev.m) + '</span><p class="evx">' + esc(explainEvent(ev.m)) + '</p></div>' +
     '<em class="evn"></em>' +
@@ -2682,7 +2696,7 @@ function paintEvents(){
   var tile = function(k, lab, sub){
     return '<div class="evstat ' + k + '"><span class="splab">' + lab + '</span><b>' + n[k] + '</b><small>' + sub + '</small></div>';
   };
-  $("evStats").innerHTML = tile("bad", "Problems", n.bad === 1 ? "A watch stopped answering." : "Times a watch stopped answering.") +
+  $("evStats").innerHTML = tile("bad", "Problems", n.bad === 1 ? "A missed check or a watch that stopped answering." : "Missed checks and watches that stopped answering.") +
     tile("good", "Recoveries", n.good === 1 ? "A watch came back." : "Times a watch came back.") +
     tile("info", "Other Changes", "Addresses and answers that changed.") +
     '<div class="evstat"><span class="splab">Watching For</span><b>' + esc($("runtime").textContent) + '</b><small>Since Nitpick started.</small></div>';
@@ -2786,8 +2800,8 @@ function buildBoxAlerts(){
   var box = $("boxAlertList"), say = $("bxSay"), list = order.map(function(k){ return cfg[k]; }).filter(Boolean);
   if (!list.length){ box.innerHTML = ""; say.innerHTML = '<p class="fnote dim">No watches yet.</p>'; return; }
   var quiet = list.filter(function(t){ return !boxAlerts(t.key); }).length;
-  say.innerHTML = '<p class="fnote dim">' + (quiet ? quiet + " of " + list.length + (quiet === 1 ? " watch is" : " watches are") + " kept quiet: no note and no sound, though the board and Live events still show everything."
-                                                  : "Every watch can alert you. Click one to keep it quiet; the board and Live events still show everything.") + '</p>' +
+  say.innerHTML = '<p class="fnote dim">' + (quiet ? quiet + " of " + list.length + (quiet === 1 ? " watch is" : " watches are") + " kept quiet: no note and no sound, though the board and Live Events still show everything."
+                                                  : "Every watch can alert you. Click one to keep it quiet; the board and Live Events still show everything.") + '</p>' +
     (quiet ? '<button class="minibtn" id="bxAll">Let Every Watch Alert You</button>' : '');
   box.innerHTML = list.map(function(t){
     var on = boxAlerts(t.key);
@@ -2963,42 +2977,30 @@ function saveOrder(){
           function(){ orderSavedAt = Date.now(); });
 }
 
-/* ============ removing a box, from its card ============
-   The question is asked inside the card itself: its content steps back and
-   the question comes up in its place. Yes, and the card leaves the board the
-   way any card leaves, while the others close the gap. */
-function askRemove(c, key){
-  if (c.classList.contains("asking")) return;
+/* ============ asking before anything that cannot be undone ============
+   One shape everywhere, the Quit window's: a window with the action as its
+   title, what it does in a sentence, the action in red and Cancel. extra:
+   more inside it, such as a list to choose from. Over another window it
+   layers as Edit does, with the way back on its title. */
+function confirmWin(title, text, yes, go, extra){
+  openDialog(title, '<p class="fnote">' + text + '</p>' + (extra || '') +
+    '<div class="actions"><button class="btn danger" id="cYes">' + esc(yes) + '</button><button class="btn" id="cNo">Cancel</button></div>');
+  $("cYes").addEventListener("click", function(){ this.disabled = true; go(); });
+  $("cNo").addEventListener("click", closeDialog);
+  try { $("cNo").focus({preventScroll:true}); } catch(e){}
+}
+/* removing one watch, from wherever it was asked */
+function askRemove(key){
   var t = cfg[key]; if (!t) return;
-  var ask = document.createElement("div"); ask.className = "ask"; ask.setAttribute("role", "alertdialog");
-  ask.innerHTML = '<div class="askq"><b>Remove ' + esc(t.name) + '?</b><small>It stops being tested, and its history goes with it. Nothing else is touched.</small></div>' +
-    '<div class="askb"><button class="btn danger" data-a="yes">Remove</button><button class="btn" data-a="no">Keep It</button></div>';
-  c.appendChild(ask); c.classList.add("asking");
-  var opt = {duration:MO.ms("--dur-enter"), easing:MO.tok("--ease-out"), fill:"backwards"};
-  ask.animate([{opacity:0, transform:"translate3d(0," + MO.px("--sink") + "px,0)"}, {opacity:1, transform:"none"}], opt);
-  var off = function(){
-    document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", key2, true);
-  };
-  var keep = function(){
-    off(); c.classList.remove("asking");
-    var a = ask.animate([{opacity:1}, {opacity:0}], {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"});
-    a.onfinish = function(){ ask.remove(); };
-  };
-  var away = function(ev){ if (!ask.contains(ev.target)) keep(); };
-  var key2 = function(ev){ if (ev.key === "Escape"){ ev.stopPropagation(); keep(); } };
-  setTimeout(function(){ document.addEventListener("pointerdown", away, true); document.addEventListener("keydown", key2, true); }, 0);
-  ask.querySelector('[data-a="no"]').addEventListener("click", keep);
-  ask.querySelector('[data-a="yes"]').addEventListener("click", function(){
-    off();
-    ask.querySelectorAll("button").forEach(function(b){ b.disabled = true; });
+  confirmWin("Remove " + t.name, "It stops being tested, and its history goes with it. Nothing else is touched.", "Remove", function(){
+    if (editingKey === key) closeEdit();
+    closeDialog();
     sfx("delete");
-    var list = boardList().filter(function(x){ return tkey(x.host, x.probe, x.port, x.dyn) !== key; });
-    api("/targets", {targets:list}).then(function(){
+    api("/targets", {targets:boardList().filter(function(x){ return tkey(x.host, x.probe, x.port, x.dyn) !== key; })}).then(function(){
       notifyConfirm("Removed " + t.name + ".", "Its history went with it. Nothing else was touched.", "trash");
       tick();
     });
   });
-  try { ask.querySelector('[data-a="no"]').focus({preventScroll:true}); } catch(e){}
 }
 
 /* ============ edit ============ */
@@ -3046,6 +3048,7 @@ function saveEdit(){
 }
 function deleteEdit(){
   if (!editingKey || editBusy) return;
+  return askRemove(editingKey);
   var was = editingKey;
   var list = boardList().filter(function(t){ return tkey(t.host, t.probe, t.port, t.dyn) !== was; });
   editBusy = true;
@@ -3191,7 +3194,7 @@ function itemRow(item, catName){
       : '<div class="aopts">' + opts.map(chip).join("") + '</div>';
   } else {
     h += '<button class="aadd' + (on ? " got" : "") + '"' + (ready ? "" : " disabled") + '>' +
-         (on ? "On the board" : "Add") + '</button>';
+         (on ? "On The Board" : "Add") + '</button>';
   }
   return h + '</div>';
 }
@@ -3224,7 +3227,7 @@ function wireRows(box, pairs){
    field narrows it further, and with nothing typed a category is simply
    everything in it. Each count says how many match what is typed. */
 function paintRegion(){
-  $("aRegion").querySelector("[data-val]").textContent = loc ? loc.name : "Your region";
+  $("aRegion").querySelector("[data-val]").textContent = loc ? loc.name : "Your Region";
   $("aRegion").classList.toggle("unset", !loc);
 }
 $("aRegion").addEventListener("click", function(){
@@ -3246,7 +3249,7 @@ function nearRow(s){
     (s.ms != null && s.ms >= 0 ? '<em class="acat">' + s.ms + 'ms</em>' : '') + '</div>' +
     '<div class="ah">' + addrs(s.host + (s.probe === "tcp" ? "  ·  TCP " + s.port : "  ·  ping")) + '</div>' +
     (s.note ? '<div class="anote">' + esc(s.note) + '</div>' : '') + '</div>' +
-    '<button class="aadd' + (on ? " got" : "") + '">' + (on ? "On the board" : "Add") + '</button></div>';
+    '<button class="aadd' + (on ? " got" : "") + '">' + (on ? "On The Board" : "Add") + '</button></div>';
 }
 function renderFind(){
   var q = $("aQ").value.trim().toLowerCase(), cats = $("aCats"), box = $("aResults"), hits = [], counts = {}, total = 0;
@@ -3263,7 +3266,7 @@ function renderFind(){
     });
   });
   cats.innerHTML = '<button class="acatb' + (browseCat === "all" ? " on" : "") + '" data-c="all">Everything<em>' + total + '</em></button>' +
-    (loc ? '<button class="acatb' + (browseCat === "near" ? " on" : "") + '" data-c="near">Near you<em>' + near.length + '</em></button>' : '') +
+    (loc ? '<button class="acatb' + (browseCat === "near" ? " on" : "") + '" data-c="near">Near You<em>' + near.length + '</em></button>' : '') +
     CATALOG.map(function(c){
       return '<button class="acatb' + (c.id === browseCat ? " on" : "") + '" data-c="' + c.id + '">' + esc(c.name) + '<em>' + counts[c.id] + '</em></button>';
     }).join("");
@@ -3301,7 +3304,7 @@ function renderHistory(){
     return '<div class="arow"><div class="atext"><div class="an">' + esc(a.name) + '<em class="acat">' + esc(groupWord(a.group)) + '</em></div>' +
       '<div class="ah">' + addrs((a.host || "found on this PC") + (a.probe === "tcp" ? "  ·  TCP " + a.port : "  ·  ping")) + '</div>' +
       '<div class="anote">First added ' + esc(when.toLocaleDateString("en-GB", {day:"numeric", month:"long", year:"numeric"})) + '</div></div>' +
-      '<button class="aadd' + (on ? " got" : "") + '" data-i="' + i + '">' + (on ? "On the board" : "Add again") + '</button></div>';
+      '<button class="aadd' + (on ? " got" : "") + '" data-i="' + i + '">' + (on ? "On The Board" : "Add Again") + '</button></div>';
   }).join("");
   box.querySelectorAll(".aadd:not(.got)").forEach(function(b){
     b.addEventListener("click", function(){
@@ -3332,7 +3335,7 @@ function setAddPane(p, instant){
   if (p === "history") setTimeout(function(){ $("aHq").focus(); }, 40);
 }
 function paintPreview(){
-  var host = $("aHost").value.trim(), name = $("aName").value.trim() || host || "Your new watch", tcp = $("aProbe").value === "tcp";
+  var host = $("aHost").value.trim(), name = $("aName").value.trim() || host || "Your New Watch", tcp = $("aProbe").value === "tcp";
   var hi = parseInt($("aHigh").value, 10) || 300;
   $("aPrev").innerHTML = '<div class="card pcard k-idle"><div class="top"><div class="who"><div class="nmrow"><div class="nm">' + esc(name) + '</div></div>' +
       '<div class="addr"><span class="ip">' + esc(host || "its address") + '</span></div>' +
@@ -4058,7 +4061,7 @@ function loadHistory(){
     .then(function(r){ return r.json(); })
     .then(function(h){ if (detailKey !== key) return; detailHist = h.values || []; detailN = h.n || 0; if (!detailGrow) drawDetail(); }).catch(function(){});
 }
-var ROUTETITLE = "The Route";
+var ROUTETITLE = "Traceroute";
 function runTrace(){
   var t = cfg[detailKey]; if (!t) return;
   var host = t.host, dest = t.name;
@@ -4177,7 +4180,7 @@ function termLines(t, x, rows){
       else if (k === "name") l = "Ping request could not find host " + esc(t.host) + ". Please check the name and try again.";
       else l = "General failure.";
     }
-    out.push('<span class="' + (r.ms < 0 ? "tl" : "") + '" data-t="' + esc(r.t) + '" title="sent at ' + esc(r.t) + '">' + l + '</span>');
+    out.push('<span class="' + (r.ms < 0 ? "tl" : "") + '" data-t="' + esc(r.t) + '" title="sent at ' + esc(clockOf(r.t)) + '">' + l + '</span>');
   });
   var ok = rows.filter(function(r){ return r.ms >= 0; }).map(function(r){ return r.ms; });
   var lost = rows.length - ok.length;
@@ -4353,7 +4356,7 @@ function bumpNotice(who){
    Opening one on top of another remembers what was underneath, so closing the
    top one goes back to it instead of dumping you on the dashboard. */
 var panels = [];
-var PANELNAME = { ovEvents:"Live Events", ovRoute:"Route", ovFps:"FPS", ovRig:"Your PC", ovSet:"Settings", ovAbout:"About", ovNotes:"Release Notes", ovWatches:"Watches", ovFrames:"Frametimes", ovReport:"Session Report",
+var PANELNAME = { ovEvents:"Live Events", ovRoute:"Route", ovFps:"FPS", ovRig:"Your PC", ovSet:"Settings", ovAbout:"About", ovNotes:"What's New", ovWatches:"Watches", ovFrames:"Frametimes", ovReport:"Session Report",
                   ovAdd:"Add Something To Watch", ovEdit:"Edit", ovSpeed:"Speed Test", ovHood:"Under The Hood" };
 function panelLabel(id){
   if (id === "ovTool") return $("tTitle").textContent || "back";
@@ -4421,7 +4424,12 @@ function moOf(id){
 function boxOf(id){
   var m = moOf(id);
   if (id === "ovDetail") return {l:parseFloat(m.style.left), t:parseFloat(m.style.top), w:m.offsetWidth, h:m.offsetHeight};
-  return {l:m.offsetLeft, t:m.offsetTop, w:m.offsetWidth, h:m.offsetHeight};
+  return moBox(m);
+}
+/* a window's box on the screen: its layer starts below the window's bar, so its place within that is not enough */
+function moBox(m){
+  var o = m.offsetParent;
+  return {l:m.offsetLeft + (o ? o.offsetLeft : 0), t:m.offsetTop + (o ? o.offsetTop : 0), w:m.offsetWidth, h:m.offsetHeight};
 }
 function sheetPlace(r){
   sheet.style.left = r.l + "px"; sheet.style.top = r.t + "px"; sheet.style.width = r.w + "px"; sheet.style.height = r.h + "px";
@@ -4432,7 +4440,7 @@ function sheetNow(){ return {l:sheet.offsetLeft, t:sheet.offsetTop, w:sheet.offs
 function clipToSheet(){
   var s = sheet.getBoundingClientRect(), R = getComputedStyle(sheet).borderTopLeftRadius;
   document.querySelectorAll(".ov.show:not(.lift) > .mo").forEach(function(m){
-    var r = {l:m.offsetLeft, t:m.offsetTop, w:m.offsetWidth, h:m.offsetHeight};
+    var r = moBox(m);
     m.style.clipPath = "inset(" + Math.max(0, s.top - r.t) + "px " + Math.max(0, r.l + r.w - s.right) + "px " +
       Math.max(0, r.t + r.h - s.bottom) + "px " + Math.max(0, s.left - r.l) + "px round " + R + ")";
   });
@@ -4551,6 +4559,25 @@ function scrim(on){ document.body.classList.toggle("modal", on); }
    element, put into the app's layout in the board's place. */
 var SCREENS = ["ovEvents", "ovSpeed", "ovTool", "ovHood", "ovRoute", "ovFps", "ovRig"];
 var SCREENITEM = {ovEvents:"events", ovSpeed:"speed", ovHood:"hood", ovRoute:"route", ovFps:"fps", ovRig:"rig"};
+/* one head for every screen: its sidebar icon, its name and what it is for,
+   then its own controls at the right. Its tabs, if it has any, sit under it. */
+function screenHead(id, item){
+  var h = $(id).querySelector(".mo > h2"), ri = document.querySelector('#rail .ri[data-a="' + item + '"]');
+  if (!h || !ri) return;
+  var tx = h.querySelector(".shtx"), pic = h.querySelector(".shpic");
+  if (!tx){
+    var t = h.querySelector(".ttl");
+    pic = document.createElement("span"); pic.className = "hpic shpic"; pic.setAttribute("aria-hidden", "true");
+    tx = document.createElement("div"); tx.className = "hptx shtx";
+    h.insertBefore(pic, t); h.insertBefore(tx, t);
+    var nm = document.createElement("div"); nm.className = "shname"; tx.appendChild(nm); nm.appendChild(t);
+    h.querySelectorAll(":scope > .wcount, :scope > .evsess").forEach(function(x){ nm.appendChild(x); });
+    tx.insertAdjacentHTML("beforeend", '<p class="shwhy"></p>');
+  }
+  var ic = ri.querySelector("svg.ic"), cp = ic ? ic.cloneNode(true) : null;
+  if (cp){ cp.setAttribute("width", "24"); cp.setAttribute("height", "24"); pic.innerHTML = ""; pic.appendChild(cp); }
+  tx.querySelector(".shwhy").textContent = ri.dataset.lead || "";
+}
 var screenId = "", screenTool = "", screenSpot = {};
 function screenMark(a){
   document.querySelectorAll("#rail .ri[data-a]").forEach(function(b){ b.classList.toggle("on", b.dataset.a === a); });
@@ -4801,6 +4828,7 @@ function closeTopPanel(){
    open watch opens, so the window never changes size, only what is in it */
 function openTool(title, html, h, kind, head, size){
   screenTool = kind || "";
+  screenHead("ovTool", screenTool);
   var b = $("tBody"), open = topPanel() === "ovTool", mo = $("ovTool").querySelector(".mo");
   mo.dataset.kind = kind || "";
   $("tHead").innerHTML = head || "";
@@ -4977,7 +5005,7 @@ function mtuClick(ev){
    list of programs, every program a row that opens to show its connections.
    What you play starts open; everything else starts folded, there when it is
    wanted. One column where the room is narrow, what you play first. */
-var CONNTITLE = "Programs Using Your Internet", connOpen = {};
+var CONNTITLE = "What's Online", connOpen = {};
 var CONNSIDES = [["play", "Games And Game Services", "Your games, and the launchers, stores and voice chat around them."],
                  ["rest", "Everything Else On This PC", "Windows, your browser and every other program."]];
 var CONNKIND = {game:"Game", service:"Game service"};
@@ -5077,8 +5105,8 @@ function addConn(ip, port){
    around the world with the ping to each. Live while the window is open:
    asked again a few seconds after each answer lands. Closed, nothing is
    asked at all. */
-var MTUTITLE = "Packet Size Test";
-var WORLDTITLE = "Game Servers Worldwide", worldTimer = 0, WORLDEVERY = 4000;
+var MTUTITLE = "Packet Size";
+var WORLDTITLE = "Game Servers", worldTimer = 0, WORLDEVERY = 4000;
 var CONTINENT = [
   ["Europe", /England|France|Germany|Netherlands|Spain|Sweden|Poland|Austria|Finland|Italy|Romania|Czech|Denmark|Ireland|Portugal|Norway|Switzerland|Belgium/],
   ["North America", /Georgia|Illinois|Texas|California|Washington|Virginia|New York|Oklahoma|Florida|Canada/],
@@ -5144,7 +5172,7 @@ function renderWorld(w){
   /* quickest first within each state, so the board reads top to bottom */
   var sorted = rows.slice().sort(function(a, b){ return (a.ms < 0) - (b.ms < 0) || a.ms - b.ms; });
   var html = '<div class="wohead">' + verdict(level, esc(say)).replace('class="tverd', 'class="tverd top') +
-    '<p class="wlive">' + WORLDLIVE + 'Last asked at ' + esc(w.updated) + '.</p></div>' +
+    '<p class="wlive">' + WORLDLIVE + 'Last asked at ' + esc(clockOf(w.updated)) + '.</p></div>' +
     '<div class="wgrid">' + sorted.map(function(r){
       var lvl = r.ms < 0 ? "bad" : r.ms < 120 ? "ok" : r.ms < 260 ? "warn" : "bad";
       return '<div class="wsvc ' + lvl + '"><span class="wlogo">' + brandMark(window.BRANDOF && BRANDOF[r.name], r.name, 34) + '</span>' +
@@ -5163,8 +5191,8 @@ function renderWorld(w){
    on any hour reads it out: its average, its worst, what was lost and how
    many checks that was. h is the map, or null while it loads: the page is
    the same page then, with nothing in it, so nothing moves when it lands. */
-var HEATTITLE = "Your Last 24 Hours", heatData = null;
-function hhmm(h){ return (h < 10 ? "0" : "") + h + ":00"; }
+var HEATTITLE = "Last 24 Hours", heatData = null;
+function hhmm(h){ var d = new Date(); d.setHours(h, 0, 0, 0); return d.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}); }
 /* how an hour went for one watch: fast, slow, bad, or nothing measured */
 function hourKind(c, high){
   if (!c || !c.n) return "";
@@ -5265,54 +5293,19 @@ function openHeat(){
   }).catch(function(){});
 }
 /* ============ stopping ============ */
-/* asked at the top of the window, rather than a dialog appearing over the app */
 function askReset(){
-  ask("Reset the stats for all " + order.length + " watches?",
-         [{label:"Reset Stats", value:true, go:true}, {label:"Leave Them", value:false}],
-         STATSGONE)
-    .then(function(yes){ if (yes) resetStats(); });
+  if (!order.length) return;
+  confirmWin("Reset Stats", "For all " + order.length + (order.length === 1 ? " watch: " : " watches: ") + STATSGONE, "Reset Stats",
+             function(){ closeDialog(); burnReset(); });
+  setTimeout(function(){ if (topPanel() === "ovDlg") Burn.prepare(burnBoxes()); }, MO.ms("--dur-quick"));
 }
 
 var STATSGONE = "Every average, best, worst, spike count, loss figure and graph goes back to zero, and the last 24 hours start again. Your watches and their order stay exactly as they are.";
-/* ---- reset stats, from the header ----
-   Nothing happens on the icon itself: a small box opens right under the
-   pointer saying what a reset does, with the button that does it. Confirmed,
-   every box freezes and burns at once; once the fire has left the right edge
-   and a beat has passed, the new readings slide in from that edge, every box
-   back on the one-minute zoom it started on. */
-var REVEAL = 2500, rsAsk = null;
-function askResetHere(ev){
-  if (rsAsk){ rsAsk.close(); return; }
-  var box = document.createElement("div"); box.className = "rsask"; box.setAttribute("role", "alertdialog");
-  box.innerHTML = '<div class="askq"><b>Reset the stats of every watch?</b><small>Every average, best, worst, spike count, loss figure and chart starts again from zero, and every chart goes back to showing the last minute. Your watches and their order stay as they are.</small></div>' +
-    '<button class="btn primary" type="button">Reset Stats</button>';
-  document.body.appendChild(box);
-  /* from the keyboard there is no pointer: under the icon instead */
-  var br = $("bReset").getBoundingClientRect(), px = ev.detail ? ev.clientX : br.left + br.width / 2, py = ev.detail ? ev.clientY : br.bottom;
-  var edge = MO.px("--sp-8"), w = box.offsetWidth, h = box.offsetHeight;
-  var x = Math.max(edge, Math.min(window.innerWidth - w - edge, px - w / 2));
-  var y = Math.max(edge, Math.min(window.innerHeight - h - edge, py + MO.px("--sp-8")));
-  box.style.left = x + "px"; box.style.top = y + "px";
-  if (!MO.still()) box.animate([{opacity:0, transform:"translate3d(0," + (-MO.px("--sink")) + "px,0)"}, {opacity:1, transform:"none"}],
-                               {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
-  var me = {close:function(){
-    if (rsAsk !== me) return;
-    rsAsk = null;
-    document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", key, true);
-    $("bReset").classList.remove("on");
-    if (MO.still()){ box.remove(); return; }
-    box.animate([{opacity:1}, {opacity:0}], {duration:MO.ms("--dur-quick-exit"), easing:MO.tok("--ease-in"), fill:"forwards"}).onfinish = function(){ box.remove(); };
-  }};
-  var away = function(e2){ if (!box.contains(e2.target) && !$("bReset").contains(e2.target)) me.close(); };
-  var key = function(e2){ if (e2.key === "Escape"){ e2.stopPropagation(); me.close(); } };
-  rsAsk = me;
-  $("bReset").classList.add("on");
-  setTimeout(function(){ document.addEventListener("pointerdown", away, true); document.addEventListener("keydown", key, true); }, 0);
-  var go = box.querySelector("button");
-  go.addEventListener("click", function(){ me.close(); burnReset(); });
-  setTimeout(function(){ if (rsAsk === me) Burn.prepare(burnBoxes()); }, MO.ms("--dur-quick"));
-  try { go.focus({preventScroll:true}); } catch(e){}
-}
+/* ---- reset stats ----
+   Confirmed, every box freezes and burns at once; once the fire has left the
+   right edge and a beat has passed, the new readings slide in from that edge,
+   every box back on the one-minute zoom it started on. */
+var REVEAL = 2500;
 var burning = false;
 /* each box's chart as it is drawn now */
 function burnBoxes(){
@@ -5383,31 +5376,33 @@ function buildDanger(){
   var box = $("dangerList");
   box.innerHTML = DANGER.map(function(d){
     return '<div class="drow" data-d="' + d.id + '"><div class="dhead"><div class="dtx"><b>' + esc(d.title) + '</b><small>' + esc(d.say) + '</small></div>' +
-      '<button class="btn danger dgo">' + esc(d.title) + '</button></div><div class="dask"><div class="daski"></div></div></div>';
+      '<button class="btn danger dgo">' + esc(d.title) + '</button></div></div>';
   }).join("");
   box.querySelectorAll(".drow").forEach(function(row){
     var d = DANGER.filter(function(x){ return x.id === row.dataset.d; })[0];
-    row.querySelector(".dgo").addEventListener("click", function(){ openDanger(row, d); });
+    row.querySelector(".dgo").addEventListener("click", function(){ openDanger(d); });
   });
 }
-function openDanger(row, d){
-  $("dangerList").querySelectorAll(".drow.open").forEach(function(r){ if (r !== row) r.classList.remove("open"); });
-  var inner = row.querySelector(".daski"), sel = [];
+function openDanger(d){
+  if (!order.length) return;
+  if (!d.pick) return confirmWin(d.title, d.gone([]), d.go, function(){ d.act([]).then(closeDialog, closeDialog); });
+  var sel = [];
+  confirmWin(d.title, d.gone(sel), d.go, function(){ d.act(sel.slice()).then(closeDialog, closeDialog); }, '<div class="dpickwrap"></div>');
   var paint = function(){
     var list = order.map(function(k){ return cfg[k]; }).filter(Boolean);
-    var every = sel.length && sel.length === list.length;
-    inner.innerHTML = (d.pick ? '<button class="dbox dall' + (every ? " on" : "") + '" role="checkbox" aria-checked="' + !!every + '"><i class="dtick">' + ico(GLYPH.check, 12) + '</i><span>Select all ' + list.length + '</span></button>' +
+    var every = sel.length && sel.length === list.length, body = $("gBody");
+    body.querySelector(".dpickwrap").innerHTML =
+      '<button class="dbox dall' + (every ? " on" : "") + '" role="checkbox" aria-checked="' + !!every + '"><i class="dtick">' + ico(GLYPH.check, 12) + '</i><span>Select All ' + list.length + '</span></button>' +
       '<div class="dpick">' + list.map(function(t){
         var on = sel.some(function(x){ return x.key === t.key; });
         return '<button class="dbox' + (on ? " on" : "") + '" data-k="' + esc(t.key) + '" role="checkbox" aria-checked="' + on + '"><i class="dtick">' + ico(GLYPH.check, 12) + '</i><span>' + esc(t.name) + '</span><em>' + esc(t.host || "finding its address") + '</em></button>';
-      }).join("") + '</div>' : '') +
-      '<p class="dgone">' + esc(d.gone(sel)) + '</p>' +
-      '<div class="dbtns"><button class="btn danger dyes"' + (d.pick && !sel.length ? " disabled" : "") + '>' +
-        esc(d.pick ? (sel.length ? d.go + " " + sel.length + (sel.length === 1 ? " watch" : " watches") : d.go) : d.go) + '</button>' +
-      '<button class="btn dno">Keep Everything</button></div>';
-    var all = inner.querySelector(".dall");
-    if (all) all.addEventListener("click", function(){ sel = every ? [] : list.slice(); paint(); });
-    inner.querySelectorAll(".dbox[data-k]").forEach(function(b){
+      }).join("") + '</div>';
+    body.querySelector(".fnote").textContent = d.gone(sel);
+    var yes = $("cYes");
+    yes.disabled = !sel.length;
+    yes.textContent = sel.length ? d.go + " " + sel.length + (sel.length === 1 ? " Watch" : " Watches") : d.go;
+    body.querySelector(".dall").addEventListener("click", function(){ sel = every ? [] : list.slice(); paint(); });
+    body.querySelectorAll(".dbox[data-k]").forEach(function(b){
       b.addEventListener("click", function(){
         var t = cfg[b.dataset.k]; if (!t) return;
         var i = -1; sel.forEach(function(x, j){ if (x.key === t.key) i = j; });
@@ -5415,25 +5410,13 @@ function openDanger(row, d){
         paint();
       });
     });
-    inner.querySelector(".dno").addEventListener("click", function(){ row.classList.remove("open"); });
-    inner.querySelector(".dyes").addEventListener("click", function(){
-      var b = this; b.disabled = true;
-      d.act(sel.slice()).then(function(){ row.classList.remove("open"); });
-    });
   };
   paint();
-  row.classList.add("open");
 }
 
 var quitting = false;
 function askQuit(){
-  openDialog("Quit Nitpick",
-    '<p class="fnote">This stops the background engine and closes this window. ' +
-    'Nothing keeps running afterwards.</p>' +
-    '<div class="actions"><button class="btn danger" id="qYes">Quit Nitpick</button>' +
-    '<button class="btn" id="qNo">Cancel</button></div>');
-  $("qYes").addEventListener("click", doQuit);
-  $("qNo").addEventListener("click", closeDialog);
+  confirmWin("Quit Nitpick", "This stops the background engine and closes this window. Nothing keeps running afterwards.", "Quit Nitpick", doQuit);
 }
 function doQuit(){
   quitting = true;
@@ -5506,27 +5489,8 @@ $("wList").addEventListener("click", function(ev){
   var k = r.dataset.k;
   if (ev.target.closest(".wbell")){ setBoxAlerts(k, !boxAlerts(k)); paintWatches(); }
   else if (ev.target.closest(".wedit")) openEdit(k);
-  else if (ev.target.closest(".wrm")) askRemoveRow(r, k);
+  else if (ev.target.closest(".wrm")) askRemove(k);
 });
-/* removing, asked in the row itself */
-function askRemoveRow(r, key){
-  var t = cfg[key]; if (!t) return;
-  r.classList.add("asking");
-  var q = document.createElement("div"); q.className = "wask";
-  q.innerHTML = '<span>Remove <b>' + esc(t.name) + '</b>? Its history goes with it.</span>' +
-    '<button class="btn danger" data-a="yes">Remove</button><button class="btn" data-a="no">Keep It</button>';
-  r.appendChild(q);
-  if (!MO.still()) q.animate([{opacity:0}, {opacity:1}], {duration:MO.ms("--dur-quick"), easing:MO.tok("--ease-out")});
-  q.querySelector('[data-a="no"]').addEventListener("click", function(){ q.remove(); r.classList.remove("asking"); });
-  q.querySelector('[data-a="yes"]').addEventListener("click", function(){
-    q.querySelectorAll("button").forEach(function(b){ b.disabled = true; });
-    sfx("delete");
-    api("/targets", {targets:boardList().filter(function(x){ return tkey(x.host, x.probe, x.port, x.dyn) !== key; })}).then(function(){
-      notifyConfirm("Removed " + t.name + ".", "Its history went with it. Nothing else was touched.", "trash");
-      tick();
-    });
-  });
-}
 /* dragging a row by its handle: the others slide out of its way, and letting
    go puts the board in that order */
 $("wList").addEventListener("pointerdown", function(ev){
@@ -5619,7 +5583,7 @@ function engineOffline(off){
 }
 $("bPause").addEventListener("click", clickPause);
 $("bZoom").addEventListener("click", askZoomHere);
-$("bReset").addEventListener("click", askResetHere);
+$("bReset").addEventListener("click", askReset);
 $("bMute").addEventListener("click", function(){ setMute(!muted); if ($("ovSet").classList.contains("show")) buildAlerts(); });
 $("bAdd").addEventListener("click", function(){ if (boxRoom()) openAdd(); else notify("The board is full.", "info", BOARDFULL, null, "nFull"); });
 function paintPin(){
@@ -5825,7 +5789,7 @@ $("tabs").addEventListener("click", function(ev){
 $("dClose").addEventListener("click", function(){ closeDetail(); });
 $("dEdit").addEventListener("click", function(ev){ ev.stopPropagation(); dMenuClose(); if (detailKey) openEdit(detailKey); });
 $("dBell").addEventListener("click", function(ev){ ev.stopPropagation(); if (detailKey) setBoxAlerts(detailKey, !boxAlerts(detailKey)); });
-$("dRm").addEventListener("click", function(ev){ ev.stopPropagation(); dMenuClose(); if (detailKey && els[detailKey]) askRemove(els[detailKey].card, detailKey); }); $("eClose").addEventListener("click", closeEdit); $("eCancel").addEventListener("click", closeEdit);
+$("dRm").addEventListener("click", function(ev){ ev.stopPropagation(); dMenuClose(); if (detailKey) askRemove(detailKey); }); $("eClose").addEventListener("click", closeEdit); $("eCancel").addEventListener("click", closeEdit);
 $("eSave").addEventListener("click", saveEdit); $("eDelete").addEventListener("click", deleteEdit);
 $("tClose").addEventListener("click", closeTool);
 $("spClose").addEventListener("click", function(){ closeSpeed(); });
@@ -5871,6 +5835,7 @@ window.addEventListener("resize", function(){ whenSized("layout", function(){ Ob
 window.addEventListener("resize", function(){ whenSized("poster", bakePoster); });
 
 fillIcons(); enhanceNumbers(); enhanceSelects(); shapeModals(); fitScrolls(); scrollFades(); tips(); watchSheet();
+Object.keys(SCREENITEM).forEach(function(id){ screenHead(id, SCREENITEM[id]); });
 loadSfx();
 document.documentElement.dataset.theme = "dark";
 try { ["nit.theme", "nit.down", "nit.idleorb", "nit.still", "nit.motion"].forEach(function(k){ localStorage.removeItem(k); }); } catch(e){}

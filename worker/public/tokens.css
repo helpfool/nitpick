@@ -181,11 +181,15 @@
   --t-metric-size:13px;
   --t-metric-weight:400; --t-metric-line:1.4; --t-metric-track:0em;
 
-  --t-label-size:11px;
-  --t-label-weight:500; --t-label-line:1.2; --t-label-track:.09em;
+  /* a heading inside a window, a form label, a column's or a tile's name: Title Case, never capitals */
+  --t-label-size:13px;
+  --t-label-weight:600; --t-label-line:1.3; --t-label-track:0em;
 
-  --t-label-micro-size:10px;
-  --t-label-micro-weight:600; --t-label-micro-line:1.2; --t-label-micro-track:.16em;
+  /* the one capitalised role, and only on a status chip */
+  --t-label-micro-size:11px;
+  --t-label-micro-weight:600; --t-label-micro-line:1.2; --t-label-micro-track:.12em;
+
+  --t-floor:11px;                   /* nothing renders smaller, whatever a face's correction does */
 }
 
 /* Colour tokens, three layers.
