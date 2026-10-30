@@ -920,6 +920,18 @@ function cardRects(){
   });
   return m;
 }
+/* no watches at all: what the board is for, and the two ways to fill it */
+function boardEmpty(on){
+  var e = $("bEmpty");
+  if (!on){ if (e) e.remove(); return; }
+  if (e) return;
+  e = document.createElement("div"); e.className = "tempty bempty"; e.id = "bEmpty";
+  e.innerHTML = icon("grid", 32) + '<b>No Watches Yet</b><p>The board shows every address you watch, each tested every second. Add one yourself, or answer the welcome\'s questions again and Nitpick suggests the ones for what you play.</p>' +
+    '<div class="actions"><button class="btn primary" id="beAdd">Add A Watch</button><button class="btn" id="beSetup">Run Setup Again</button></div>';
+  $("cards").appendChild(e);
+  $("beAdd").addEventListener("click", function(){ openAdd(); });
+  $("beSetup").addEventListener("click", function(){ openWelcome(true); });
+}
 function build(list){
   if (detailKey) closeDetail(true);
   dropPoster();
@@ -945,6 +957,7 @@ function build(list){
               {duration:MO.ms("--dur-exit"), easing:MO.tok("--ease-in"), fill:"forwards"}).onfinish = function(){ c.remove(); };
   });
   list.forEach(function(t){ wrap.appendChild(els[t.key].card); });
+  boardEmpty(!list.length);
   layout(list.length);
   var after = cardRects();
   var wait0 = gone.length ? MO.ms("--dur-exit") * parseFloat(MO.tok("--overlap")) : 0;
@@ -2059,7 +2072,9 @@ function render(d){
   var rt = runFor(d.runtime), rl = $("runtime").textContent.length;
   $("runtime").textContent = rt;
   if (rt.length !== rl) hdrFit();
-  $("upd").textContent = clockAt(Date.now());
+  /* paused, it keeps the last moment anything moved, or says paused when it never saw one */
+  if (!showPaused) $("upd").textContent = clockAt(Date.now());
+  else if ($("upd").textContent === "-") $("upd").textContent = "Paused";
   var lk = d.link || {};
   var lt = lk.type ? lk.type + (lk.type !== "Cable" && lk.signal >= 0 ? ", signal " + lk.signal + "%" : "") + (lk.vpn ? ", through a VPN" : "") : "-";
   if ($("linkTxt").textContent !== lt){ $("linkTxt").textContent = lt; hdrFit(); }
@@ -2068,7 +2083,18 @@ function render(d){
   queueEvents(d.events);
   /* before the pause: a paused board still hears of a new version */
   if (d.update) paintUpdate(d.update);
-  if (showPaused) return;
+  if (showPaused){
+    d.targets.forEach(function(t){
+      var e = els[t.key]; if (!e || e.nm.textContent === t.name) return;
+      e.nm.textContent = t.name; e.ip.textContent = t.host; e.grp.textContent = t.group;
+      e.pr.textContent = t.probe === "tcp" ? ("TCP " + t.port) : "PING";
+      e.badge.lastChild.textContent = "PAUSED";
+      /* what it last saw, frozen */
+      e.now.textContent = t.now === null ? "--" : msNum(t.now);
+      e.buf = (t.history || []).slice(); e.lastSample = t.n; paintLine(e, 0);
+    });
+    return;
+  }
 
 
   watchFrameState(d.frames);
@@ -2153,6 +2179,7 @@ function paintPause(p){
   iconLabel(btn, waitingResume ? "Resuming..." : p ? "Resume testing" : "Pause testing");
   document.body.classList.toggle("paused", !!p);
 }
+$("pbGo").addEventListener("click", function(){ if (uiPaused || (lastData && lastData.paused)){ uiPaused = true; clickPause(); } });
 function clickPause(){
   if (waitingResume) return;
   if (uiPaused){
@@ -2415,13 +2442,18 @@ function hoodPage(tab, d){
 
   else if (tab === "path"){
     var pp = d.path || {}, main;
-    if (!pp.host) main = thead(GLYPH.route, "", "Nothing is being followed right now.") +
+    if (!d.targets.length) main = thead(GLYPH.route, "", "There are no watches to follow.") +
+      tempty(GLYPH.route, "No Watches Yet", "Add a watch to the board and every router between you and it shows here, checked once a second.")
+        .replace("</p></div>", '</p><div class="actions"><button class="btn primary" onclick="openAdd()">Add A Watch</button></div></div>');
+    else if (!pp.host) main = thead(GLYPH.route, "", "Nothing is being followed right now.") +
       tempty(GLYPH.route, "Follow The Route To Any Watch", "Pick a watch and every router between you and it shows here, checked once a second. The first one that starts losing checks is where the trouble is. An open watch's Route tab does the same.");
     else if (pp.status === "discovering")
       main = thead(GLYPH.route, esc(cfgName(pp.host)), "Finding the routers on the way... " + (pp.hops ? pp.hops.length : 0) + " found") + skVerdict(true) + routeHops(10, true);
     else main = thead(GLYPH.route, esc(cfgName(pp.host)), (pp.hops || []).length + ((pp.hops || []).length === 1 ? " step" : " steps") + ", each checked once a second") + renderPath(pp, true);
     /* the route's own screen picks its watch: every watch on the board, the one followed marked */
-    html = '<div class="rtwrap"><div class="rtpick"><span class="splab">Follow The Route To</span><div class="rtws">' +
+    /* nothing to pick from: no list, only the way to add one */
+    if (!d.targets.length) html = main;
+    else html = '<div class="rtwrap"><div class="rtpick"><span class="splab">Follow The Route To</span><div class="rtws">' +
       d.targets.map(function(t){
         return '<button class="rtw' + (t.host === pp.host ? " on" : "") + '" type="button" data-host="' + esc(t.host) + '" aria-pressed="' + (t.host === pp.host) + '">' +
           '<b>' + esc(t.name) + '</b><small>' + esc(t.host) + '</small></button>';
@@ -2572,8 +2604,11 @@ function routeStory(hops, dest, live){
 function routeRows(hops, dest, live){
   var top = 1;
   hops.forEach(function(h){ var v = live ? h.avg : h.avg; if (v > top) top = v; });
-  return '<ol class="route' + (live ? " live" : "") + '">' + hops.map(function(h){
+  var head = '<li class="hop hhead" aria-hidden="true"><span></span><span>Step</span><span>There And Back</span>' +
+    (live ? '<span>Last Minute</span>' : '') + '<span>Lost</span></li>';
+  return '<ol class="route' + (live ? " live" : "") + '">' + head + hops.map(function(h){
     var dead = h.ip === "*", ms = h.avg, loss = h.loss || 0;
+    /* answered, but in under a millisecond: the bar shows the least, not nothing */
     var lvl = dead ? "idle" : loss >= 10 ? "bad" : loss > 0 ? "warn" : "ok";
     var sub = dead ? "" : '<span class="copy cp" title="Click to copy">' + esc(h.ip) + '</span>' + (h.who && !h.reached ? '' : h.who ? ' · ' + esc(h.who) : '');
     var hist = "";
@@ -2588,10 +2623,10 @@ function routeRows(hops, dest, live){
       '<span class="node">' + h.ttl + '</span>' +
       '<span class="hname"><b>' + esc(hopLabel(h, hops, dest)) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' +
       (dead ? '<span class="htime dim">no answer</span>' :
-        '<span class="htime">' + meter(ms > 0 ? ms / top * 100 : 2, ms > 0 ? msFill(ms) : "var(--ctl)", true) +
-        '<b style="color:' + (ms > 0 ? msInk(ms) : "var(--dim)") + '">' + (ms > 0 ? ms + "ms" : "--") + '</b></span>') +
+        '<span class="htime">' + meter(ms > 0 ? ms / top * 100 : 2, msFill(Math.max(ms, 0)), true) +
+        '<b style="color:' + (ms > 0 ? msInk(ms) : "var(--fastInk)") + '">' + (ms > 0 ? ms + "ms" : "<1ms") + '</b></span>') +
       (live ? hist : '') +
-      '<span class="hloss ' + lvl + '">' + (dead ? "" : loss ? loss + "% lost" : "") + '</span>' +
+      '<span class="hloss ' + lvl + '">' + (dead ? "" : loss ? loss + "%" : "0%") + '</span>' +
     '</li>';
   }).join("") + '</ol>';
 }
@@ -3539,7 +3574,8 @@ function barH(){ return parseFloat(getComputedStyle(document.documentElement).ge
 function roomH(){ return window.innerHeight - barH() - MO.px("--sp-32"); }
 function detailRect(){
   var gap = MO.px("--sp-32"), top = barH();
-  var W = Math.min(1040, window.innerWidth - gap * 2), H = Math.min(760, roomH());
+  var W = Math.min(window.innerWidth - gap * 2, Math.max(1040, Math.round(window.innerWidth * 0.62)));
+  var H = Math.min(roomH(), Math.max(760, Math.round(roomH() * 0.8)));
   return {l:(window.innerWidth - W) / 2, t:top + (window.innerHeight - top - H) / 2, w:W, h:H};
 }
 /* the slot's place with the board at full size, even while it sits back */
@@ -4219,7 +4255,7 @@ function rawPaint(x){
       var tb = host.querySelector(".termbody");
       if (!tb){
         setBody(body, '<div class="rawpage"><div class="rawtext">' + words + '</div>' +
-          '<div class="term"><div class="termbar"><span>' + (t.probe === "tcp" ? "tcping" : "Command Prompt") + '</span><i></i><i></i><i></i></div>' +
+          '<div class="term"><div class="termbar"><span>' + (t.probe === "tcp" ? "tcping" : "Command Prompt") + '</span></div>' +
           '<pre class="termbody copy">' + lines + '</pre></div></div>');
         termFollow();
         body.querySelectorAll(".termbody").forEach(function(e){ e.scrollTop = e.scrollHeight; });
@@ -4236,6 +4272,8 @@ var SETORDER = ["general", "alerts", "look"];
 /* Appearance, while friends test Nitpick: the password first (any case), once a session */
 var LOOKKEY = "6953d287bfbfbccdfc5506fa6792336ad9c81a86f0384e1d18edf1b3ebd6b9bc", lookOpen = false;
 function pageFor(id){ return id === "look" && !lookOpen ? "lock" : id; }
+/* while it is locked the tab is not shown at all; Ctrl+Shift+A in Settings asks for the password */
+function paintLookTab(){ var b = $("setNav").querySelector('[data-page="look"]'); if (b) b.hidden = !lookOpen; }
 function setPage(id){
   var show = pageFor(id);
   if (show === setPageId) return;
@@ -4265,6 +4303,7 @@ function setPageNow(id){
 }
 function openSettings(){
   buildSettings();
+  paintLookTab();
   if (UPD) paintVerRow(UPD);
   fetch("/notes.json").then(function(r){ return r.json(); }).then(function(d){
     var n = ((d && d.releases) || []).length;
@@ -5300,7 +5339,7 @@ function askReset(){
   setTimeout(function(){ if (topPanel() === "ovDlg") Burn.prepare(burnBoxes()); }, MO.ms("--dur-quick"));
 }
 
-var STATSGONE = "Every average, best, worst, spike count, loss figure and graph goes back to zero, and the last 24 hours start again. Your watches and their order stay exactly as they are.";
+var STATSGONE = "Every average, best, worst, spike count, loss figure and graph goes back to zero. Your watches, their order and Last 24 Hours stay exactly as they are.";
 /* ---- reset stats ----
    Confirmed, every box freezes and burns at once; once the fire has left the
    right edge and a beat has passed, the new readings slide in from that edge,
@@ -5458,6 +5497,7 @@ function paintWatches(full){
   if (full || box.dataset.sig !== sig){
     if (wDrag) return;
     box.dataset.sig = sig;
+    $("ovWatches").classList.toggle("none", !n);
     if (!n){ box.innerHTML = '<div class="tempty"><b>No Watches Yet</b><p>Add an address and it is tested every second from then on.</p></div>'; return; }
     box.innerHTML = list.map(function(t){
       return '<div class="wrow" data-k="' + esc(t.key) + '">' +
@@ -5750,6 +5790,10 @@ $("setNav").addEventListener("click", function(ev){
   var b = ev.target.closest ? ev.target.closest("button[data-page]") : null;
   if (b) setPage(b.dataset.page);
 });
+/* the way to the password while Appearance is hidden: Ctrl+Shift+A in Settings */
+document.addEventListener("keydown", function(ev){
+  if (topPanel() === "ovSet" && ev.ctrlKey && ev.shiftKey && (ev.key || "").toLowerCase() === "a" && !lookOpen){ ev.preventDefault(); setPage("look"); }
+});
 $("lkForm").addEventListener("submit", function(ev){
   ev.preventDefault();
   var v = $("lkPw").value.toLowerCase();
@@ -5760,7 +5804,7 @@ $("lkForm").addEventListener("submit", function(ev){
       $("lkPw").select(); sfx("toggle-off");
       return;
     }
-    lookOpen = true; setPage("look");
+    lookOpen = true; paintLookTab(); setPage("look");
   });
 });
 $("sTry").addEventListener("click", function(){

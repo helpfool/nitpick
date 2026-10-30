@@ -451,9 +451,38 @@ scale in the top 28%, so a jump to 100ms or a second shows without
 flattening the rest. A check with no answer is a hairline in crimson; at
 the one-minute range it says "timed out" above itself.
 
-The address leads the second line in the secondary text step; the group and
-the probe type follow it as Micro labels in a hairline outline, so they never
-outrank it. The address gives way first with an ellipsis, then the tags drop.
+The address leads the second line in the secondary text step, beside the
+status chip. On the board a watch shows nothing else there: its group and how
+it is tested are engine words, shown only once it is open, as Micro labels
+beside its status. The address gives way with an ellipsis.
+
+**An empty board says so.** With no watches it shows what the board is for,
+with Add A Watch and Run Setup Again; Route says there is nothing to follow,
+and the Watches window offers nothing to reset or remove.
+
+**Paused is said in words.** A line over the board says testing is paused and
+the numbers are frozen, with Resume Testing; the statuses go grey. A page that
+loads while paused still names every watch.
+
+**The open watch grows with the window**: 1040 by 760 at least, up to 62% of
+the window's width and 80% of the room under its bar, so at 4K it is not a
+small island. The sidebar's windows grow the same way (`--sidew`), and
+Settings is as tall as the page it shows.
+
+**Last 24 Hours is kept on disk** (`hourly.json` in Nitpick's data folder,
+saved once a minute and on the way out), so it survives a restart, and Reset
+Stats leaves it alone.
+
+**Route labels its columns** (Step, There And Back, Last Minute, Lost), and a
+reply under a millisecond reads "<1ms", never "--".
+
+**The welcome's way through is Earth**: one button under the planets says
+I Play From Earth. The other planets are still there to be picked for fun.
+The country Windows is set to leads the country list, marked as such. A game
+whose picture will not load shows its name on its tile.
+
+**Appearance is not offered while it is locked.** Its tab appears once the
+password has been given; Ctrl+Shift+A in Settings asks for it.
 
 The extra statistics are off by default and switched from the header (the
 lines icon beside pause). They sit under the graph as a two-column list:
@@ -940,7 +969,7 @@ five icons that work in every state**, whatever is open: the camera, mute, and
 the window's own minimise, maximise and close, one group above everything that
 opens. About,
 Settings and What's New still open as windows over whatever screen is
-showing, and so does an open watch, with its tabs and its fixed size. Each
+showing, and so does an open watch, with its tabs and its size. Each
 screen is laid out for its room, side by side when it is wide and in one
 column when it is not: Live Events has what the session adds up to down the
 left and, on the right, its filter tabs straight above every moment they
