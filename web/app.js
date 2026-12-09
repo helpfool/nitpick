@@ -3338,7 +3338,7 @@ function renderHistory(){
     var on = !!cfg[a.key] || !!boxThere(a), when = new Date(a.at);
     return '<div class="arow"><div class="atext"><div class="an">' + esc(a.name) + '<em class="acat">' + esc(groupWord(a.group)) + '</em></div>' +
       '<div class="ah">' + addrs((a.host || "found on this PC") + (a.probe === "tcp" ? "  ·  TCP " + a.port : "  ·  ping")) + '</div>' +
-      '<div class="anote">First added ' + esc(when.toLocaleDateString("en-GB", {day:"numeric", month:"long", year:"numeric"})) + '</div></div>' +
+      '<div class="anote">First added ' + esc(when.toLocaleDateString([], {day:"numeric", month:"long", year:"numeric"})) + '</div></div>' +
       '<button class="aadd' + (on ? " got" : "") + '" data-i="' + i + '">' + (on ? "On The Board" : "Add Again") + '</button></div>';
   }).join("");
   box.querySelectorAll(".aadd:not(.got)").forEach(function(b){

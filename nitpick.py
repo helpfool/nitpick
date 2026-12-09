@@ -4218,7 +4218,9 @@ def game_search(term):
         return []
     try:
         from urllib.parse import quote
-        raw = _get("https://store.steampowered.com/api/storesearch/?term=%s&l=english&cc=US" % quote(term), 8).read()
+        # the user's own Steam store; with no Windows region, Steam picks by IP
+        cc = "&cc=%s" % GEO.upper() if GEO else ""
+        raw = _get("https://store.steampowered.com/api/storesearch/?term=%s&l=english%s" % (quote(term), cc), 8).read()
         items = json.loads(raw.decode("utf-8", "replace")).get("items") or []
     except Exception as e:
         log("game search: %s" % e)
