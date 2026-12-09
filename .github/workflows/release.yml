@@ -21,6 +21,8 @@ concurrency:
 jobs:
   release:
     runs-on: windows-latest
+    permissions:
+      contents: write          # the GitHub Release at the end; everything else only reads
     steps:
       - uses: actions/checkout@v7
 
@@ -179,3 +181,18 @@ jobs:
             exit 1
           fi
           curl -fsSL "$SITE/version.js" | grep NIT_VERSION
+
+      # The same file, on GitHub too, with its notes and its SHA-256, so anyone
+      # can match the download to the source it was built from.
+      - name: Publish the GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ steps.v.outputs.tag }}"; num="${{ steps.v.outputs.num }}"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "$tag is already released on GitHub"; exit 0; fi
+          sha=$(sha256sum out/Nitpick.exe | cut -d' ' -f1)
+          echo "$sha  Nitpick.exe" > out/SHA256SUMS.txt
+          awk -v n="$num" '/^## /{on = index($0, "## " n " ") == 1; next} on' CHANGELOG.md > notes.md
+          printf '\n---\n\nSHA-256 of Nitpick.exe: `%s`\n\nThe same file is offered at https://helpfool.dev/nitpick.\n' "$sha" >> notes.md
+          gh release create "$tag" out/Nitpick.exe out/SHA256SUMS.txt --title "Nitpick $num" --notes-file notes.md --target "$GITHUB_SHA"
