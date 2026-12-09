@@ -48,3 +48,7 @@ worker/public/notes.json
 
 # copied in from the repo root at build time
 worker/public/design-system.html
+
+# private AI notes stay on the machine
+CLAUDE.md
+.claude/
