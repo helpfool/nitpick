@@ -187,9 +187,22 @@ Closing the window quits Nitpick. Nothing is left running.
 
 Everything runs on your own machine. The dashboard is served to `127.0.0.1` and is not
 reachable from anywhere else. Nothing is uploaded, there is no telemetry, and there is no
-account. The only outbound connections are the ones you can see on screen: pinging the
-targets you chose, asking Valve for its public relay list, and checking whether Steam's
-own services respond.
+account. Nitpick only connects to:
+
+- the addresses you watch, to time them;
+- Valve, for its public relay list and to check that Steam's own services answer;
+- Steam's store, only when you search for a game in the welcome, and Steam's image
+  server for game pictures (Google's icon service for games not on Steam);
+- Cloudflare's speed test server, only when you run a speed test;
+- [helpfool.dev](https://helpfool.dev/nitpick), to check for a newer version, which you
+  can turn off by never accepting updates.
+
+None of these requests carry anything about you beyond what any connection does: your
+IP address.
+
+## Code signing policy
+
+See [CODE_SIGNING.md](CODE_SIGNING.md).
 
 ## The logo
 

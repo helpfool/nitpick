@@ -85,6 +85,9 @@ a,button{cursor:none}
 .version{color:inherit}
 .meta a{color:inherit;text-decoration:none;transition:color var(--dur-state) var(--ease)}
 .meta a:hover{color:var(--txt)}
+.foot{text-align:center;width:max-content;max-width:calc(100vw - var(--sp-32))}
+.foot a{display:inline-block;color:inherit;text-decoration:none;pointer-events:auto;transition:color var(--dur-state) var(--ease)}
+.foot a:hover{color:var(--txt)}
 
 /* ---- download ---- */
 .ctaWrap{position:relative;display:inline-flex;border-radius:var(--r-md)}
@@ -432,6 +435,9 @@ $("ctaLabel").textContent = PRODUCT.cta;
 if (typeof NIT_SIZE === "string" && NIT_SIZE) $("ctaSize").textContent = NIT_SIZE;
 else $("ctaSize").remove();
 $("foot").textContent     = PRODUCT.footer;
+{ const a = document.createElement("a");          /* SignPath asks for this on the download page */
+  a.href = "https://github.com/helpfool/nitpick/blob/main/CODE_SIGNING.md"; a.textContent = "Code signing policy";
+  $("foot").append(" · ", a); }
 
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&$*+=/";
 
