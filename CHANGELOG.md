@@ -7,6 +7,14 @@ there, so publishing a version publishes its notes with it.
 One `## x.y.z — a short title` heading per release, newest first, then plain
 bullets. Anything above the first heading is ignored.
 
+## 2.23.1 — Your own region
+
+- Finding a game in the welcome now searches the Steam store for your
+  own region, set by Windows, instead of the US store for everyone.
+- Dates in your list of past watches follow your own system's format.
+- Every version is now also published on GitHub, with its SHA-256, so
+  the download can be matched to the source it was built from.
+
 ## 2.23.0 — Screens that fit, and an honest day
 
 - An empty board says what it is for, with Add A Watch and Run Setup
