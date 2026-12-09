@@ -45,7 +45,7 @@ a,button{cursor:none}
 .title,#fallen{
   font-size:calc(var(--t-wordmark-size) * var(--fontSize));font-weight:var(--t-wordmark-weight);line-height:var(--t-wordmark-line);letter-spacing:calc(var(--t-wordmark-track) + var(--fontTrack))}
 .desc{font-size:calc(var(--t-body-size) * var(--fontSize));font-weight:var(--t-body-weight);line-height:var(--t-body-line);letter-spacing:calc(var(--t-body-track) + var(--fontTrack))}
-.meta{font-size:calc(var(--t-body-sm-size) * var(--fontSize));font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
+.meta,.note{font-size:calc(var(--t-body-sm-size) * var(--fontSize));font-weight:var(--t-body-sm-weight);line-height:var(--t-body-sm-line);letter-spacing:calc(var(--t-body-sm-track) + var(--fontTrack))}
 .cta .label{font-size:calc(var(--t-button-size) * var(--fontSize));font-weight:var(--t-button-weight);line-height:var(--t-button-line);letter-spacing:calc(var(--t-button-track) + var(--fontTrack))}
 .cta .size{font-size:calc(var(--t-metric-size) * var(--fontSize));font-weight:var(--t-metric-weight);line-height:var(--t-metric-line);letter-spacing:calc(var(--t-metric-track) + var(--fontTrack));font-variant-numeric:tabular-nums}
 .toast{font-size:calc(var(--t-label-size) * var(--fontSize));font-weight:var(--t-label-weight);line-height:var(--t-label-line);letter-spacing:calc(var(--t-label-track) + var(--fontTrack));text-transform:uppercase}
@@ -85,6 +85,9 @@ a,button{cursor:none}
 .version{color:inherit}
 .meta a{color:inherit;text-decoration:none;transition:color var(--dur-state) var(--ease)}
 .meta a:hover{color:var(--txt)}
+.note{max-width:44ch;text-align:center;color:var(--mute)}
+.note a{color:inherit;text-decoration:underline;text-underline-offset:.2em;transition:color var(--dur-state) var(--ease)}
+.note a:hover{color:var(--txt)}
 .foot{text-align:center;width:max-content;max-width:calc(100vw - var(--sp-32))}
 .foot a{display:inline-block;color:inherit;text-decoration:none;pointer-events:auto;transition:color var(--dur-state) var(--ease)}
 .foot a:hover{color:var(--txt)}
@@ -309,6 +312,11 @@ a,button{cursor:none}
           <span class="size" id="ctaSize"></span>
         </button>
       </span>
+    </div>
+
+    <div class="plane" data-z="60" data-fx="note">
+      <p class="note">Windows may not recognise Nitpick yet, because it's new and not signed. Click More info, then Run anyway.
+        To check your copy is genuine, compare its SHA-256 with the one on <a href="https://github.com/helpfool/nitpick/releases/latest" target="_blank" rel="noopener">GitHub</a>.</p>
     </div>
 
   </div>

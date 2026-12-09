@@ -1,15 +1,27 @@
 # Code signing policy
 
-Nitpick has applied to the SignPath Foundation's free code signing programme for
-open source projects. Once accepted, every Windows release will say:
+Nitpick.exe is not signed yet. Windows may show "Windows protected your PC" or
+"unrecognised app" the first time it is opened: click **More info**, then **Run
+anyway**. The warning fades on its own as more people download the same file.
 
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by
+Nitpick will apply again to the SignPath Foundation's free code signing programme for
+open source projects once it is better known. If accepted, every Windows release will
+say: Free code signing provided by [SignPath.io](https://signpath.io), certificate by
 [SignPath Foundation](https://signpath.org).
 
-Until then, Nitpick.exe is not signed, and Windows may show "Unknown publisher" the
-first time it is opened.
+## Check your copy
 
-## What is signed
+Every release on the [Releases](https://github.com/helpfool/nitpick/releases) page lists
+the SHA-256 of its `Nitpick.exe`. To check yours, open PowerShell where the file is and
+run:
+
+```
+Get-FileHash .\Nitpick.exe
+```
+
+The long code it prints must match the one on GitHub exactly.
+
+## What will be signed
 
 Only `Nitpick.exe`, the one file people download. It is built from this repository by
 [`.github/workflows/release.yml`](.github/workflows/release.yml) on GitHub's own
